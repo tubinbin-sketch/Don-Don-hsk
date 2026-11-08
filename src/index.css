@@ -1,0 +1,584 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   HANU HSK — Design system
+   One semantic token layer. Components only use these names
+   (bg-surface, text-ink, border-border, bg-primary …), never raw hex,
+   so every theme and dark mode is a single block of variables below.
+   ============================================================================ */
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hanzi: 'Noto Serif SC', 'Noto Sans SC', 'PingFang SC', 'Songti SC', 'STSong', 'Microsoft YaHei', serif;
+
+  /* Slightly larger small sizes: the app leans heavily on text-xs */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.375rem;
+
+  /* One radius hierarchy: controls 8–12px, cards 14px, sheets 18px */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.875rem;
+  --radius-3xl: 1.125rem;
+
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.07), 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-md: 0 4px 10px -2px rgb(16 24 40 / 0.07), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-lg: 0 12px 20px -6px rgb(16 24 40 / 0.09), 0 4px 8px -4px rgb(16 24 40 / 0.04);
+  --shadow-xl: 0 20px 28px -8px rgb(16 24 40 / 0.10), 0 6px 10px -6px rgb(16 24 40 / 0.04);
+  --shadow-2xl: 0 28px 48px -12px rgb(16 24 40 / 0.16);
+
+  --color-canvas: var(--token-canvas);
+  --color-surface: var(--token-surface);
+  --color-surface-2: var(--token-surface-2);
+  --color-ink: var(--token-ink);
+  --color-ink-muted: var(--token-ink-muted);
+  --color-ink-subtle: var(--token-ink-subtle);
+  --color-border: var(--token-border);
+  --color-border-strong: var(--token-border-strong);
+  --color-primary: var(--token-primary);
+  --color-primary-hover: var(--token-primary-hover);
+  --color-primary-soft: var(--token-primary-soft);
+  --color-on-primary: var(--token-on-primary);
+  --color-inverse: var(--token-inverse);
+  --color-inverse-hover: var(--token-inverse-hover);
+  --color-accent: var(--token-accent);
+  --color-accent-soft: var(--token-accent-soft);
+  --color-gold: var(--token-gold);
+  --color-highlight: var(--token-highlight);
+  --color-on-highlight: var(--token-on-highlight);
+  --color-success: var(--token-success);
+  --color-success-soft: var(--token-success-soft);
+  --color-warning: var(--token-warning);
+  --color-danger: var(--token-danger);
+  --color-focus: var(--token-focus);
+}
+
+/* ---------- Default theme: Ngọc bích (jade) — light ---------- */
+:root {
+  color-scheme: light;
+  --token-canvas: #F5F6F8;
+  --token-surface: #FFFFFF;
+  --token-surface-2: #F1F3F5;
+  --token-ink: #15181D;
+  --token-ink-muted: #414854;
+  --token-ink-subtle: #505866;
+  --token-border: #E3E6EA;
+  --token-border-strong: #CDD1D8;
+
+  --token-primary: #0D7A58;
+  --token-primary-hover: #0A6448;
+  --token-primary-soft: #E5F3ED;
+  --token-on-primary: #FFFFFF;
+
+  --token-inverse: #1B1E24;
+  --token-inverse-hover: #2B2F37;
+
+  --token-accent: #CF3A30;        /* seal red */
+  --token-accent-soft: #FCECEA;
+  --token-gold: #93600A;          /* readable amber for small labels */
+  --token-highlight: #F1B83A;     /* stars, streaks, "correct" glints */
+  --token-on-highlight: #1B1E24;
+
+  --token-success: #12804D;
+  --token-success-soft: #E7F5EE;
+  --token-warning: #B45309;
+  --token-danger: #C8312A;
+  --token-focus: #0D7A58;
+
+  /* legacy aliases still read by a few components */
+  --theme-canvas: var(--token-canvas);
+  --theme-surface: var(--token-surface);
+  --theme-ink: var(--token-ink);
+  --theme-ink-muted: var(--token-ink-muted);
+  --theme-accent: var(--token-gold);
+  --theme-accent-bright: var(--token-highlight);
+  --theme-banner: var(--token-inverse);
+  --theme-glass-bg: var(--token-surface);
+  --theme-glass-border: var(--token-border);
+}
+
+/* ---------- Alternate light themes (only the brand colour changes) ---------- */
+html[data-theme="warm-crimson"] {
+  --token-primary: #C2362C;
+  --token-primary-hover: #A42C23;
+  --token-primary-soft: #FBEAE8;
+  --token-focus: #C2362C;
+  --token-accent: #0D7A58;
+  --token-accent-soft: #E5F3ED;
+}
+
+html[data-theme="minimal-ink"] {
+  --token-primary: #1F2937;
+  --token-primary-hover: #111827;
+  --token-primary-soft: #EEF0F3;
+  --token-focus: #1F2937;
+}
+
+html[data-theme="classic-amber"] {
+  --token-canvas: #F7F5F1;
+  --token-surface-2: #F2EFEA;
+  --token-primary: #95580A;
+  --token-primary-hover: #7A4807;
+  --token-primary-soft: #FBF1E2;
+  --token-focus: #95580A;
+}
+
+/* ---------- Dark theme (Đêm) ---------- */
+html[data-theme="moon-night"] {
+  color-scheme: dark;
+  --token-canvas: #0E1013;
+  --token-surface: #16191E;
+  --token-surface-2: #1D2127;
+  --token-ink: #F1F3F6;
+  --token-ink-muted: #C4CBD6;
+  --token-ink-subtle: #A3ACBA;
+  --token-border: #282D36;
+  --token-border-strong: #383E4A;
+
+  --token-primary: #34BC8C;
+  --token-primary-hover: #4DCB9D;
+  --token-primary-soft: #132A21;
+  --token-on-primary: #05150F;
+
+  --token-inverse: #262A32;
+  --token-inverse-hover: #30353E;
+
+  --token-accent: #F0675D;
+  --token-accent-soft: #2E1715;
+  --token-gold: #E0A940;
+  --token-highlight: #F1B83A;
+  --token-on-highlight: #15181D;
+
+  --token-success: #3FC484;
+  --token-success-soft: #12271C;
+  --token-warning: #F0A33C;
+  --token-danger: #F26A60;
+  --token-focus: #34BC8C;
+}
+
+/* Tailwind palette classes some components still use for tinted callouts.
+   Unlayered rules win over Tailwind's layered utilities without !important. */
+html[data-theme="moon-night"] :is(.bg-stone-50, .bg-stone-100, .bg-gray-50, .bg-gray-100, .bg-slate-50) {
+  background-color: var(--token-surface-2);
+}
+html[data-theme="moon-night"] :is(.bg-emerald-50, .bg-green-50) { background-color: var(--token-success-soft); }
+html[data-theme="moon-night"] :is(.bg-amber-50, .bg-yellow-50, .bg-orange-50) { background-color: #2A2111; }
+html[data-theme="moon-night"] :is(.bg-red-50, .bg-rose-50) { background-color: var(--token-accent-soft); }
+html[data-theme="moon-night"] :is(.text-stone-500, .text-stone-600, .text-stone-700, .text-gray-500, .text-gray-600, .text-gray-700) {
+  color: var(--token-ink-muted);
+}
+html[data-theme="moon-night"] :is(.text-stone-800, .text-stone-900, .text-gray-800, .text-gray-900) { color: var(--token-ink); }
+html[data-theme="moon-night"] :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--token-success); }
+html[data-theme="moon-night"] :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--token-gold); }
+html[data-theme="moon-night"] :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300) { border-color: var(--token-border); }
+html[data-theme="moon-night"] :is(input, select, textarea) {
+  background-color: var(--token-surface-2);
+  border-color: var(--token-border-strong);
+  color: var(--token-ink);
+}
+
+/* ============================================================================
+   Base
+   ============================================================================ */
+html {
+  scroll-behavior: smooth;
+  background-color: var(--token-canvas);
+  color: var(--token-ink);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--token-canvas);
+  color: var(--token-ink);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+#root {
+  width: 100%;
+  /* clip (not hidden): nothing can scroll the page sideways, not even
+     scrollIntoView/focus, and sticky headers keep working */
+  overflow-x: clip;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--token-primary) 22%, transparent);
+}
+
+/* Keyboard focus (WCAG 2.1 AA) */
+:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--token-focus) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--token-focus) 20%, transparent);
+}
+
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--token-border-strong) transparent;
+}
+
+/* Horizontal strips that scroll without a visible bar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Hanzi display face for Mi Zi Ge and featured characters */
+.font-hanzi-calligraphy {
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', var(--font-hanzi);
+}
+
+.font-hanzi {
+  font-family: var(--font-hanzi);
+}
+
+/* ============================================================================
+   App shell
+   ============================================================================ */
+.app-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-xl);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--token-ink-muted);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.app-nav-link:hover {
+  background-color: var(--token-surface-2);
+  color: var(--token-ink);
+}
+
+.app-nav-link[aria-current="page"] {
+  background-color: var(--token-primary-soft);
+  color: var(--token-primary);
+  font-weight: 600;
+}
+
+.app-nav-link svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.app-tabbar-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--token-ink-subtle);
+}
+
+.app-tabbar-link[aria-current="page"] {
+  color: var(--token-primary);
+  font-weight: 600;
+}
+
+.app-tabbar-link svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+/* The seal: the one decorative mark in the product */
+.app-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--token-accent);
+  color: #fff;
+  font-family: var(--font-hanzi);
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.22);
+}
+
+/* ============================================================================
+   Feedback & small effects still used by the exercises
+   ============================================================================ */
+@keyframes tactileShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes correctPulse {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--token-success) 55%, transparent); }
+  50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--token-success) 35%, transparent); }
+}
+
+.tactile-pill-wrong {
+  animation: tactileShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.tactile-pill-correct {
+  animation: correctPulse 1.6s ease-in-out infinite;
+}
+
+.example-sentence-line {
+  display: flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow-x: auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.example-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@keyframes soundwavePulse {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.tts-soundwave-bar {
+  display: inline-block;
+  width: 2px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: var(--token-primary);
+  animation: soundwavePulse 0.55s ease-in-out infinite;
+}
+
+.tts-soundwave-bar:nth-child(2) { animation-delay: 0.15s; }
+.tts-soundwave-bar:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.18s ease-out both;
+}
+
+/* ============================================================================
+   Motion
+   One easing curve and three durations for the whole app, so movement feels
+   consistent: quick for feedback, a little longer for things that appear.
+   ============================================================================ */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 250ms;
+}
+
+/* Menus, popovers, chat bubbles: grow from their anchor */
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.animate-pop-in {
+  animation: popIn var(--dur-base) var(--ease-out) both;
+  transform-origin: top right;
+}
+
+/* Dialogs: dim the page, lift the sheet */
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheetIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.animate-backdrop-in { animation: backdropIn var(--dur-base) ease-out both; }
+.animate-sheet-in { animation: sheetIn var(--dur-slow) var(--ease-out) both; }
+
+/* Toasts slide in from the edge */
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-toast-in { animation: toastIn var(--dur-slow) var(--ease-out) both; }
+
+/* Flashcard flip: each face turns in around the vertical axis */
+.flip-scene { perspective: 1200px; }
+@keyframes flipIn {
+  from { opacity: 0; transform: rotateY(-75deg); }
+  to { opacity: 1; transform: rotateY(0); }
+}
+.animate-flip-in {
+  animation: flipIn var(--dur-slow) var(--ease-out) both;
+  backface-visibility: hidden;
+}
+
+/* Staggered entrance for the home page sections (one orchestrated moment) */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-rise-in {
+  animation: riseIn 420ms var(--ease-out) both;
+  animation-delay: calc(var(--stagger, 0) * 60ms);
+}
+
+/* Loading placeholders */
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  border-radius: var(--radius-xl);
+  background: linear-gradient(
+    90deg,
+    var(--token-surface-2) 25%,
+    color-mix(in srgb, var(--token-surface-2) 55%, var(--token-surface)) 50%,
+    var(--token-surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* "BinBin is typing" dots */
+@keyframes typingDot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-3px); opacity: 1; }
+}
+.typing-dots { display: inline-flex; gap: 3px; }
+.typing-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--token-primary);
+  animation: typingDot 1s ease-in-out infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Buttons and nav items: quick, consistent feedback with exponential ease-out */
+.app-nav-link,
+.app-tabbar-link {
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.app-tabbar-link:active,
+.app-nav-link:active {
+  transform: scale(0.98);
+}
+.app-tabbar-link svg {
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+/* Suppress injected hosting badges (e.g. "Powered by Netlify") and organic clip-path contours */
+[id*="netlify" i]:not(#root *),
+[class*="netlify" i]:not(#root *),
+iframe[src*="netlify" i],
+a[href*="netlify.com" i] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+div[style*="clip-path: path("],
+div[style*="clip-path:path("] {
+  clip-path: none !important;
+}
+
+/* Smooth colour change while switching theme (class added for ~300 ms) */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color var(--dur-slow) ease, border-color var(--dur-slow) ease,
+    color var(--dur-slow) ease, fill var(--dur-slow) ease !important;
+}
+
+/* ============================================================================
+   Reduced motion
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================================
+   A4 print sheet for Mi Zi Ge (米字格) worksheets
+   ============================================================================ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #15181D !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  header,
+  footer,
+  nav,
+  .no-print,
+  [data-testid="app-sidebar"],
+  [data-testid="app-tabbar"],
+  [data-testid="binbin-floating-launcher"],
+  [data-testid="binbin-floating-window"],
+  [data-testid="live-teaching-toolkit-bar"],
+  [data-testid="teacher-ai-vocab-search-section"],
+  [data-testid="hsk3-filter-panel"],
+  [data-testid="horizontal-vocab-pill-strip"],
+  [data-testid="keyboard-shortcuts-bar"] {
+    display: none !important;
+  }
+
+  .print-a4-worksheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+}

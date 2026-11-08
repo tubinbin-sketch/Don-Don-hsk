@@ -1,0 +1,12 @@
+{
+  "firestore": [
+    {
+      "database": "(default)",
+      "rules": "firestore.rules"
+    },
+    {
+      "database": "ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7",
+      "rules": "firestore.rules"
+    }
+  ]
+}
