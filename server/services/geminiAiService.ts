@@ -172,6 +172,7 @@ export function sanitizeAiUserInput(raw: string, maxLen = 1500): string {
     .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*\b/gi, '[TOKEN_ĐÃ_ẨN]')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[TOKEN_ĐÃ_ẨN]')
     .replace(/\bAIza[0-9A-Za-z_-]{30,45}\b/g, '[API_KEY_ĐÃ_ẨN]')
+    .replace(/\bsk-ant-[0-9A-Za-z_-]{15,120}\b/g, '[API_KEY_ĐÃ_ẨN]')
     .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL_ĐÃ_ẨN]')
     .replace(/(?:\+?84|0)(?:3|5|7|8|9)\d{8}\b/g, '[SĐT_ĐÃ_ẨN]')
     .replace(/\b\+\d{1,3}[\s.-]?\d{3,4}[\s.-]?\d{3,4}[\s.-]?\d{2,4}\b/g, '[SĐT_ĐÃ_ẨN]')

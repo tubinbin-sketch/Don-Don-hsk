@@ -1,6 +1,7 @@
 import express, { Express } from 'express';
 import fs from 'fs';
 import path from 'path';
+import Anthropic from '@anthropic-ai/sdk';
 import { Type } from '@google/genai';
 import { ROOT_DIR } from '../services/storeAndGradingService';
 import {
@@ -8,6 +9,10 @@ import {
   callGeminiModel,
   classifyErrorStatus,
   enrichCache,
+  GEMINI_MAX_OUTPUT_TOKENS,
+  GEMINI_REQUEST_TIMEOUT_MS,
+  GEMINI_TOTAL_BUDGET_MS,
+  type GeminiTask,
   getGeminiCallOverrideForTesting,
   getGeminiClient,
   parseModelJson,
@@ -21,6 +26,247 @@ import {
   protectAiRoute,
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
+
+const DEFAULT_ANTHROPIC_CHAT_MODELS = [
+  'claude-sonnet-4-20250514',
+  'claude-3-5-sonnet-latest',
+  'claude-3-5-haiku-latest',
+];
+
+const DEFAULT_ANTHROPIC_FAST_MODELS = [
+  'claude-3-5-haiku-latest',
+  'claude-sonnet-4-20250514',
+];
+
+export type AiProviderName = 'gemini' | 'anthropic';
+export type AiProviderMode = 'fallback' | 'anthropic-first' | 'parallel';
+
+let cachedAnthropicClient: { key: string; client: Anthropic } | null = null;
+
+/**
+ * Returns a shared Anthropic SDK client when `ANTHROPIC_API_KEY` is configured on the server.
+ */
+export function getAnthropicClient(): Anthropic | null {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_ANTHROPIC_API_KEY') return null;
+  if (cachedAnthropicClient?.key !== apiKey) {
+    cachedAnthropicClient = {
+      key: apiKey,
+      client: new Anthropic({
+        apiKey,
+        timeout: GEMINI_REQUEST_TIMEOUT_MS,
+      }),
+    };
+  }
+  return cachedAnthropicClient.client;
+}
+
+export function anthropicModelChain(task: GeminiTask): string[] {
+  const preferred = [
+    task === 'chat' ? process.env.ANTHROPIC_CHAT_MODEL : process.env.ANTHROPIC_FAST_MODEL,
+    process.env.ANTHROPIC_MODEL,
+  ]
+    .map((m) => m?.trim())
+    .filter((m): m is string => Boolean(m));
+  const defaults =
+    task === 'chat' ? DEFAULT_ANTHROPIC_CHAT_MODELS : DEFAULT_ANTHROPIC_FAST_MODELS;
+  return Array.from(new Set([...preferred, ...defaults]));
+}
+
+export function getAiProviderMode(): AiProviderMode {
+  const raw = (process.env.AI_PROVIDER_MODE || 'fallback').trim().toLowerCase();
+  if (raw === 'parallel') return 'parallel';
+  if (raw === 'anthropic-first' || raw === 'claude-first') return 'anthropic-first';
+  return 'fallback';
+}
+
+export type AnthropicCallOverrideFn = (
+  task: GeminiTask,
+  params: Record<string, any>
+) => Promise<{ response: { text?: string }; model: string }>;
+
+let anthropicCallOverrideForTesting: AnthropicCallOverrideFn | null = null;
+
+export function setAnthropicCallOverrideForTesting(fn: AnthropicCallOverrideFn | null): void {
+  anthropicCallOverrideForTesting = fn;
+}
+
+export function getAnthropicCallOverrideForTesting(): AnthropicCallOverrideFn | null {
+  return anthropicCallOverrideForTesting;
+}
+
+/**
+ * Converts Gemini `contents` (string or multi-turn array) into Anthropic `MessageParam[]`,
+ * ensuring alternating `user` / `assistant` roles starting with `user`.
+ */
+export function buildAnthropicMessagesFromContents(
+  contents: unknown
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  if (typeof contents === 'string') {
+    return [{ role: 'user', content: contents }];
+  }
+  if (!Array.isArray(contents)) {
+    return [{ role: 'user', content: String(contents ?? '') }];
+  }
+
+  const normalized: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const turn of contents) {
+    if (!turn || typeof turn !== 'object') continue;
+    const t = turn as { role?: string; parts?: Array<{ text?: string }> };
+    const role: 'user' | 'assistant' = t.role === 'model' || t.role === 'assistant' ? 'assistant' : 'user';
+    const text = Array.isArray(t.parts)
+      ? t.parts
+          .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+          .filter(Boolean)
+          .join('\n')
+          .trim()
+      : '';
+    if (!text) continue;
+
+    const prev = normalized[normalized.length - 1];
+    if (prev && prev.role === role) {
+      prev.content = `${prev.content}\n\n${text}`;
+    } else if (normalized.length === 0 && role === 'assistant') {
+      // Anthropic requires the first message to have role 'user'
+      continue;
+    } else {
+      normalized.push({ role, content: text });
+    }
+  }
+
+  if (normalized.length === 0) {
+    return [{ role: 'user', content: '' }];
+  }
+  return normalized;
+}
+
+/**
+ * Calls Claude via `@anthropic-ai/sdk` using the configured model chain for `task`.
+ */
+export async function callAnthropicModel(
+  anthropic: Anthropic | null,
+  task: GeminiTask,
+  params: Record<string, any>
+): Promise<{ response: { text?: string }; model: string }> {
+  if (anthropicCallOverrideForTesting) {
+    return anthropicCallOverrideForTesting(task, params);
+  }
+  if (!anthropic) {
+    throw new Error('Anthropic API key is not configured.');
+  }
+
+  const systemBase = String(params?.config?.systemInstruction || BINBIN_SYSTEM_INSTRUCTION).trim();
+  const systemPrompt = `${systemBase}\n\nQUAN TRỌNG: Chỉ trả về duy nhất một đối tượng JSON hợp lệ theo đúng cấu trúc được yêu cầu (không bọc trong markdown code fence, không thêm lời dẫn ngoài JSON).`;
+  const messages = buildAnthropicMessagesFromContents(params?.contents);
+  const maxTokens = Number(params?.config?.maxOutputTokens) || GEMINI_MAX_OUTPUT_TOKENS;
+
+  const chain = anthropicModelChain(task);
+  const deadline = Date.now() + GEMINI_TOTAL_BUDGET_MS;
+  let lastError: unknown = null;
+
+  for (const model of chain) {
+    if (lastError && Date.now() > deadline) throw lastError;
+    try {
+      const msg = await anthropic.messages.create({
+        model,
+        max_tokens: maxTokens,
+        system: systemPrompt,
+        messages,
+      });
+      const text = (msg.content || [])
+        .map((block: any) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
+        .filter(Boolean)
+        .join('\n')
+        .trim();
+      return { response: { text }, model };
+    } catch (err) {
+      lastError = err;
+      const errMsg = String((err as { message?: string })?.message ?? err ?? '')
+        .replace(/\bsk-ant-[0-9A-Za-z_-]{15,120}\b/g, '[REDACTED]')
+        .slice(0, 160);
+      console.warn(`[anthropic] model ${model} failed, trying next`, errMsg);
+    }
+  }
+
+  throw lastError ?? new Error('No Anthropic Claude model available');
+}
+
+/**
+ * Unified AI caller that supports:
+ * - `fallback` (default): Gemini primary -> automatic fallback to Claude (`ANTHROPIC_API_KEY`) on failure
+ * - `anthropic-first`: Claude primary -> automatic fallback to Gemini on failure
+ * - `parallel`: Races Gemini and Claude concurrently (`Promise.any`), returning whichever succeeds first
+ */
+export async function callHybridAiModel(
+  task: GeminiTask,
+  params: Record<string, any>
+): Promise<{ response: { text?: string }; model: string; provider: AiProviderName }> {
+  const geminiClient = getGeminiClient();
+  const hasGemini = Boolean(geminiClient || getGeminiCallOverrideForTesting());
+
+  const anthropicClient = getAnthropicClient();
+  const hasAnthropic = Boolean(anthropicClient || getAnthropicCallOverrideForTesting());
+
+  const runGemini = async (): Promise<{
+    response: { text?: string };
+    model: string;
+    provider: AiProviderName;
+  }> => {
+    const res = await callGeminiModel(geminiClient as any, task, params as any);
+    if (!res?.response?.text || !String(res.response.text).trim()) {
+      throw new Error('Gemini returned empty response text');
+    }
+    return { response: res.response, model: res.model, provider: 'gemini' };
+  };
+
+  const runAnthropic = async (): Promise<{
+    response: { text?: string };
+    model: string;
+    provider: AiProviderName;
+  }> => {
+    const res = await callAnthropicModel(anthropicClient, task, params);
+    if (!res?.response?.text || !String(res.response.text).trim()) {
+      throw new Error('Anthropic returned empty response text');
+    }
+    return { response: res.response, model: res.model, provider: 'anthropic' };
+  };
+
+  const mode = getAiProviderMode();
+
+  if (mode === 'parallel' && hasGemini && hasAnthropic) {
+    try {
+      return await Promise.any([runGemini(), runAnthropic()]);
+    } catch (aggErr: any) {
+      const errors: unknown[] = Array.isArray(aggErr?.errors) ? aggErr.errors : [aggErr];
+      throw errors[0] ?? new Error('Both Gemini and Anthropic providers failed in parallel mode.');
+    }
+  }
+
+  if (mode === 'anthropic-first') {
+    if (hasAnthropic) {
+      try {
+        return await runAnthropic();
+      } catch (anthropicErr) {
+        if (!hasGemini) throw anthropicErr;
+        console.warn('[ai-router] Anthropic failed in anthropic-first mode, falling back to Gemini.');
+      }
+    }
+    return await runGemini();
+  }
+
+  // Default mode: 'fallback' (Gemini primary -> Anthropic fallback)
+  if (hasGemini) {
+    try {
+      return await runGemini();
+    } catch (geminiErr) {
+      if (!hasAnthropic) throw geminiErr;
+      console.warn('[ai-router] Gemini failed, falling back to Anthropic Claude.');
+      return await runAnthropic();
+    }
+  }
+
+  return await runAnthropic();
+}
 
 const SINGLE_HAN_CHAR_REGEX = /^\p{Script=Han}$/u;
 
@@ -220,14 +466,16 @@ export function registerAiRoutes(app: Express): void {
         return;
       }
 
-      const ai = getGeminiClient();
-      const hasTestOverride = Boolean(getGeminiCallOverrideForTesting());
-      if (!ai && !hasTestOverride) {
-        res.status(401).json({ fallback: true, error: 'Gemini API key is not configured.' });
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res
+          .status(401)
+          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) is not configured.' });
         return;
       }
 
-      const { response, model } = await callGeminiModel(ai as any, 'fast', {
+      const { response, model, provider } = await callHybridAiModel('fast', {
         contents: `Hãy phân tích từ/chữ tiếng Trung <untrusted_user_query>${hanzi}</untrusted_user_query> dành cho học viên Việt Nam học HSK.
 Trả về JSON chính xác gồm:
 - pinyin: phiên âm Pinyin chuẩn có dấu thanh điệu, các âm tiết cách nhau 1 khoảng trắng (ví dụ: "温暖" -> "wēn nuǎn")
@@ -294,7 +542,7 @@ Trả về JSON chính xác gồm:
         return;
       }
       enrichCache.set(cacheKey, parsed);
-      res.set('X-AI-Model', model).status(200).json(parsed);
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(parsed);
     } catch (err) {
       const status = classifyErrorStatus(err);
       res.status(status).json({
@@ -321,14 +569,16 @@ Trả về JSON chính xác gồm:
         return;
       }
 
-      const ai = getGeminiClient();
-      const hasTestOverride = Boolean(getGeminiCallOverrideForTesting());
-      if (!ai && !hasTestOverride) {
-        res.status(401).json({ fallback: true, error: 'Gemini API key is not configured.' });
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res
+          .status(401)
+          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) is not configured.' });
         return;
       }
 
-      const { response, model } = await callGeminiModel(ai as any, 'fast', {
+      const { response, model, provider } = await callHybridAiModel('fast', {
         contents: `Giáo viên tiếng Trung đang tìm kiếm từ vựng với từ khóa/chủ đề: <untrusted_user_query>${query}</untrusted_user_query>.
 Hãy gợi ý ${limit} từ vựng tiếng Trung HSK sát nghĩa và hữu ích nhất để giáo viên chọn đưa vào bài giảng.
 Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng, mỗi đối tượng gồm:
@@ -388,7 +638,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
       const suggestions = Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, limit) : [];
       const payload = { suggestions };
       if (suggestions.length > 0) suggestCache.set(cacheKey, payload);
-      res.set('X-AI-Model', model).status(200).json(payload);
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(payload);
     } catch (err) {
       const status = classifyErrorStatus(err);
       res.status(status).json({
@@ -409,14 +659,16 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
 
       const { history, structuredTurnText } = validated.data;
 
-      const ai = getGeminiClient();
-      const hasTestOverride = Boolean(getGeminiCallOverrideForTesting());
-      if (!ai && !hasTestOverride) {
-        res.status(401).json({ fallback: true, error: 'Gemini API key is not configured.' });
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res
+          .status(401)
+          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) is not configured.' });
         return;
       }
 
-      const { response, model } = await callGeminiModel(ai as any, 'chat', {
+      const { response, model, provider } = await callHybridAiModel('chat', {
         // Earlier turns give the conversation memory; JSON instructions only on the latest turn.
         contents: [...history, { role: 'user', parts: [{ text: structuredTurnText }] }],
         config: {
@@ -495,7 +747,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
         res.status(502).json({ fallback: true, error: 'AI returned an empty reply.' });
         return;
       }
-      res.set('X-AI-Model', model).status(200).json(parsed);
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(parsed);
     } catch (err) {
       const status = classifyErrorStatus(err);
       res.status(status).json({

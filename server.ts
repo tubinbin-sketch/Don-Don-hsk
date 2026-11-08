@@ -11,13 +11,12 @@ import { registerClassroomRoutes } from './server/routes/classroomRoutes';
 import {
   registerAiRoutes,
   registerHanziStaticAndHealthRoutes,
-  validateAndSanitizeClientErrorReport,
 } from './server/routes/hanziAndAiRoutes';
 
 export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
 export * from './server/middleware/authAndRateLimitMiddleware';
-export { validateAndSanitizeClientErrorReport };
+export * from './server/routes/hanziAndAiRoutes';
 
 const __filename = fileURLToPath(import.meta.url);
 
