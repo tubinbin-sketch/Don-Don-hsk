@@ -56,39 +56,39 @@
   --color-focus: var(--token-focus);
 }
 
-/* ---------- Default theme: Cam trống (drum orange) — light ---------- */
-:root {
-  color-scheme: light;
-  --token-canvas: #FAF7F2;        /* warm paper */
-  --token-surface: #FFFFFF;
-  --token-surface-2: #F4EEE6;
-  --token-ink: #1F1915;
-  --token-ink-muted: #4D433B;
-  --token-ink-subtle: #6B5F55;
-  --token-border: #E8DFD3;
-  --token-border-strong: #D2C4B3;
+/* ---------- 1. "classic": Đỏ son / Vàng kim / Kính lỏng cổ điển (Default) ---------- */
+:root,
+html[data-theme="classic"] {
+  color-scheme: dark;
+  --token-canvas: #160E0F;
+  --token-surface: rgba(38, 22, 24, 0.76);
+  --token-surface-2: rgba(54, 31, 34, 0.82);
+  --token-ink: #FDF8F2;
+  --token-ink-muted: #E6D5C6;
+  --token-ink-subtle: #BFA898;
+  --token-border: rgba(212, 175, 55, 0.20);
+  --token-border-strong: rgba(212, 175, 55, 0.38);
 
-  --token-primary: #B93C0B;       /* drum orange: 5.6:1 on white, 4.9:1 on surface-2 */
-  --token-primary-hover: #92300B;
-  --token-primary-soft: #FFEEDD;
+  --token-primary: #D63B42;
+  --token-primary-hover: #E25258;
+  --token-primary-soft: rgba(214, 59, 66, 0.22);
   --token-on-primary: #FFFFFF;
 
-  --token-inverse: #2A1F18;       /* drum-shell brown */
-  --token-inverse-hover: #3A2C22;
+  --token-inverse: #2E1A1C;
+  --token-inverse-hover: #3D2326;
 
-  --token-accent: #B42350;        /* raspberry: wrong answers & alerts, distinct from orange */
-  --token-accent-soft: #FCE7EE;
-  --token-gold: #8F5A06;
-  --token-highlight: #F5A524;
-  --token-on-highlight: #1F1915;
+  --token-accent: #F472B6;
+  --token-accent-soft: rgba(244, 114, 182, 0.18);
+  --token-gold: #EAC54F;
+  --token-highlight: #F5B942;
+  --token-on-highlight: #1B120C;
 
-  --token-success: #117A49;
-  --token-success-soft: #E4F4EA;
-  --token-warning: #A44A06;
-  --token-danger: #C0261D;
-  --token-focus: #1D5FD1;
+  --token-success: #34D399;
+  --token-success-soft: rgba(52, 211, 153, 0.16);
+  --token-warning: #FBBF24;
+  --token-danger: #F87171;
+  --token-focus: #EAC54F;
 
-  /* legacy aliases still read by a few components */
   --theme-canvas: var(--token-canvas);
   --theme-surface: var(--token-surface);
   --theme-ink: var(--token-ink);
@@ -100,80 +100,202 @@
   --theme-glass-border: var(--token-border);
 }
 
-/* ---------- Alternate light themes (only the brand colour changes) ---------- */
-html[data-theme="warm-crimson"] {
-  --token-primary: #1D5FD1;
-  --token-primary-hover: #174CA8;
-  --token-primary-soft: #E7EFFD;
-  --token-focus: #1D5FD1;
-}
-
-html[data-theme="minimal-ink"] {
-  --token-primary: #1F1915;
-  --token-primary-hover: #000000;
-  --token-primary-soft: #EFEAE4;
-  --token-focus: #1F1915;
-}
-
-html[data-theme="classic-amber"] {
-  --token-primary: #0F7A5A;
-  --token-primary-hover: #0B6047;
-  --token-primary-soft: #E3F3EC;
-  --token-focus: #0F7A5A;
-}
-
-/* ---------- Dark theme (Đêm) ---------- */
+/* ---------- 2. "warm-amber": Nâu Hổ Phách ấm (Tăng độ trong suốt kính mờ & tương phản chữ) ---------- */
+html[data-theme="warm-amber"],
 html[data-theme="moon-night"] {
   color-scheme: dark;
-  --token-canvas: #14100D;
-  --token-surface: #1D1814;
-  --token-surface-2: #26201A;
-  --token-ink: #F6F0E9;
-  --token-ink-muted: #CFC3B6;
-  --token-ink-subtle: #A99A8B;
-  --token-border: #352C24;
-  --token-border-strong: #4A3E33;
+  --token-canvas: #120E0A;
+  --token-surface: rgba(34, 26, 20, 0.72);
+  --token-surface-2: rgba(48, 37, 29, 0.80);
+  --token-ink: #FFFDFB;
+  --token-ink-muted: #EADFD2;
+  --token-ink-subtle: #C2B2A1;
+  --token-border: rgba(255, 236, 214, 0.16);
+  --token-border-strong: rgba(251, 140, 78, 0.36);
 
   --token-primary: #FB8C4E;
   --token-primary-hover: #FDA474;
-  --token-primary-soft: #36210F;
-  --token-on-primary: #1F1209;
+  --token-primary-soft: rgba(251, 140, 78, 0.22);
+  --token-on-primary: #1A0F07;
 
-  --token-inverse: #2C241D;
-  --token-inverse-hover: #382E25;
+  --token-inverse: #2C221A;
+  --token-inverse-hover: #3B2E24;
 
-  --token-accent: #F27BA0;
-  --token-accent-soft: #3A1724;
-  --token-gold: #F2B653;
+  --token-accent: #F4729B;
+  --token-accent-soft: rgba(244, 114, 155, 0.18);
+  --token-gold: #F6C15C;
   --token-highlight: #F5A524;
   --token-on-highlight: #1F1915;
 
-  --token-success: #4CC98A;
-  --token-success-soft: #132A1E;
-  --token-warning: #F3A246;
+  --token-success: #4EE09B;
+  --token-success-soft: rgba(78, 224, 155, 0.16);
+  --token-warning: #FBBF24;
   --token-danger: #F87168;
-  --token-focus: #7FA8F5;
+  --token-focus: #F6C15C;
 }
 
-/* Tailwind palette classes some components still use for tinted callouts.
-   Unlayered rules win over Tailwind's layered utilities without !important. */
-html[data-theme="moon-night"] :is(.bg-stone-50, .bg-stone-100, .bg-gray-50, .bg-gray-100, .bg-slate-50) {
+/* ---------- 3. "bamboo-jade": Xanh Trúc Ngọc Bích (Xanh rêu trầm kính lỏng, ngọc lục bảo) ---------- */
+html[data-theme="bamboo-jade"] {
+  color-scheme: dark;
+  --token-canvas: #091410;
+  --token-surface: rgba(16, 36, 29, 0.74);
+  --token-surface-2: rgba(24, 52, 42, 0.82);
+  --token-ink: #F2FDF9;
+  --token-ink-muted: #CBE8DC;
+  --token-ink-subtle: #94BFAEE6;
+  --token-border: rgba(52, 211, 153, 0.18);
+  --token-border-strong: rgba(52, 211, 153, 0.36);
+
+  --token-primary: #10B981;
+  --token-primary-hover: #34D399;
+  --token-primary-soft: rgba(16, 185, 129, 0.22);
+  --token-on-primary: #041E15;
+
+  --token-inverse: #132A22;
+  --token-inverse-hover: #1B3B30;
+
+  --token-accent: #FB7185;
+  --token-accent-soft: rgba(251, 113, 133, 0.18);
+  --token-gold: #FACC15;
+  --token-highlight: #34D399;
+  --token-on-highlight: #051B14;
+
+  --token-success: #4ADE80;
+  --token-success-soft: rgba(74, 222, 128, 0.18);
+  --token-warning: #FBBF24;
+  --token-danger: #F87171;
+  --token-focus: #34D399;
+}
+
+/* ---------- 4. "midnight-ios": Đêm Tinh Vân (Chuẩn iOS Dark Mode, viền kính sáng mảnh 1px border-white/15) ---------- */
+html[data-theme="midnight-ios"] {
+  color-scheme: dark;
+  --token-canvas: #070B14;
+  --token-surface: rgba(17, 25, 40, 0.72);
+  --token-surface-2: rgba(30, 41, 59, 0.78);
+  --token-ink: #F8FAFC;
+  --token-ink-muted: #CBD5E1;
+  --token-ink-subtle: #94A3B8;
+  --token-border: rgba(255, 255, 255, 0.15);
+  --token-border-strong: rgba(56, 189, 248, 0.38);
+
+  --token-primary: #38BDF8;
+  --token-primary-hover: #7DD3FC;
+  --token-primary-soft: rgba(56, 189, 248, 0.20);
+  --token-on-primary: #061320;
+
+  --token-inverse: #1E293B;
+  --token-inverse-hover: #334155;
+
+  --token-accent: #F472B6;
+  --token-accent-soft: rgba(244, 114, 182, 0.18);
+  --token-gold: #FBBF24;
+  --token-highlight: #38BDF8;
+  --token-on-highlight: #07131F;
+
+  --token-success: #34D399;
+  --token-success-soft: rgba(52, 211, 153, 0.18);
+  --token-warning: #FBBF24;
+  --token-danger: #F87171;
+  --token-focus: #38BDF8;
+}
+
+/* ---------- 5. "daylight-pearl": Sáng Ngọc Trai (Trắng kem dịu mắt, chữ đen mực tàu, tối ưu máy chiếu) ---------- */
+html[data-theme="daylight-pearl"],
+html[data-theme="halora-sage"] {
+  color-scheme: light;
+  --token-canvas: #FAF7F2;
+  --token-surface: rgba(255, 255, 255, 0.88);
+  --token-surface-2: rgba(244, 238, 230, 0.92);
+  --token-ink: #14110F;
+  --token-ink-muted: #3F362F;
+  --token-ink-subtle: #655950;
+  --token-border: #E5DBD0;
+  --token-border-strong: #CBBBA8;
+
+  --token-primary: #B93C0B;
+  --token-primary-hover: #92300B;
+  --token-primary-soft: #FFEEDD;
+  --token-on-primary: #FFFFFF;
+
+  --token-inverse: #2A1F18;
+  --token-inverse-hover: #3A2C22;
+
+  --token-accent: #B42350;
+  --token-accent-soft: #FCE7EE;
+  --token-gold: #8F5A06;
+  --token-highlight: #F5A524;
+  --token-on-highlight: #14110F;
+
+  --token-success: #117A49;
+  --token-success-soft: #E4F4EA;
+  --token-warning: #A44A06;
+  --token-danger: #C0261D;
+  --token-focus: #1D5FD1;
+}
+
+/* Dark theme adaptation for legacy Tailwind utility callouts */
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.bg-stone-50, .bg-stone-100, .bg-gray-50, .bg-gray-100, .bg-slate-50) {
   background-color: var(--token-surface-2);
 }
-html[data-theme="moon-night"] :is(.bg-emerald-50, .bg-green-50) { background-color: var(--token-success-soft); }
-html[data-theme="moon-night"] :is(.bg-amber-50, .bg-yellow-50, .bg-orange-50) { background-color: #2A2111; }
-html[data-theme="moon-night"] :is(.bg-red-50, .bg-rose-50) { background-color: var(--token-accent-soft); }
-html[data-theme="moon-night"] :is(.text-stone-500, .text-stone-600, .text-stone-700, .text-gray-500, .text-gray-600, .text-gray-700) {
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.bg-emerald-50, .bg-green-50) { background-color: var(--token-success-soft); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.bg-amber-50, .bg-yellow-50, .bg-orange-50) { background-color: rgba(245, 185, 66, 0.14); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.bg-red-50, .bg-rose-50) { background-color: var(--token-accent-soft); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.text-stone-500, .text-stone-600, .text-stone-700, .text-gray-500, .text-gray-600, .text-gray-700) {
   color: var(--token-ink-muted);
 }
-html[data-theme="moon-night"] :is(.text-stone-800, .text-stone-900, .text-gray-800, .text-gray-900) { color: var(--token-ink); }
-html[data-theme="moon-night"] :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--token-success); }
-html[data-theme="moon-night"] :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--token-gold); }
-html[data-theme="moon-night"] :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300) { border-color: var(--token-border); }
-html[data-theme="moon-night"] :is(input, select, textarea) {
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.text-stone-800, .text-stone-900, .text-gray-800, .text-gray-900, .text-amber-950) { color: var(--token-ink); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--token-success); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--token-gold); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300) { border-color: var(--token-border); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]) :is(input, select, textarea) {
   background-color: var(--token-surface-2);
   border-color: var(--token-border-strong);
   color: var(--token-ink);
+}
+
+/* ---------- iOS Liquid Glass Surfaces, Edge Mask & Active Pill Glow ---------- */
+.liquid-glass-bar {
+  background: var(--token-surface);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--token-border);
+  box-shadow:
+    0 8px 28px -6px rgb(0 0 0 / 0.22),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.12);
+}
+
+.liquid-glass-card {
+  background: var(--token-surface);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--token-border);
+  box-shadow:
+    0 16px 40px -12px rgb(0 0 0 / 0.28),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.14);
+}
+
+.vocab-strip-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 28px,
+    #000 calc(100% - 28px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 28px,
+    #000 calc(100% - 28px),
+    transparent 100%
+  );
+}
+
+.vocab-pill-active-glow {
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--token-primary) 42%, transparent),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.22);
 }
 
 /* ============================================================================

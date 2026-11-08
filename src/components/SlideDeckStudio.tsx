@@ -1577,7 +1577,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               ================================================================= */}
           <div
             data-testid="teacher-ai-vocab-search-section"
-            className="w-full max-w-full box-border rounded-2xl bg-surface border border-border px-3 py-2"
+            className="w-full max-w-full box-border rounded-2xl liquid-glass-bar px-3 py-2"
           >
             <div className="w-full max-w-full box-border flex flex-wrap items-center justify-between gap-1.5">
               {/* Single Unified Toolbar Row: Learned Badge / Search + Filter + Action Buttons */}
@@ -1686,44 +1686,72 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   </>
                 )}
 
-                <div className="ml-auto flex items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="open-add-vocab-modal-btn"
-                    onClick={handleOpenAddVocabModal}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                    title="Thêm từ vựng mới vào bộ thẻ"
-                  >
-                    <Plus className="w-4 h-4 shrink-0" />
-                    <span>Thêm từ</span>
-                  </button>
-
-                  {/* Less frequent actions live in one menu */}
-                  <div className="relative" ref={moreMenuRef}>
-                    <input
-                      ref={lessonFileInputRef}
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleImportLessonJsonFile}
-                      className="hidden"
-                      data-testid="import-lesson-json-input"
-                    />
+                <div className="ml-auto flex items-center" ref={moreMenuRef}>
+                  <input
+                    ref={lessonFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleImportLessonJsonFile}
+                    className="hidden"
+                    data-testid="import-lesson-json-input"
+                  />
+                  {/* Unified Split-Pill Control: [+ Thêm từ | ▾] */}
+                  <div className="relative inline-flex items-center rounded-xl bg-primary text-on-primary shadow-2xs">
+                    <button
+                      type="button"
+                      data-testid="open-add-vocab-modal-btn"
+                      onClick={handleOpenAddVocabModal}
+                      className="inline-flex items-center gap-1.5 h-9 pl-3 pr-2.5 rounded-l-xl hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      title="Thêm từ vựng mới vào bộ thẻ"
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span>Thêm từ</span>
+                    </button>
+                    <span className="w-px h-5 bg-white/25 shrink-0" aria-hidden="true" />
                     <button
                       type="button"
                       data-testid="toolbar-more-menu-btn"
+                      aria-label="Mở menu tiện ích từ vựng"
                       aria-haspopup="menu"
                       aria-expanded={isMoreMenuOpen}
                       onClick={() => setIsMoreMenuOpen((v) => !v)}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-surface-2 text-ink border border-border text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                      title="Tiện ích nhập từ, luyện lượng từ, in phiếu tập viết & lưu bài"
+                      className="inline-flex items-center justify-center h-9 px-2 rounded-r-xl hover:bg-primary-hover text-on-primary transition-colors cursor-pointer"
                     >
-                      <span>Thêm</span>
-                      <ChevronDown className="w-4 h-4 text-ink-muted" />
+                      <ChevronDown className="w-4 h-4" />
                     </button>
+
                     {isMoreMenuOpen && (
                       <div
                         role="menu"
-                        className="absolute right-0 mt-2 w-64 z-40 rounded-2xl bg-surface border border-border shadow-xl p-1.5 animate-pop-in"
+                        className="absolute right-0 top-full mt-2 w-64 z-40 rounded-2xl liquid-glass-card shadow-xl p-1.5 animate-pop-in"
                       >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setIsMoreMenuOpen(false);
+                            handleOpenAddVocabModal();
+                          }}
+                          className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl hover:bg-surface-2 text-sm text-ink font-medium text-left transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4 text-primary shrink-0" />
+                          <span>Thêm từ mới</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="open-batch-import-modal-btn"
+                          onClick={() => {
+                            setIsMoreMenuOpen(false);
+                            setIsBatchImportModalOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl hover:bg-surface-2 text-sm text-ink text-left transition-colors cursor-pointer"
+                        >
+                          <ClipboardList className="w-4 h-4 text-ink-muted shrink-0" />
+                          <span>Nhập nhiều từ / bài khóa</span>
+                        </button>
+                        <div className="my-1 border-t border-border" />
                         <button
                           type="button"
                           role="menuitem"
@@ -1749,19 +1777,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         >
                           <Printer className="w-4 h-4 text-ink-muted shrink-0" />
                           <span>In phiếu tập viết A4</span>
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-testid="open-batch-import-modal-btn"
-                          onClick={() => {
-                            setIsMoreMenuOpen(false);
-                            setIsBatchImportModalOpen(true);
-                          }}
-                          className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl hover:bg-surface-2 text-sm text-ink text-left transition-colors cursor-pointer"
-                        >
-                          <ClipboardList className="w-4 h-4 text-ink-muted shrink-0" />
-                          <span>Nhập nhiều từ / bài khóa</span>
                         </button>
                         <div className="my-1 border-t border-border" />
                         <button
@@ -1957,7 +1972,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
             <div
               ref={pillStripRef}
               data-testid="horizontal-vocab-pill-strip"
-              className="min-w-0 flex-1 flex items-center justify-start gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+              className="min-w-0 flex-1 flex items-center justify-start gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 vocab-strip-mask"
             >
               {(filteredSlides.length > 0 ? filteredSlides : slides).map((s) => {
                 const originalIdx = slides.findIndex((item) => item.id === s.id);
@@ -1976,15 +1991,15 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       speakChinese(s.hanzi);
                     }}
                     aria-current={isActive ? 'true' : undefined}
-                    className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm transition-colors whitespace-nowrap shrink-0 border cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
                       isActive
-                        ? 'bg-primary-soft border-primary/40 text-primary'
+                        ? 'bg-primary-soft border-primary/50 text-primary vocab-pill-active-glow'
                         : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'
                     }`}
                   >
                     <span
                       className={`text-xs tabular-nums ${
-                        isActive ? 'text-primary' : 'text-ink-subtle'
+                        isActive ? 'text-primary font-semibold' : 'text-ink-subtle'
                       }`}
                     >
                       {idx + 1}
@@ -2290,40 +2305,77 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           {(roleMode !== 'student' || studentStudyMode !== 'flashcard') && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Word card: the word, its meaning and details */}
-            <div className="lg:col-span-7 rounded-3xl bg-surface border border-border p-5 sm:p-6 flex flex-col">
+            <div className="lg:col-span-7 rounded-3xl liquid-glass-card p-5 sm:p-6 flex flex-col">
               <div className="space-y-4">
-                {/* Top Badges: [HSK X] + [Từ loại] + [Chữ viết tay / Nhận diện] */}
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-medium">
+                {/* Top Header Row: Left Badges [HSK X + Từ loại + Cần viết/Nhận diện] | Right Secondary Actions [Sửa thẻ · Tự kiểm tra · Đánh dấu thuộc] */}
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="px-2 py-0.5 rounded-lg bg-primary-soft text-primary text-xs font-semibold whitespace-nowrap shrink-0">
                       {currentHsk3Meta.hskLevelNormalized}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-surface-2 text-ink-muted text-xs font-medium">
+                    <span className="px-2 py-0.5 rounded-lg bg-surface-2 text-ink-muted text-xs font-medium truncate max-w-[140px]">
                       {currentSlide.partOfSpeech}
+                    </span>
+                    <span
+                      data-testid="hsk3-char-category-badge"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-2 text-ink-muted text-xs font-medium whitespace-nowrap shrink-0"
+                      title={
+                        currentHsk3Meta.charCategory === 'handwriting'
+                          ? 'Từ cần viết được (HSK 3.0)'
+                          : 'Từ chỉ cần nhận diện (HSK 3.0)'
+                      }
+                    >
+                      <Edit3 className="w-3 h-3 shrink-0" />
+                      <span>
+                        {currentHsk3Meta.charCategory === 'handwriting'
+                          ? 'Viết tay'
+                          : 'Nhận diện'}
+                      </span>
                     </span>
                   </div>
 
-                  <span
-                    data-testid="hsk3-char-category-badge"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 text-ink-muted text-xs font-medium"
-                    title={
-                      currentHsk3Meta.charCategory === 'handwriting'
-                        ? 'Từ cần viết được (HSK 3.0)'
-                        : 'Từ chỉ cần nhận diện (HSK 3.0)'
-                    }
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>
-                      {currentHsk3Meta.charCategory === 'handwriting'
-                        ? 'Cần viết được'
-                        : 'Nhận diện'}
-                    </span>
-                  </span>
+                  {/* Secondary Card Actions in Top-Right Corner */}
+                  <div className="flex items-center gap-1 ml-auto shrink-0">
+                    {roleMode === 'teacher' && (
+                      <button
+                        type="button"
+                        data-testid="quick-edit-slide-btn"
+                        onClick={handleOpenQuickEditModal}
+                        title="Sửa nhanh Nghĩa, Câu ví dụ, Pinyin & Tạo ảnh minh họa theo ngữ cảnh"
+                        className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Edit3 className="w-3 h-3 shrink-0" />
+                        <span>Sửa thẻ</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsCardFlipped((f) => !f)}
+                      className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
+                      title="Ẩn nghĩa để tự kiểm tra"
+                    >
+                      <RefreshCw className="w-3 h-3 shrink-0" />
+                      <span>Tự kiểm tra</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleLearned(currentSlide.id)}
+                      aria-pressed={currentSlide.learned}
+                      className={`inline-flex items-center gap-1 h-7 px-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                        currentSlide.learned
+                          ? 'bg-success-soft border-success/35 text-success'
+                          : 'bg-surface/80 border-border text-ink-muted hover:text-ink hover:bg-surface-2'
+                      }`}
+                    >
+                      <Check className="w-3 h-3 shrink-0" />
+                      <span>{currentSlide.learned ? 'Đã thuộc' : 'Đánh dấu thuộc'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Enlarged Central Hanzi (64px-80px) + Pinyin + Hán Việt + Prominent Meaning + Example Sentence */}
+                {/* Enlarged Central Hanzi (64px-80px) + Pinyin + Hán Việt + Prominent Meaning */}
                 {!isCardFlipped ? (
-                  <div className="py-2 text-center space-y-2">
+                  <div className="py-3 text-center space-y-2.5">
                     <div className="inline-flex items-center justify-center">
                       <span
                         className="font-hanzi text-6xl sm:text-7xl text-ink select-all leading-none py-1"
@@ -2333,9 +2385,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 leading-snug">
+                    <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5 leading-snug">
                       {showPinyin && (
-                        <span className="text-xl font-medium text-primary" data-testid="active-slide-pinyin">
+                        <span className="text-xl font-semibold text-primary" data-testid="active-slide-pinyin">
                           {currentSlide.pinyin}
                         </span>
                       )}
@@ -2360,10 +2412,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         )}
                       </div>
                     )}
-
                   </div>
                 ) : (
-                  <div className="my-2 text-center p-4 rounded-xl bg-surface-2 border border-dashed border-border-strong space-y-2">
+                  <div className="my-2 text-center p-4 rounded-2xl bg-surface-2 border border-dashed border-border-strong space-y-2">
                     <p className="text-sm text-gold font-bold">
                       Chế độ kiểm tra nhớ từ
                     </p>
@@ -2383,83 +2434,44 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   </div>
                 )}
 
-                {/* Control Buttons Row */}
+                {/* 3 Primary Audio Controls Row (Phát âm · Đọc chậm · Đọc thử) */}
                 <div
                   data-testid="col1-card-controls-row"
-                  className="flex flex-wrap items-center justify-center gap-2"
+                  className="flex flex-wrap items-center justify-center gap-2.5"
                 >
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      data-testid="pronounce-active-word-btn"
-                      onClick={() => speakChinese(currentSlide.hanzi, speechRate)}
-                      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors cursor-pointer"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                      <span>Phát âm</span>
-                      {isTtsSpeaking && (
-                        <span
-                          data-testid="tts-speaking-wave"
-                          className="inline-flex items-end gap-0.5 ml-0.5 h-3"
-                          aria-hidden="true"
-                        >
-                          <span className="tts-soundwave-bar" />
-                          <span className="tts-soundwave-bar" />
-                          <span className="tts-soundwave-bar" />
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => speakChinese(currentSlide.hanzi, 0.55)}
-                      className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface hover:bg-surface-2 text-ink text-sm font-medium border border-border transition-colors cursor-pointer"
-                    >
-                      <Rewind className="w-4 h-4 text-ink-muted" />
-                      <span>Đọc chậm</span>
-                    </button>
-                    <PronunciationPracticeButton
-                      isRecording={wordPronunciation.isRecording}
-                      onClick={() => wordPronunciation.startOrStopPractice()}
-                      testId="lesson-pronounce-practice-btn"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {roleMode === 'teacher' && (
-                      <button
-                        type="button"
-                        data-testid="quick-edit-slide-btn"
-                        onClick={handleOpenQuickEditModal}
-                        title="Sửa nhanh Nghĩa, Câu ví dụ, Pinyin & Tạo ảnh minh họa theo ngữ cảnh"
-                        className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface hover:bg-surface-2 text-ink text-sm font-medium border border-border transition-colors cursor-pointer"
+                  <button
+                    type="button"
+                    data-testid="pronounce-active-word-btn"
+                    onClick={() => speakChinese(currentSlide.hanzi, speechRate)}
+                    className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    <span>Phát âm</span>
+                    {isTtsSpeaking && (
+                      <span
+                        data-testid="tts-speaking-wave"
+                        className="inline-flex items-end gap-0.5 ml-0.5 h-3"
+                        aria-hidden="true"
                       >
-                        <Edit3 className="w-4 h-4 text-ink-muted" />
-                        <span>Sửa thẻ</span>
-                      </button>
+                        <span className="tts-soundwave-bar" />
+                        <span className="tts-soundwave-bar" />
+                        <span className="tts-soundwave-bar" />
+                      </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setIsCardFlipped((f) => !f)}
-                      className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface hover:bg-surface-2 text-ink text-sm font-medium border border-border transition-colors cursor-pointer"
-                      title="Ẩn nghĩa để tự kiểm tra"
-                    >
-                      <RefreshCw className="w-4 h-4 text-ink-muted" />
-                      <span>Tự kiểm tra</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleLearned(currentSlide.id)}
-                      aria-pressed={currentSlide.learned}
-                      className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
-                        currentSlide.learned
-                          ? 'bg-success-soft border-success/30 text-success'
-                          : 'bg-surface border-border text-ink hover:bg-surface-2'
-                      }`}
-                    >
-                      <Check className={`w-4 h-4 ${currentSlide.learned ? '' : 'text-ink-muted'}`} />
-                      <span>{currentSlide.learned ? 'Đã thuộc' : 'Đánh dấu thuộc'}</span>
-                    </button>
-                  </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakChinese(currentSlide.hanzi, 0.55)}
+                    className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface hover:bg-surface-2 text-ink text-sm font-medium border border-border transition-colors cursor-pointer"
+                  >
+                    <Rewind className="w-4 h-4 text-ink-muted" />
+                    <span>Đọc chậm</span>
+                  </button>
+                  <PronunciationPracticeButton
+                    isRecording={wordPronunciation.isRecording}
+                    onClick={() => wordPronunciation.startOrStopPractice()}
+                    testId="lesson-pronounce-practice-btn"
+                  />
                 </div>
 
                 <PronunciationResultBanner
@@ -2470,12 +2482,12 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   testId="lesson-pronunciation-result"
                 />
 
-                {/* Details: character breakdown, grammar, collocations */}
+                {/* iOS Segmented Control for Details: Chiết tự · Ngữ pháp · Từ đi kèm */}
                 <div className="pt-1">
                   <div
                     role="tablist"
                     aria-label="Chi tiết từ"
-                    className="flex items-end gap-1 border-b border-border overflow-x-auto no-scrollbar"
+                    className="grid grid-cols-3 p-1 rounded-2xl bg-surface-2/85 backdrop-blur-md border border-border gap-1"
                   >
                     {(
                       [
@@ -2497,10 +2509,10 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                             setCol1ActiveTab(tab.id);
                             setIsCol1AccordionOpen(true);
                           }}
-                          className={`inline-flex items-center gap-1.5 h-10 px-3 -mb-px border-b-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
+                          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-sm whitespace-nowrap transition-all cursor-pointer ${
                             isActive
-                              ? 'border-primary text-primary font-semibold'
-                              : 'border-transparent text-ink-muted hover:text-ink font-medium'
+                              ? 'bg-surface text-primary font-semibold shadow-2xs border border-border-strong'
+                              : 'text-ink-muted hover:text-ink font-medium border border-transparent'
                           }`}
                         >
                           <TabIcon className="w-4 h-4 shrink-0" />
@@ -2671,7 +2683,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
             {/* Writing practice in the 米字格 grid */}
             <div
-              className="lg:col-span-5 rounded-3xl bg-surface border border-border p-5 flex flex-col gap-3"
+              className="lg:col-span-5 rounded-3xl liquid-glass-card p-5 flex flex-col gap-3"
               data-testid="inline-stroke-panel"
             >
               {/* Top Meta Header */}
