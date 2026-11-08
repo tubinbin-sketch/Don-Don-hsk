@@ -1,5 +1,5 @@
 # ĐÁNH GIÁ BẢO MẬT TỔNG THỂ SAU NÂNG CẤP (FINAL SECURITY REVIEW)
-**Dự án:** Tiếng Trung HANU — Bin-Bin HSK 3.0  
+**Dự án:** Don Don HSK (咚咚汉语)  
 **Nhánh đánh giá:** `feat/security-hardening-v2`  
 **Kết quả kiểm thử tự động:** 74/74 Unit & Security Tests PASS (`0` lỗi), `eslint firestore.rules` PASS (`0` lỗi), `tsc --noEmit --strict` PASS (`0` lỗi).
 

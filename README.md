@@ -127,6 +127,8 @@ npm run deploy:cloudrun
 npm run deploy:rules
 ```
 
+**Cách nhanh trong Google Cloud Shell:** `TEACHER_EMAIL_ALLOWLIST="giao.vien@gmail.com" bash scripts/deploy-cloud-run.sh`: tự bật dịch vụ, lưu Gemini key vào Secret Manager, build bằng Cloud Build (`Dockerfile`, `cloudbuild.yaml`) rồi deploy. Hướng dẫn đầy đủ: [docs/DEPLOY_CLOUD_RUN.md](docs/DEPLOY_CLOUD_RUN.md).
+
 ### 4.2. Biết ngay khi web hỏng (Giám sát lỗi trình duyệt, Cảnh báo ngân sách 5 USD & E2E CI)
 
 1. **Ghi lỗi phía trình duyệt về Google Cloud Logging / Error Reporting & Sentry (`src/utils/clientErrorReporter.ts` + `POST /api/client-errors`)**:

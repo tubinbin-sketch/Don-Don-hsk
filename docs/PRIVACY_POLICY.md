@@ -1,13 +1,13 @@
 # CHÍNH SÁCH QUYỀN RIÊNG TƯ & BẢO VỆ DỮ LIỆU CÁ NHÂN — BIN-BIN HSK
 
 **Hiệu lực cập nhật**: Tháng 11/2026  
-**Đơn vị vận hành**: Nền tảng Học tiếng Trung HSK 3.0 — **Bin-Bin HSK (HANU × 阮文受)**  
+**Đơn vị vận hành**: Nền tảng Học tiếng Trung HSK 3.0 — **Don Don HSK (咚咚汉语)**  
 **Đường dẫn truy cập trực tiếp trên ứng dụng**: `/chinh-sach-rieng-tu`
 
 ---
 
 ## 1. Cam kết chung
-Bin-Bin HSK tôn trọng và cam kết bảo vệ quyền riêng tư, dữ liệu cá nhân của Giảng viên, Học viên và Phụ huynh theo đúng quy định của **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15**, **Nghị định 356/2025/NĐ-CP** và **Nghị định 13/2023/NĐ-CP**.
+Don Don HSK tôn trọng và cam kết bảo vệ quyền riêng tư, dữ liệu cá nhân của Giảng viên, Học viên và Phụ huynh theo đúng quy định của **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15**, **Nghị định 356/2025/NĐ-CP** và **Nghị định 13/2023/NĐ-CP**.
 
 ## 2. Dữ liệu chúng tôi thu thập và mục đích sử dụng
 1. **Chế độ Tự học (Không đăng nhập)**:

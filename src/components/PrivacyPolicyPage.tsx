@@ -141,7 +141,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             type="button"
             data-testid="privacy-export-json-btn"
             onClick={handleExportPersonalData}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-sm font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Xuất dữ liệu cá nhân (.json)

@@ -1,5 +1,5 @@
 # ĐẶC TẢ KIẾN TRÚC BẢO MẬT & PHÂN QUYỀN (SECURITY SPECIFICATION)
-**Dự án:** Tiếng Trung HANU — Bin-Bin HSK 3.0  
+**Dự án:** Don Don HSK (咚咚汉语)  
 **Phiên bản:** 3.1 (Hợp nhất từ `SECURITY_SPEC.md` và `security_spec.md`, đồng bộ 100% với `firestore.rules` và `server.ts`)
 
 ---
