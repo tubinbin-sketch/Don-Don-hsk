@@ -1031,7 +1031,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const handleExportLessonJson = () => {
     try {
       const payload = {
-        platform: 'HANU × 阮文受 · Giáo án HSK 3.0',
+        platform: 'Don Don HSK · Giáo án HSK 3.0',
         exportedAt: new Date().toISOString(),
         slideCount: slides.length,
         slides,
@@ -1041,7 +1041,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `Bai_Giang_HSK3_HANU_${slides.length}_Tu.json`);
+      link.setAttribute('download', `Bai_Giang_DonDon_${slides.length}_Tu.json`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1141,13 +1141,13 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     setPandaMood('cheering');
     setQuickFeedback({
       type: 'success',
-      text: `Trợ Giảng Gấu Trúc · 彬彬 đã phân tích & tạo bài giảng "${createdList
+      text: `Trợ giảng Don Don · 咚咚 đã phân tích & tạo bài giảng "${createdList
         .map((c) => `${c.hanzi} (${c.pinyin} · Hán Việt: ${c.hanViet} · ${c.meaning})`)
         .join(', ')}" kèm nét bút chuẩn HanziWriter và tranh minh họa!`,
     });
     speakChinese(createdList[0].hanzi);
 
-    // Enrich with Bin Bin & HanziWriter CDN if any created slide wasn't in our curated preset dictionary
+    // Enrich with Don Don & HanziWriter CDN if any created slide wasn't in our curated preset dictionary
     createdList.forEach((createdSlide) => {
       const isCurated = Boolean(SMART_HANZI_DICTIONARY[createdSlide.hanzi]);
       if (!isCurated && onUpdateSlide) {
@@ -2000,7 +2000,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       <span
                         data-testid={`learned-green-dot-${s.hanzi}`}
                         title="Đã thuộc"
-                        className="inline-grid place-items-center w-4 h-4 rounded-full bg-success text-white shrink-0"
+                        className="inline-grid place-items-center w-4 h-4 rounded-full bg-success text-on-primary shrink-0"
                       >
                         <Check className="w-2.5 h-2.5" strokeWidth={3} />
                         <span className="sr-only">Đã thuộc</span>
@@ -2727,8 +2727,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     <defs>
                       <linearGradient id="inlineDoneStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stopColor="#0A2921" />
-                        <stop offset="55%" stopColor="#0F5243" />
-                        <stop offset="100%" stopColor="#166E5B" />
+                        <stop offset="55%" stopColor="#2A1F18" />
+                        <stop offset="100%" stopColor="#9A3412" />
                       </linearGradient>
                       <linearGradient id="inlineActiveStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stopColor="#C5B358" />
@@ -3485,7 +3485,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                                   setActiveDialogueTurnIdx(idx);
                                   speakChinese(turn.hanziLine, speechRate);
                                 }}
-                                className="w-6 h-6 rounded-lg bg-primary-soft hover:bg-inverse text-ink hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                                className="w-6 h-6 rounded-lg bg-primary-soft hover:bg-inverse text-ink hover:text-on-primary flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                               >
                                 <Volume2 className="w-3 h-3" />
                               </button>

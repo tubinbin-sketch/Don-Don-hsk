@@ -1,8 +1,8 @@
 {
-  "name": "HANU HSK — Học tiếng Trung chuẩn HSK 3.0",
-  "short_name": "Bin-Bin HSK",
+  "name": "Don Don HSK — Học tiếng Trung vui mỗi ngày",
+  "short_name": "Don Don HSK",
   "description": "Nền tảng học tiếng Trung HSK 1–9, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.",
-  "theme_color": "#b83227",
+  "theme_color": "#C2410C",
   "background_color": "#faf7f2",
   "display": "standalone",
   "orientation": "portrait",

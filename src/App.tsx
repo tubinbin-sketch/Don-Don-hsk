@@ -260,7 +260,7 @@ export default function App() {
         setUserProfile((prev) => ({
           ...prev,
           role: 'teacher',
-          name: prev.role === 'teacher' ? prev.name : 'GV Nguyễn Văn Thụ',
+          name: prev.role === 'teacher' ? prev.name : 'Giáo viên',
         }));
       }
       setTeacherTab('lesson-builder');
@@ -273,7 +273,7 @@ export default function App() {
         name:
           prev.role === 'teacher' && !/^học viên/i.test(prev.name)
             ? prev.name
-            : 'GV Nguyễn Văn Thụ',
+            : 'Giáo viên',
         classId: routeClassId || prev.classId || 'demo-hsk3-class',
         classCode: isDemoHsk3Route ? 'DEMO-HSK3' : prev.classCode || '722229',
       }));
@@ -534,7 +534,7 @@ export default function App() {
       setTeacherSessionUnlocked(true);
       const demoTeacher: UserProfile = {
         role: 'teacher',
-        name: 'Nguyễn Văn Thụ (阮文受 · Demo)',
+        name: 'Giáo viên mẫu (Demo)',
         uid: 'demo-teacher',
         classId: 'demo-class-722229',
         classCode: '722229',
@@ -594,7 +594,7 @@ export default function App() {
         targetRole === 'teacher'
           ? prev.role === 'teacher'
             ? prev.name
-            : 'Nguyễn Văn Thụ (阮文受)'
+            : 'Giáo viên'
           : validStudentName,
       classCode: prev.classCode || '722229',
     }));
@@ -974,9 +974,9 @@ export default function App() {
                 type="button"
                 onClick={navHome.onSelect}
                 className="min-w-11 min-h-11 inline-grid place-items-center rounded-xl cursor-pointer"
-                aria-label="HANU HSK — về trang tổng quan"
+                aria-label="Don Don HSK — về trang tổng quan"
               >
-                <span className="app-seal">汉</span>
+                <span className="app-seal">咚</span>
               </button>
             </div>
             <h1 className="flex-1 min-w-0 text-lg lg:text-2xl font-semibold text-ink">
@@ -997,10 +997,10 @@ export default function App() {
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
               className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 px-3 rounded-xl border border-border bg-surface hover:bg-surface-2 text-sm font-medium text-ink transition-colors cursor-pointer shrink-0"
-              title="Hỏi trợ giảng 彬彬"
+              title="Hỏi trợ giảng 咚咚"
             >
-              <span aria-hidden="true">🐼</span>
-              <span className="hidden sm:inline">Hỏi 彬彬</span>
+              <span aria-hidden="true">🥁</span>
+              <span className="hidden sm:inline">Hỏi 咚咚</span>
               <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
             </button>
 
@@ -1162,7 +1162,7 @@ export default function App() {
                     </button>
                   </div>
                   <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-2 text-xs text-ink-subtle">
-                    <span>HANU × 阮文受 · © 2026</span>
+                    <span>Don Don HSK · 咚咚汉语 · © 2026</span>
                     <Link
                       to="/chinh-sach-rieng-tu"
                       onClick={() => setSettingsMenuOpen(false)}
@@ -1454,7 +1454,7 @@ export default function App() {
 
       <AppTabBar items={tabBarItems} activeId={activeNavId} />
 
-      {/* Trợ giảng 彬彬 — opened from the top bar */}
+      {/* Trợ giảng 咚咚 — opened from the top bar */}
       <LazyErrorBoundary compact>
         <Suspense fallback={null}>
           <BinBinPandaAI

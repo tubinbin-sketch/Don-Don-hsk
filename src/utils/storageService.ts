@@ -377,7 +377,7 @@ export function buildFullSystemBackup(
   return {
     version: '4.0.0',
     exportedAt: new Date().toISOString(),
-    platform: 'HANU × 阮文受 — Hệ Thống Trợ Giảng & Học Tập Hán Ngữ Chuẩn HSK 3.0',
+    platform: 'Don Don HSK (咚咚汉语) — Học tiếng Trung vui mỗi ngày, chuẩn HSK 3.0',
     slides,
     roster,
     srsRecords,

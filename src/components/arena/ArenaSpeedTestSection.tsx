@@ -158,7 +158,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
               </div>
               <div>
                 <div className="text-xs font-semibold text-gold">
-                  HANU × 阮文受 · CHỨNG NHẬN NĂNG LỰC HÁN NGỮ QUỐC TẾ
+                  DON DON HSK · 咚咚汉语 · KẾT QUẢ LUYỆN TẬP
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
                   📜 PHIẾU CHỨNG NHẬN HOÀN THÀNH BÀI HỌC CHUẨN HSK 3.0
@@ -204,7 +204,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-ink-muted">
             <span>
-              ✅ Đã đồng bộ tự động vào Sổ điểm của <strong>GV Nguyễn Văn Thụ (阮文受)</strong>.
+              ✅ Đã đồng bộ tự động vào Sổ điểm của <strong>giáo viên</strong>.
             </span>
           </div>
         </div>
@@ -328,7 +328,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                       }
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer shrink-0"
                     >
-                      <span>🐼 Hỏi 彬彬 câu này</span>
+                      <span>🥁 Hỏi 咚咚 câu này</span>
                     </button>
                   </div>
                   {isAnsweredWrong && (

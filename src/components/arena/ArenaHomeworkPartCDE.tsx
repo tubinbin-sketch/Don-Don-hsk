@@ -210,7 +210,7 @@ export const ArenaHomeworkPartCDE: React.FC<ArenaHomeworkPartCDEProps> = ({
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-bold text-ink">
                         <Sparkles className="w-4 h-4 text-gold" />
-                        <span>Trợ Giảng 彬彬 &amp; Thầy Nguyễn Văn Thụ Chấm Sửa:</span>
+                        <span>Trợ giảng 咚咚 nhận xét:</span>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-md bg-primary text-on-primary font-bold text-xs">
                         {hasTarget && isGoodLength

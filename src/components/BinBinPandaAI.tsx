@@ -56,7 +56,7 @@ export interface BinBinPandaAIProps {
   title?: string;
   /** Callback to push a vocabulary word or example sentence directly into the Slide Deck */
   onApplyToSlide?: (payload: BinBinSlidePayload) => void;
-  /** Hide the closed floating trigger button (e.g. on Homework/Leaderboard tab where Top Navbar already has a fixed 🐼 trigger) */
+  /** Hide the closed floating trigger button (e.g. on Homework/Leaderboard tab where Top Navbar already has a fixed 🥁 trigger) */
   hideFloatingTrigger?: boolean;
 }
 
@@ -85,134 +85,145 @@ interface ChatMessage {
 }
 
 /**
- * Compact SVG Mascot Avatar for Gấu trúc Bin Bin (彬彬)
+ * Don Don (咚咚) — a little drum with a face. Same mood API as the old mascot:
+ * idle · happy · cheering (sticks up) · thinking (looks up, "?") · speaking.
  */
 export const PandaMascotSVG: React.FC<{
   mood: PandaMood;
   className?: string;
 }> = ({ mood, className = 'w-10 h-10' }) => {
   const uid = React.useId().replace(/:/g, '');
-  const glowId = `binbinGlow-${uid}`;
-  const hatId = `scholarHatGrad-${uid}`;
+  const shellId = `dondonShell-${uid}`;
+  const headId = `dondonHead-${uid}`;
   const isCheering = mood === 'cheering' || mood === 'happy';
   const isSpeaking = mood === 'speaking';
   const isThinking = mood === 'thinking';
+  const ink = '#2A1F18';
 
   return (
     <svg
       viewBox="0 0 120 120"
       className={`${className} select-none`}
       role="img"
-      aria-label="Gấu trúc Bin Bin (彬彬)"
+      aria-label="Don Don (咚咚)"
     >
       <defs>
-        <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#FDFBF7" />
-          <stop offset="75%" stopColor="#E6EFEA" />
-          <stop offset="100%" stopColor="#C5B358" stopOpacity="0.35" />
-        </radialGradient>
-        <linearGradient id={hatId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#0F5243" />
-          <stop offset="100%" stopColor="#166E5B" />
+        <linearGradient id={shellId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#D9480F" />
+          <stop offset="45%" stopColor="#F2742B" />
+          <stop offset="100%" stopColor="#C2410C" />
         </linearGradient>
+        <radialGradient id={headId} cx="45%" cy="40%" r="65%">
+          <stop offset="0%" stopColor="#FFFDF8" />
+          <stop offset="100%" stopColor="#F6E7D3" />
+        </radialGradient>
       </defs>
 
-      <circle
-        cx="60"
-        cy="62"
-        r="50"
-        fill={`url(#${glowId})`}
-        stroke="#C5B358"
-        strokeWidth="2.5"
-      />
+      {/* soft ground shadow */}
+      <ellipse cx="60" cy="110" rx="30" ry="4.5" fill={ink} opacity="0.12" />
 
-      {/* Panda Ears */}
-      <circle cx="29" cy="30" r="13" fill="#1E242B" />
-      <circle cx="29" cy="30" r="6" fill="#374151" />
-      <circle cx="91" cy="30" r="13" fill="#1E242B" />
-      <circle cx="91" cy="30" r="6" fill="#374151" />
-
-      {/* Scholar Hat */}
-      <path d="M 38 22 L 60 12 L 82 22 L 60 30 Z" fill={`url(#${hatId})`} />
-      <rect x="46" y="22" width="28" height="6" rx="3" fill="#C84B31" />
-      <path
-        d="M 80 21 Q 88 26 88 36"
-        fill="none"
-        stroke="#F59E0B"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <circle cx="88" cy="37" r="2.6" fill="#F59E0B" />
-
-      {/* Body */}
-      <path d="M 32 95 C 32 76, 88 76, 88 95 Z" fill="#1E242B" />
-      <path d="M 42 95 C 42 82, 78 82, 78 95 Z" fill="#FFFFFF" />
-      <path d="M 43 80 Q 60 88 77 80" fill="none" stroke="#C84B31" strokeWidth="5" strokeLinecap="round" />
-
-      {/* Head */}
-      <ellipse cx="60" cy="56" rx="33" ry="29" fill="#FFFFFF" stroke="#1E242B" strokeWidth="2.2" />
-
-      {/* Eye Patches */}
-      <ellipse
-        cx="45"
-        cy="54"
-        rx="10"
-        ry="12"
-        transform="rotate(-14 45 54)"
-        fill="#1E242B"
-      />
-      <ellipse
-        cx="75"
-        cy="54"
-        rx="10"
-        ry="12"
-        transform="rotate(14 75 54)"
-        fill="#1E242B"
-      />
-
-      {/* Eyes */}
+      {/* drumsticks: raised when cheering, resting otherwise */}
       {isCheering ? (
-        <>
-          <path
-            d="M 40 54 Q 45 47 50 54"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 70 54 Q 75 47 80 54"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-        </>
+        <g stroke="#B7791F" strokeWidth="4.5" strokeLinecap="round">
+          <line x1="24" y1="58" x2="12" y2="24" />
+          <line x1="96" y1="58" x2="108" y2="24" />
+          <circle cx="12" cy="22" r="5" fill="#FFF3E0" stroke="none" />
+          <circle cx="108" cy="22" r="5" fill="#FFF3E0" stroke="none" />
+        </g>
+      ) : isThinking ? (
+        <g stroke="#B7791F" strokeWidth="4.5" strokeLinecap="round">
+          <line x1="94" y1="74" x2="74" y2="68" />
+          <circle cx="72" cy="67.5" r="4.5" fill="#FFF3E0" stroke="none" />
+        </g>
       ) : (
-        <>
-          <circle cx="46" cy={isThinking ? 51 : 53} r="4.3" fill="#FFFFFF" />
-          <circle cx="47.5" cy={isThinking ? 49.5 : 51.5} r="1.7" fill="#60A5FA" />
-          <circle cx="74" cy={isThinking ? 51 : 53} r="4.3" fill="#FFFFFF" />
-          <circle cx="75.5" cy={isThinking ? 49.5 : 51.5} r="1.7" fill="#60A5FA" />
-        </>
+        <g stroke="#B7791F" strokeWidth="4.5" strokeLinecap="round">
+          <line x1="22" y1="80" x2="10" y2="98" />
+          <line x1="98" y1="80" x2="110" y2="98" />
+          <circle cx="9" cy="100" r="4.5" fill="#FFF3E0" stroke="none" />
+          <circle cx="111" cy="100" r="4.5" fill="#FFF3E0" stroke="none" />
+        </g>
       )}
 
-      {/* Cheeks */}
-      <ellipse cx="34" cy="64" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.75" />
-      <ellipse cx="86" cy="64" rx="5.5" ry="3.2" fill="#FDA4AF" opacity="0.75" />
+      {/* little arms */}
+      <g fill="#F2742B" stroke={ink} strokeWidth="2">
+        <circle cx={isCheering ? 24 : 22} cy={isCheering ? 58 : 80} r="6" />
+        <circle cx={isCheering ? 96 : isThinking ? 94 : 98} cy={isCheering ? 58 : isThinking ? 74 : 80} r="6" />
+      </g>
 
-      {/* Nose & Mouth */}
-      <ellipse cx="60" cy="61" rx="4.6" ry="3.2" fill="#1E242B" />
-      {isSpeaking ? (
-        <ellipse cx="60" cy="69" rx="5.5" ry="4.5" fill="#C84B31" />
+      {/* feet */}
+      <g fill={ink}>
+        <ellipse cx="46" cy="106" rx="8" ry="4" />
+        <ellipse cx="74" cy="106" rx="8" ry="4" />
+      </g>
+
+      {/* drum shell */}
+      <path
+        d="M 26 40 L 26 92 Q 60 108 94 92 L 94 40 Z"
+        fill={`url(#${shellId})`}
+        stroke={ink}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      {/* gold rim bands */}
+      <path d="M 26 46 Q 60 60 94 46" fill="none" stroke="#F5A524" strokeWidth="4" />
+      <path d="M 26 86 Q 60 100 94 86" fill="none" stroke="#F5A524" strokeWidth="4" />
+      {/* rivets */}
+      <g fill="#FFE2B3">
+        <circle cx="34" cy="51" r="1.8" />
+        <circle cx="47" cy="55" r="1.8" />
+        <circle cx="73" cy="55" r="1.8" />
+        <circle cx="86" cy="51" r="1.8" />
+      </g>
+
+      {/* drum head */}
+      <ellipse cx="60" cy="40" rx="34" ry="11" fill={`url(#${headId})`} stroke={ink} strokeWidth="2.5" />
+      <ellipse cx="60" cy="40" rx="20" ry="5.5" fill="none" stroke="#E8C9A6" strokeWidth="1.5" />
+
+      {/* face */}
+      {isCheering ? (
+        <g fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round">
+          <path d="M 42 69 Q 47 63 52 69" />
+          <path d="M 68 69 Q 73 63 78 69" />
+        </g>
+      ) : isThinking ? (
+        <g fill={ink}>
+          <circle cx="48" cy="66" r="3.6" />
+          <circle cx="72" cy="66" r="3.6" />
+          <circle cx="49.3" cy="64.6" r="1.2" fill="#FFFFFF" />
+          <circle cx="73.3" cy="64.6" r="1.2" fill="#FFFFFF" />
+        </g>
       ) : (
-        <path
-          d="M 53 66 Q 60 72 67 66"
-          fill="none"
-          stroke="#1E242B"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-        />
+        <g fill={ink}>
+          <ellipse cx="47" cy="68" rx="3.8" ry="4.4" />
+          <ellipse cx="73" cy="68" rx="3.8" ry="4.4" />
+          <circle cx="48.4" cy="66.4" r="1.3" fill="#FFFFFF" />
+          <circle cx="74.4" cy="66.4" r="1.3" fill="#FFFFFF" />
+        </g>
+      )}
+      <ellipse cx="38" cy="76" rx="5" ry="3" fill="#FFB4A2" opacity="0.85" />
+      <ellipse cx="82" cy="76" rx="5" ry="3" fill="#FFB4A2" opacity="0.85" />
+      {isSpeaking ? (
+        <ellipse cx="60" cy="78" rx="5" ry="4.2" fill={ink} />
+      ) : isCheering ? (
+        <path d="M 52 75 Q 60 85 68 75 Z" fill={ink} />
+      ) : isThinking ? (
+        <path d="M 55 78 L 65 77" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />
+      ) : (
+        <path d="M 53 76 Q 60 82 67 76" fill="none" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />
+      )}
+
+      {/* extras */}
+      {isThinking && (
+        <text x="98" y="30" fontSize="18" fontWeight="700" fill="#1D5FD1" fontFamily="Be Vietnam Pro, sans-serif">
+          ?
+        </text>
+      )}
+      {isCheering && (
+        <g fill="#F5A524">
+          <path d="M 60 8 l 2.4 5 5 2.4 -5 2.4 -2.4 5 -2.4 -5 -5 -2.4 5 -2.4 z" />
+          <circle cx="40" cy="20" r="2" />
+          <circle cx="80" cy="18" r="2" />
+        </g>
       )}
     </svg>
   );
@@ -449,7 +460,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                     fallbackNotice: enriched.fallbackNotice,
                     aiError:
                       enriched.fallbackNotice ||
-                      'Kết nối AI Trợ giảng 彬彬 bị gián đoạn hoặc quá thời gian chờ.',
+                      'Kết nối AI Trợ giảng 咚咚 bị gián đoạn hoặc quá thời gian chờ.',
                     retryPayload: { actionType, queryText },
                   }
                 : m
@@ -492,7 +503,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                 aiError:
                   err instanceof Error
                     ? err.message
-                    : 'Không thể kết nối AI Trợ giảng 彬彬 lúc này.',
+                    : 'Không thể kết nối AI Trợ giảng 咚咚 lúc này.',
                 retryPayload: { actionType, queryText },
               }
             : m
@@ -675,7 +686,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
     triggerAction(chip.id, chip.prompt);
   };
 
-  // Listen for contextual "🐼 Hỏi 彬彬 câu này" actions from AppStoreContext
+  // Listen for contextual "🥁 Hỏi 咚咚 câu này" actions from AppStoreContext
   useEffect(() => {
     if (!binbinAskPayload) return;
     const promptText = (binbinAskPayload.questionPrompt || '').trim();
@@ -701,8 +712,8 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
             onClick={() => setIsOpen(true)}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold border border-highlight/60 shadow-sm transition-all duration-200 active:scale-95 cursor-pointer"
           >
-            <span className="text-sm">🐼</span>
-            <span>Trợ Giảng Gấu Trúc · 彬彬</span>
+            <span className="text-sm">🥁</span>
+            <span>Trợ giảng Don Don · 咚咚</span>
           </button>
         </div>
       );
@@ -720,12 +731,12 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          title="Hỏi Trợ Giảng Gấu Trúc · 彬彬"
-          aria-label="Mở Trợ Giảng Gấu Trúc · 彬彬"
+          title="Hỏi Trợ giảng Don Don · 咚咚"
+          aria-label="Mở Trợ giảng Don Don · 咚咚"
           data-testid="binbin-floating-toggle"
           className="group relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-primary text-on-primary border-2 border-highlight hover:scale-110 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer"
         >
-          <span className="text-base sm:text-lg leading-none select-none">🐼</span>
+          <span className="text-base sm:text-lg leading-none select-none">🥁</span>
           <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#10B981] border border-primary" />
         </button>
       </div>
@@ -757,7 +768,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-sm font-semibold text-ink whitespace-nowrap">
-              {title || 'Trợ giảng 彬彬'}
+              {title || 'Trợ giảng 咚咚'}
             </div>
             <div className="flex items-center gap-1.5 text-xs text-ink-muted truncate">
               <span>{isSpeakingTts ? 'Đang phát âm…' : 'Đang xem từ'}</span>
@@ -1210,7 +1221,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
               </button>
             </div>
             <p className="text-xs text-ink-muted leading-snug">
-              Hãy gõ 1 câu tiếng Trung có chứa từ <strong>“{currentFocusWord}”</strong> ({currentFocusMeaning}) vào ô bên dưới để 彬彬 kiểm tra ngữ pháp, hoặc bấm thử các câu mẫu hay nhầm:
+              Hãy gõ 1 câu tiếng Trung có chứa từ <strong>“{currentFocusWord}”</strong> ({currentFocusMeaning}) vào ô bên dưới để 咚咚 kiểm tra ngữ pháp, hoặc bấm thử các câu mẫu hay nhầm:
             </p>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -1268,7 +1279,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
             <div className="space-y-1.5 text-xs">
               <div className="p-2 rounded-xl bg-surface border border-primary/15 flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-bold text-primary">🐼 彬彬 (Vai A): </span>
+                  <span className="font-bold text-primary">🥁 咚咚 (Vai A): </span>
                   <span lang="zh-CN" className="font-['Noto_Sans_SC'] font-bold">
                     你能用“{currentFocusWord}”说一句话吗？
                   </span>
@@ -1320,7 +1331,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                 </div>
                 {roleplayStep > 0 && (
                   <div className="pt-1 text-xs font-bold text-success">
-                    🌟 彬彬 khen: 说得太棒了！ Phát âm và ngữ điệu rất tự nhiên chuẩn HSK!
+                    🌟 咚咚 khen: 说得太棒了！ Phát âm và ngữ điệu rất tự nhiên chuẩn HSK!
                   </div>
                 )}
               </div>
@@ -1340,7 +1351,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
               <span />
               <span />
             </span>
-            <span>彬彬 đang soạn câu trả lời</span>
+            <span>咚咚 đang soạn câu trả lời</span>
           </div>
         )}
       </div>
@@ -1383,14 +1394,14 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
           <input
             ref={chatInputRef}
             type="text"
-            aria-label="Nhập câu hỏi hoặc từ vựng cho trợ giảng 彬彬"
+            aria-label="Nhập câu hỏi hoặc từ vựng cho trợ giảng 咚咚"
             data-testid="binbin-chat-input"
             value={userInput}
             onChange={(e) => setUserInput(e.target.value)}
             onKeyDown={(e) => e.stopPropagation()}
             placeholder={
               activeInteractivePanel === 'sentence-builder'
-                ? `Gõ câu có chứa từ “${currentFocusWord}” để 彬彬 chấm & sửa lỗi...`
+                ? `Gõ câu có chứa từ “${currentFocusWord}” để 咚咚 chấm & sửa lỗi...`
                 : `Hỏi từ (${currentFocusWord}), tự đặt câu, tạo bài tập...`
             }
             className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-surface-2 border border-primary/20 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -1401,7 +1412,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
             aria-label={
               isListeningMic
                 ? 'Dừng thu âm giọng nói tiếng Trung'
-                : 'Thu âm giọng nói tiếng Trung để 彬彬 dịch và chữa câu'
+                : 'Thu âm giọng nói tiếng Trung để 咚咚 dịch và chữa câu'
             }
             className={`inline-flex items-center justify-center w-8 h-8 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer ${
               isListeningMic
@@ -1427,7 +1438,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
         </form>
 
         <p data-testid="binbin-footer-label" className="text-[11px] text-ink-subtle text-center">
-          彬彬 dùng AI và có thể nhầm — hãy kiểm tra lại với giáo viên khi cần.
+          咚咚 dùng AI và có thể nhầm — hãy kiểm tra lại với giáo viên khi cần.
         </p>
       </div>
     </div>

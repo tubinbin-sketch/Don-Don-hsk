@@ -22,7 +22,7 @@ export const PrivacyPolicyPage: React.FC = () => {
     try {
       const exportedData: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        platform: 'Bin-Bin HSK (HANU × 阮文受)',
+        platform: 'Don Don HSK (咚咚汉语)',
         legalFramework: [
           'Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15',
           'Nghị định 356/2025/NĐ-CP',
@@ -51,7 +51,7 @@ export const PrivacyPolicyPage: React.FC = () => {
       const a = document.createElement('a');
       const dateStr = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `BinBin_HSK_DuLieuCaNhan_${dateStr}.json`;
+      a.download = `DonDon_HSK_DuLieuCaNhan_${dateStr}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -98,7 +98,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           <ArrowLeft className="w-4 h-4" />
           Quay về trang học
         </Link>
-        <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+        <span className="px-2.5 py-1 rounded-full bg-success-soft border border-success/30 text-success text-xs font-semibold">
           Tuân thủ Luật BVDLCN 91/2025/QH15 & NĐ 356/2025/NĐ-CP
         </span>
       </div>
@@ -112,7 +112,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           Dữ liệu học tập của bạn được bảo vệ như thế nào?
         </h1>
         <p className="text-sm text-ink-muted leading-relaxed">
-          Áp dụng cho nền tảng học tiếng Trung <strong>Bin-Bin HSK (HANU × 阮文受)</strong>. Văn bản
+          Áp dụng cho nền tảng học tiếng Trung <strong>Don Don HSK (咚咚汉语)</strong>. Văn bản
           này được xây dựng minh bạch theo <strong>Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</strong>,{' '}
           <strong>Nghị định 356/2025/NĐ-CP</strong> và <strong>Nghị định 13/2023/NĐ-CP</strong>.
         </p>
@@ -141,7 +141,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             type="button"
             data-testid="privacy-export-json-btn"
             onClick={handleExportPersonalData}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Xuất dữ liệu cá nhân (.json)
@@ -235,12 +235,12 @@ export const PrivacyPolicyPage: React.FC = () => {
             2. Sử dụng Trí tuệ nhân tạo (Google Gemini AI) & Tự động ẩn PII
           </div>
           <p className="text-ink-muted">
-            Khi bạn tra cứu từ vựng chuyên sâu hoặc trò chuyện với Trợ giảng Gấu Trúc Bân Bân (彬彬),
+            Khi bạn tra cứu từ vựng chuyên sâu hoặc trò chuyện với Trợ giảng Don Don (咚咚),
             nội dung câu hỏi tiếng Trung/tiếng Việt sẽ được gửi qua máy chủ proxy tới dịch vụ{' '}
             <strong>Google Gemini API</strong> để tạo câu trả lời sư phạm.
           </p>
           <p className="text-ink-muted">
-            <strong>Bảo vệ dữ liệu cá nhân trước khi gửi AI</strong>: Máy chủ Bin-Bin HSK tích hợp
+            <strong>Bảo vệ dữ liệu cá nhân trước khi gửi AI</strong>: Máy chủ Don Don HSK tích hợp
             bộ lọc tự động che (mask) địa chỉ Email và Số điện thoại nếu người dùng vô tình nhập vào
             khung chat, đồng thời không đính kèm Mã học viên hay danh sách lớp vào câu lệnh gửi tới
             Gemini.

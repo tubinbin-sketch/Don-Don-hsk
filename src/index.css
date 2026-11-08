@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   HANU HSK — Design system
+   Don Don HSK — Design system
    One semantic token layer. Components only use these names
    (bg-surface, text-ink, border-border, bg-primary …), never raw hex,
    so every theme and dark mode is a single block of variables below.
@@ -56,37 +56,37 @@
   --color-focus: var(--token-focus);
 }
 
-/* ---------- Default theme: Ngọc bích (jade) — light ---------- */
+/* ---------- Default theme: Cam trống (drum orange) — light ---------- */
 :root {
   color-scheme: light;
-  --token-canvas: #F5F6F8;
+  --token-canvas: #FAF7F2;        /* warm paper */
   --token-surface: #FFFFFF;
-  --token-surface-2: #F1F3F5;
-  --token-ink: #15181D;
-  --token-ink-muted: #414854;
-  --token-ink-subtle: #505866;
-  --token-border: #E3E6EA;
-  --token-border-strong: #CDD1D8;
+  --token-surface-2: #F4EEE6;
+  --token-ink: #1F1915;
+  --token-ink-muted: #4D433B;
+  --token-ink-subtle: #6B5F55;
+  --token-border: #E8DFD3;
+  --token-border-strong: #D2C4B3;
 
-  --token-primary: #0D7A58;
-  --token-primary-hover: #0A6448;
-  --token-primary-soft: #E5F3ED;
+  --token-primary: #B93C0B;       /* drum orange: 5.6:1 on white, 4.9:1 on surface-2 */
+  --token-primary-hover: #92300B;
+  --token-primary-soft: #FFEEDD;
   --token-on-primary: #FFFFFF;
 
-  --token-inverse: #1B1E24;
-  --token-inverse-hover: #2B2F37;
+  --token-inverse: #2A1F18;       /* drum-shell brown */
+  --token-inverse-hover: #3A2C22;
 
-  --token-accent: #CF3A30;        /* seal red */
-  --token-accent-soft: #FCECEA;
-  --token-gold: #93600A;          /* readable amber for small labels */
-  --token-highlight: #F1B83A;     /* stars, streaks, "correct" glints */
-  --token-on-highlight: #1B1E24;
+  --token-accent: #B42350;        /* raspberry: wrong answers & alerts, distinct from orange */
+  --token-accent-soft: #FCE7EE;
+  --token-gold: #8F5A06;
+  --token-highlight: #F5A524;
+  --token-on-highlight: #1F1915;
 
-  --token-success: #12804D;
-  --token-success-soft: #E7F5EE;
-  --token-warning: #B45309;
-  --token-danger: #C8312A;
-  --token-focus: #0D7A58;
+  --token-success: #117A49;
+  --token-success-soft: #E4F4EA;
+  --token-warning: #A44A06;
+  --token-danger: #C0261D;
+  --token-focus: #1D5FD1;
 
   /* legacy aliases still read by a few components */
   --theme-canvas: var(--token-canvas);
@@ -102,61 +102,57 @@
 
 /* ---------- Alternate light themes (only the brand colour changes) ---------- */
 html[data-theme="warm-crimson"] {
-  --token-primary: #C2362C;
-  --token-primary-hover: #A42C23;
-  --token-primary-soft: #FBEAE8;
-  --token-focus: #C2362C;
-  --token-accent: #0D7A58;
-  --token-accent-soft: #E5F3ED;
+  --token-primary: #1D5FD1;
+  --token-primary-hover: #174CA8;
+  --token-primary-soft: #E7EFFD;
+  --token-focus: #1D5FD1;
 }
 
 html[data-theme="minimal-ink"] {
-  --token-primary: #1F2937;
-  --token-primary-hover: #111827;
-  --token-primary-soft: #EEF0F3;
-  --token-focus: #1F2937;
+  --token-primary: #1F1915;
+  --token-primary-hover: #000000;
+  --token-primary-soft: #EFEAE4;
+  --token-focus: #1F1915;
 }
 
 html[data-theme="classic-amber"] {
-  --token-canvas: #F7F5F1;
-  --token-surface-2: #F2EFEA;
-  --token-primary: #95580A;
-  --token-primary-hover: #7A4807;
-  --token-primary-soft: #FBF1E2;
-  --token-focus: #95580A;
+  --token-primary: #0F7A5A;
+  --token-primary-hover: #0B6047;
+  --token-primary-soft: #E3F3EC;
+  --token-focus: #0F7A5A;
 }
 
 /* ---------- Dark theme (Đêm) ---------- */
 html[data-theme="moon-night"] {
   color-scheme: dark;
-  --token-canvas: #0E1013;
-  --token-surface: #16191E;
-  --token-surface-2: #1D2127;
-  --token-ink: #F1F3F6;
-  --token-ink-muted: #C4CBD6;
-  --token-ink-subtle: #A3ACBA;
-  --token-border: #282D36;
-  --token-border-strong: #383E4A;
+  --token-canvas: #14100D;
+  --token-surface: #1D1814;
+  --token-surface-2: #26201A;
+  --token-ink: #F6F0E9;
+  --token-ink-muted: #CFC3B6;
+  --token-ink-subtle: #A99A8B;
+  --token-border: #352C24;
+  --token-border-strong: #4A3E33;
 
-  --token-primary: #34BC8C;
-  --token-primary-hover: #4DCB9D;
-  --token-primary-soft: #132A21;
-  --token-on-primary: #05150F;
+  --token-primary: #FB8C4E;
+  --token-primary-hover: #FDA474;
+  --token-primary-soft: #36210F;
+  --token-on-primary: #1F1209;
 
-  --token-inverse: #262A32;
-  --token-inverse-hover: #30353E;
+  --token-inverse: #2C241D;
+  --token-inverse-hover: #382E25;
 
-  --token-accent: #F0675D;
-  --token-accent-soft: #2E1715;
-  --token-gold: #E0A940;
-  --token-highlight: #F1B83A;
-  --token-on-highlight: #15181D;
+  --token-accent: #F27BA0;
+  --token-accent-soft: #3A1724;
+  --token-gold: #F2B653;
+  --token-highlight: #F5A524;
+  --token-on-highlight: #1F1915;
 
-  --token-success: #3FC484;
-  --token-success-soft: #12271C;
-  --token-warning: #F0A33C;
-  --token-danger: #F26A60;
-  --token-focus: #34BC8C;
+  --token-success: #4CC98A;
+  --token-success-soft: #132A1E;
+  --token-warning: #F3A246;
+  --token-danger: #F87168;
+  --token-focus: #7FA8F5;
 }
 
 /* Tailwind palette classes some components still use for tinted callouts.
@@ -313,9 +309,9 @@ textarea:focus-visible,
   place-items: center;
   width: 2rem;
   height: 2rem;
-  border-radius: 0.5rem;
-  background: var(--token-accent);
-  color: #fff;
+  border-radius: 0.6rem;
+  background: var(--token-primary);
+  color: var(--token-on-primary);
   font-family: var(--font-hanzi);
   font-weight: 700;
   font-size: 1.05rem;

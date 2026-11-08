@@ -530,7 +530,7 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
   const verifier = new FirestoreRulesLocalVerifier({
     'classes/class-hsk3': {
       teacherUid: teacherA.uid,
-      name: 'Lớp HSK 3.0 Chuẩn HANU',
+      name: 'Lớp HSK Don Don',
       hskLevel: 'HSK 3',
       joinCode: 'HSK-8K4M9P',
     },
@@ -838,7 +838,7 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
           const adminDb = context.firestore();
           await setDoc(doc(adminDb, 'classes', 'class-hsk3'), {
             teacherUid: teacherA.uid,
-            name: 'Lớp HSK 3.0 Chuẩn HANU',
+            name: 'Lớp HSK Don Don',
             hskLevel: 'HSK 3',
             joinCode: 'HSK-8K4M9P',
           });

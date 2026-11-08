@@ -135,7 +135,7 @@ export const DEFAULT_STUDENTS: ClassStudent[] = [
     status: 'Cần kèm thêm',
     timeSeconds: 62,
     streak: 3,
-    feedback: 'Tiến bộ nhanh sau khi luyện cùng Trợ Giảng Gấu Trúc · 彬彬.',
+    feedback: 'Tiến bộ nhanh sau khi luyện cùng Trợ giảng Don Don · 咚咚.',
   },
   {
     id: 'st-10',

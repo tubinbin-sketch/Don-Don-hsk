@@ -81,7 +81,7 @@ export function registerClassroomRoutes(app: Express): void {
       await activeServerStore.setTeacherCustomClaim(verifiedUser.uid);
       const nowIso = new Date().toISOString();
       const displayName = String(
-        req.body?.displayName || verifiedUser.name || email.split('@')[0] || 'Giảng viên HANU'
+        req.body?.displayName || verifiedUser.name || email.split('@')[0] || 'Giáo viên Don Don'
       )
         .trim()
         .slice(0, 120);

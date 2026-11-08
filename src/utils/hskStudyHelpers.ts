@@ -548,7 +548,7 @@ export function generateAssignmentFromSlides(
     sessionTitle: `Bài tập từ Slide bài giảng: ${wordNames}`,
     uploadedAt: 'Vừa giao từ Slide',
     dueDate: 'Hôm nay, 23:59',
-    teacherName: 'Nguyễn Văn Thụ (阮文受)',
+    teacherName: 'Giáo viên',
     rawContent: wordNames,
     multipleChoiceList,
     sentenceOrderingList,
@@ -645,7 +645,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
   温暖: [
     {
       speaker: 'A',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '今天外面的阳光真温暖，咱们去花园散步吧！',
       pinyinLine: 'Jīntiān wàimiàn de yángguāng zhēn wēnnuǎn, zánmen qù huāyuán sànbù ba!',
       meaningLine: 'Ánh nắng ngoài trời hôm nay thật ấm áp, chúng mình ra vườn hoa dạo bộ nhé!',
@@ -659,7 +659,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
     },
     {
       speaker: 'A',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '家人和朋友的关心，也会给我们的心带来温暖。',
       pinyinLine: 'Jiārén hé péngyou de guānxīn, yě huì gěi wǒmen de xīn dàilái wēnnuǎn.',
       meaningLine: 'Sự quan tâm của gia đình và bạn bè cũng mang lại sự ấm áp cho trái tim chúng ta.',
@@ -760,7 +760,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
   考试: [
     {
       speaker: 'A',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '明天的 HSK 汉语考试你准备得怎么样了？',
       pinyinLine: 'Míngtiān de HSK Hànyǔ kǎoshì nǐ zhǔnbèi de zěnmeyàng le?',
       meaningLine: 'Kỳ thi tiếng Trung HSK ngày mai em đã chuẩn bị đến đâu rồi?',
@@ -774,7 +774,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
     },
     {
       speaker: 'A',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '太好了！祝你明天的汉语考试取得好成绩！',
       pinyinLine: 'Tài hǎo le! Zhù nǐ míngtiān de Hànyǔ kǎoshì qǔdé hǎo chéngjì!',
       meaningLine: 'Tốt lắm! Chúc em kỳ thi tiếng Trung ngày mai đạt kết quả cao nhé!',
@@ -806,7 +806,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
   包容: [
     {
       speaker: 'A',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '在跨文化交流中，大家觉得最重要的品质是什么？',
       pinyinLine: 'Zài kuà wénhuà jiāoliú zhōng, dàjiā juéde zuì zhòngyào de pǐnzhì shì shénme?',
       meaningLine: 'Trong giao lưu liên văn hóa, các em thấy phẩm chất quan trọng nhất là gì?',
@@ -820,7 +820,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
     },
     {
       speaker: 'A',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '说得对！学会尊重差异、包容彼此，才能走得更远。',
       pinyinLine: 'Shuō de duì! Xuéhuì zūnzhòng chāyì, bāoróng bǐcǐ, cái néng zǒu de gèng yuǎn.',
       meaningLine: 'Nói rất đúng! Học cách tôn trọng sự khác biệt và bao dung lẫn nhau thì mới đi được thật xa.',
@@ -836,7 +836,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
     },
     {
       speaker: 'B',
-      speakerName: 'Thầy Thụ (老师)',
+      speakerName: 'Thầy giáo (老师)',
       hanziLine: '学习语言要把词汇、语法和文化语境融会贯通，多在真实生活里表达。',
       pinyinLine: 'Xuéxí yǔyán yào bǎ cíhuì, yǔfǎ hé wénhuà yǔjìng rónghuì-guàntōng, duō zài zhēnshí shēnghuó lǐ biǎodá.',
       meaningLine: 'Học ngôn ngữ cần phải dung hợp thấu suốt từ vựng, ngữ pháp và bối cảnh văn hóa, tích cực diễn đạt trong đời thực.',

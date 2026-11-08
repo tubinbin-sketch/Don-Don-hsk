@@ -115,8 +115,8 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       hskLevel: 'HSK 3',
       role: 'teacher',
       uid: 'demo-teacher-uid',
-      displayName: 'GV Nguyễn Văn Thụ',
-      teacherName: 'GV Nguyễn Văn Thụ',
+      displayName: 'Giáo viên',
+      teacherName: 'Giáo viên',
       isDemo: true,
     };
   }, [activeClassMeta, routeClassId]);
@@ -291,7 +291,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       const nextSession = {
         role: 'teacher' as const,
         uid: created.teacherUid,
-        displayName: resolvedClassMeta.displayName || 'GV Nguyễn Văn Thụ',
+        displayName: resolvedClassMeta.displayName || 'Giáo viên',
         email: resolvedClassMeta.email,
         classId: created.id,
         className: created.name,
@@ -322,7 +322,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       const nextSession = {
         role: 'teacher' as const,
         uid: resolvedClassMeta.uid || 'teacher',
-        displayName: resolvedClassMeta.displayName || 'GV Nguyễn Văn Thụ',
+        displayName: resolvedClassMeta.displayName || 'Giáo viên',
         email: resolvedClassMeta.email,
         classId: result.classDoc.id,
         className: result.classDoc.name,
@@ -407,7 +407,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     );
   };
 
-  const cleanTeacherName = (resolvedClassMeta.displayName || 'GV Nguyễn Văn Thụ')
+  const cleanTeacherName = (resolvedClassMeta.displayName || 'Giáo viên')
     .replace(/\s*\(Demo\)\s*/i, '')
     .trim();
 

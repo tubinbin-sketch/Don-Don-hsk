@@ -61,8 +61,8 @@ export const PWAInstallButton: React.FC = () => {
       onClick={handleInstallClick}
       data-testid="pwa-install-btn"
       className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-primary/30 bg-primary-soft hover:bg-primary/15 text-primary text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-      title="Cài đặt ứng dụng Bin-Bin HSK để học ngoại tuyến"
-      aria-label="Cài đặt ứng dụng Bin-Bin HSK để học ngoại tuyến"
+      title="Cài đặt ứng dụng Don Don HSK để học ngoại tuyến"
+      aria-label="Cài đặt ứng dụng Don Don HSK để học ngoại tuyến"
     >
       <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span className="hidden md:inline">Cài ứng dụng</span>

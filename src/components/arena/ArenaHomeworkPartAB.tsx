@@ -254,7 +254,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                         }
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
                       >
-                        <span>🐼 Hỏi 彬彬 câu này</span>
+                        <span>🥁 Hỏi 咚咚 câu này</span>
                       </button>
                     </div>
                     <div className="text-sm">
@@ -423,7 +423,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                         }
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
                       >
-                        <span>🐼 Hỏi 彬彬 câu này</span>
+                        <span>🥁 Hỏi 咚咚 câu này</span>
                       </button>
                     </div>
 

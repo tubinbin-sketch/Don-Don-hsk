@@ -134,21 +134,21 @@ test('parseQuickSlideInput accurately resolves 温暖, 幸福, and 咖啡 with e
   assert.equal(kafei.illustrationKey, 'kafei');
 });
 
-test('generateBinBinSmartReply provides persona-accurate Bin Bin responses for all 4 quick actions', () => {
+test('generateBinBinSmartReply provides persona-accurate Don Don responses for all 4 quick actions', () => {
   const wennuan = parseQuickSlideInput('温暖', 12)!;
   const mnemonic = generateBinBinSmartReply('mnemonic', 'Giải thích mẹo nhớ', wennuan);
-  assert.ok(mnemonic.replyText.includes('Bin Bin'));
+  assert.ok(mnemonic.replyText.includes('Don Don'));
   assert.ok(mnemonic.replyText.includes('bạn'));
   assert.ok(mnemonic.replyText.includes('温暖'));
   assert.ok(mnemonic.chinesePhrase.length > 0);
   assert.ok(mnemonic.pinyinPhrase.length > 0);
 
   const dialogue = generateBinBinSmartReply('dialogue', 'Luyện hội thoại', wennuan);
-  assert.ok(dialogue.chinesePhrase.includes('彬彬'));
+  assert.ok(dialogue.chinesePhrase.includes('咚咚'));
   assert.ok(dialogue.pinyinPhrase.includes('Bīnbīn'));
 
   const grammarFix = generateBinBinSmartReply('grammar-fix', '我非常温暖今天', wennuan);
-  assert.ok(grammarFix.replyText.includes('Bin Bin'));
+  assert.ok(grammarFix.replyText.includes('Don Don'));
   assert.ok(grammarFix.replyText.includes('我非常温暖今天'));
 
   const hint = generateBinBinSmartReply('quiz-hint', 'Gợi ý đáp án', wennuan, {
@@ -156,7 +156,7 @@ test('generateBinBinSmartReply provides persona-accurate Bin Bin responses for a
     grammarHint: 'Đây là... (这是...)',
     pinyinHint: 'Zhè shì wǒ de bàba hé māma',
   });
-  assert.ok(hint.replyText.includes('Bin Bin'));
+  assert.ok(hint.replyText.includes('Don Don'));
   assert.ok(hint.replyText.includes('Zhè shì wǒ de bàba hé māma'));
 });
 
