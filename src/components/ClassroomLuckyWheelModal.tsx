@@ -202,7 +202,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
                   className="w-full h-full rounded-full border-4 border-border-strong shadow-md transition-transform duration-700 ease-out"
                   style={{ transform: `rotate(${wheelRotation}deg)` }}
                 >
-                  <circle cx="100" cy="100" r="96" fill="#0F5243" />
+                  <circle cx="100" cy="100" r="96" fill="#2A1F18" />
                   {studentsList.slice(0, 8).map((st, idx, arr) => {
                     const angle = (360 / arr.length) * idx;
                     const rad = ((angle - 90) * Math.PI) / 180;

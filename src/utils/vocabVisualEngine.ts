@@ -701,7 +701,7 @@ export function buildSafeContextualSvgDataUrl(
       </linearGradient>
       <radialGradient id="glow" cx="50%" cy="42%" r="48%">
         <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.28"/>
-        <stop offset="100%" stop-color="#0F5243" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#2A1F18" stop-opacity="0"/>
       </radialGradient>
     </defs>
     <rect width="800" height="600" rx="24" fill="url(#bg)"/>

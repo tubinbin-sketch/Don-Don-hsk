@@ -28,14 +28,14 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
-      aria-label="HANU HSK — về trang tổng quan"
+      aria-label="Don Don HSK — về trang tổng quan"
     >
       <span className="app-seal" aria-hidden="true">
-        汉
+        咚
       </span>
       <span className="leading-tight text-left">
-        <span className="block text-[15px] font-semibold text-ink">HANU HSK</span>
-        <span className="block text-xs text-ink-subtle font-hanzi">阮文受 · 汉语课堂</span>
+        <span className="block text-[15px] font-semibold text-ink">Don Don HSK</span>
+        <span className="block text-xs text-ink-subtle font-hanzi">咚咚汉语 · 学中文</span>
       </span>
     </button>
   );

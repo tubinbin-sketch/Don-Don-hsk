@@ -61,7 +61,7 @@ export const PRESET_ASSIGNMENT_BUOI_14: UploadedAssignmentPackage = {
   sessionTitle: 'Buổi 14: Đón Tết Trung Thu & Ôn Tập Ngữ Pháp HSK 1–3',
   uploadedAt: 'Hôm nay, 14:30',
   dueDate: 'Hôm nay, 23:59',
-  teacherName: 'Nguyễn Văn Thụ (阮文受)',
+  teacherName: 'Giáo viên',
   multipleChoiceList: [
     {
       id: 'mc-14-1',
@@ -167,7 +167,7 @@ export const PRESET_ASSIGNMENT_BUOI_15: UploadedAssignmentPackage = {
   sessionTitle: 'Buổi 15: Mua Sắm & Ngữ Pháp Lượng Từ Tiếng Trung',
   uploadedAt: 'Hôm nay, 16:15',
   dueDate: 'Ngày mai, 22:00',
-  teacherName: 'Nguyễn Văn Thụ (阮文受)',
+  teacherName: 'Giáo viên',
   multipleChoiceList: [
     {
       id: 'mc-15-1',
@@ -346,7 +346,7 @@ export function parseAssignmentContent(
     sessionTitle,
     uploadedAt: 'Vừa xong',
     dueDate: 'Hôm nay, 23:59',
-    teacherName: 'Nguyễn Văn Thụ (阮文受)',
+    teacherName: 'Giáo viên',
     rawContent: text.substring(0, 500),
     multipleChoiceList: mcList,
     sentenceOrderingList: soList,

@@ -798,7 +798,7 @@ export const SMART_HANZI_DICTIONARY: Record<string, SmartDictEntry> = {
     meaning: 'gấu trúc',
     partOfSpeech: 'DANH TỪ',
     hskLevel: 'HSK 3',
-    usageNote: 'Lượng từ: 一只大熊猫 (một chú gấu trúc lớn). Linh vật của lớp là 熊猫彬彬 (Gấu trúc Bin Bin).',
+    usageNote: 'Lượng từ: 一只大熊猫 (một chú gấu trúc lớn). ',
     exampleHanzi: '大 熊猫 非常 喜欢 吃 竹子。',
     examplePinyin: 'Dà xióngmāo fēicháng xǐhuan chī zhúzi.',
     exampleMeaning: 'Gấu trúc lớn rất thích ăn lá trúc.',
@@ -3075,7 +3075,7 @@ function buildTeacherExerciseSet(
 }
 
 /**
- * Pure, deterministic, 0ms Practical AI Copilot responder for Gấu trúc Bin Bin (彬彬).
+ * Pure, deterministic, 0ms Practical AI Copilot responder for Don Don (咚咚).
  * Completely free of mechanical templates ("学习初中", "常用初中") and robotic filler.
  */
 export function generateBinBinSmartReply(
@@ -3128,7 +3128,7 @@ export function generateBinBinSmartReply(
     );
 
     return {
-      replyText: `🎯 Bin Bin đã thiết kế trọn bộ 5 câu hỏi kiểm tra thực hành chuẩn HSK 3.0 cho từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) bên dưới:`,
+      replyText: `🎯 Don Don đã thiết kế trọn bộ 5 câu hỏi kiểm tra thực hành chuẩn HSK 3.0 cho từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) bên dưới:`,
       chinesePhrase: examples[0].hanzi,
       pinyinPhrase: examples[0].pinyin,
       vietnamesePhrase: examples[0].meaning,
@@ -3151,13 +3151,13 @@ export function generateBinBinSmartReply(
     const c2 = collocations[1]?.hanzi || wordCard.hanzi;
     return {
       replyText:
-        `🗣️ Đóng vai hội thoại thực tế HSK 3.0 với từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Bin Bin:\n` +
+        `🗣️ Đóng vai hội thoại thực tế HSK 3.0 với từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don:\n` +
         `• A (Giáo viên / Bạn đồng hành): 你知道“${wordCard.hanzi}”常跟哪些词搭配吗？ (Bạn có biết “${wordCard.hanzi}” thường kết hợp với cụm từ nào không?)\n` +
         `• B (Học viên): 老师，我们可以说“${c1}”或者“${c2}”。 (${examples[0].hanzi})\n` +
         `• A (Mở rộng tình huống): 太棒了！那你能再用“${wordCard.hanzi}”造一个句子吗？ (${examples[1].hanzi} — ${examples[1].meaning})`,
-      chinesePhrase: `你好！我是熊猫彬彬。今天我们用“${wordCard.hanzi}”来练习对话吧：${exampleHanzi}`,
+      chinesePhrase: `你好！我是咚咚。今天我们用“${wordCard.hanzi}”来练习对话吧：${exampleHanzi}`,
       pinyinPhrase: `Nǐ hǎo! Wǒ shì xióngmāo Bīnbīn. Jīntiān wǒmen yòng “${wordCard.pinyin}” lái liànxí duìhuà ba: ${examplePinyin}`,
-      vietnamesePhrase: `Xin chào! Mình là Gấu trúc Bin Bin. Hôm nay chúng mình dùng từ “${wordCard.meaning}” để luyện hội thoại nhé: ${exampleMeaning}`,
+      vietnamesePhrase: `Xin chào! Mình là Don Don. Hôm nay chúng mình dùng từ “${wordCard.meaning}” để luyện hội thoại nhé: ${exampleMeaning}`,
       wordCard,
       essenceAndContext,
       collocations,
@@ -3174,7 +3174,7 @@ export function generateBinBinSmartReply(
   ) {
     return {
       replyText:
-        `⚖️ Phân biệt chuyên sâu cho từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Bin Bin:\n` +
+        `⚖️ Phân biệt chuyên sâu cho từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don:\n` +
         `• Nguyên tắc cốt lõi: ${synonymDistinction.summary}`,
       chinesePhrase: examples[0].hanzi,
       pinyinPhrase: examples[0].pinyin,
@@ -3195,7 +3195,7 @@ export function generateBinBinSmartReply(
     cleanInput.length > 0 &&
     !cleanInput.startsWith('Sửa lỗi câu') &&
     !cleanInput.startsWith('Chữa câu') &&
-    !cleanInput.startsWith('Nhờ Bin Bin kiểm tra');
+    !cleanInput.startsWith('Nhờ Don Don kiểm tra');
 
   if (actionType === 'grammar-fix') {
     const targetSentence = hasCustomSentenceForFix ? cleanInput : exampleHanzi;
@@ -3206,7 +3206,7 @@ export function generateBinBinSmartReply(
     );
     return {
       replyText:
-        `✍️ Phân tích ngữ pháp & Chữa câu chuẩn bản xứ cùng Bin Bin (Kiểm tra câu: “${targetSentence}”):\n` +
+        `✍️ Phân tích ngữ pháp & Chữa câu chuẩn bản xứ cùng Don Don (Kiểm tra câu: “${targetSentence}”):\n` +
         `• Nhận xét & Quy tắc ngữ pháp: ${correction.explanation}`,
       chinesePhrase: correction.correctedHanzi,
       pinyinPhrase: correction.correctedPinyin,
@@ -3231,7 +3231,7 @@ export function generateBinBinSmartReply(
 
     return {
       replyText:
-        `💡 Gợi ý nhanh từ Bin Bin cho bạn ở câu “${quizPrompt}”:\n` +
+        `💡 Gợi ý nhanh từ Don Don cho bạn ở câu “${quizPrompt}”:\n` +
         `• Khung ngữ pháp áp dụng: 【${grammarHint}】\n` +
         `• Phiên âm Pinyin gợi mở: “${pinyinHint}”\n` +
         `• Mẹo làm bài: Xác định Chủ ngữ đứng đầu câu, đặt trạng ngữ chỉ thời gian/địa điểm trước động từ chính.`,
@@ -3251,7 +3251,7 @@ export function generateBinBinSmartReply(
   if (actionType === 'mnemonic') {
     return {
       replyText:
-        `💡 Giải mã chiết tự & Mẹo nhớ nhanh từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Bin Bin dành cho bạn:\n` +
+        `💡 Giải mã chiết tự & Mẹo nhớ nhanh từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don dành cho bạn:\n` +
         `• Bản chất & Ngữ cảnh: ${essenceAndContext}\n` +
         `• Chiết tự bộ thủ: ${wordCard.radicalMnemonic}`,
       chinesePhrase: examples[0].hanzi,
@@ -3273,7 +3273,7 @@ export function generateBinBinSmartReply(
     const correction = buildSentenceCorrectionAnalysis(cleanInput, wordCard, examples[0]);
     return {
       replyText:
-        `🔍 Dịch song ngữ & Phân tích câu “${cleanInput}” (Bin Bin giải đáp cho bạn):\n` +
+        `🔍 Dịch song ngữ & Phân tích câu “${cleanInput}” (Don Don giải đáp cho bạn):\n` +
         `• Điểm ngữ pháp cốt lõi: ${correction.explanation}`,
       chinesePhrase: correction.correctedHanzi,
       pinyinPhrase: correction.correctedPinyin,
@@ -3290,7 +3290,7 @@ export function generateBinBinSmartReply(
 
   return {
     replyText:
-      `📌 Phân tích thực dụng từ “${wordCard.hanzi}” (${wordCard.pinyin} · Hán Việt: ${wordCard.hanViet.toUpperCase()} · ${wordCard.meaning}) — Bin Bin tổng hợp cho bạn:\n` +
+      `📌 Phân tích thực dụng từ “${wordCard.hanzi}” (${wordCard.pinyin} · Hán Việt: ${wordCard.hanViet.toUpperCase()} · ${wordCard.meaning}) — Don Don tổng hợp cho bạn:\n` +
       `• Bản chất & Ngữ cảnh: ${essenceAndContext}\n` +
       `• Chiết tự nhớ nhanh: ${wordCard.radicalMnemonic}`,
     chinesePhrase: examples[0].hanzi,
@@ -4000,7 +4000,7 @@ export function createStudentRecord(
     timeSeconds: Math.max(25, 115 - clampedPoints),
     streak: Math.max(1, Math.round(clampedPoints / 12)),
     feedback: needsSupport
-      ? `Học viên cấp độ ${cleanLevel} cần ôn tập thêm từ vựng và thứ tự nét viết cùng Trợ Giảng Gấu Trúc · 彬彬.`
+      ? `Học viên cấp độ ${cleanLevel} cần ôn tập thêm từ vựng và thứ tự nét viết cùng Trợ giảng Don Don · 咚咚.`
       : `Học viên mới (${cleanLevel}) tham gia lớp, nắm vững kiến thức nền tảng và hoàn thành bài tập xuất sắc.`,
   };
 }

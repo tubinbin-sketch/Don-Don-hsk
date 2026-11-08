@@ -483,7 +483,7 @@ Trả về JSON chính xác gồm:
 - meaning: nghĩa tiếng Việt sát nghĩa, tự nhiên (ví dụ: "ấm áp, đầm ấm")
 - partOfSpeech: từ loại tiếng Việt viết hoa (ví dụ: "TÍNH TỪ", "DANH TỪ", "ĐỘNG TỪ")
 - hskLevel: cấp độ HSK (ví dụ: "HSK 3", "HSK 4")
-- usageNote: ghi chú ngắn gọn cách dùng, mẹo nhớ chiết tự của Bin Bin và cụm từ kết hợp phổ biến
+- usageNote: ghi chú ngắn gọn cách dùng, mẹo nhớ chiết tự của Don Don và cụm từ kết hợp phổ biến
 - exampleHanzi: 1 câu ví dụ tiếng Trung tự nhiên có chứa từ "${hanzi}"
 - examplePinyin: phiên âm Pinyin của câu ví dụ
 - exampleMeaning: dịch nghĩa tiếng Việt của câu ví dụ
@@ -591,7 +591,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
 - exampleHanzi: 1 câu ví dụ tiếng Trung tự nhiên chứa từ đó
 - examplePinyin: phiên âm Pinyin của câu ví dụ
 - exampleMeaning: nghĩa tiếng Việt của câu ví dụ
-- usageNote: ghi chú ngắn gọn về cách dùng hoặc mẹo nhớ chiết tự của Gấu trúc Bin Bin`,
+- usageNote: ghi chú ngắn gọn về cách dùng hoặc mẹo nhớ chiết tự của Don Don`,
         config: {
           systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',
@@ -648,7 +648,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
     }
   });
 
-  // Server-side Gemini API route for Bin Bin (彬彬) Practical Pedagogical Assistant (P1 Hardened)
+  // Server-side Gemini API route for Don Don (咚咚) Practical Pedagogical Assistant (P1 Hardened)
   app.post('/api/binbin/chat', protectAiRoute, async (req, res) => {
     try {
       const validated = validateAndSanitizeBinBinChatPayload(req.body);

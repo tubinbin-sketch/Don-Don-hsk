@@ -75,7 +75,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
         uid: 'teacher-uid-1',
         email: 'teacher.verified@hanu.edu.vn',
         emailVerified: true,
-        name: 'GV Nguyễn Văn Thụ',
+        name: 'Giáo viên',
         role: 'teacher',
       };
     }
@@ -251,7 +251,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
         'Content-Type': 'application/json',
         Authorization: 'Bearer token-teacher-allowlisted',
       },
-      body: JSON.stringify({ displayName: 'GV Nguyễn Văn Thụ' }),
+      body: JSON.stringify({ displayName: 'Giáo viên' }),
     });
     assert.equal(okRes.status, 200);
     const okData = await okRes.json();
@@ -289,7 +289,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
   await t.test('4. POST /api/classes/join claims studentCode atomically and blocks concurrent race conditions', async () => {
     await store.setDoc('classes/class-hsk3', {
       teacherUid: 'teacher-uid-1',
-      teacherName: 'GV Nguyễn Văn Thụ',
+      teacherName: 'Giáo viên',
       name: 'Lớp HSK 3.0 Thực Tế',
       hskLevel: 'HSK 3',
       joinCode: 'HSK-8K4M9P',

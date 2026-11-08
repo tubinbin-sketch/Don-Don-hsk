@@ -1,4 +1,6 @@
-# HANU × 阮文受 — Hệ Thống Học Tập & Quản Lý Lớp Học Hán Ngữ HSK 3.0
+# Don Don HSK · 咚咚汉语 — Học tiếng Trung vui mỗi ngày
+
+> Thương hiệu: tên **Don Don HSK** (咚咚 — tiếng trống "tùng tùng"), linh vật và trợ giảng AI là chú trống nhỏ **Don Don**. Màu chủ đạo cam trống `#B93C0B` trên nền giấy ấm `#FAF7F2`; chế độ tối dùng cam `#FB8C4E`. Logo: `public/icon.svg`.
 
 Ứng dụng web học tiếng Trung HSK 1–9 dành cho lớp học (**React 19 + Vite + Tailwind CSS v4 + Express + Firebase Auth & Cloud Firestore + Gemini AI**), thiết kế sẵn sàng triển khai trên **Google Cloud Run**.
 

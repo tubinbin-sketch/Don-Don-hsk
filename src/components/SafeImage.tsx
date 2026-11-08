@@ -71,13 +71,13 @@ export const SafeImage: React.FC<SafeImageProps> = ({
           <defs>
             <radialGradient id="inkWashGlow" cx="50%" cy="45%" r="55%">
               <stop offset="0%" stopColor="#C5B358" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="#0F5243" stopOpacity="0" />
+              <stop offset="100%" stopColor="#2A1F18" stopOpacity="0" />
             </radialGradient>
           </defs>
           <circle cx="200" cy="100" r="110" fill="url(#inkWashGlow)" />
           <path
             d="M0 185 Q95 140 190 175 T400 155 L400 220 L0 220 Z"
-            fill="#0F5243"
+            fill="#2A1F18"
             fillOpacity="0.45"
           />
           <rect

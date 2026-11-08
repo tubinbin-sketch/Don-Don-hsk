@@ -268,7 +268,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
                         }
                         className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer"
                       >
-                        <span>🐼 Hỏi 彬彬 câu này</span>
+                        <span>🥁 Hỏi 咚咚 câu này</span>
                       </button>
                     </div>
                   </div>

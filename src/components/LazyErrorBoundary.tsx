@@ -152,7 +152,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { error
       >
         <div className="max-w-md text-center space-y-4">
           <span className="app-seal !w-12 !h-12 !text-xl" aria-hidden="true">
-            汉
+            咚
           </span>
           <h1 className="text-xl font-semibold">Trang gặp lỗi và đã dừng lại</h1>
           <p className="text-sm text-ink-muted">

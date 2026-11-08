@@ -54,11 +54,11 @@ export const WorksheetPreviewModal: React.FC<WorksheetPreviewModalProps> = ({
 
         {/* Printable A4 Sheet Container */}
         <div className="print-a4-worksheet flex-1 overflow-y-auto p-6 sm:p-8 bg-canvas text-ink space-y-5">
-          {/* 1. Tiêu đề lớp học HANU × 阮文受 */}
+          {/* 1. Tiêu đề phiếu */}
           <div className="border-b-2 border-primary pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
               <div className="text-xs font-bold text-gold">
-                HANU × <span lang="zh-CN">阮文受</span> · GIÁO ÁN THỰC HÀNH HÁN TỰ CHUẨN HSK 3.0
+                Don Don HSK · <span lang="zh-CN">咚咚汉语</span> · GIÁO ÁN THỰC HÀNH HÁN TỰ CHUẨN HSK 3.0
               </div>
               <h2 className="text-xl font-bold text-ink mt-0.5">
                 PHIẾU TẬP VIẾT CHỮ MỄ &amp; BÀI TẬP TỰ LUYỆN (<span lang="zh-CN">汉字米字格与综合练习卷</span>)

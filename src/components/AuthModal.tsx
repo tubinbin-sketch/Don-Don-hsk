@@ -67,7 +67,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   standalonePage = false,
 }) => {
   const [joinCodeInput, setJoinCodeInput] = useState(
-    currentUser?.classCode || 'HANU-HSK3'
+    currentUser?.classCode || ''
   );
   const [studentCodeInput, setStudentCodeInput] = useState(
     currentUser?.studentCode || ''
@@ -92,7 +92,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const { user, classroom } = await signInTeacherWithGoogle();
       setClassroomDataMode('new');
       setTeacherSessionUnlocked(true);
-      const teacherName = user.displayName || user.email || 'Giảng viên HANU';
+      const teacherName = user.displayName || user.email || 'Giáo viên Don Don';
       saveActiveClassroomSession({
         classId: classroom.id,
         className: classroom.name,
@@ -134,7 +134,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanCode = studentCodeInput.trim().toUpperCase();
 
     if (!cleanJoin) {
-      setStudentError('Vui lòng nhập Mã lớp (ví dụ: HANU-HSK3) do Giảng viên cấp.');
+      setStudentError('Vui lòng nhập Mã lớp do giáo viên cấp.');
       return;
     }
     if (!useGooglePopup && !cleanCode) {
@@ -198,14 +198,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         hskLevel: 'HSK 3',
         role: 'teacher',
         uid: 'demo-teacher-uid',
-        displayName: 'GV Nguyễn Văn Thụ (Demo)',
-        teacherName: 'GV Nguyễn Văn Thụ (Demo)',
+        displayName: 'Giáo viên mẫu (Demo)',
+        teacherName: 'Giáo viên mẫu (Demo)',
         isDemo: true,
       });
       onUnlockTeacher?.();
       onSelectRoleAndLogin?.({
         role: 'teacher',
-        name: 'GV Nguyễn Văn Thụ (Demo)',
+        name: 'Giáo viên mẫu (Demo)',
         uid: 'demo-teacher-uid',
         classId: 'demo-hsk3-class',
         classCode: 'DEMO-HSK3',
@@ -255,11 +255,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             lang="zh-CN"
             className="app-seal !w-10 !h-10"
           >
-            汉
+            咚
           </div>
           <div>
             <div className="text-xs text-ink-muted">
-              HANU × <span lang="zh-CN">阮文受</span>
+              Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
             </div>
             <h2 id="auth-modal-title" className="text-lg font-semibold text-ink">
               Đăng nhập
@@ -321,7 +321,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       setJoinCodeInput(e.target.value.toUpperCase());
                       setStudentError('');
                     }}
-                    placeholder="VD: HANU-HSK3"
+                    placeholder="Mã lớp giáo viên gửi"
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-canvas text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus uppercase"
                   />
                 </div>

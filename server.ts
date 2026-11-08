@@ -123,7 +123,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT) || 3000;
   const server = app.listen(port, '0.0.0.0', () => {
-    console.log(`HANU × 阮文受 server listening on http://0.0.0.0:${port}`);
+    console.log(`Don Don HSK server listening on http://0.0.0.0:${port}`);
   });
 
   // Cloud Run sends SIGTERM before stopping an instance: finish in-flight

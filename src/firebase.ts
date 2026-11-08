@@ -418,7 +418,7 @@ export async function signInTeacherWithGoogle(): Promise<{
   const displayName = (
     user.displayName ||
     user.email?.split('@')[0] ||
-    'Giảng viên HANU'
+    'Giáo viên Don Don'
   ).slice(0, 120);
 
   const authHeaders = await getFirebaseAuthHeaders();
@@ -455,7 +455,7 @@ export async function signInTeacherWithGoogle(): Promise<{
 
 export async function fetchTeacherClasses(
   teacherUid: string,
-  teacherDisplayName = 'Giảng viên HANU'
+  teacherDisplayName = 'Giáo viên Don Don'
 ): Promise<ClassroomMetadata[]> {
   const classesPath = 'classes';
   try {
@@ -476,13 +476,13 @@ export async function fetchTeacherClasses(
 
     // Bootstrap a default class for this teacher using a random joinCode (never derived from uid)
     const classId = `lop-hsk3-${Date.now().toString(36)}`;
-    const randomJoinCode = generateRandomJoinCode('HANU');
+    const randomJoinCode = generateRandomJoinCode('DD');
     const nowIso = new Date().toISOString();
     const newClass: ClassroomMetadata = {
       id: classId,
       teacherUid,
       teacherName: teacherDisplayName.slice(0, 120),
-      name: 'Lớp HSK 3.0 Chuẩn HANU',
+      name: 'Lớp HSK Don Don',
       hskLevel: 'HSK 3',
       joinCode: randomJoinCode,
       createdAt: nowIso,
@@ -1402,7 +1402,7 @@ export async function importLegacyBackupToFirestore(
 
   const nowIso = new Date().toISOString();
   const classId = targetClassId || `lop-migrated-${Date.now().toString(36)}`;
-  const joinCode = generateRandomJoinCode('HANU');
+  const joinCode = generateRandomJoinCode('DD');
   const className = (
     classNameOverride || 'Lớp HSK 3.0 (Đã khôi phục từ JSON)'
   ).slice(0, 160);

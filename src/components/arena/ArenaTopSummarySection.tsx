@@ -108,7 +108,7 @@ export const ArenaTopSummarySection: React.FC<ArenaTopSummarySectionProps> = ({
             const left = `${(i * 97) % 100}%`;
             const delay = `${(i % 7) * 0.08}s`;
             const duration = `${1.8 + (i % 5) * 0.3}s`;
-            const colors = ['#D4AF37', '#0F5243', '#B8292F', '#9B8A3E', '#15803D'];
+            const colors = ['#D4AF37', '#2A1F18', '#B8292F', '#9B8A3E', '#15803D'];
             return (
               <span
                 key={i}
@@ -553,7 +553,7 @@ export const ArenaTopSummarySection: React.FC<ArenaTopSummarySectionProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-bold transition-all cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Lời khuyên của Trợ Giảng 彬彬
+              Lời khuyên của Trợ Giảng 咚咚
             </button>
           </div>
         </div>
@@ -562,7 +562,7 @@ export const ArenaTopSummarySection: React.FC<ArenaTopSummarySectionProps> = ({
       <Dialog
         isOpen={showBinBinFeedbackModal}
         onClose={() => onSetShowBinBinFeedbackModal(false)}
-        title="Lời khuyên từ Trợ Giảng Gấu Trúc · 彬彬"
+        title="Lời khuyên từ Trợ giảng Don Don · 咚咚"
         maxWidthClass="max-w-md"
       >
         <div className="p-6 space-y-4 bg-canvas text-ink">
@@ -572,7 +572,7 @@ export const ArenaTopSummarySection: React.FC<ArenaTopSummarySectionProps> = ({
             </div>
             <div>
               <h2 className="text-base font-bold text-ink">
-                Lời khuyên từ Trợ Giảng Gấu Trúc · <span lang="zh-CN">彬彬</span>
+                Lời khuyên từ Trợ giảng Don Don · <span lang="zh-CN">咚咚</span>
               </h2>
               <p className="text-xs text-gold">
                 Nhận xét &amp; Chữa lỗi chi tiết: {assignmentPackage.fileName}
@@ -602,7 +602,7 @@ export const ArenaTopSummarySection: React.FC<ArenaTopSummarySectionProps> = ({
             onClick={() => onSetShowBinBinFeedbackModal(false)}
             className="w-full py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 transition-all cursor-pointer"
           >
-            Đã hiểu, cảm ơn 彬彬!
+            Đã hiểu, cảm ơn 咚咚!
           </button>
         </div>
       </Dialog>
