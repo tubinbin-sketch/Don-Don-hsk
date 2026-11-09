@@ -1562,3 +1562,21 @@ export function filterUnlearnedSlides(
 
 
 
+
+/**
+ * Words waiting for review: not yet learned, and either due by the SRS
+ * schedule or sitting in the mistake notebook. Used for the Flashcard badge.
+ */
+export function countDueReviewWords(
+  slides: VocabSlide[],
+  records: Record<string, SrsWordRecord>,
+  now: number = Date.now()
+): number {
+  const learned = new Set(slides.filter((s) => s.learned).map((s) => s.id));
+  return Object.values(records).filter(
+    (rec) =>
+      rec &&
+      !learned.has(rec.slideId) &&
+      (rec.inMistakeBook || (rec.nextReviewTimestamp > 0 && rec.nextReviewTimestamp <= now))
+  ).length;
+}

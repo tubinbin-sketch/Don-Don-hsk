@@ -18,7 +18,11 @@ import {
   recordDailyWordReview,
   saveStoredSrsRecords,
 } from '../utils/hskStudyHelpers';
-import { loadActiveClassroomSession, setActiveStudentStorageId } from '../utils/storageService';
+import {
+  loadActiveClassroomSession,
+  markAssignmentSubmitted,
+  setActiveStudentStorageId,
+} from '../utils/storageService';
 import {
   auth,
   saveStudentSrsWordToFirestore,
@@ -207,6 +211,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         };
 
     setIsSubmitted(true);
+    markAssignmentSubmitted(assignmentPackage.id);
     setResult(local);
     if (local.source === 'local') {
       addWordsToMistakeBook(local.reviewWords);

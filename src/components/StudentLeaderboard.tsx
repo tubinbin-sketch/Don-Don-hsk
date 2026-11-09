@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Trophy,
-  Flame,
   Clock,
   Crown,
   Eye,
   EyeOff,
+  Flame,
+  Trophy,
 } from 'lucide-react';
 import { LeaderboardEntry } from '../data/chineseData';
 import { getStoredStudentRoster, ClassStudent } from './ClassroomManager';
@@ -503,8 +503,9 @@ export const StudentLeaderboard: React.FC<StudentLeaderboardProps> = ({
                     )}
                   </div>
                   <div className="text-xs text-ink-muted flex flex-wrap items-center gap-2 mt-0.5">
-                    <span className="font-semibold text-gold">
-                      🔥 Streak {item.streak} ngày
+                    <span className="inline-flex items-center gap-1 font-semibold text-gold">
+                      <Flame className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                      Chuỗi {item.streak} ngày
                     </span>
                     <span>·</span>
                     <span>Cập nhật: {item.completedAt || 'Hôm nay'}</span>

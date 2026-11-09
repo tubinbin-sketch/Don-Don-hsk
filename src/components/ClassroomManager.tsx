@@ -10,6 +10,7 @@ import {
   Printer,
   Search,
   UploadCloud,
+  X,
 } from 'lucide-react';
 import { INITIAL_VOCAB_SLIDES, VocabSlide } from '../data/chineseData';
 import {
@@ -271,9 +272,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       };
       saveActiveClassroomSession(nextSession);
       setActiveClassMeta(nextSession);
-      setActionBanner(`🆕 Đã tạo lớp học mới trên Firestore (Mã lớp: ${created.joinCode}).`);
+      setActionBanner(`Đã tạo lớp học mới trên Firestore (Mã lớp: ${created.joinCode}).`);
     } catch {
-      setActionBanner('🆕 Đã tạo lớp học mới (0 học viên). Bấm "+ Thêm học viên mới" để cấp Mã HV!');
+      setActionBanner('Đã tạo lớp học mới (0 học viên). Bấm "+ Thêm học viên mới" để cấp Mã HV!');
     }
     playGentleChime(587.33, 0.2);
   };
@@ -283,7 +284,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     if (!file) return;
     try {
       const parsedJson = JSON.parse(await file.text());
-      setActionBanner('⏳ Đang di chuyển dữ liệu JSON cũ lên Cloud Firestore...');
+      setActionBanner('Đang di chuyển dữ liệu JSON cũ lên Cloud Firestore...');
       const result = await importLegacyBackupToFirestore(
         parsedJson,
         resolvedClassMeta.className || 'HSK 1–3 — Lớp Di Chuyển Từ JSON'
@@ -300,9 +301,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       };
       saveActiveClassroomSession(nextSession);
       setActiveClassMeta(nextSession);
-      setActionBanner(`✅ Đã di chuyển ${result.importedStudents} học viên lên Firestore (Mã lớp: ${result.classDoc.joinCode})!`);
+      setActionBanner(`Đã di chuyển ${result.importedStudents} học viên lên Firestore (Mã lớp: ${result.classDoc.joinCode})!`);
     } catch (err: any) {
-      setActionBanner(`⚠️ Không thể nhập JSON: ${err?.message || 'Vui lòng đăng nhập Giáo viên Google trước.'}`);
+      setActionBanner(`Không thể nhập JSON: ${err?.message || 'Vui lòng đăng nhập Giáo viên Google trước.'}`);
     } finally {
       e.target.value = '';
     }
@@ -319,7 +320,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 500);
-    setActionBanner(`📥 Đã xuất file CSV bảng điểm (${studentsList.length} học viên) thành công!`);
+    setActionBanner(`Đã xuất file CSV bảng điểm (${studentsList.length} học viên) thành công!`);
   };
 
   const handleConfirmDelete = () => {
@@ -344,7 +345,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     persistRosterAndSync(updated);
     const updatedStudent = updated.find((s) => s.id === studentId);
     setActionBanner(
-      `🎉 Đã cộng +${bonusPoints} điểm cho "${target.name}" (${reason})! Điểm mới: ${updatedStudent?.totalPoints ?? target.totalPoints}đ.`
+      `Đã cộng +${bonusPoints} điểm cho "${target.name}" (${reason})! Điểm mới: ${updatedStudent?.totalPoints ?? target.totalPoints}đ.`
     );
   };
 
@@ -372,7 +373,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     );
     persistRosterAndSync(updated);
     setActionBanner(
-      `🔑 Đã gỡ liên kết thiết bị cũ và cấp mã mới "${issuedCode}" cho học viên "${student.name}".`
+      `Đã gỡ liên kết thiết bị cũ và cấp mã mới "${issuedCode}" cho học viên "${student.name}".`
     );
   };
 
@@ -606,9 +607,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
                 type="button"
                 aria-label="Xóa từ khóa tìm kiếm"
                 onClick={() => setStudentSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink text-xs cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-2 cursor-pointer"
               >
-                ✕
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -688,7 +689,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
           persistRosterAndSync(updated);
           setActiveTab('grading');
           setIsAddStudentModalOpen(false);
-          setActionBanner(`✅ Đã thêm học viên "${newStudent.name}" (${newStudent.studentCode})! Sĩ số mới: ${updated.length}.`);
+          setActionBanner(`Đã thêm học viên "${newStudent.name}" (${newStudent.studentCode})! Sĩ số mới: ${updated.length}.`);
           playGentleChime(783.99, 0.25);
         }}
         existingStudentsCount={studentsList.length}

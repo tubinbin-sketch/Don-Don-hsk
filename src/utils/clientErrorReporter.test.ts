@@ -2,6 +2,7 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildClientErrorReport,
+  reportClientError,
   resetClientErrorReporterStateForTest,
   scrubClientErrorText,
   shouldSendClientErrorReport,
@@ -58,6 +59,25 @@ describe('Client Browser Error Reporting & Cloud Logging Sanitization', () => {
       assert.equal(valid.data.source, 'window.onerror');
       assert.equal(valid.data.message.includes('student@example.com'), false);
       assert.equal(valid.data.route, '/bai-tap');
+    }
+  });
+
+  it('stops posting after the host answers 404 (static deploy) and never needs a Sentry DSN', async () => {
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      calls.push(String(url));
+      return { status: 404 } as Response;
+    }) as typeof fetch;
+    try {
+      assert.equal(reportClientError(new Error('first failure A')), true);
+      await new Promise((r) => setTimeout(r, 0));
+      assert.equal(reportClientError(new Error('second failure B')), true);
+      await new Promise((r) => setTimeout(r, 0));
+      // Only the first report reached the network; no Sentry request without a DSN.
+      assert.deepEqual(calls, ['/api/client-errors']);
+    } finally {
+      globalThis.fetch = originalFetch;
     }
   });
 });

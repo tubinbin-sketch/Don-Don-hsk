@@ -1,5 +1,8 @@
 import React from 'react';
-import { Volume2 } from 'lucide-react';
+import {
+  Drum,
+  Volume2,
+} from 'lucide-react';
 import {
   evaluateSentenceBuilderOrder,
   HSK3_SENTENCE_BUILDER_CHALLENGES,
@@ -43,7 +46,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             PHÒNG LUYỆN CẤU TRÚC CÂU &amp; TRẬT TỰ TỪ HSK 3.0 · <span lang="zh-CN">连词成句</span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
-            🧩 Lắp Ghép Thẻ Từ Loại &amp; Chẩn Đoán Ngữ Pháp Hán Ngữ ({HSK3_SENTENCE_BUILDER_CHALLENGES.length} cấu trúc trọng tâm)
+            Lắp Ghép Thẻ Từ Loại &amp; Chẩn Đoán Ngữ Pháp Hán Ngữ ({HSK3_SENTENCE_BUILDER_CHALLENGES.length} cấu trúc trọng tâm)
           </h2>
         </div>
 
@@ -54,7 +57,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             onClick={onToggleShowTilePinyin}
             className="px-3 py-1.5 rounded-xl bg-canvas hover:bg-primary/10 border border-border text-xs font-bold text-ink cursor-pointer"
           >
-            {showTilePinyin ? '🔤 Ẩn Pinyin & Từ loại' : '🔤 Hiện Pinyin & Từ loại'}
+            {showTilePinyin ? 'Ẩn Pinyin & Từ loại' : 'Hiện Pinyin & Từ loại'}
           </button>
 
           <button
@@ -74,7 +77,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             }}
             className="px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-ink border border-border-strong text-xs font-bold cursor-pointer"
           >
-            ⚡ Điền mẫu nhanh 5 câu
+            Điền mẫu nhanh 5 câu
           </button>
 
           <button
@@ -83,7 +86,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             onClick={onCheckAllSentenceBuilder}
             className="px-4 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer"
           >
-            ✨ Kiểm tra &amp; Chấm cấu trúc câu
+            Kiểm tra &amp; Chấm cấu trúc câu
           </button>
         </div>
       </div>
@@ -158,7 +161,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
                   <strong className="text-ink">&ldquo;{challenge.vietnamesePrompt}&rdquo;</strong>
                 </div>
                 <span className="px-2.5 py-1 rounded-lg bg-canvas text-primary font-mono text-xs font-bold">
-                  📐 {challenge.grammarFormula}
+                  {challenge.grammarFormula}
                 </span>
               </div>
 
@@ -247,7 +250,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
                     <span>
-                      {evalItem.isCorrect ? '✅ Trật tự chuẩn HSK 3.0:' : '⚠️ Chẩn đoán trật tự câu:'}{' '}
+                      {evalItem.isCorrect ? 'Trật tự chuẩn HSK 3.0:' : 'Chẩn đoán trật tự câu:'}{' '}
                       <span lang="zh-CN" className="font-['Noto_Sans_SC'] text-sm">
                         {evalItem.assembledHanzi}
                       </span>
@@ -268,7 +271,8 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
                         }
                         className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer"
                       >
-                        <span>🥁 Hỏi 咚咚 câu này</span>
+                        <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Hỏi 咚咚 câu này</span>
                       </button>
                     </div>
                   </div>

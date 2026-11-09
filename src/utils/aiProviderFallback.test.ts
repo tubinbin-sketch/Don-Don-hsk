@@ -130,4 +130,31 @@ describe('Gemini & Anthropic Claude (@anthropic-ai/sdk) Fallback and Parallel Ex
       'Claude faster parallel response'
     );
   });
+
+  it('uses Gemini silently in every mode when ANTHROPIC_API_KEY is empty or a placeholder', async () => {
+    const warnings: unknown[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+    try {
+      setGeminiCallOverrideForTesting(async () => ({
+        response: { text: JSON.stringify({ replyText: 'Gemini mặc định' }) },
+        model: 'gemini-3.8-flash',
+      }));
+      for (const key of [undefined, '', 'MY_ANTHROPIC_API_KEY', 'your-anthropic-key']) {
+        if (key === undefined) delete process.env.ANTHROPIC_API_KEY;
+        else process.env.ANTHROPIC_API_KEY = key;
+        assert.equal(getAnthropicClient(), null, `key=${String(key)}`);
+        for (const mode of ['fallback', 'anthropic-first', 'parallel']) {
+          process.env.AI_PROVIDER_MODE = mode;
+          const result = await callHybridAiModel('chat', { contents: 'Xin chào' });
+          assert.equal(result.provider, 'gemini', `mode=${mode}`);
+        }
+      }
+      assert.deepEqual(warnings, []);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
 });

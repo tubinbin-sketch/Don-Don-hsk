@@ -111,7 +111,7 @@ export function PronunciationPracticeButton({
       } ${className}`}
     >
       <Mic className={`w-4 h-4 shrink-0 ${isRecording ? 'text-accent' : 'text-primary'}`} />
-      <span>{isRecording ? 'Đang nghe (zh-CN)…' : '🎙️ Đọc thử'}</span>
+      <span>{isRecording ? 'Đang nghe (zh-CN)…' : 'Đọc thử'}</span>
     </button>
   );
 }

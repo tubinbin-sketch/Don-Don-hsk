@@ -1,5 +1,10 @@
 import React from 'react';
-import { Check, Send, Volume2 } from 'lucide-react';
+import {
+  Check,
+  Drum,
+  Send,
+  Volume2,
+} from 'lucide-react';
 import { speakChinese } from '../../utils/speech';
 import { SPEED_TEST_10_QUESTIONS } from './arenaDataAndHelpers';
 
@@ -103,10 +108,10 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
             CHẾ ĐỘ THI THỬ TỐC ĐỘ 15 PHÚT · ĐÁNH GIÁ CHUẨN HSK 3.0
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
-            🏆 Bài Kiểm Tra Nhanh 10 Câu Toàn Diện (Nghe · Đọc · Ngữ Pháp · Hán Tự · Dịch)
+            Bài Kiểm Tra Nhanh 10 Câu Toàn Diện (Nghe · Đọc · Ngữ Pháp · Hán Tự · Dịch)
           </h2>
           <p className="text-xs text-ink-muted mt-1" data-testid="quiz-keyboard-shortcuts-hint">
-            ⌨️ Điều hướng bàn phím: <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">↑/↓</kbd> hoặc <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">←/→</kbd> chuyển câu · <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">1–4</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">A–D</kbd> chọn đáp án · <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">Space</kbd> nghe phát âm
+            Điều hướng bàn phím: <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">↑/↓</kbd> hoặc <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">←/→</kbd> chuyển câu · <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">1–4</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">A–D</kbd> chọn đáp án · <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-border text-ink font-mono">Space</kbd> nghe phát âm
           </p>
         </div>
 
@@ -115,7 +120,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
             data-testid="speed-test-timer-badge"
             className="px-3.5 py-1.5 rounded-xl bg-primary text-gold font-mono text-sm font-semibold tabular-nums flex items-center gap-1.5"
           >
-            <span>⏱️ Thời gian:</span>
+            <span>Thời gian:</span>
             <span>{formatTimerMmSs(speedTestSecondsLeft)}</span>
           </div>
 
@@ -126,7 +131,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
               onClick={onResetSpeedTest}
               className="px-3 py-1.5 rounded-xl bg-canvas hover:bg-primary/10 text-ink border border-border text-xs font-bold cursor-pointer"
             >
-              🔄 Làm lại đề 10 câu
+              Làm lại đề 10 câu
             </button>
           )}
         </div>
@@ -150,7 +155,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                   DON DON HSK · 咚咚汉语 · KẾT QUẢ LUYỆN TẬP
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
-                  📜 PHIẾU CHỨNG NHẬN HOÀN THÀNH BÀI HỌC CHUẨN HSK 3.0
+                  PHIẾU CHỨNG NHẬN HOÀN THÀNH BÀI HỌC CHUẨN HSK 3.0
                 </h3>
                 <p className="text-xs text-ink-muted mt-0.5">
                   Bài luyện tập của <strong className="text-ink">{activeStudentName}</strong> · không tính vào điểm lớp
@@ -235,7 +240,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                     <Volume2 className="w-3 h-3" aria-hidden="true" />
                     <span lang="zh-CN" className="font-['Noto_Sans_SC']">
                       {isListeningExamMode && !isSpeedTestSubmitted
-                        ? `🔊 Nghe câu #${qIdx + 1}`
+                        ? `Nghe câu #${qIdx + 1}`
                         : q.targetWord}
                     </span>
                   </button>
@@ -246,13 +251,13 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                     data-testid={`speed-test-listening-mask-${q.id}`}
                     className="p-2.5 rounded-xl bg-surface border border-dashed border-primary/35 text-xs font-bold text-ink flex items-center justify-between gap-2"
                   >
-                    <span>🎧 Câu #{qIdx + 1} (<span lang="zh-CN">听力</span>): Bấm nghe âm thanh để chọn đáp án đúng</span>
+                    <span>Câu #{qIdx + 1} (<span lang="zh-CN">听力</span>): Bấm nghe âm thanh để chọn đáp án đúng</span>
                     <button
                       type="button"
                       onClick={() => speakChinese(q.prompt)}
                       className="px-2 py-1 rounded-lg bg-primary/10 text-ink text-xs font-bold cursor-pointer shrink-0"
                     >
-                      🔊 Nghe cả câu
+                      Nghe cả câu
                     </button>
                   </div>
                 ) : (
@@ -317,12 +322,13 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                       }
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer shrink-0"
                     >
-                      <span>🥁 Hỏi 咚咚 câu này</span>
+                      <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Hỏi 咚咚 câu này</span>
                     </button>
                   </div>
                   {isAnsweredWrong && (
                     <div className="text-xs font-bold text-accent">
-                      📓 Đã tự động thêm từ &ldquo;<span lang="zh-CN">{q.targetWord}</span>&rdquo; vào Sổ từ khó để ôn lại!
+                      Đã tự động thêm từ &ldquo;<span lang="zh-CN">{q.targetWord}</span>&rdquo; vào Sổ từ khó để ôn lại!
                     </div>
                   )}
                 </div>

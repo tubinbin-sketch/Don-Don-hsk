@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Mic,
@@ -583,7 +584,7 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
                           className={`shrink-0 text-xs font-semibold tabular-nums ${best ? scoreTone(best) : 'text-ink-subtle'}`}
                           aria-label={best ? `Điểm cao nhất ${best}` : 'Đã luyện'}
                         >
-                          {best || '✓'}
+                          {best || <Check className="w-4 h-4" aria-hidden="true" />}
                         </span>
                       )}
                     </button>

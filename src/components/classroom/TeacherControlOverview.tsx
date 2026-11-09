@@ -10,6 +10,7 @@ import {
   Trash2,
   UploadCloud,
   UserCheck,
+  X,
 } from 'lucide-react';
 import {
   ASSIGNMENT_TEXT_TEMPLATE,
@@ -207,9 +208,9 @@ export const TeacherControlOverview: React.FC<TeacherControlOverviewProps> = ({
                     onSelectFile(null);
                   }
                 }}
-                className="text-xs text-ink-muted hover:text-ink px-1"
+                className="grid place-items-center w-7 h-7 rounded-full text-ink-muted hover:text-ink hover:bg-surface-2"
               >
-                ✕
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
             )}
           </button>

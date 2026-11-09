@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Routes,
   Route,
@@ -22,6 +22,7 @@ import {
   Cloud,
   CloudOff,
   Download,
+  Drum,
   GraduationCap,
   Home,
   Layers,
@@ -52,6 +53,7 @@ import { HomeDashboard } from './components/HomeDashboard';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { PageSkeleton } from './components/ui/PageSkeleton';
 import { EmptyState } from './components/ui/EmptyState';
+import { GlassIcon } from './components/ui/GlassIcon';
 import { appStore, useAppStoreSelector } from './context/AppStoreContext';
 import {
   AppSidebar,
@@ -99,9 +101,12 @@ import {
   exportFullSystemBackupToFile,
   getCurrentSyncStatus,
   getStudentLearnedSlideIds,
+  isAssignmentSubmitted,
   isTeacherSessionUnlocked,
   loadActiveClassroomSession,
+  loadSelfStudyName,
   runStorageMigrations,
+  saveSelfStudyName,
   saveActiveClassroomSession,
   saveStudentLearnedSlideIds,
   setActiveStudentStorageId,
@@ -112,7 +117,12 @@ import {
   mergeRemoteFirestoreSrsIntoLocal,
   recordDailyWordReview,
 } from './utils/hskStudyHelpers';
-import { saveStoredAssignment } from './utils/assignmentParser';
+import {
+  getStoredAssignment,
+  hasAssignmentQuestions,
+  saveStoredAssignment,
+} from './utils/assignmentParser';
+import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpers';
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
 
 const STORAGE_KEY_UI_THEME = 'hanu_ui_theme';
@@ -172,7 +182,7 @@ export default function App() {
       return activeSession.displayName;
     }
     const roster = getStoredStudentRoster();
-    return roster[0]?.name || 'Học viên HSK';
+    return roster[0]?.name || loadSelfStudyName();
   });
 
   const [userProfile, setUserProfile] = useState<UserProfile>(() => {
@@ -184,7 +194,7 @@ export default function App() {
           activeSession.displayName ||
           activeSession.studentName ||
           activeSession.teacherName ||
-          'Học viên HSK',
+          loadSelfStudyName(),
         uid: activeSession.uid,
         email: activeSession.email,
         classId: activeSession.classId,
@@ -194,7 +204,7 @@ export default function App() {
       };
     }
     const roster = getStoredStudentRoster();
-    const initialStudent = roster[0]?.name || 'Học viên HSK';
+    const initialStudent = roster[0]?.name || loadSelfStudyName();
     return {
       role: 'student',
       name: initialStudent,
@@ -557,7 +567,7 @@ export default function App() {
     const roster = getStoredStudentRoster();
     const validStudentName = roster.some((s) => s.name === selectedStudentName)
       ? selectedStudentName
-      : roster[0]?.name || 'Học viên HSK';
+      : roster[0]?.name || loadSelfStudyName();
     if (targetRole === 'student' && validStudentName !== selectedStudentName) {
       setSelectedStudentName(validStudentName);
     }
@@ -826,6 +836,39 @@ export default function App() {
       ? 'Chính sách quyền riêng tư'
       : 'Không tìm thấy trang');
 
+  // Badges: words due for review (Flashcard) and an assignment not yet submitted (Bài tập).
+  const srsVersion = useAppStoreSelector((st) => st.srsVersion);
+  const latestAssignmentForBadge = useAppStoreSelector((st) => st.latestAssignment);
+  const [badgeTick, setBadgeTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setBadgeTick((t) => t + 1);
+    window.addEventListener('hanu_srs_updated', bump);
+    window.addEventListener('hanu_assignment_submitted', bump);
+    window.addEventListener('hanu_daily_progress_updated', bump);
+    return () => {
+      window.removeEventListener('hanu_srs_updated', bump);
+      window.removeEventListener('hanu_assignment_submitted', bump);
+      window.removeEventListener('hanu_daily_progress_updated', bump);
+    };
+  }, []);
+  const dueReviewCount = useMemo(
+    () => countDueReviewWords(slides, loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slides, srsVersion, badgeTick, location.pathname, userProfile.studentCode, userProfile.name]
+  );
+  const newHomeworkCount = useMemo(() => {
+    const pkg = latestAssignmentForBadge || getStoredAssignment();
+    return hasAssignmentQuestions(pkg) && !isAssignmentSubmitted(pkg.id) ? 1 : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestAssignmentForBadge, badgeTick, location.pathname]);
+
+  const isSelfStudy = !userProfile.classId;
+  const handleRenameSelf = (name: string) => {
+    const saved = saveSelfStudyName(name);
+    setSelectedStudentName(saved);
+    setUserProfile((prev) => ({ ...prev, name: saved }));
+  };
+
   const navHome: NavItem = {
     id: 'home',
     label: 'Tổng quan',
@@ -850,6 +893,7 @@ export default function App() {
     icon: Layers,
     onSelect: () => goStudent('/flashcard'),
     testId: 'student-tab-flashcard',
+    badge: dueReviewCount > 0 ? dueReviewCount : undefined,
   };
   const navShadowing: NavItem = {
     id: 'shadowing',
@@ -873,6 +917,7 @@ export default function App() {
     icon: PenTool,
     onSelect: () => goStudent('/bai-tap'),
     testId: 'student-tab-quiz',
+    badge: newHomeworkCount > 0 ? newHomeworkCount : undefined,
   };
   const navLeaderboard: NavItem = {
     id: 'leaderboard',
@@ -1018,10 +1063,10 @@ export default function App() {
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
-              className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 px-3 rounded-xl border border-border bg-surface hover:bg-surface-2 text-sm font-medium text-ink transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.97] text-sm font-medium text-ink transition cursor-pointer shrink-0"
               title="Hỏi trợ giảng 咚咚"
             >
-              <span aria-hidden="true">🥁</span>
+              <GlassIcon icon={Drum} size="sm" tone="solid" />
               <span className="hidden sm:inline">Hỏi 咚咚</span>
               <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
             </button>
@@ -1214,6 +1259,9 @@ export default function App() {
                   goStudent('/hoc');
                 }}
                 onToggleLearned={handleToggleLearnedSlide}
+                isSelfStudy={isSelfStudy}
+                onRenameSelf={handleRenameSelf}
+                onJoinClass={() => setAuthModalOpen(true)}
               />
             }
           />

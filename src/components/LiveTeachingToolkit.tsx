@@ -205,7 +205,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
           setTimerFinishedAlert(true);
           playGentleChime(880, 0.35);
           setTimeout(() => playGentleChime(1046.5, 0.4), 240);
-          onNotify?.('⏰ Hết giờ thảo luận / viết bài! Đã phát chuông báo lớp học.');
+          onNotify?.('Hết giờ thảo luận / viết bài! Đã phát chuông báo lớp học.');
           return 0;
         }
         return prev - 1;
@@ -265,7 +265,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
     window.dispatchEvent(
       new CustomEvent('hanu_students_updated', { detail: updatedRoster.length })
     );
-    const msg = `Đã cộng +1 ⭐ Phát biểu cho học viên ${updatedTarget.name} (Tổng điểm mới: ${updatedTarget.totalPoints}/100đ)!`;
+    const msg = `Đã cộng +1 Phát biểu cho học viên ${updatedTarget.name} (Tổng điểm mới: ${updatedTarget.totalPoints}/100đ)!`;
     setAwardedBanner(msg);
     setMiniGameBonusBanner(msg);
     onNotify?.(msg);
@@ -327,7 +327,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
     const pkg = generateAssignmentFromSlides(effectiveSlides, 14);
     saveStoredAssignment(pkg);
     const wordListStr = effectiveSlides.map((s) => s.hanzi).join(', ');
-    const msg = `✅ Đã giao bài tập về nhà từ Slide (${effectiveSlides.length} từ: ${wordListStr}) sang Chế độ Học sinh!`;
+    const msg = `Đã giao bài tập về nhà từ Slide (${effectiveSlides.length} từ: ${wordListStr}) sang Chế độ Học sinh!`;
     setAssignedSuccessBanner(msg);
     onNotify?.(msg);
     playGentleChime(880, 0.25);
@@ -653,7 +653,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
       </div>
 
       {/* =====================================================================
-          MODAL 1: 🖥️ CHẾ ĐỘ TRÌNH CHIẾU FULLSCREEN (PROJECTOR MODE + KEYBOARD SHORTCUTS)
+          MODAL 1: CHẾ ĐỘ TRÌNH CHIẾU FULLSCREEN (PROJECTOR MODE + KEYBOARD SHORTCUTS)
           ===================================================================== */}
       {isProjectorOpen && (
         <div
@@ -667,14 +667,14 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
           <div className="animate-sheet-in flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="px-3 py-1 rounded-xl bg-highlight text-on-highlight text-xs font-bold uppercase">
-                🖥️ TRÌNH CHIẾU FULLSCREEN · MÁY CHIẾU LỚP HỌC
+                TRÌNH CHIẾU FULLSCREEN · MÁY CHIẾU LỚP HỌC
               </span>
               <span className="text-sm font-bold text-white">
                 Từ mục #{activeSlideIndex + 1}/{slides.length} · {currentHsk3Meta.stageLabel} ·{' '}
                 {currentHsk3Meta.hskLevelNormalized}
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-highlight font-semibold">
-                ⌨️ Phím tắt: ⬅️ ➡️ Chuyển từ · Space Phát âm · Esc Thoát
+                Phím tắt: ← → Chuyển từ · Space Phát âm · W Luyện viết · M Đã thuộc · Esc Thoát
               </span>
             </div>
 
@@ -761,7 +761,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
               {/* Grammar Formula Box */}
               <div className="rounded-3xl bg-surface text-ink border-2 border-highlight p-6 space-y-3 shadow-xl">
                 <div className="text-xs font-bold text-gold">
-                  📐 ĐIỂM NGỮ PHÁP HSK 3.0 &amp; CẤU TRÚC CÂU (语法点)
+                  ĐIỂM NGỮ PHÁP HSK 3.0 &amp; CẤU TRÚC CÂU (语法点)
                 </div>
                 <div className="text-base font-bold text-ink">
                   {currentHsk3Meta.grammarTitle}
@@ -778,7 +778,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
               <div className="rounded-3xl bg-inverse border-2 border-white/20 p-6 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-highlight">
-                    🗣️ CÂU VÍ DỤ ĐỒNG ĐỌC TRÊN LỚP (课堂例句)
+                    CÂU VÍ DỤ ĐỒNG ĐỌC TRÊN LỚP (课堂例句)
                   </span>
                   <button
                     type="button"
@@ -812,7 +812,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-sm font-bold cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5" />
-              <span>Từ trước (⬅️)</span>
+              <span>Từ trước (←)</span>
             </button>
 
             <div className="text-sm font-bold text-highlight">
@@ -825,7 +825,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
               onClick={() => onSelectSlideIndex((activeSlideIndex + 1) % slides.length)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-highlight hover:bg-highlight text-on-highlight text-sm font-bold cursor-pointer"
             >
-              <span>Từ tiếp theo (➡️)</span>
+              <span>Từ tiếp theo (→)</span>
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>
@@ -833,7 +833,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
       )}
 
       {/* =====================================================================
-          MODAL 2: 🎲 GỌI TÊN HỌC VIÊN NGẪU NHIÊN + CỘNG +1 ⭐ VÀO SỔ ĐIỂM
+          MODAL 2: GỌI TÊN HỌC VIÊN NGẪU NHIÊN + CỘNG +1 VÀO SỔ ĐIỂM
           ===================================================================== */}
       {isLuckyModalOpen && (
         <div
@@ -851,7 +851,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div>
                 <div className="text-xs font-bold text-gold">
-                  🎲 GỌI TÊN HỌC VIÊN NGẪU NHIÊN · TƯƠNG TÁC TRÊN LỚP
+                  GỌI TÊN HỌC VIÊN NGẪU NHIÊN · TƯƠNG TÁC TRÊN LỚP
                 </div>
                 <h3 className="text-lg font-bold text-ink mt-0.5">
                   Mời học viên đọc từ &amp; đặt câu với “{currentSlide.hanzi}”
@@ -929,7 +929,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-inverse hover:bg-inverse-hover text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
               >
                 <Star className="w-4 h-4 text-highlight fill-highlight" />
-                <span>+1 ⭐ Phát biểu (Lưu Sổ điểm)</span>
+                <span>+1 Phát biểu (Lưu Sổ điểm)</span>
               </button>
             </div>
           </div>
@@ -937,7 +937,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
       )}
 
       {/* =====================================================================
-          MODAL 3: 🎮 MINI-GAME LỚP HỌC (1-CLICK QUIZ: NHÌN HÌNH ĐOÁN CHỮ / NGHE ÂM CHỌN ĐÁP ÁN)
+          MODAL 3: MINI-GAME LỚP HỌC (1-CLICK QUIZ: NHÌN HÌNH ĐOÁN CHỮ / NGHE ÂM CHỌN ĐÁP ÁN)
           ===================================================================== */}
       {isMiniGameOpen && currentMiniGameQ && (
         <div
@@ -958,7 +958,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 <Gamepad2 className="w-5 h-5 text-highlight" />
                 <div>
                   <div className="text-xs font-bold text-highlight">
-                    🎮 MINI-GAME LỚP HỌC (1-CLICK QUIZ) · THI ĐUA LẤY ĐIỂM THƯỞNG
+                    MINI-GAME LỚP HỌC (1-CLICK QUIZ) · THI ĐUA LẤY ĐIỂM THƯỞNG
                   </div>
                   <h3 className="text-base sm:text-lg font-bold text-white">
                     Câu {(miniGameRoundIdx % miniGameQuestions.length) + 1}/{miniGameQuestions.length} · Điểm lớp hiện tại:{' '}
@@ -981,7 +981,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                       : 'bg-white/10 text-white hover:bg-white/20'
                   }`}
                 >
-                  🖼️ Nhìn hình đoán chữ Hán
+                  Nhìn hình đoán chữ Hán
                 </button>
                 <button
                   type="button"
@@ -997,7 +997,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                       : 'bg-white/10 text-white hover:bg-white/20'
                   }`}
                 >
-                  🎧 Nghe âm chọn nhanh đáp án
+                  Nghe âm chọn nhanh đáp án
                 </button>
                 <button
                   type="button"
@@ -1148,7 +1148,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-inverse hover:bg-inverse-hover text-white text-xs font-bold cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 text-highlight fill-highlight" />
-                      <span>+1 ⭐ Thưởng Sổ điểm</span>
+                      <span>+1 Thưởng Sổ điểm</span>
                     </button>
                   </div>
 
@@ -1193,7 +1193,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
       )}
 
       {/* =====================================================================
-          MODAL 4: 📤 TRÌNH TẠO BÀI TẬP & GIAO BÀI TỰ ĐỘNG TỪ SLIDE (1-CLICK ASSIGNMENT GENERATOR)
+          MODAL 4: TRÌNH TẠO BÀI TẬP & GIAO BÀI TỰ ĐỘNG TỪ SLIDE (1-CLICK ASSIGNMENT GENERATOR)
           ===================================================================== */}
       {isAssignSlideModalOpen && (
         <div
@@ -1211,7 +1211,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div>
                 <div className="text-xs font-bold text-gold">
-                  📤 1-CLICK ASSIGNMENT GENERATOR · ĐỒNG BỘ SANG HỌC SINH
+                  1-CLICK ASSIGNMENT GENERATOR · ĐỒNG BỘ SANG HỌC SINH
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
                   Tích chọn từ vựng trong Slide để tạo &amp; giao bài tập về nhà
@@ -1228,7 +1228,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
 
             <p className="text-xs text-ink-muted">
               Chọn các từ vựng giáo viên vừa giảng trên lớp. Khi bấm{' '}
-              <strong>“📤 Giao bài tập về nhà từ Slide này”</strong>, hệ thống tự động sinh bộ bài tập 5 kỹ năng HSK 3.0 (Trắc nghiệm, Sắp xếp câu, Đặt câu &amp; Luyện nói) ở bên <strong>Chế độ Học sinh</strong>.
+              <strong>“Giao bài tập về nhà từ Slide này”</strong>, hệ thống tự động sinh bộ bài tập 5 kỹ năng HSK 3.0 (Trắc nghiệm, Sắp xếp câu, Đặt câu &amp; Luyện nói) ở bên <strong>Chế độ Học sinh</strong>.
             </p>
 
             {/* Word Checkboxes Grid */}
@@ -1287,7 +1287,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-xl bg-inverse text-white font-bold text-xs whitespace-nowrap cursor-pointer"
                   >
-                    🎓 Mở Bài tập Học sinh ngay
+                    Mở Bài tập Học sinh ngay
                   </button>
                 )}
               </div>
@@ -1321,7 +1321,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
       )}
 
       {/* =====================================================================
-          MODAL 5: 📝 TẠO NHANH GIÁO ÁN & PHIẾU BÀI TẬP HSK 3.0 (LESSON PLAN GENERATOR)
+          MODAL 5: TẠO NHANH GIÁO ÁN & PHIẾU BÀI TẬP HSK 3.0 (LESSON PLAN GENERATOR)
           ===================================================================== */}
       {isLessonPlanOpen && (
         <div
@@ -1345,7 +1345,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     TỰ ĐỘNG TỔNG HỢP TỪ SLIDE BÀI GIẢNG · CHUẨN KHUNG HSK 3.0 (三等九级)
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-white">
-                    📝 Giáo Án &amp; Phiếu Bài Tập Trọng Tâm ({lessonPlanSummary.totalWords} từ vựng ·{' '}
+                    Giáo Án &amp; Phiếu Bài Tập Trọng Tâm ({lessonPlanSummary.totalWords} từ vựng ·{' '}
                     {lessonPlanSummary.handwritingCount} chữ viết tay 手写字 ·{' '}
                     {lessonPlanSummary.recognitionCount} chữ nhận diện 认读字)
                   </h3>
@@ -1451,7 +1451,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
       )}
 
       {/* =====================================================================
-          MODAL 6: 🎧 PHÒNG ĐỌC CHÍNH TẢ NGHE – VIẾT TRÊN LỚP (听写 · CLASSROOM DICTATION STUDIO)
+          MODAL 6: PHÒNG ĐỌC CHÍNH TẢ NGHE – VIẾT TRÊN LỚP (听写 · CLASSROOM DICTATION STUDIO)
           ===================================================================== */}
       {isDictationOpen && currentDictationItem && (
         <div
@@ -1472,7 +1472,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 <Headphones className="w-5 h-5" />
                 <div>
                   <div className="text-xs font-bold text-highlight">
-                    🎧 PHÒNG ĐỌC CHÍNH TẢ TRÊN LỚP · 课堂听写 (TĪNGXIĚ)
+                    PHÒNG ĐỌC CHÍNH TẢ TRÊN LỚP · 课堂听写 (TĪNGXIĚ)
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-white">
                     Từ số {currentDictationItem.index}/{dictationDeck.length} · Cấp độ{' '}
@@ -1489,7 +1489,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                   onClick={() => setShowDictationHints((v) => !v)}
                   className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
                 >
-                  {showDictationHints ? '💡 Ẩn gợi ý nét' : '💡 Hiện gợi ý nét'}
+                  {showDictationHints ? 'Ẩn gợi ý nét' : 'Hiện gợi ý nét'}
                 </button>
                 <button
                   type="button"
@@ -1563,7 +1563,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold text-primary">
-                          🎯 Nghĩa tiếng Việt: “{currentDictationItem.meaning}”
+                          Nghĩa tiếng Việt: “{currentDictationItem.meaning}”
                         </span>
                         <span className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-bold">
                           {currentDictationItem.strokeHint}
@@ -1584,7 +1584,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                       htmlFor="dictation-board-input"
                       className="block text-xs font-bold text-ink"
                     >
-                      ✍️ Học sinh gõ chữ Hán lên bảng (hoặc giáo viên kiểm tra nhanh):
+                      Học sinh gõ chữ Hán lên bảng (hoặc giáo viên kiểm tra nhanh):
                     </label>
                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                       <input
@@ -1614,7 +1614,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                         }}
                         className="shrink-0 px-3 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
-                        ✓ Chấm chính tả
+                        Chấm chính tả
                       </button>
                       <button
                         type="button"
@@ -1627,7 +1627,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                         }}
                         className="shrink-0 px-3 py-2 rounded-xl bg-primary-soft hover:bg-surface-2 text-ink border border-border-strong/50 text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
-                        {isDictationRevealed ? '🙈 Ẩn đáp án' : '👁️ Lật đáp án'}
+                        {isDictationRevealed ? 'Ẩn đáp án' : 'Lật đáp án'}
                       </button>
                     </div>
 
@@ -1675,13 +1675,13 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                           `Viết đúng chính tả (听写) từ “${currentDictationItem.hanzi}”`
                         );
                         setDictationBonusBanner(
-                          `🌟 Đã cộng +1 điểm thưởng chính tả cho ${target.name} (${target.studentCode})!`
+                          `Đã cộng +1 điểm thưởng chính tả cho ${target.name} (${target.studentCode})!`
                         );
                       }}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 fill-highlight" />
-                      <span>+1 ⭐ Điểm thuộc bài</span>
+                      <span>+1 Điểm thuộc bài</span>
                     </button>
                   </div>
 

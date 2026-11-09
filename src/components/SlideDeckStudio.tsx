@@ -9,8 +9,6 @@ import {
   Plus,
   BookOpen,
   RefreshCw,
-  Play,
-  RotateCcw,
   Search,
   Sliders,
   Mic,
@@ -25,14 +23,11 @@ import {
   Keyboard,
   Rewind,
   Puzzle,
-  Compass,
   MessageSquare,
   FileText,
   Award,
   Info,
-  Star,
   Eye,
-  EyeOff,
 } from 'lucide-react';
 import { Toast } from './Toast';
 import { StrokeData, VocabSlide } from '../data/chineseData';
@@ -72,20 +67,21 @@ import {
   playGentleChime,
   subscribeSlideSettings,
   subscribeSpeakingState,
+  cancelChineseSpeech,
 } from '../utils/speech';
+import { LessonAudioControls, LessonAudioSource, LessonWordHero } from './lesson/LessonWordHero';
+import { WordInsightTabs } from './lesson/WordInsightTabs';
+import { StrokeWritingStudio, StrokeWritingStudioHandle } from './lesson/StrokeWritingStudio';
+
+import { alignPinyinToChars } from '../utils/lessonInsights';
 import {
   createCustomVocabSlide,
   enrichVocabSlideWithAI,
-  evaluateStrokeSimilarity,
-  evaluateStrokeWithFeedback,
   fetchAIVocabSuggestions,
   fetchHanziWriterCharacter,
-  getAuthenticCollocationsForWord,
-  getSynonymDistinctionForWord,
   parseBatchSlideInput,
   searchInstantVocabSuggestions,
   SMART_HANZI_DICTIONARY,
-  StrokeEvaluationDetail,
   VocabSuggestionItem,
 } from '../utils/chineseEngine';
 import {
@@ -113,6 +109,8 @@ import {
   PronunciationResultBanner,
   usePronunciationPractice,
 } from './PronunciationPracticeWidget';
+
+const TONE_COLORS_KEY = 'hanu_tone_colors_v1';
 
 interface SlideDeckStudioProps {
   slides: VocabSlide[];
@@ -191,19 +189,18 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Inline Mi Zi Ge (米字格) Stroke Order Animation & Live Drawing State
   const [activeCharIdx, setActiveCharIdx] = useState(0);
   const [hydratedCharMap, setHydratedCharMap] = useState<Record<string, StrokeData>>({});
-  const [inlineStrokeMode, setInlineStrokeMode] = useState<'animate' | 'practice'>('animate');
-  const [animatedStrokeIndex, setAnimatedStrokeIndex] = useState<number>(1);
-  const [strokeSubProgress, setStrokeSubProgress] = useState<number>(100);
-  const [isAnimatingStrokes, setIsAnimatingStrokes] = useState<boolean>(true);
-  const [userStrokes, setUserStrokes] = useState<number[][][]>([]);
-  const [currentStroke, setCurrentStroke] = useState<number[][]>([]);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [practiceAccuracy, setPracticeAccuracy] = useState<number | null>(null);
-  const [practiceEvalDetail, setPracticeEvalDetail] = useState<StrokeEvaluationDetail | null>(null);
+  const writingStudioRef = useRef<StrokeWritingStudioHandle | null>(null);
+  const [toneColors, setToneColors] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(TONE_COLORS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [audioSource, setAudioSource] = useState<LessonAudioSource | null>(null);
   const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
   const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
   const [pandaMood, setPandaMood] = useState<PandaMood>('idle');
-  const inlineSvgRef = useRef<SVGSVGElement | null>(null);
   const pillStripRef = useRef<HTMLDivElement | null>(null);
   const chipRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
@@ -222,7 +219,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Printable A4 Mi Zi Ge Worksheet Preview Modal State
   const [isWorksheetModalOpen, setIsWorksheetModalOpen] = useState(false);
 
-  // Quick Edit Current Slide Modal State (✏️ Sửa nhanh thẻ này)
+  // Quick Edit Current Slide Modal State (Sửa nhanh thẻ này)
   const [isQuickEditModalOpen, setIsQuickEditModalOpen] = useState(false);
   const [editPinyin, setEditPinyin] = useState('');
   const [editHanViet, setEditHanViet] = useState('');
@@ -232,7 +229,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [editExampleMeaning, setEditExampleMeaning] = useState('');
   const [editCustomImagePrompt, setEditCustomImagePrompt] = useState('');
 
-  // Batch Import Vocabulary Modal State (📋 Nhập danh sách từ hàng loạt)
+  // Batch Import Vocabulary Modal State (Nhập danh sách từ hàng loạt)
   const [isBatchImportModalOpen, setIsBatchImportModalOpen] = useState(false);
   const [batchRawInput, setBatchRawInput] = useState('明天, 考试, 照顾, 旅行');
 
@@ -306,37 +303,24 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     return result;
   }, [slides, hsk3StageFilter, hsk3LevelFilter, isDueTodayFilterActive, srsRecords]);
 
-  // Smoothly scroll ONLY the horizontal chip strip (never window/documentElement) when activeSlideIndex changes
+  // Keep the current word centred in the vocab strip.
   useEffect(() => {
     const strip = pillStripRef.current;
     const targetEl = chipRefs.current.get(activeSlideIndex);
     if (!strip || !targetEl) return;
-
-    const stripWidth = strip.clientWidth;
-    const targetRight = targetEl.offsetLeft + targetEl.offsetWidth;
-
-    let nextScrollLeft = 0;
-    if (targetRight > stripWidth - 12) {
-      const rawDesired = targetEl.offsetLeft - stripWidth / 2 + targetEl.offsetWidth / 2;
-      let snappedLeft = Math.max(0, rawDesired);
-      for (const [, btn] of chipRefs.current.entries()) {
-        if (btn.offsetLeft >= rawDesired) {
-          snappedLeft = btn.offsetLeft;
-          break;
-        }
-      }
-      nextScrollLeft = snappedLeft;
+    const stripRect = strip.getBoundingClientRect();
+    const inViewport = stripRect.bottom > 0 && stripRect.top < window.innerHeight;
+    if (inViewport && typeof targetEl.scrollIntoView === 'function') {
+      // block: 'nearest' is a no-op while the strip is on screen, so only the strip scrolls.
+      targetEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      return;
     }
-
-    if (typeof strip.scrollTo === 'function') {
-      strip.scrollTo({
-        left: nextScrollLeft,
-        behavior: 'smooth',
-      });
-    } else {
-      strip.scrollLeft = nextScrollLeft;
-    }
-  }, [activeSlideIndex]);
+    // Strip scrolled off screen (e.g. the learner is on the writing panel): never move the page.
+    const chipRect = targetEl.getBoundingClientRect();
+    const left = strip.scrollLeft + (chipRect.left - stripRect.left) - (stripRect.width - chipRect.width) / 2;
+    if (typeof strip.scrollTo === 'function') strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+    else strip.scrollLeft = Math.max(0, left);
+  }, [activeSlideIndex, slides.length]);
   const learnedCount = useMemo(
     () => slides.filter((s) => s.learned).length,
     [slides]
@@ -474,11 +458,11 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         onToggleLearned(currentSlide.id);
       }
       const labelMap: Record<SrsRating, string> = {
-        again: `😰 Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
-        forgot: `😰 Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
-        hard: `🤔 Đã đánh dấu "${currentSlide.hanzi}" (Cần củng cố) vào Sổ tay từ hay quên (错题本).`,
-        good: `✅ Đã thuộc nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
-        mastered: `🌟 Đã thuộc làu "${currentSlide.hanzi}"! Tự tin làm chủ từ vựng.`,
+        again: `Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
+        forgot: `Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
+        hard: `Đã đánh dấu "${currentSlide.hanzi}" (Cần củng cố) vào Sổ tay từ hay quên (错题本).`,
+        good: `Đã thuộc nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
+        mastered: `Đã thuộc làu "${currentSlide.hanzi}"! Tự tin làm chủ từ vựng.`,
       };
       setToastMessage(labelMap[rating]);
       setIsCardFlipped(false);
@@ -486,12 +470,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       // Automatically advance to next slide for smooth flashcard flow
       const nextIdx = (activeSlideIndex + 1) % slides.length;
       setActiveCharIdx(0);
-      setUserStrokes([]);
-      setCurrentStroke([]);
-      setPracticeAccuracy(null);
-      setPracticeEvalDetail(null);
-      setIsAnimatingStrokes(true);
       setSpeechResult(null);
+      cancelChineseSpeech();
       onSelectSlideIndex(nextIdx);
     },
     [srsRecords, currentSlide, onToggleLearned, activeSlideIndex, slides.length, onSelectSlideIndex]
@@ -558,8 +538,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const handleUpdateStrokeSpeed = (ms: number) => {
     setPreferredStrokeSpeedMs(ms);
     setStrokeSpeedMs(ms);
-    setInlineStrokeMode('animate');
-    setIsAnimatingStrokes(true);
   };
 
   const handleUpdateSpeechRate = (rate: number) => {
@@ -604,7 +582,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Fetch 100% accurate HanziWriter CDN strokes & medians for all characters of currentSlide
   useEffect(() => {
     let cancelled = false;
-    const pinyinParts = currentSlide.pinyin.split(/\s+/);
+    const pinyinParts = alignPinyinToChars(currentSlide.pinyin, currentSlide.characters.length) || [];
     currentSlide.characters.forEach((chObj, idx) => {
       fetchHanziWriterCharacter(
         chObj.char,
@@ -623,96 +601,36 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     };
   }, [currentSlide.id, currentSlide.hanzi, currentSlide.pinyin, currentSlide.characters]);
 
-  // Dictation Mode (听写 - Ẩn chữ mẫu) & 1-Stroke Hint Flash state
-  const [hideGuideStrokes, setHideGuideStrokes] = useState(false);
-  const [hintStrokeFlashIdx, setHintStrokeFlashIdx] = useState<number | null>(null);
-  const hintFlashTimerRef = useRef<number | null>(null);
-
-  const handleFlashOneStrokeHint = () => {
-    if (hintFlashTimerRef.current) {
-      window.clearTimeout(hintFlashTimerRef.current);
-    }
-    setIsAnimatingStrokes(false);
-    setInlineStrokeMode('practice');
-    const targetIdx = Math.min(userStrokes.length, Math.max(0, totalStrokes - 1));
-    setHintStrokeFlashIdx(targetIdx);
-    speakChinese(currentChar.char, speechRate);
-    hintFlashTimerRef.current = window.setTimeout(() => {
-      setHintStrokeFlashIdx(null);
-    }, 1500);
-  };
-
   // Reset character index when switching slides
   useEffect(() => {
     setActiveCharIdx(0);
-    setInlineStrokeMode('animate');
-    setUserStrokes([]);
-    setCurrentStroke([]);
-    setPracticeAccuracy(null);
-    setPracticeEvalDetail(null);
-    setHintStrokeFlashIdx(null);
-    setIsAnimatingStrokes(true);
   }, [currentSlide.id]);
 
-  // Reset stroke state when switching character tab within the same slide
+  // Equalizer on the audio buttons only while speech is playing
   useEffect(() => {
-    setUserStrokes([]);
-    setCurrentStroke([]);
-    setPracticeAccuracy(null);
-    setPracticeEvalDetail(null);
-    setHintStrokeFlashIdx(null);
-    setInlineStrokeMode('animate');
-    setIsAnimatingStrokes(true);
-  }, [activeCharIdx]);
+    if (!isTtsSpeaking) setAudioSource(null);
+  }, [isTtsSpeaking]);
 
-  // Smooth human-like brush cadence animation on the inline Mi Zi Ge canvas
-  useEffect(() => {
-    const total = Math.max(
-      1,
-      currentChar.hanziWriterStrokes?.length || currentChar.strokes.length || currentChar.strokeCount
-    );
-    if (!isAnimatingStrokes) {
-      setAnimatedStrokeIndex(total);
-      setStrokeSubProgress(100);
-      return;
-    }
+  const playWordAudio = useCallback(
+    (source: LessonAudioSource) => {
+      const rate = source === 'slow' ? Math.max(0.45, speechRate * 0.7) : speechRate;
+      speakChinese(currentSlide.hanzi, rate);
+      setAudioSource(source);
+    },
+    [currentSlide.hanzi, speechRate]
+  );
 
-    let currentStep = 1;
-    let stepStartTime = performance.now();
-    setAnimatedStrokeIndex(1);
-    setStrokeSubProgress(0);
-
-    const intervalId = window.setInterval(() => {
-      const now = performance.now();
-      const elapsed = now - stepStartTime;
-      const drawDuration = Math.max(200, strokeSpeedMs * 0.78);
-      const rawRatio = Math.min(1, elapsed / drawDuration);
-      // Natural brush easing: press-in -> fluid glide -> gentle lift
-      const eased = 1 - Math.pow(1 - rawRatio, 2.4);
-      setStrokeSubProgress(Math.round(eased * 100));
-
-      if (elapsed >= strokeSpeedMs) {
-        if (currentStep < total) {
-          currentStep += 1;
-          stepStartTime = now;
-          setAnimatedStrokeIndex(currentStep);
-          setStrokeSubProgress(0);
-        } else {
-          setStrokeSubProgress(100);
-          setIsAnimatingStrokes(false);
-          window.clearInterval(intervalId);
-        }
+  const toggleToneColors = () => {
+    setToneColors((on) => {
+      const next = !on;
+      try {
+        localStorage.setItem(TONE_COLORS_KEY, next ? 'on' : 'off');
+      } catch {
+        // ignore
       }
-    }, 38);
-
-    return () => window.clearInterval(intervalId);
-  }, [
-    isAnimatingStrokes,
-    strokeSpeedMs,
-    currentChar.char,
-    currentChar.strokeCount,
-    currentChar.hanziWriterStrokes,
-  ]);
+      return next;
+    });
+  };
 
   const renderHighlightedExample = (sentence: string, targetWord: string) => {
     if (!targetWord || !sentence.includes(targetWord)) {
@@ -913,12 +831,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     (index: number) => {
       setIsCardFlipped(false);
       setActiveCharIdx(0);
-      setUserStrokes([]);
-      setCurrentStroke([]);
-      setPracticeAccuracy(null);
-      setPracticeEvalDetail(null);
-      setIsAnimatingStrokes(true);
       setSpeechResult(null);
+      // Stop the previous word before the caller (or the user) plays the next one.
+      cancelChineseSpeech();
       onSelectSlideIndex(index);
     },
     [onSelectSlideIndex]
@@ -990,6 +905,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           setIsCardFlipped((f) => !f);
         }
         speakChinese(currentSlide.hanzi, speechRate);
+        setAudioSource('normal');
       } else if (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1') {
         e.preventDefault();
         handleRateCurrentWordSrs('forgot');
@@ -1004,9 +920,14 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         handleRateCurrentWordSrs('mastered');
       } else if (e.key === 'w' || e.key === 'W' || e.code === 'KeyW') {
         e.preventDefault();
-        setInlineStrokeMode('animate');
-        setIsAnimatingStrokes(true);
-        speakChinese(currentChar.char, speechRate);
+        writingStudioRef.current?.openAndPlay();
+      } else if (e.key === 'm' || e.key === 'M' || e.code === 'KeyM') {
+        e.preventDefault();
+        const willBeLearned = !currentSlide.learned;
+        onToggleLearned(currentSlide.id);
+        setToastMessage(
+          willBeLearned ? `Đã đánh dấu thuộc “${currentSlide.hanzi}”.` : `Đã bỏ đánh dấu thuộc “${currentSlide.hanzi}”.`
+        );
       } else if (e.key === 'f' || e.key === 'F' || e.code === 'KeyF') {
         e.preventDefault();
         window.dispatchEvent(new CustomEvent('hanu_toggle_projector_fullscreen'));
@@ -1051,7 +972,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 500);
       setIsLessonFileMenuOpen(false);
-      setToastMessage(`📤 Đã xuất file bài giảng (.json) gồm ${slides.length} thẻ từ vựng thành công!`);
+      setToastMessage(`Đã xuất file bài giảng (.json) gồm ${slides.length} thẻ từ vựng thành công!`);
       playGentleChime(783.99, 0.22);
     } catch {
       setToastMessage('Không thể xuất file bài giảng. Vui lòng thử lại.');
@@ -1079,7 +1000,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           }
           setIsLessonFileMenuOpen(false);
           setToastMessage(
-            `📥 Đã nạp thành công file bài giảng "${file.name}" (${importedSlides.length} thẻ từ vựng)!`
+            `Đã nạp thành công file bài giảng "${file.name}" (${importedSlides.length} thẻ từ vựng)!`
           );
           playGentleChime(783.99, 0.25);
         } else {
@@ -1096,7 +1017,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const handleResetDefaultLesson = () => {
     onResetDefaultSlides?.();
     setIsLessonFileMenuOpen(false);
-    setToastMessage('🔄 Đã khôi phục bộ bài giảng HSK 3.0 mặc định ban đầu!');
+    setToastMessage('Đã khôi phục bộ bài giảng HSK 3.0 mặc định ban đầu!');
     playGentleChime(659.25, 0.2);
   };
 
@@ -1125,7 +1046,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         text: `Đã mở bài giảng "${trimmed}" (${slides[existingIdx].pinyin} — ${slides[existingIdx].meaning}) kèm hướng dẫn viết nét chuẩn và tranh minh họa!`,
       });
       speakChinese(slides[existingIdx].hanzi);
-      setIsAnimatingStrokes(true);
       return;
     }
 
@@ -1174,7 +1094,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         text: `Đã chọn từ vựng "${item.hanzi}" (${item.pinyin} · Hán Việt: ${item.hanViet} — ${item.meaning}) từ Kho Từ Vựng Gợi Ý!`,
       });
       speakChinese(item.hanzi);
-      setIsAnimatingStrokes(true);
       return;
     }
 
@@ -1241,130 +1160,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     }
 
     generateOrSelectHanzi(trimmed);
-  };
-
-  // Inline Mi Zi Ge Pointer Drawing Handlers
-  const getRelativePoint = (
-    e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>
-  ): [number, number] | null => {
-    const svg = inlineSvgRef.current;
-    if (!svg) return null;
-    const rect = svg.getBoundingClientRect();
-    let clientX = 0;
-    let clientY = 0;
-    if ('touches' in e) {
-      const touch = e.touches[0] || e.changedTouches[0];
-      if (!touch) return null;
-      clientX = touch.clientX;
-      clientY = touch.clientY;
-    } else {
-      clientX = e.clientX;
-      clientY = e.clientY;
-    }
-    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
-  };
-
-  const handlePointerDown = (
-    e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>
-  ) => {
-    setIsAnimatingStrokes(false);
-    if (inlineStrokeMode !== 'practice') {
-      setInlineStrokeMode('practice');
-    }
-    const pt = getRelativePoint(e);
-    if (!pt) return;
-    setIsDrawing(true);
-    setCurrentStroke([pt]);
-  };
-
-  const handlePointerMove = (
-    e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>
-  ) => {
-    if (!isDrawing) return;
-    const pt = getRelativePoint(e);
-    if (!pt) return;
-    setCurrentStroke((prev) => [...prev, pt]);
-  };
-
-  const handlePointerUp = () => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
-    if (currentStroke.length > 1) {
-      const totalCount = Math.max(
-        1,
-        currentChar.strokePoints.length || currentChar.hanziWriterStrokes?.length || currentChar.strokeCount || 1
-      );
-      const targetIdx = Math.min(
-        userStrokes.length,
-        Math.max(0, currentChar.strokePoints.length - 1)
-      );
-      const strokeNum = Math.min(totalCount, userStrokes.length + 1);
-      const evalDetail = evaluateStrokeWithFeedback(
-        currentStroke,
-        currentChar.strokePoints[targetIdx] || [],
-        strokeNum,
-        totalCount
-      );
-      setUserStrokes((prev) => [...prev, currentStroke]);
-      setPracticeAccuracy(evalDetail.accuracy);
-      setPracticeEvalDetail(evalDetail);
-      if (evalDetail.passed) {
-        setPandaMood('cheering');
-        playGentleChime(659.25, 0.16);
-      }
-
-      try {
-        const hwKey = 'hanu_student_handwriting_history_v2';
-        const existing = localStorage.getItem(hwKey);
-        const list = existing ? JSON.parse(existing) : [];
-        list.unshift({
-          id: `hw-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-          char: currentChar.char,
-          hanziWord: currentSlide.hanzi,
-          strokeNum,
-          totalCount,
-          accuracy: evalDetail.accuracy,
-          stars: evalDetail.stars || (evalDetail.accuracy >= 90 ? 3 : evalDetail.accuracy >= 70 ? 2 : 1),
-          feedback: evalDetail.feedback,
-          isReversedDirection: Boolean(evalDetail.isReversedDirection),
-          strokeCountMatched: evalDetail.strokeCountMatched,
-          timestamp: Date.now(),
-        });
-        localStorage.setItem(hwKey, JSON.stringify(list.slice(0, 50)));
-        window.dispatchEvent(new CustomEvent('hanu_handwriting_history_updated'));
-      } catch {
-        // ignore
-      }
-    }
-    setCurrentStroke([]);
-  };
-
-  const handleSimulateInlineStroke = () => {
-    setIsAnimatingStrokes(false);
-    setInlineStrokeMode('practice');
-    const totalCount = Math.max(
-      1,
-      currentChar.strokePoints.length || currentChar.hanziWriterStrokes?.length || currentChar.strokeCount || 1
-    );
-    const nextIdx = userStrokes.length % totalCount;
-    const sampleStroke = currentChar.strokePoints[nextIdx] || [
-      [25, 25],
-      [72, 72],
-    ];
-    const strokeNum = nextIdx + 1;
-    const evalDetail = evaluateStrokeWithFeedback(
-      sampleStroke,
-      sampleStroke,
-      strokeNum,
-      totalCount
-    );
-    setUserStrokes((prev) => [...prev, sampleStroke]);
-    setPracticeAccuracy(evalDetail.accuracy);
-    setPracticeEvalDetail(evalDetail);
-    setPandaMood('cheering');
-    playGentleChime(783.99, 0.18);
   };
 
   const handleOpenAddVocabModal = () => {
@@ -1455,7 +1250,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         imageUrl: generatedUrl,
       });
     }
-    setToastMessage(`🎨 Đã tạo & đồng bộ thẻ SVG minh họa ngữ cảnh an toàn cho "${currentSlide.hanzi}"!`);
+    setToastMessage(`Đã tạo & đồng bộ thẻ SVG minh họa ngữ cảnh an toàn cho "${currentSlide.hanzi}"!`);
   };
 
   useEffect(() => {
@@ -1498,7 +1293,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       });
     }
     setIsQuickEditModalOpen(false);
-    setToastMessage(`✅ Đã cập nhật thẻ bài giảng "${currentSlide.hanzi}"!`);
+    setToastMessage(`Đã cập nhật thẻ bài giảng "${currentSlide.hanzi}"!`);
   };
 
   const batchPreviewSlides = useMemo(
@@ -1519,7 +1314,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       onAddSlides(newUnique);
       handleSelectSlide(targetIdx);
       setToastMessage(
-        `📋 Đã chuẩn hóa & thêm ${newUnique.length} từ mới (${newUnique.map((s) => s.hanzi).join(', ')}) vào bài giảng!`
+        `Đã chuẩn hóa & thêm ${newUnique.length} từ mới (${newUnique.map((s) => s.hanzi).join(', ')}) vào bài giảng!`
       );
     } else {
       const firstMatchIdx = slides.findIndex((s) => s.hanzi === batchPreviewSlides[0].hanzi);
@@ -1527,52 +1322,15 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         handleSelectSlide(firstMatchIdx);
       }
       setToastMessage(
-        `📋 Đã mở từ "${batchPreviewSlides[0].hanzi}" (${batchPreviewSlides[0].meaning}) trong bộ Slide chuẩn HSK 3.0!`
+        `Đã mở từ "${batchPreviewSlides[0].hanzi}" (${batchPreviewSlides[0].meaning}) trong bộ Slide chuẩn HSK 3.0!`
       );
     }
     setIsBatchImportModalOpen(false);
     setPandaMood('cheering');
   };
 
-  const pointsToSvgPath = (pts: number[][]): string => {
-    if (pts.length === 0) return '';
-    return pts
-      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt[0]} ${pt[1]}`)
-      .join(' ');
-  };
-
-  const getBrushTipPoint = (
-    pts: number[][] | undefined,
-    progressPct: number
-  ): [number, number] | null => {
-    if (!pts || pts.length === 0) return null;
-    if (pts.length === 1) return [pts[0][0], pts[0][1]];
-    const exactIdx = (Math.max(0, Math.min(100, progressPct)) / 100) * (pts.length - 1);
-    const low = Math.floor(exactIdx);
-    const high = Math.min(pts.length - 1, Math.ceil(exactIdx));
-    const ratio = exactIdx - low;
-    const x = pts[low][0] + (pts[high][0] - pts[low][0]) * ratio;
-    const y = pts[low][1] + (pts[high][1] - pts[low][1]) * ratio;
-    return [x, y];
-  };
-
-
-  const totalStrokes =
-    currentChar.hanziWriterStrokes?.length ||
-    currentChar.strokes.length ||
-    currentChar.strokeCount;
-  const currentProgressCount =
-    inlineStrokeMode === 'animate'
-      ? Math.min(animatedStrokeIndex, totalStrokes)
-      : Math.min(userStrokes.length, totalStrokes);
-  const hasAuthenticOutlines =
-    Array.isArray(currentChar.hanziWriterStrokes) &&
-    currentChar.hanziWriterStrokes.length > 0;
-  const activeStrokePts = currentChar.strokePoints[animatedStrokeIndex - 1];
-  const activeBrushTip =
-    inlineStrokeMode === 'animate' && isAnimatingStrokes
-      ? getBrushTipPoint(activeStrokePts, strokeSubProgress)
-      : null;
+  const hydratedChars = currentSlide.characters.map((c) => hydratedCharMap[c.char] || c);
+  const findSlideIndexByHanzi = (hanzi: string) => slides.findIndex((sl) => sl.hanzi === hanzi);
 
       return (
         <div className="w-full max-w-full box-border space-y-3 min-w-0">
@@ -2406,106 +2164,48 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   </div>
                 </div>
 
-                {/* Enlarged Central Hanzi (64px-80px) + Pinyin + Hán Việt + Prominent Meaning */}
+                {/* Word: 米字格 tiles, tone-coloured pinyin, Hán Việt, meaning */}
                 {!isCardFlipped ? (
-                  <div className="py-3 text-center space-y-2.5">
-                    <div className="inline-flex items-center justify-center">
-                      <span
-                        className="font-hanzi text-6xl sm:text-7xl text-ink select-all leading-none py-1"
-                        data-testid="active-slide-hanzi"
-                      >
-                        {currentSlide.hanzi}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5 leading-snug">
-                      {showPinyin && (
-                        <span className="text-xl font-semibold text-primary" data-testid="active-slide-pinyin">
-                          {currentSlide.pinyin}
-                        </span>
-                      )}
-                      <span className="text-sm text-ink-subtle" data-testid="active-slide-hanviet">
-                        Hán Việt: {currentSlide.hanViet}
-                      </span>
-                    </div>
-
-                    {/* Prominent Vietnamese Meaning & Usage Note directly below Pinyin */}
-                    {showMeaning && (
-                      <div className="max-w-xl mx-auto space-y-1">
-                        <div
-                          className="text-lg font-semibold text-ink"
-                          data-testid="active-slide-meaning"
-                        >
-                          {currentSlide.meaning}
-                        </div>
-                        {currentSlide.usageNote && (
-                          <p className="text-sm text-ink-muted leading-relaxed">
-                            {currentSlide.usageNote}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <LessonWordHero
+                    slide={currentSlide}
+                    characters={hydratedChars}
+                    showPinyin={showPinyin}
+                    showMeaning={showMeaning}
+                    toneColors={toneColors}
+                    onToggleToneColors={toggleToneColors}
+                    speechRate={speechRate}
+                    onPracticeChar={(idx) => {
+                      setActiveCharIdx(idx);
+                      window.setTimeout(() => writingStudioRef.current?.openAndPlay(), 0);
+                    }}
+                  />
                 ) : (
-                  <div className="my-2 text-center p-4 rounded-2xl bg-surface-2 border border-dashed border-border-strong space-y-2">
-                    <p className="text-sm text-gold font-bold">
-                      Chế độ kiểm tra nhớ từ
-                    </p>
-                    <p
-                      className="font-['Noto_Sans_SC'] text-6xl font-bold text-ink my-2"
-                      data-testid="active-slide-hanzi"
-                    >
+                  <div className="my-2 space-y-3 rounded-2xl border border-dashed border-border-strong bg-surface-2/60 p-4 text-center">
+                    <p className="text-sm font-semibold text-gold">Tự kiểm tra: nhớ nghĩa và cách đọc</p>
+                    <p lang="zh-CN" className="font-hanzi text-6xl text-ink" data-testid="active-slide-hanzi">
                       {currentSlide.hanzi}
                     </p>
                     <button
                       type="button"
                       onClick={() => setIsCardFlipped(false)}
-                      className="mt-1 px-3.5 py-1.5 rounded-xl bg-inverse text-white text-sm font-semibold cursor-pointer"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
                     >
+                      <Eye className="h-4 w-4" aria-hidden="true" />
                       Hiện đáp án
                     </button>
                   </div>
                 )}
 
-                {/* 3 Primary Audio Controls Row (Phát âm · Đọc chậm · Đọc thử) */}
-                <div
-                  data-testid="col1-card-controls-row"
-                  className="flex flex-wrap items-center justify-center gap-2.5"
-                >
-                  <button
-                    type="button"
-                    data-testid="pronounce-active-word-btn"
-                    onClick={() => speakChinese(currentSlide.hanzi, speechRate)}
-                    className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    <span>Phát âm</span>
-                    {isTtsSpeaking && (
-                      <span
-                        data-testid="tts-speaking-wave"
-                        className="inline-flex items-end gap-0.5 ml-0.5 h-3"
-                        aria-hidden="true"
-                      >
-                        <span className="tts-soundwave-bar" />
-                        <span className="tts-soundwave-bar" />
-                        <span className="tts-soundwave-bar" />
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => speakChinese(currentSlide.hanzi, 0.55)}
-                    className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface hover:bg-surface-2 text-ink text-sm font-medium border border-border transition-colors cursor-pointer"
-                  >
-                    <Rewind className="w-4 h-4 text-ink-muted" />
-                    <span>Đọc chậm</span>
-                  </button>
-                  <PronunciationPracticeButton
-                    isRecording={wordPronunciation.isRecording}
-                    onClick={() => wordPronunciation.startOrStopPractice()}
-                    testId="lesson-pronounce-practice-btn"
-                  />
-                </div>
+                {/* Phát âm chuẩn · Đọc chậm 0.7× · Đọc thử & chấm điểm */}
+                <LessonAudioControls
+                  playing={isTtsSpeaking ? audioSource : null}
+                  onPlay={playWordAudio}
+                  isRecording={wordPronunciation.isRecording}
+                  onTogglePractice={() => {
+                    cancelChineseSpeech();
+                    wordPronunciation.startOrStopPractice();
+                  }}
+                />
 
                 <PronunciationResultBanner
                   result={wordPronunciation.result}
@@ -2516,146 +2216,21 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   testId="lesson-pronunciation-result"
                 />
 
-                {/* iOS Segmented Control for Details: Chiết tự · Ngữ pháp · Từ đi kèm */}
-                <div className="pt-1">
-                  <div
-                    role="tablist"
-                    aria-label="Chi tiết từ"
-                    className="grid grid-cols-3 p-1 rounded-2xl bg-surface-2/85 backdrop-blur-md border border-border gap-1"
-                  >
-                    {(
-                      [
-                        { id: 'radical', testId: 'col1-tab-radical', icon: Puzzle, label: 'Chiết tự' },
-                        { id: 'grammar', testId: 'col1-tab-grammar', icon: Compass, label: 'Ngữ pháp' },
-                        { id: 'collocations', testId: 'col1-tab-collocations', icon: BookOpen, label: 'Từ đi kèm' },
-                      ] as const
-                    ).map((tab) => {
-                      const TabIcon = tab.icon;
-                      const isActive = col1ActiveTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          data-testid={tab.testId}
-                          onClick={() => {
-                            setCol1ActiveTab(tab.id);
-                            setIsCol1AccordionOpen(true);
-                          }}
-                          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-sm whitespace-nowrap transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-surface text-primary font-semibold shadow-2xs border border-border-strong'
-                              : 'text-ink-muted hover:text-ink font-medium border border-transparent'
-                          }`}
-                        >
-                          <TabIcon className="w-4 h-4 shrink-0" />
-                          <span>{tab.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {isCol1AccordionOpen && (
-                    col1ActiveTab === 'radical' ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3" data-testid="col1-radical-panel">
-                        {currentSlide.characters.map((ch, idx) => (
-                          <div
-                            key={`rad-breakdown-${ch.char}-${idx}`}
-                            className="flex items-center gap-3 text-sm bg-surface-2 px-3 py-2.5 rounded-xl"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-hanzi text-2xl text-ink leading-none">
-                                {ch.char}
-                              </span>
-                              <span className="text-primary text-sm">{ch.pinyin}</span>
-                            </div>
-                            <span className="ml-auto text-right text-xs text-ink-muted leading-snug">
-                              Bộ <span className="text-ink">{ch.radical}</span>
-                              <br />
-                              {ch.strokeCount} nét
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : col1ActiveTab === 'grammar' ? (
-                      <div
-                        data-testid="hsk3-grammar-point-box"
-                        className="space-y-2 pt-3"
-                      >
-                        <div
-                          data-testid="hsk3-grammar-formula"
-                          className="px-3 py-2 rounded-xl bg-primary-soft text-primary text-sm font-medium"
-                        >
-                          {currentHsk3Meta.grammarFormula}
-                        </div>
-                        <p className="text-sm text-ink-muted leading-relaxed">
-                          {currentHsk3Meta.synonymDistinction}
-                        </p>
-                      </div>
-                    ) : (
-                      <div
-                        data-testid="col1-collocations-panel"
-                        className="space-y-3 pt-3 text-left"
-                      >
-                        <div>
-                          <div className="text-xs font-medium text-ink-muted mb-1.5">
-                            Cụm từ hay dùng <span className="font-hanzi">常用搭配</span>
-                          </div>
-                          <div className="grid gap-1.5 sm:grid-cols-2">
-                            {getAuthenticCollocationsForWord(
-                              currentSlide.hanzi,
-                              currentSlide.pinyin,
-                              currentSlide.meaning,
-                              currentSlide.partOfSpeech
-                            ).map((colloc, idx) => (
-                              <div
-                                key={`colloc-${idx}`}
-                                onClick={() => speakChinese(colloc.hanzi, speechRate)}
-                                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-2 hover:bg-primary-soft cursor-pointer transition-colors"
-                              >
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-hanzi text-ink text-base">
-                                    {colloc.hanzi}
-                                  </span>
-                                  <span className="text-primary text-xs">{colloc.pinyin}</span>
-                                </div>
-                                <span className="text-xs text-ink-muted font-medium">{colloc.meaning}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                        {(() => {
-                          const syn = getSynonymDistinctionForWord(
-                            currentSlide.hanzi,
-                            currentSlide.pinyin,
-                            currentSlide.meaning,
-                            currentSlide.partOfSpeech
-                          );
-                          if (!syn) return null;
-                          return (
-                            <div className="pt-3 border-t border-border">
-                              <div className="text-sm font-semibold text-ink mb-0.5">
-                                {syn.title}
-                              </div>
-                              <div className="text-xs text-ink-muted leading-relaxed mb-1">
-                                {syn.summary}
-                              </div>
-                              {syn.items && syn.items.length > 0 && (
-                                <div className="space-y-1">
-                                  {syn.items.map((item, idx) => (
-                                    <div key={`syn-item-${idx}`} className="bg-surface-2 px-3 py-2 rounded-xl text-xs text-ink">
-                                      <strong>{item.word} ({item.pinyin}):</strong> {item.nuance}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    )
-                  )}
+                <div>
+                  <WordInsightTabs
+                    slide={currentSlide}
+                    characters={hydratedChars}
+                    activeTab={col1ActiveTab}
+                    onTabChange={setCol1ActiveTab}
+                    speechRate={speechRate}
+                    toneColors={toneColors}
+                    findSlideIndex={findSlideIndexByHanzi}
+                    onJumpToSlide={(idx) => {
+                      handleSelectSlide(idx);
+                      setToastMessage(`Đã chuyển tới từ “${slides[idx]?.hanzi}” trong bài.`);
+                    }}
+                    onAddWord={(hanzi) => generateOrSelectHanzi(hanzi)}
+                  />
 
                   {/* Tone Sandhi Badge */}
                   {currentToneSandhi.hasSandhi && (
@@ -2685,508 +2260,50 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     </div>
                   )}
 
-                  {/* Keyboard shortcut hint on Lesson card */}
+                  {/* Keyboard shortcuts (desktop) */}
                   <div
                     data-testid="lesson-keyboard-shortcuts-hint"
-                    className="mt-3 pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted"
+                    className="mt-3 hidden sm:flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/70 pt-2.5 text-xs text-ink-muted"
                   >
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <span className="inline-flex items-center gap-1 text-ink-subtle">
-                        <Keyboard className="w-3.5 h-3.5" />
-                        <span>Phím tắt:</span>
-                      </span>
-                      <span>
-                        <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">Space</kbd> Phát âm
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">←</kbd>{' '}
-                        <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">→</kbd> Chuyển từ
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">1</kbd> Quên ·{' '}
-                        <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">2</kbd> Khó ·{' '}
-                        <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">3</kbd> Đã thuộc
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Writing practice in the 米字格 grid */}
-            <div
-              className="lg:col-span-5 rounded-3xl liquid-glass-card p-5 flex flex-col gap-3"
-              data-testid="inline-stroke-panel"
-            >
-              {/* Top Meta Header */}
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-semibold text-ink">
-                    Luyện viết <span className="font-hanzi text-ink-subtle font-normal">米字格</span>
-                  </h2>
-                  <div
-                    className="text-sm text-ink-muted"
-                    data-testid="inline-stroke-meta"
-                  >
-                    Chữ <strong className="text-ink font-hanzi-calligraphy text-base">{currentChar.char}</strong> · Bộ:{' '}
-                    <strong className="text-ink">{currentChar.radical}</strong> ·{' '}
-                    <strong className="text-primary font-medium tabular-nums" data-testid="inline-stroke-counter">
-                      {currentProgressCount}/{totalStrokes} nét
-                    </strong>
-                  </div>
-                </div>
-
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-medium tabular-nums whitespace-nowrap">
-                  {practiceAccuracy !== null ? (
-                    <>
-                      <Award className="w-4 h-4" />
-                      <span>{practiceAccuracy}%</span>
-                    </>
-                  ) : inlineStrokeMode === 'animate' ? (
-                    'Mẫu nét'
-                  ) : (
-                    `Nét ${Math.min(userStrokes.length + 1, totalStrokes)}`
-                  )}
-                </span>
-              </div>
-
-              {/* Centered Mi Zi Ge (米字格) Canvas with Ebony/Gold Frame & Cinnabar Dashed Grid */}
-              <div className="my-1.5 sm:my-2 flex flex-col items-center justify-center">
-                <div className="relative mx-auto w-48 h-48 sm:w-56 sm:h-56 xl:w-64 xl:h-64 rounded-2xl bg-surface-2 border-2 border-ink/85 ring-2 ring-highlight/60 overflow-hidden select-none touch-none shadow-[inset_0_2px_12px_rgba(184,41,47,0.06)]">
-                  <svg
-                    ref={inlineSvgRef}
-                    viewBox="0 0 100 100"
-                    role="img"
-                    aria-label={`Ô Mễ Tự Cách luyện viết chữ Hán ${currentChar.char} (${totalStrokes} nét)`}
-                    className="w-full h-full cursor-crosshair"
-                    onMouseDown={handlePointerDown}
-                    onMouseMove={handlePointerMove}
-                    onMouseUp={handlePointerUp}
-                    onMouseLeave={handlePointerUp}
-                    onTouchStart={handlePointerDown}
-                    onTouchMove={handlePointerMove}
-                    onTouchEnd={handlePointerUp}
-                    data-testid="inline-mizige-canvas"
-                  >
-                    <defs>
-                      <linearGradient id="inlineDoneStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#0A2921" />
-                        <stop offset="55%" stopColor="#2A1F18" />
-                        <stop offset="100%" stopColor="#9A3412" />
-                      </linearGradient>
-                      <linearGradient id="inlineActiveStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#C5B358" />
-                        <stop offset="45%" stopColor="#B8292F" />
-                        <stop offset="100%" stopColor="#961C21" />
-                      </linearGradient>
-                      {currentChar.strokes[animatedStrokeIndex - 1] && (
-                        <mask
-                          id="inlineActiveBrushMask"
-                          maskUnits="userSpaceOnUse"
-                          x="0"
-                          y="0"
-                          width="100"
-                          height="100"
-                        >
-                          <path
-                            d={currentChar.strokes[animatedStrokeIndex - 1]}
-                            pathLength={100}
-                            fill="none"
-                            stroke="#FFFFFF"
-                            strokeWidth="28"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray="100"
-                            strokeDashoffset={Math.max(0, 100 - strokeSubProgress)}
-                          />
-                        </mask>
-                      )}
-                    </defs>
-
-                    {/* 8-Direction Mi Zi Ge Guide Lines (Light Cinnabar Dashed Grid + Imperial Gold Inner Frame) */}
-                    <rect x="2" y="2" width="96" height="96" fill="none" stroke="#B8292F" strokeWidth="0.9" strokeOpacity="0.45" />
-                    <line x1="0" y1="50" x2="100" y2="50" stroke="#B8292F" strokeWidth="0.75" strokeDasharray="2.5 2.5" strokeOpacity="0.42" />
-                    <line x1="50" y1="0" x2="50" y2="100" stroke="#B8292F" strokeWidth="0.75" strokeDasharray="2.5 2.5" strokeOpacity="0.42" />
-                    <line x1="0" y1="0" x2="100" y2="100" stroke="#B8292F" strokeWidth="0.65" strokeDasharray="2.5 2.5" strokeOpacity="0.32" />
-                    <line x1="100" y1="0" x2="0" y2="100" stroke="#B8292F" strokeWidth="0.65" strokeDasharray="2.5 2.5" strokeOpacity="0.32" />
-
-                    {hasAuthenticOutlines ? (
-                      <>
-                        <g
-                          transform="scale(0.09765625, -0.09765625) translate(0, -900)"
-                          data-testid="hanziwriter-authentic-strokes"
-                        >
-                          {currentChar.hanziWriterStrokes!.map((d, idx) => {
-                            const isNextTarget =
-                              inlineStrokeMode === 'practice' && idx === userStrokes.length;
-                            const isCompletedPractice =
-                              inlineStrokeMode === 'practice' && idx < userStrokes.length;
-                            const isFlashedHint =
-                              inlineStrokeMode === 'practice' && idx === hintStrokeFlashIdx;
-                            const shouldHideInDictation =
-                              inlineStrokeMode === 'practice' &&
-                              hideGuideStrokes &&
-                              !isCompletedPractice &&
-                              !isFlashedHint;
-                            return (
-                              <path
-                                key={`hw-guide-${idx}`}
-                                d={d}
-                                opacity={shouldHideInDictation ? 0 : 1}
-                                fill={
-                                  isFlashedHint
-                                    ? '#C84B31'
-                                    : isCompletedPractice
-                                    ? '#1E3227'
-                                    : isNextTarget
-                                    ? '#B8C4A8'
-                                    : '#E2DFCE'
-                                }
-                              />
-                            );
-                          })}
-
-                          {inlineStrokeMode === 'animate' &&
-                            currentChar.hanziWriterStrokes!
-                              .slice(0, Math.max(0, animatedStrokeIndex - 1))
-                              .map((d, idx) => (
-                                <path
-                                  key={`hw-done-${idx}`}
-                                  d={d}
-                                  fill="url(#inlineDoneStrokeGrad)"
-                                />
-                              ))}
-                        </g>
-
-                        {inlineStrokeMode === 'animate' &&
-                          currentChar.hanziWriterStrokes![animatedStrokeIndex - 1] && (
-                            <g
-                              mask={
-                                currentChar.strokes[animatedStrokeIndex - 1]
-                                  ? 'url(#inlineActiveBrushMask)'
-                                  : undefined
-                              }
-                            >
-                              <g transform="scale(0.09765625, -0.09765625) translate(0, -900)">
-                                <path
-                                  d={currentChar.hanziWriterStrokes![animatedStrokeIndex - 1]}
-                                  fill="url(#inlineActiveStrokeGrad)"
-                                />
-                              </g>
-                            </g>
-                          )}
-                      </>
-                    ) : (
-                      <>
-                        {currentChar.strokes.map((pathStr, idx) => {
-                          const isNextPracticeStroke =
-                            inlineStrokeMode === 'practice' && idx === userStrokes.length;
-                          const isCompletedPractice =
-                            inlineStrokeMode === 'practice' && idx < userStrokes.length;
-                          const isFlashedHint =
-                            inlineStrokeMode === 'practice' && idx === hintStrokeFlashIdx;
-                          const shouldHideInDictation =
-                            inlineStrokeMode === 'practice' &&
-                            hideGuideStrokes &&
-                            !isCompletedPractice &&
-                            !isFlashedHint;
-                          return (
-                            <path
-                              key={`inline-guide-${idx}`}
-                              d={pathStr}
-                              fill="none"
-                              opacity={shouldHideInDictation ? 0 : 1}
-                              stroke={
-                                isFlashedHint
-                                  ? '#C84B31'
-                                  : isNextPracticeStroke
-                                  ? '#B8C4A8'
-                                  : '#E2DFCE'
-                              }
-                              strokeWidth="6"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          );
-                        })}
-
-                        {inlineStrokeMode === 'animate' &&
-                          currentChar.strokes.slice(0, animatedStrokeIndex).map((pathStr, idx) => {
-                            const isCurrent = idx === animatedStrokeIndex - 1;
-                            return (
-                              <path
-                                key={`inline-anim-${idx}`}
-                                d={pathStr}
-                                pathLength={100}
-                                fill="none"
-                                stroke={
-                                  isCurrent
-                                    ? 'url(#inlineActiveStrokeGrad)'
-                                    : 'url(#inlineDoneStrokeGrad)'
-                                }
-                                strokeWidth={isCurrent ? '7' : '6.2'}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeDasharray={isCurrent ? '100' : undefined}
-                                strokeDashoffset={
-                                  isCurrent ? Math.max(0, 100 - strokeSubProgress) : undefined
-                                }
-                              />
-                            );
-                          })}
-                      </>
-                    )}
-
-                    {inlineStrokeMode === 'animate' &&
-                      currentChar.strokes[animatedStrokeIndex - 1] && (
-                        <>
-                          {activeStrokePts?.[0] && (
-                            <circle
-                              cx={activeStrokePts[0][0]}
-                              cy={activeStrokePts[0][1]}
-                              r="2.4"
-                              fill="#C84B31"
-                              opacity="0.9"
-                            />
-                          )}
-                          <path
-                            d={currentChar.strokes[animatedStrokeIndex - 1]}
-                            pathLength={100}
-                            fill="none"
-                            stroke="#C5B358"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray="100"
-                            strokeDashoffset={Math.max(0, 100 - strokeSubProgress)}
-                            opacity="0.85"
-                          />
-                          {activeBrushTip && (
-                            <g transform={`translate(${activeBrushTip[0]}, ${activeBrushTip[1]})`}>
-                              <circle cx="0" cy="0" r="3.4" fill="#C84B31" opacity="0.28" />
-                              <circle cx="0" cy="0" r="1.7" fill="#9B8A3E" />
-                            </g>
-                          )}
-                        </>
-                      )}
-
-                    {inlineStrokeMode === 'practice' &&
-                      (!hideGuideStrokes || hintStrokeFlashIdx === userStrokes.length) &&
-                      currentChar.strokePoints[userStrokes.length]?.[0] && (
-                        <circle
-                          cx={currentChar.strokePoints[userStrokes.length][0][0]}
-                          cy={currentChar.strokePoints[userStrokes.length][0][1]}
-                          r="3.2"
-                          fill="#C84B31"
-                        />
-                      )}
-
-                    {inlineStrokeMode === 'practice' &&
-                      userStrokes.map((pts, idx) => (
-                        <g key={`inline-user-${idx}`}>
-                          {pts[0] && (
-                            <circle
-                              cx={pts[0][0]}
-                              cy={pts[0][1]}
-                              r="3.1"
-                              fill="#1E3227"
-                              opacity="0.9"
-                            />
-                          )}
-                          <path
-                            d={pointsToSvgPath(pts)}
-                            fill="none"
-                            stroke="url(#inlineDoneStrokeGrad)"
-                            strokeWidth="5.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                          <path
-                            d={pointsToSvgPath(pts)}
-                            fill="none"
-                            stroke="#9B8A3E"
-                            strokeWidth="1.4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            opacity="0.55"
-                          />
-                        </g>
-                      ))}
-
-                    {currentStroke.length > 1 && (
-                      <path
-                        d={pointsToSvgPath(currentStroke)}
-                        fill="none"
-                        stroke="#C84B31"
-                        strokeWidth="5.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    )}
-                  </svg>
-                </div>
-
-                {practiceEvalDetail && (
-                  <div
-                    data-testid="stroke-practice-feedback-card"
-                    className="mt-2 w-full p-2.5 rounded-xl bg-surface-2 border border-border-strong/50 text-xs sm:text-sm space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-ink tabular-nums inline-flex items-center gap-1.5">
-                        <Award className="w-4 h-4 text-gold" />
-                        <span>{practiceEvalDetail.accuracy}% · {practiceEvalDetail.gradeLabel}</span>
-                      </span>
-                      <div className="flex items-center gap-0.5" title={`${practiceEvalDetail.stars || 1} sao`}>
-                        {Array.from({ length: 3 }).map((_, i) => (
-                          <Star
-                            key={`star-${i}`}
-                            className={`w-3.5 h-3.5 ${
-                              i < (practiceEvalDetail.stars || 1)
-                                ? 'text-amber-500 fill-amber-400'
-                                : 'text-gray-300'
-                            }`}
-                          />
+                    <span className="inline-flex items-center gap-1 text-ink-subtle">
+                      <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+                      Phím tắt
+                    </span>
+                    {(
+                      [
+                        [['←', '→'], 'Chuyển từ'],
+                        [['Space'], 'Phát âm'],
+                        [['W'], 'Luyện viết'],
+                        [['M'], 'Đánh dấu thuộc'],
+                        [['1', '2', '3'], 'Đánh giá nhớ'],
+                      ] as [string[], string][]
+                    ).map(([keys, label]) => (
+                      <span key={label} className="inline-flex items-center gap-1">
+                        {keys.map((k) => (
+                          <kbd key={k} className="min-w-5 rounded-md bg-surface-2 px-1.5 py-0.5 text-center font-mono text-[11px] text-ink shadow-[inset_0_-1px_0_var(--token-border-strong)]">
+                            {k}
+                          </kbd>
                         ))}
-                      </div>
-                    </div>
-                    {practiceEvalDetail.isReversedDirection && (
-                      <div className="px-2 py-0.5 rounded bg-amber-100/90 border border-amber-300 text-amber-900 font-bold text-xs flex items-center gap-1">
-                        <span>⚠️ Lưu ý: Bạn đang kéo ngược hướng bút thuận (Quy tắc: từ trái qua phải, từ trên xuống dưới)!</span>
-                      </div>
-                    )}
-                    <div className="text-ink-muted text-xs leading-snug">
-                      {practiceEvalDetail.feedback}
-                    </div>
+                        <span>{label}</span>
+                      </span>
+                    ))}
                   </div>
-                )}
-              </div>
-
-              {/* Compact Control Row Beneath Canvas: [Chạy nét] [Viết thử] [🙈 Ẩn chữ mẫu (听写)] [💡 Gợi ý 1 nét] [Xóa] + Character Tabs */}
-              <div className="pt-3 border-t border-border flex flex-col gap-3">
-                {/* Character switcher (multi-character words) + print */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5 order-first">
-                  {currentSlide.characters.map((ch, idx) => (
-                    <button
-                      key={`${ch.char}-${idx}`}
-                      type="button"
-                      data-testid={`char-tab-${ch.char}`}
-                      aria-pressed={activeCharIdx === idx}
-                      onClick={() => {
-                        setActiveCharIdx(idx);
-                        speakChinese(ch.char, speechRate);
-                      }}
-                      className={`w-10 h-10 rounded-xl font-hanzi text-lg transition-colors border cursor-pointer ${
-                        activeCharIdx === idx
-                          ? 'bg-primary-soft text-primary border-primary/40'
-                          : 'bg-surface text-ink border-border hover:bg-surface-2'
-                      }`}
-                    >
-                      {ch.char}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    data-testid="open-print-worksheet-btn"
-                    onClick={() => setIsWorksheetModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-surface hover:bg-surface-2 text-ink text-sm font-medium border border-border transition-colors cursor-pointer"
-                    title="In phiếu tập viết (A4)"
-                  >
-                    <Printer className="w-4 h-4 text-ink-muted" />
-                    <span>In phiếu</span>
-                  </button>
                 </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInlineStrokeMode('animate');
-                      setIsAnimatingStrokes(true);
-                      speakChinese(currentChar.char, speechRate);
-                    }}
-                    aria-pressed={inlineStrokeMode === 'animate'}
-                    className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
-                      inlineStrokeMode === 'animate'
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface text-ink border-border hover:bg-surface-2'
-                    }`}
-                  >
-                    <Play className="w-4 h-4" />
-                    <span>Xem nét mẫu</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="inline-practice-stroke-btn"
-                    onClick={handleSimulateInlineStroke}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium border transition-colors cursor-pointer bg-surface text-ink border-border hover:bg-surface-2"
-                  >
-                    <Edit3 className="w-4 h-4 text-ink-muted" />
-                    <span>Viết thử</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="toggle-dictation-hide-guide-btn"
-                    onClick={() => {
-                      setIsAnimatingStrokes(false);
-                      setInlineStrokeMode('practice');
-                      setHideGuideStrokes((prev) => !prev);
-                    }}
-                    title="Chế độ Nghe viết / Ẩn nét mẫu (听写 - Dictation Mode)"
-                    aria-pressed={hideGuideStrokes}
-                    className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
-                      hideGuideStrokes
-                        ? 'bg-primary-soft text-primary border-primary/30'
-                        : 'bg-surface text-ink border-border hover:bg-surface-2'
-                    }`}
-                  >
-                    {hideGuideStrokes ? (
-                      <>
-                        <Eye className="w-4 h-4" />
-                        <span>Hiện chữ mẫu</span>
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="w-4 h-4 text-ink-muted" />
-                        <span>Ẩn chữ mẫu</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="flash-stroke-hint-btn"
-                    onClick={handleFlashOneStrokeHint}
-                    title="Chớp sáng gợi ý 1 nét tiếp theo cần viết"
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium border transition-colors cursor-pointer bg-surface text-ink border-border hover:bg-surface-2"
-                  >
-                    <Info className="w-4 h-4 text-ink-muted" />
-                    <span>Gợi ý 1 nét</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAnimatingStrokes(false);
-                      setInlineStrokeMode('practice');
-                      setUserStrokes([]);
-                      setCurrentStroke([]);
-                      setPracticeAccuracy(null);
-                      setPracticeEvalDetail(null);
-                      setHintStrokeFlashIdx(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium border transition-colors cursor-pointer bg-surface text-ink-muted border-border hover:text-ink hover:bg-surface-2"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>Viết lại</span>
-                  </button>
-                </div>
-
               </div>
             </div>
+
+            {/* Writing practice: demo · tracing · memory test */}
+            <StrokeWritingStudio
+              ref={writingStudioRef}
+              word={currentSlide.hanzi}
+              characters={hydratedChars}
+              activeIndex={activeCharIdx}
+              onActiveIndexChange={setActiveCharIdx}
+              strokeSpeedMs={strokeSpeedMs}
+              speechRate={speechRate}
+              onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
+              onWordPracticed={(w) => setToastMessage(`Đã luyện viết xong “${w}” — đã lưu vào tiến độ học.`)}
+            />
 
             {/* Second row: example sentence & dialogue, with the illustration beside it */}
             <div
@@ -3438,7 +2555,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                               : 'bg-surface border-border text-ink-muted'
                           }`}
                         >
-                          {showPinyin ? '✓ Pinyin' : 'Pinyin'}
+                          {showPinyin ? 'Pinyin' : 'Pinyin'}
                         </button>
                         <button
                           type="button"
@@ -3454,7 +2571,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                               : 'bg-surface border-border text-ink-muted'
                           }`}
                         >
-                          {showMeaning ? '✓ Dịch nghĩa' : 'Dịch nghĩa'}
+                          {showMeaning ? 'Dịch nghĩa' : 'Dịch nghĩa'}
                         </button>
                       </div>
                     </div>
@@ -3632,7 +2749,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           </LazyErrorBoundary>
 
           {/* =================================================================
-              MODAL 3: ✏️ SỬA NHANH THẺ BÀI GIẢNG & TẠO ẢNH KHỚP CÂU VÍ DỤ
+              MODAL 3: SỬA NHANH THẺ BÀI GIẢNG & TẠO ẢNH KHỚP CÂU VÍ DỤ
               ================================================================= */}
           {isQuickEditModalOpen && (
             <div
@@ -3653,7 +2770,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       FULL LESSON AUTHORING STUDIO · CHỈNH SỬA TRỰC TIẾP
                     </div>
                     <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
-                      ✏️ Sửa nhanh thẻ từ vựng “{currentSlide.hanzi}”
+                      Sửa nhanh thẻ từ vựng “{currentSlide.hanzi}”
                     </h3>
                   </div>
                   <button
@@ -3742,7 +2859,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
                 <div className="p-3 rounded-2xl bg-surface/90 border border-highlight/50 space-y-2">
                   <label className="block text-xs font-bold text-ink">
-                    🎨 Mô tả cảnh minh họa tùy chỉnh (Để trống sẽ tự động phân tích theo Câu ví dụ)
+                    Mô tả cảnh minh họa tùy chỉnh (Để trống sẽ tự động phân tích theo Câu ví dụ)
                   </label>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <input
@@ -3759,7 +2876,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       onClick={handleGenerateContextualImageForEdit}
                       className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-accent hover:bg-accent/90 text-on-primary text-xs font-bold shadow-xs cursor-pointer shrink-0"
                     >
-                      <span>🎨 Tạo ảnh khớp câu ví dụ</span>
+                      <span>Tạo ảnh khớp câu ví dụ</span>
                     </button>
                   </div>
                 </div>
@@ -3777,7 +2894,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     data-testid="save-quick-edit-slide-btn"
                     className="px-4 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    💾 Lưu thay đổi
+                    Lưu thay đổi
                   </button>
                 </div>
               </form>
@@ -3785,7 +2902,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           )}
 
           {/* =================================================================
-              MODAL 4: 📋 NHẬP DANH SÁCH TỪ HÀNG LOẠT (BATCH IMPORT STUDIO)
+              MODAL 4: NHẬP DANH SÁCH TỪ HÀNG LOẠT (BATCH IMPORT STUDIO)
               ================================================================= */}
           {isBatchImportModalOpen && (
             <div
@@ -3806,7 +2923,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       BATCH VOCABULARY IMPORT · CHUẨN HÓA HSK 3.0 TỰ ĐỘNG
                     </div>
                     <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
-                      📋 Nhập danh sách từ vựng hàng loạt (1-Click Batch Import)
+                      Nhập danh sách từ vựng hàng loạt (1-Click Batch Import)
                     </h3>
                   </div>
                   <button
@@ -3871,7 +2988,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     data-testid="confirm-batch-import-btn"
                     className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    ✨ Chuẩn hóa &amp; Tạo {batchPreviewSlides.length} Slide
+                    Chuẩn hóa &amp; Tạo {batchPreviewSlides.length} Slide
                   </button>
                 </div>
               </form>

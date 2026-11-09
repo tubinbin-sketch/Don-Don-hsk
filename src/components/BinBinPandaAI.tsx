@@ -3,13 +3,20 @@ import {
   AlertCircle,
   Check,
   Copy,
+  Drum,
+  Lightbulb,
+  LucideIcon,
+  MessagesSquare,
   Mic,
   MicOff,
   PanelRight,
   PanelRightClose,
+  PenLine,
   PlusCircle,
   RotateCcw,
+  Scale,
   Send,
+  Target,
   Trash2,
   Volume2,
   X,
@@ -57,7 +64,7 @@ export interface BinBinPandaAIProps {
   title?: string;
   /** Callback to push a vocabulary word or example sentence directly into the Slide Deck */
   onApplyToSlide?: (payload: BinBinSlidePayload) => void;
-  /** Hide the closed floating trigger button (e.g. on Homework/Leaderboard tab where Top Navbar already has a fixed 🥁 trigger) */
+  /** Hide the closed floating trigger button (e.g. on Homework/Leaderboard tab where Top Navbar already has a fixed trigger) */
   hideFloatingTrigger?: boolean;
 }
 
@@ -639,33 +646,39 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
   const quickActionChips: {
     id: BinBinActionType;
     label: string;
+    icon: LucideIcon;
     prompt: string;
   }[] = [
     {
       id: 'mnemonic',
-      label: '💡 Mẹo nhớ chữ',
+      label: 'Mẹo nhớ chữ',
+      icon: Lightbulb,
       prompt: `Giải thích mẹo nhớ chiết tự cho từ “${currentFocusWord}”`,
     },
     {
       id: 'distinguish',
-      label: '⚖️ Phân biệt từ',
+      label: 'Phân biệt từ',
+      icon: Scale,
       prompt: `Phân biệt từ dễ nhầm với “${currentFocusWord}”`,
     },
     {
       id: 'grammar-fix',
-      label: '✍️ Chữa câu',
+      label: 'Chữa câu',
+      icon: PenLine,
       prompt: userInput.trim()
         ? userInput.trim()
         : `Chữa câu và hướng dẫn ngữ pháp với từ “${currentFocusWord}”`,
     },
     {
       id: 'quiz-gen',
-      label: '🎯 Tạo câu hỏi Quiz',
+      label: 'Tạo câu hỏi Quiz',
+      icon: Target,
       prompt: `Tạo 5 câu bài tập điền từ với ${currentFocusWord}`,
     },
     {
       id: 'dialogue',
-      label: '🗣️ Đóng vai hội thoại',
+      label: 'Đóng vai hội thoại',
+      icon: MessagesSquare,
       prompt: `Đóng vai hội thoại thực tế với từ “${currentFocusWord}”`,
     },
   ];
@@ -696,7 +709,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
     triggerAction(chip.id, chip.prompt);
   };
 
-  // Listen for contextual "🥁 Hỏi 咚咚 câu này" actions from AppStoreContext
+  // Listen for contextual "Hỏi 咚咚 câu này" actions from AppStoreContext
   useEffect(() => {
     if (!binbinAskPayload) return;
     const promptText = (binbinAskPayload.questionPrompt || '').trim();
@@ -722,7 +735,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
             onClick={() => setIsOpen(true)}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold border border-highlight/60 shadow-sm transition-all duration-200 active:scale-95 cursor-pointer"
           >
-            <span className="text-sm">🥁</span>
+            <Drum className="w-4 h-4" aria-hidden="true" />
             <span>Trợ giảng Don Don · 咚咚</span>
           </button>
         </div>
@@ -744,9 +757,10 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
           title="Hỏi Trợ giảng Don Don · 咚咚"
           aria-label="Mở Trợ giảng Don Don · 咚咚"
           data-testid="binbin-floating-toggle"
-          className="group relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-primary text-on-primary border-2 border-highlight hover:scale-110 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer"
+          className="group relative w-11 h-11 rounded-full glass-icon !grid hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
+          data-tone="solid"
         >
-          <span className="text-base sm:text-lg leading-none select-none">🥁</span>
+          <Drum className="w-5 h-5" aria-hidden="true" />
           <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-success border border-surface" />
         </button>
       </div>
@@ -985,11 +999,11 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                     className="rounded-xl bg-surface-2 border border-accent/35 p-2.5 space-y-1.5"
                   >
                     <div className="text-xs font-semibold text-accent">
-                      ✍️ Sửa câu &amp; Diễn đạt chuẩn bản xứ
+                      Sửa câu &amp; Diễn đạt chuẩn bản xứ
                     </div>
                     {!msg.sentenceCorrection.isAlreadyCorrect && (
                       <div className="text-xs text-accent line-through">
-                        ❌ Câu gốc: {msg.sentenceCorrection.originalInput}
+                        Câu gốc: {msg.sentenceCorrection.originalInput}
                       </div>
                     )}
                     <div className="flex items-center justify-between gap-2">
@@ -1023,7 +1037,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                     className="rounded-xl bg-surface-2 border border-primary/12 p-2 space-y-1.5"
                   >
                     <div className="text-xs font-semibold text-primary">
-                      🔗 Cấu trúc kết hợp từ chuẩn (Collocations):
+                      Cấu trúc kết hợp từ chuẩn (Collocations):
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {msg.collocations.map((col, cIdx) => (
@@ -1058,7 +1072,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                       className="rounded-xl bg-surface-2 border border-highlight/45 p-2 space-y-1"
                     >
                       <div className="text-xs font-semibold text-gold">
-                        ⚖️ {msg.synonymDistinction.title}
+                        {msg.synonymDistinction.title}
                       </div>
                       <div className="space-y-1">
                         {msg.synonymDistinction.items.map((item, sIdx) => (
@@ -1084,7 +1098,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                     className="rounded-xl bg-surface-2 border border-primary/20 p-2.5 space-y-1.5"
                   >
                     <div className="text-xs font-semibold text-primary">
-                      🎯 {msg.teacherExercise.title}
+                      {msg.teacherExercise.title}
                     </div>
                     <div className="space-y-1.5">
                       {msg.teacherExercise.items.map((qItem, qIdx) => (
@@ -1096,7 +1110,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                             {qItem.question}
                           </div>
                           <div className="text-xs text-primary font-semibold">
-                            ✓ Đáp án: {qItem.answer}
+                            Đáp án: {qItem.answer}
                           </div>
                           <div className="text-xs text-ink-muted">
                             {qItem.explanation}
@@ -1107,14 +1121,14 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                   </div>
                 )}
 
-                {/* 2 Authentic Example Sentences with Individual [🔊 Đọc] Buttons */}
+                {/* 2 Authentic Example Sentences with Individual [Đọc] Buttons */}
                 {msg.examples && msg.examples.length > 0 && (
                   <div
                     data-testid="binbin-examples-list"
                     className="space-y-1.5 pt-0.5"
                   >
                     <div className="text-xs font-semibold text-ink-muted">
-                      📝 2 Câu ví dụ thực tế (Bấm [🔊 Đọc] từng câu):
+                      2 Câu ví dụ thực tế (Bấm [Đọc] từng câu):
                     </div>
                     {msg.examples.map((ex, exIdx) => (
                       <div
@@ -1220,14 +1234,14 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-accent">
-                ✍️ Thử thách Tự đặt câu với “{currentFocusWord}” ({currentFocusPinyin})
+                Thử thách Tự đặt câu với “{currentFocusWord}” ({currentFocusPinyin})
               </span>
               <button
                 type="button"
                 onClick={() => setActiveInteractivePanel('none')}
                 className="text-xs font-bold text-ink-muted hover:text-ink cursor-pointer"
               >
-                Đóng ✕
+                Đóng
               </button>
             </div>
             <p className="text-xs text-ink-muted leading-snug">
@@ -1275,21 +1289,21 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-primary">
-                🗣️ Đóng vai Hội thoại Tương tác A / B · Từ khóa “{currentFocusWord}”
+                Đóng vai Hội thoại Tương tác A / B · Từ khóa “{currentFocusWord}”
               </span>
               <button
                 type="button"
                 onClick={() => setActiveInteractivePanel('none')}
                 className="text-xs font-bold text-ink-muted hover:text-ink cursor-pointer"
               >
-                Đóng ✕
+                Đóng
               </button>
             </div>
 
             <div className="space-y-1.5 text-xs">
               <div className="p-2 rounded-xl bg-surface border border-primary/15 flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-bold text-primary">🥁 咚咚 (Vai A): </span>
+                  <span className="font-bold text-primary">咚咚 (Vai A): </span>
                   <span lang="zh-CN" className="font-['Noto_Sans_SC'] font-bold">
                     你能用“{currentFocusWord}”说一句话吗？
                   </span>
@@ -1304,13 +1318,13 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                   }
                   className="px-2 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold shrink-0 cursor-pointer"
                 >
-                  🔊 Nghe A
+                  Nghe A
                 </button>
               </div>
 
               <div className="p-2 rounded-xl bg-surface-2 border border-highlight/50 space-y-1.5">
                 <div className="text-xs font-bold text-gold">
-                  🎓 Lượt của bạn (Vai B) — Chọn câu trả lời hoặc bấm 🎙️ để nói:
+                  Lượt của bạn (Vai B) — Chọn câu trả lời hoặc bấm để nói:
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -1324,7 +1338,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                     }}
                     className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold cursor-pointer text-left"
                   >
-                    🗣️ Đáp mẫu 1: “{activeSlide?.exampleHanzi || `春天的阳光非常${currentFocusWord}。`}”
+                    Đáp mẫu 1: “{activeSlide?.exampleHanzi || `春天的阳光非常${currentFocusWord}。`}”
                   </button>
                   <button
                     type="button"
@@ -1336,12 +1350,12 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                     }}
                     className="px-2.5 py-1 rounded-lg bg-surface hover:bg-primary-soft text-ink border border-primary/25 text-xs font-bold cursor-pointer text-left"
                   >
-                    🗣️ Đáp mẫu 2: “这个词“{currentFocusWord}”在生活里很常用！”
+                    Đáp mẫu 2: “这个词“{currentFocusWord}”在生活里很常用！”
                   </button>
                 </div>
                 {roleplayStep > 0 && (
                   <div className="pt-1 text-xs font-bold text-success">
-                    🌟 咚咚 khen: 说得太棒了！ Phát âm và ngữ điệu rất tự nhiên chuẩn HSK!
+                    咚咚 khen: 说得太棒了！ Phát âm và ngữ điệu rất tự nhiên chuẩn HSK!
                   </div>
                 )}
               </div>
@@ -1387,12 +1401,13 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                 data-testid={`binbin-action-${chip.id}`}
                 disabled={isLoading}
                 onClick={() => handleQuickChipClick(chip)}
-                className={`px-2.5 py-1 rounded-full border text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1 rounded-full border text-xs font-bold transition-colors shrink-0 cursor-pointer ${
                   isChipActive
                     ? 'bg-primary text-on-primary border-highlight'
                     : 'bg-surface-2 hover:bg-primary text-ink hover:text-on-primary border-primary/18'
                 }`}
               >
+                <chip.icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 {chip.label}
               </button>
             );

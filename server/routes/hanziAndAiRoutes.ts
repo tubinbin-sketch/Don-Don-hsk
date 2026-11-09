@@ -48,7 +48,8 @@ let cachedAnthropicClient: { key: string; client: Anthropic } | null = null;
  */
 export function getAnthropicClient(): Anthropic | null {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_ANTHROPIC_API_KEY') return null;
+  // Empty or a placeholder from .env.example: Claude is simply off, Gemini is used.
+  if (!apiKey || /^(my|your)[_-]?anthropic|^<.*>$|^changeme$/i.test(apiKey)) return null;
   if (cachedAnthropicClient?.key !== apiKey) {
     cachedAnthropicClient = {
       key: apiKey,

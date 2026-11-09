@@ -7,17 +7,21 @@ import {
   Flame,
   GraduationCap,
   Layers,
+  LogIn,
+  Pencil,
   PenLine,
   PenTool,
   Presentation,
   Search,
-  Target,
+  Users,
   Volume2,
   X,
 } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
-import { speakChinese } from '../utils/speech';
+import { speakChinese, subscribeSpeakingState } from '../utils/speech';
+import { GlassIcon } from './ui/GlassIcon';
+import { DEFAULT_SELF_STUDY_NAME } from '../utils/storageService';
 import { Dialog } from './ui/Dialog';
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import { countAssignmentQuestions, getStoredAssignment } from '../utils/assignmentParser';
@@ -26,6 +30,7 @@ import {
   DailyStudyProgress,
   extractUnlearnedPosCategories,
   filterUnlearnedSlides,
+  normalizePrimaryPartOfSpeech,
   getDailyStudyProgress,
   loadStoredSrsRecords,
   recordDailyWordReview,
@@ -37,6 +42,7 @@ import {
   PronunciationResultBanner,
   usePronunciationPractice,
 } from './PronunciationPracticeWidget';
+import { MiZiGeBackdrop } from './ui/MiZiGe';
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -54,6 +60,10 @@ interface HomeDashboardProps {
   onOpenClassroom: () => void;
   onPickSlide: (index: number) => void;
   onToggleLearned?: (slideId: string) => void;
+  /** Not signed in to a class: show "Tự học cá nhân" and allow a quick rename. */
+  isSelfStudy?: boolean;
+  onRenameSelf?: (name: string) => void;
+  onJoinClass?: () => void;
 }
 
 function greetingForNow(): string {
@@ -64,33 +74,46 @@ function greetingForNow(): string {
   return 'Chào buổi tối';
 }
 
-function firstName(full: string): string {
+/** Signed-in learners are greeted by their given name (last word in Vietnamese). */
+function displayGreetingName(full: string, isSelfStudy: boolean): string {
   const clean = full.replace(/\s*\(.*?\)\s*/g, '').trim();
-  if (!clean || /^học viên/i.test(clean)) return 'bạn';
+  if (!clean) return DEFAULT_SELF_STUDY_NAME;
+  if (isSelfStudy) return clean;
   const parts = clean.split(/\s+/);
-  return parts[parts.length - 1] || clean || 'bạn';
+  return parts[parts.length - 1] || clean;
 }
 
-/** Faint 米字格 grid behind the featured character. */
-function MiZiGeBackdrop() {
+/** Circular progress for the daily goal. */
+function ProgressRing({ value, max, size = 44 }: { value: number; max: number; size?: number }) {
+  const stroke = 4;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.min(1, value / Math.max(1, max));
   return (
-    <svg
-      viewBox="0 0 100 100"
-      className="absolute inset-0 w-full h-full text-accent/25"
-      aria-hidden="true"
-      preserveAspectRatio="none"
-    >
-      <rect x="1" y="1" width="98" height="98" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      <g stroke="currentColor" strokeWidth="0.6" strokeDasharray="3 3" fill="none">
-        <line x1="50" y1="0" x2="50" y2="100" />
-        <line x1="0" y1="50" x2="100" y2="50" />
-        <line x1="0" y1="0" x2="100" y2="100" />
-        <line x1="100" y1="0" x2="0" y2="100" />
-      </g>
-    </svg>
+    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--token-surface-2)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={pct >= 1 ? 'var(--token-success)' : 'var(--token-primary)'}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          style={{ transition: 'stroke-dashoffset 400ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+        />
+      </svg>
+      <span className="absolute text-[11px] font-semibold tabular-nums text-ink">
+        {pct >= 1 ? <Check className="w-4 h-4 text-success" aria-hidden="true" /> : `${Math.round(pct * 100)}%`}
+      </span>
+    </span>
   );
 }
 
+/** Faint 米字格 grid behind the featured character. */
 export function HomeDashboard({
   userProfile,
   slides,
@@ -107,7 +130,19 @@ export function HomeDashboard({
   onOpenClassroom,
   onPickSlide,
   onToggleLearned,
+  isSelfStudy = false,
+  onRenameSelf,
+  onJoinClass,
 }: HomeDashboardProps) {
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [playingExample, setPlayingExample] = useState(false);
+  useEffect(() => subscribeSpeakingState((speaking) => !speaking && setPlayingExample(false)), []);
+  const greetingName = displayGreetingName(userProfile.name, isSelfStudy);
+  const saveName = () => {
+    onRenameSelf?.(nameDraft);
+    setIsEditingName(false);
+  };
   const latestAssignment = useAppStoreSelector((st) => st.latestAssignment);
   const activeAssignment = useMemo(
     () => latestAssignment || getStoredAssignment(),
@@ -162,10 +197,10 @@ export function HomeDashboard({
   );
 
   const displayedUnlearned = useMemo(() => {
-    if (unlearnedSearchQuery.trim() || unlearnedFilter !== 'all') {
-      return filteredUnlearned.slice(0, 12);
-    }
-    return filteredUnlearned.slice(0, 8);
+    // Words that need attention first: hay quên → đang học → chưa học.
+    const rank = (w: { isHard: boolean; isNew: boolean }) => (w.isHard ? 0 : w.isNew ? 2 : 1);
+    const sorted = [...filteredUnlearned].sort((a, b) => rank(a) - rank(b) || a.i - b.i);
+    return sorted.slice(0, unlearnedSearchQuery.trim() || unlearnedFilter !== 'all' ? 12 : 8);
   }, [filteredUnlearned, unlearnedSearchQuery, unlearnedFilter]);
 
   const activePreviewSlide = previewWord
@@ -183,92 +218,125 @@ export function HomeDashboard({
     Math.round((dailyProgress.reviewedCountToday / Math.max(1, dailyProgress.dailyGoal)) * 100)
   );
 
-  const handleCycleDailyGoal = () => {
-    const nextGoal: DailyGoalTarget =
-      dailyProgress.dailyGoal === 5 ? 10 : dailyProgress.dailyGoal === 10 ? 20 : 5;
-    setDailyProgress(setDailyStudyGoal(nextGoal, slides));
-  };
-
-  const handleSelectDailyGoal = (goal: DailyGoalTarget, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleSelectDailyGoal = (goal: DailyGoalTarget) => {
     setDailyProgress(setDailyStudyGoal(goal, slides));
   };
 
+  const chipCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const ids = ['all', 'hard', 'new', ...posCategories.map((pos) => `pos:${pos}`)];
+    ids.forEach((id) => {
+      counts[id] = filterUnlearnedSlides(slides, srsRecords, { query: unlearnedSearchQuery, filter: id }).length;
+    });
+    return counts;
+  }, [slides, srsRecords, unlearnedSearchQuery, posCategories]);
+
   return (
     <div className="space-y-6 pb-24 sm:pb-16 lg:pb-10" data-testid="home-dashboard">
-      {/* Greeting + Consolidated Daily Rhythm Strip (Streak & Daily Goal) */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-border animate-rise-in">
-        <div>
+      {/* Greeting + one liquid-glass status bar (streak · today's goal) */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 animate-rise-in">
+        <div className="min-w-0">
           <p className="text-sm text-ink-muted">{greetingForNow()},</p>
-          <h2 className="text-2xl sm:text-[28px] font-semibold text-ink mt-0.5">
-            {firstName(userProfile.name)}
-          </h2>
+          {isEditingName ? (
+            <form
+              className="mt-1 flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveName();
+              }}
+            >
+              <input
+                autoFocus
+                value={nameDraft}
+                maxLength={40}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && setIsEditingName(false)}
+                aria-label="Tên hiển thị của bạn"
+                placeholder="Nhập tên của bạn"
+                data-testid="home-name-input"
+                className="h-11 w-56 max-w-full px-3 rounded-xl bg-surface-2 border border-border-strong text-lg font-semibold text-ink"
+              />
+              <button
+                type="submit"
+                aria-label="Lưu tên"
+                className="w-11 h-11 rounded-xl bg-primary text-on-primary grid place-items-center cursor-pointer active:scale-95 transition"
+              >
+                <Check className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Hủy đổi tên"
+                onClick={() => setIsEditingName(false)}
+                className="w-11 h-11 rounded-xl hover:bg-surface-2 text-ink-muted grid place-items-center cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+              <h2 data-testid="home-greeting-name" className="text-2xl sm:text-[28px] font-semibold text-ink truncate">
+                {greetingName}
+              </h2>
+              {isSelfStudy && onRenameSelf && (
+                <button
+                  type="button"
+                  data-testid="home-edit-name-btn"
+                  onClick={() => {
+                    setNameDraft(userProfile.name === DEFAULT_SELF_STUDY_NAME ? '' : userProfile.name);
+                    setIsEditingName(true);
+                  }}
+                  aria-label="Đổi tên hiển thị"
+                  title="Đổi tên hiển thị"
+                  className="w-9 h-9 shrink-0 rounded-xl grid place-items-center text-ink-subtle hover:text-primary hover:bg-surface-2 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          {/* Daily Streak Readout */}
-          <div
-            data-testid="home-daily-streak-badge"
-            className="inline-flex items-center gap-2.5 min-h-11"
-            title="Chuỗi ngày học liên tiếp"
-          >
-            <Flame
-              className={`w-5 h-5 shrink-0 ${
-                dailyProgress.streakDays > 0 ? 'text-gold fill-current' : 'text-ink-subtle'
-              }`}
-              aria-hidden="true"
+        <div
+          data-testid="home-daily-goal-widget"
+          className="liquid-glass-bar rounded-2xl px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2.5 sm:gap-4 w-full lg:w-auto"
+        >
+          <div data-testid="home-daily-streak-badge" className="flex items-center gap-2 min-w-0" title="Chuỗi ngày học liên tiếp">
+            <GlassIcon
+              icon={Flame}
+              tone={dailyProgress.streakDays > 0 ? 'gold' : 'ink'}
+              filled={dailyProgress.streakDays > 0}
+              size="sm"
             />
             <div className="leading-tight">
-              <span className="block text-xs text-ink-muted">Chuỗi ngày học</span>
-              <span className="block text-sm font-semibold text-ink tabular-nums">
-                {dailyProgress.streakDays > 0
-                  ? `${dailyProgress.streakDays} ngày liên tiếp`
-                  : 'Ôn 1 từ để bắt đầu'}
+              <span className="block text-[11px] text-ink-muted whitespace-nowrap">Chuỗi ngày</span>
+              <span className="block text-sm font-semibold text-ink tabular-nums whitespace-nowrap">
+                {dailyProgress.streakDays > 0 ? `${dailyProgress.streakDays} ngày` : 'Chưa có'}
               </span>
             </div>
           </div>
 
-          <span className="hidden sm:block h-7 w-px bg-border" aria-hidden="true" />
+          <span className="h-9 w-px bg-border shrink-0" aria-hidden="true" />
 
-          {/* Daily Goal Progress & Switcher (5 / 10 / 20 words) */}
-          <div
-            data-testid="home-daily-goal-widget"
-            onClick={handleCycleDailyGoal}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleCycleDailyGoal();
-              }
-            }}
-            title="Bấm để đổi mục tiêu ôn tập trong ngày (5 / 10 / 20 từ)"
-            className="flex items-center gap-3 min-h-11 cursor-pointer"
-          >
-            <Target className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
-            <div className="min-w-[148px]">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-ink tabular-nums" data-testid="home-daily-goal-text">
-                  Mục tiêu hôm nay: {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
-                </span>
-              </div>
-              <div
-                className="mt-1.5 h-1.5 w-full bg-surface-2 overflow-hidden"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={dailyProgress.dailyGoal}
-                aria-valuenow={Math.min(dailyProgress.reviewedCountToday, dailyProgress.dailyGoal)}
-                aria-label="Tiến độ mục tiêu từ vựng hôm nay"
-              >
-                <div
-                  className="h-full w-full bg-primary origin-left transition-transform duration-200 ease-out"
-                  style={{ transform: `scaleX(${dailyGoalPercent / 100})` }}
-                />
-              </div>
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <span
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={dailyProgress.dailyGoal}
+              aria-valuenow={Math.min(dailyProgress.reviewedCountToday, dailyProgress.dailyGoal)}
+              aria-label="Tiến độ mục tiêu từ vựng hôm nay"
+            >
+              <ProgressRing value={dailyProgress.reviewedCountToday} max={dailyProgress.dailyGoal} size={40} />
+            </span>
+            <div className="leading-tight">
+              <span className="block text-[11px] text-ink-muted whitespace-nowrap">Hôm nay</span>
+              <span className="block text-sm font-semibold text-ink tabular-nums whitespace-nowrap" data-testid="home-daily-goal-text">
+                {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
+              </span>
             </div>
             <div
-              className="flex items-center gap-1 pl-2 border-l border-border"
-              aria-label="Chọn mục tiêu số từ mỗi ngày"
+              role="radiogroup"
+              aria-label="Mục tiêu số từ mỗi ngày"
+              className="flex items-center p-0.5 rounded-xl bg-surface-2 ml-0.5 shrink-0"
             >
               {([5, 10, 20] as const).map((goalOption) => {
                 const isSelected = dailyProgress.dailyGoal === goalOption;
@@ -276,13 +344,13 @@ export function HomeDashboard({
                   <button
                     key={goalOption}
                     type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-label={`${goalOption} từ mỗi ngày`}
                     data-testid={`daily-goal-btn-${goalOption}`}
-                    onClick={(e) => handleSelectDailyGoal(goalOption, e)}
-                    aria-pressed={isSelected}
-                    className={`min-h-8 min-w-8 px-2 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface-2 text-ink-muted hover:text-ink'
+                    onClick={() => handleSelectDailyGoal(goalOption)}
+                    className={`min-h-9 min-w-8 sm:min-w-9 px-1.5 sm:px-2 rounded-[10px] text-xs font-semibold tabular-nums transition-all cursor-pointer ${
+                      isSelected ? 'bg-primary text-on-primary shadow-sm' : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {goalOption}
@@ -319,22 +387,24 @@ export function HomeDashboard({
                 onClick={() => speakChinese(current.hanzi)}
                 title={`Chạm để nghe phát âm ${current.hanzi}`}
                 aria-label={`Nghe phát âm ${current.hanzi}`}
-                className="shrink-0 self-start sm:self-center flex items-center gap-2 cursor-pointer group"
+                data-testid="home-hero-hanzi"
+                className="shrink-0 self-start sm:self-center flex items-center gap-2.5 cursor-pointer group"
               >
                 {Array.from(current.hanzi)
                   .slice(0, 4)
                   .map((ch, i, arr) => {
-                    const size = arr.length === 1 ? 92 : arr.length === 2 ? 78 : 58;
+                    const size = arr.length === 1 ? 108 : arr.length === 2 ? 92 : 66;
                     return (
                       <span
                         key={`${ch}-${i}`}
-                        className="relative inline-block shrink-0"
+                        className="relative inline-block shrink-0 rounded-2xl liquid-glass-card overflow-hidden group-hover:-translate-y-0.5 transition-transform"
                         style={{ width: size, height: size }}
                       >
                         <MiZiGeBackdrop />
                         <span
-                          className="absolute inset-0 grid place-items-center font-hanzi leading-none text-ink group-hover:text-primary transition-colors"
-                          style={{ fontSize: Math.round(size * 0.68) }}
+                          lang="zh-CN"
+                          className="absolute inset-0 grid place-items-center font-hanzi font-semibold leading-none text-ink group-hover:text-primary transition-colors"
+                          style={{ fontSize: Math.round(size * 0.66) }}
                         >
                           {ch}
                         </span>
@@ -357,50 +427,66 @@ export function HomeDashboard({
                 {current.exampleHanzi && (
                   <div className="flex items-start gap-2 pt-0.5">
                     <p className="text-sm text-ink-muted leading-relaxed flex-1">
-                      <span className="font-hanzi text-ink">{current.exampleHanzi}</span>
+                      <span lang="zh-CN" className="font-hanzi text-ink">
+                        {current.exampleHanzi.replace(/([\u3400-\u9fff，。！？])\s+(?=[\u3400-\u9fff，。！？])/g, '$1')}
+                      </span>
                       {current.exampleMeaning && <span> — {current.exampleMeaning}</span>}
                     </p>
                     <button
                       type="button"
                       data-testid="home-continue-example-speak-btn"
-                      onClick={() => speakChinese(current.exampleHanzi)}
+                      onClick={() => {
+                        setPlayingExample(true);
+                        speakChinese(current.exampleHanzi);
+                      }}
                       aria-label={`Nghe câu ví dụ: ${current.exampleHanzi}`}
-                      title={`Nghe phát âm câu ví dụ: ${current.exampleHanzi}`}
-                      className="shrink-0 inline-flex items-center justify-center min-w-9 min-h-9 rounded-lg text-ink-muted hover:text-primary hover:bg-surface-2 transition-colors cursor-pointer"
+                      aria-pressed={playingExample}
+                      title={`Nghe câu ví dụ: ${current.exampleHanzi}`}
+                      className={`relative shrink-0 w-11 h-11 rounded-full grid place-items-center transition-colors cursor-pointer ${
+                        playingExample
+                          ? 'bg-primary text-on-primary audio-wave'
+                          : 'bg-primary-soft text-primary hover:bg-primary hover:text-on-primary'
+                      }`}
                     >
-                      <Volume2 className="w-4 h-4" />
+                      {playingExample ? (
+                        <AudioLines className="w-5 h-5" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="w-5 h-5" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="pt-3.5 border-t border-border flex flex-wrap items-center gap-2.5">
+            <div className="pt-4 border-t border-border grid grid-cols-3 gap-2.5">
               <button
                 type="button"
                 data-testid="home-continue-btn"
                 onClick={onContinueLesson}
-                className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors cursor-pointer"
+                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-12 px-2 sm:px-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold shadow-sm hover:-translate-y-px active:translate-y-0 active:scale-[0.97] transition cursor-pointer"
               >
-                <BookOpen className="w-4 h-4" />
+                <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Học tiếp
               </button>
               <button
                 type="button"
+                data-testid="home-practice-writing-btn"
                 onClick={() => onPracticeWriting(current)}
-                className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl border border-border-strong bg-surface hover:bg-surface-2 text-ink text-sm font-medium transition-colors cursor-pointer"
+                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-12 px-2 sm:px-3 rounded-xl liquid-glass-bar text-ink text-sm font-semibold hover:text-primary hover:-translate-y-px active:translate-y-0 active:scale-[0.97] transition cursor-pointer"
               >
-                <PenLine className="w-4 h-4" />
+                <PenLine className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Luyện viết
               </button>
               <button
                 type="button"
+                data-testid="home-pronounce-btn"
                 onClick={() => speakChinese(current.hanzi)}
-                aria-label={`Nghe phát âm ${current.hanzi}`}
-                className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink text-sm font-medium transition-colors cursor-pointer"
+                aria-label={`Phát âm ${current.hanzi}`}
+                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-12 px-2 sm:px-3 rounded-xl liquid-glass-bar text-ink text-sm font-semibold hover:text-primary hover:-translate-y-px active:translate-y-0 active:scale-[0.97] transition cursor-pointer"
               >
-                <Volume2 className="w-4 h-4" />
-                <span>Phát âm</span>
+                <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                Phát âm
               </button>
             </div>
           </section>
@@ -466,9 +552,33 @@ export function HomeDashboard({
               <dt className="text-ink-muted text-xs">Kho từ HSK</dt>
               <dd className="font-semibold text-ink tabular-nums mt-0.5">{totalVocabBankCount}</dd>
             </div>
-            <div className="pl-3">
-              <dt className="text-ink-muted text-xs">Lớp {userProfile.classCode || '—'}</dt>
-              <dd className="font-semibold text-ink tabular-nums mt-0.5">{classroomStudentCount} học viên</dd>
+            <div className="pl-3 min-w-0">
+              {isSelfStudy ? (
+                <>
+                  <dt className="text-ink-muted text-xs">Tự học cá nhân</dt>
+                  <dd className="mt-0.5">
+                    <button
+                      type="button"
+                      data-testid="home-join-class-btn"
+                      onClick={onJoinClass}
+                      className="inline-flex items-center gap-1 min-h-9 -my-1.5 text-sm font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      Tham gia lớp
+                    </button>
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-ink-muted text-xs truncate">
+                    Lớp {userProfile.classCode || 'của bạn'}
+                  </dt>
+                  <dd className="font-semibold text-ink tabular-nums mt-0.5 inline-flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
+                    {classroomStudentCount > 0 ? `${classroomStudentCount} học viên` : 'Đang đồng bộ'}
+                  </dd>
+                </>
+              )}
             </div>
           </dl>
         </section>
@@ -514,11 +624,9 @@ export function HomeDashboard({
               type="button"
               data-testid={testId}
               onClick={onClick}
-              className="group text-left flex items-center gap-3.5 rounded-2xl bg-surface border border-border hover:border-border-strong p-4 transition-colors cursor-pointer"
+              className="group text-left flex items-center gap-3.5 rounded-2xl liquid-glass-card hover:-translate-y-0.5 active:scale-[0.98] p-4 transition cursor-pointer"
             >
-              <span className="w-10 h-10 shrink-0 rounded-xl bg-primary-soft text-primary grid place-items-center">
-                <Icon className="w-5 h-5" />
-              </span>
+              <GlassIcon icon={Icon} size="md" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-ink">{title}</span>
                 <span className="block text-xs text-ink-muted leading-snug mt-0.5">{body}</span>
@@ -560,9 +668,9 @@ export function HomeDashboard({
           {/* Flat Filter & Quick Search Toolbar (no nested card wrapper) */}
           <div
             data-testid="home-unlearned-toolbar"
-            className="flex flex-col sm:flex-row sm:items-center gap-2.5"
+            className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0"
           >
-            <div className="relative sm:w-64 shrink-0">
+            <div className="relative sm:w-60 shrink-0">
               <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -586,9 +694,10 @@ export function HomeDashboard({
             </div>
 
             <div
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+              className="min-w-0 flex-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 pr-6 chip-rail"
               role="group"
               aria-label="Bộ lọc từ chưa thuộc"
+              data-testid="home-unlearned-chip-rail"
             >
               {[
                 { id: 'all', label: 'Tất cả', testId: 'unlearned-filter-all' },
@@ -608,13 +717,20 @@ export function HomeDashboard({
                     data-testid={chip.testId}
                     onClick={() => setUnlearnedFilter(chip.id)}
                     aria-pressed={active}
-                    className={`h-9 px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 h-9 pl-3 pr-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                       active
-                        ? 'bg-primary-soft text-primary border-primary/40 font-semibold'
+                        ? 'bg-primary text-on-primary border-transparent font-semibold'
                         : 'bg-surface text-ink-muted border-border hover:text-ink hover:bg-surface-2'
                     }`}
                   >
                     {chip.label}
+                    <span
+                      className={`min-w-6 h-6 px-1.5 rounded-full grid place-items-center text-[11px] font-semibold tabular-nums ${
+                        active ? 'bg-on-primary/20 text-on-primary' : 'bg-surface-2 text-ink-muted'
+                      }`}
+                    >
+                      {chipCounts[chip.id] ?? 0}
+                    </span>
                   </button>
                 );
               })}
@@ -641,61 +757,73 @@ export function HomeDashboard({
               </button>
             </div>
           ) : (
-            <ul className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-              {displayedUnlearned.map(({ s, i, isHard }) => (
-                <li
-                  key={s.id}
-                  className="group relative rounded-2xl bg-surface border border-border hover:border-primary/50 transition-colors"
-                >
-                  <button
-                    type="button"
-                    data-testid={`home-unlearned-word-${s.hanzi}`}
-                    onClick={() => {
-                      setPreviewWord({ slide: s, index: i });
-                      speakChinese(s.hanzi);
-                    }}
-                    title={`${s.hanzi} (${s.pinyin}) — ${s.meaning}`}
-                    aria-label={`Xem chi tiết từ ${s.hanzi} (${s.pinyin} - ${s.meaning})`}
-                    className="w-full min-h-[112px] flex flex-col justify-between text-left p-4 pr-11 cursor-pointer"
+            <>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted" aria-hidden="true">
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent" />Hay quên</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-highlight" />Đang học</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-ink-subtle/60" />Chưa học</span>
+            </p>
+            <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
+              {displayedUnlearned.map(({ s, i, isHard, isNew }) => {
+                const status = isHard
+                  ? { dot: 'bg-accent', label: 'Hay quên' }
+                  : isNew
+                  ? { dot: 'bg-ink-subtle/60', label: 'Chưa học' }
+                  : { dot: 'bg-highlight', label: 'Đang học' };
+                const pos = normalizePrimaryPartOfSpeech(s.partOfSpeech);
+                return (
+                  <li
+                    key={s.id}
+                    className="group relative rounded-2xl liquid-glass-card hover:-translate-y-0.5 transition-transform"
                   >
-                    <div className="flex items-center gap-2">
-                      <span
-                        lang="zh-CN"
-                        className="font-hanzi text-2xl sm:text-[28px] font-semibold text-ink leading-none group-hover:text-primary transition-colors"
-                      >
-                        {s.hanzi}
+                    <button
+                      type="button"
+                      data-testid={`home-unlearned-word-${s.hanzi}`}
+                      onClick={() => {
+                        setPreviewWord({ slide: s, index: i });
+                        speakChinese(s.hanzi);
+                      }}
+                      title={`${s.hanzi} (${s.pinyin}) — ${s.meaning}`}
+                      aria-label={`${s.hanzi}, ${s.pinyin}, ${s.meaning}. ${status.label}. Xem chi tiết`}
+                      className="w-full min-h-[132px] flex flex-col text-left p-4 pr-12 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          lang="zh-CN"
+                          className="font-hanzi text-[28px] font-semibold text-ink leading-none group-hover:text-primary transition-colors"
+                        >
+                          {s.hanzi}
+                        </span>
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${status.dot}`} aria-hidden="true" />
                       </span>
-                      {isHard && (
-                        <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-medium">
-                          Khó
+                      <span className="mt-2 block text-sm font-semibold text-primary leading-snug">{s.pinyin}</span>
+                      <span className="mt-1 block text-xs text-ink-muted leading-snug line-clamp-2">{s.meaning}</span>
+                      {pos && (
+                        <span className="mt-auto pt-2">
+                          <span className="inline-block px-1.5 py-0.5 rounded-md bg-surface-2 text-[10px] font-medium text-ink-muted">
+                            {pos}
+                          </span>
                         </span>
                       )}
-                    </div>
-                    <div className="mt-2.5 space-y-0.5">
-                      <span className="block text-xs font-semibold text-primary leading-snug">
-                        {s.pinyin}
-                      </span>
-                      <span className="block text-xs text-ink-muted leading-snug line-clamp-2">
-                        {s.meaning}
-                      </span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`home-unlearned-speak-${s.hanzi}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      speakChinese(s.hanzi);
-                    }}
-                    aria-label={`Nghe phát âm ${s.hanzi}`}
-                    title={`Nghe phát âm ${s.hanzi}`}
-                    className="absolute top-1.5 right-1.5 min-w-10 min-h-10 rounded-xl grid place-items-center text-ink-subtle hover:text-primary hover:bg-primary-soft/60 transition-colors cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`home-unlearned-speak-${s.hanzi}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakChinese(s.hanzi);
+                      }}
+                      aria-label={`Nghe phát âm ${s.hanzi}`}
+                      title={`Nghe phát âm ${s.hanzi}`}
+                      className="absolute top-2 right-2 w-10 h-10 rounded-full grid place-items-center cursor-pointer active:scale-90 transition"
+                    >
+                      <GlassIcon icon={Volume2} size="sm" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
+            </>
           )}
         </section>
       )}
@@ -715,9 +843,7 @@ export function HomeDashboard({
               onClick={onOpenLessonBuilder}
               className="text-left flex items-center gap-3.5 rounded-2xl bg-surface border border-border hover:border-border-strong p-4 transition-colors cursor-pointer"
             >
-              <span className="w-10 h-10 shrink-0 rounded-xl bg-surface-2 text-ink grid place-items-center">
-                <Presentation className="w-5 h-5" />
-              </span>
+              <GlassIcon icon={Presentation} size="md" tone="ink" />
               <span>
                 <span className="block text-sm font-semibold text-ink">Soạn bài giảng</span>
                 <span className="block text-xs text-ink-muted mt-0.5">Thêm từ, sắp xếp slide, trình chiếu</span>
@@ -728,9 +854,7 @@ export function HomeDashboard({
               onClick={onOpenClassroom}
               className="text-left flex items-center gap-3.5 rounded-2xl bg-surface border border-border hover:border-border-strong p-4 transition-colors cursor-pointer"
             >
-              <span className="w-10 h-10 shrink-0 rounded-xl bg-surface-2 text-ink grid place-items-center">
-                <GraduationCap className="w-5 h-5" />
-              </span>
+              <GlassIcon icon={GraduationCap} size="md" tone="ink" />
               <span>
                 <span className="block text-sm font-semibold text-ink">Quản lý lớp</span>
                 <span className="block text-xs text-ink-muted mt-0.5">
