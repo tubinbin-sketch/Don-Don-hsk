@@ -70,7 +70,11 @@ async function ensureServerRunning() {
 async function runE2EFlows() {
   const serverHandle = await ensureServerRunning();
   const { chromium } = await loadPlaywright();
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    // A fake microphone so the Shadowing recorder and level meter run in CI.
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  });
 
   try {
     const context = await browser.newContext({
@@ -142,8 +146,12 @@ async function runE2EFlows() {
       `Expected mistake notebook count >= ${initialMistakeCount}, got '${updatedMistakeText}'`
     );
 
-    // Rate next card as "Nhớ" (srs-rate-good-btn)
-    await page.getByTestId('srs-rate-good-btn').click();
+    // Rate next card as "Nhớ" (srs-rate-good-btn): flip first, the grades appear on the back
+    assert.equal(await flipBtn.getAttribute('aria-pressed'), 'false');
+    await page.keyboard.press('Space');
+    assert.equal(await flipBtn.getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('3');
+    await page.getByTestId('srs-session-counter').waitFor({ state: 'visible' });
     console.log('   ✓ Lật thẻ Flashcard & chấm mức độ nhớ SRS thành công.');
 
     // =========================================================================
@@ -228,10 +236,24 @@ async function runE2EFlows() {
     await page.goto(`${BASE_URL}/shadowing`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('shadowing-studio').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByTestId('shadowing-level-1').click();
-    const hanzi = ((await page.getByTestId('shadowing-hanzi').textContent()) || '').trim();
+    const hanziEl = page.getByTestId('shadowing-hanzi');
+    const hanzi = ((await hanziEl.getAttribute('aria-label')) || (await hanziEl.textContent()) || '').trim();
     assert.match(hanzi, /[\u3400-\u9fff]/, `Expected a Chinese sentence, got: ${hanzi}`);
     await page.getByTestId('shadowing-play-btn').waitFor({ state: 'visible' });
     console.log(`   ✓ Shadowing HSK 1 hiển thị câu: ${hanzi}`);
+
+    // Syllable scoring with a deterministic transcript (the sentence itself).
+    await page.evaluate((text) => {
+      window.__HANU_MOCK_SPEECH_TRANSCRIPT = text;
+    }, hanzi);
+    await page.getByTestId('shadowing-record-btn').click();
+    await page.getByTestId('shadowing-result').waitFor({ state: 'visible', timeout: 10_000 });
+    const firstStatus = await page.getByTestId('shadowing-syl-0').getAttribute('data-status');
+    assert.equal(firstStatus, 'good', `Expected the first syllable to be scored good, got ${firstStatus}`);
+    await page.evaluate(() => {
+      delete window.__HANU_MOCK_SPEECH_TRANSCRIPT;
+    });
+    console.log('   ✓ Shadowing chấm từng âm tiết và tô màu kết quả.');
 
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
     await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });
@@ -248,8 +270,14 @@ async function runE2EFlows() {
     assert.equal(await page.getByTestId('inline-mizige-canvas').getAttribute('data-mode'), 'memory');
     const lessonWord = ((await page.getByTestId('active-slide-hanzi').first().textContent()) || '').trim();
     await page.locator('h1').first().click();
+    const dotSelector = `[data-testid="learned-green-dot-${lessonWord}"]`;
+    const wasLearned = (await page.locator(dotSelector).count()) > 0;
     await page.keyboard.press('m');
-    await page.getByTestId(`learned-green-dot-${lessonWord}`).waitFor({ state: 'attached', timeout: 5_000 });
+    await page.waitForFunction(
+      ([sel, before]) => Boolean(document.querySelector(sel)) !== before,
+      [dotSelector, wasLearned],
+      { timeout: 5_000 }
+    );
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(
       (prev) => document.querySelector('[data-testid="active-slide-hanzi"]')?.textContent?.trim() !== prev,

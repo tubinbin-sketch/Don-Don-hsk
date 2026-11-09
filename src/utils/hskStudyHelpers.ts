@@ -193,6 +193,10 @@ export interface SrsWordRecord {
   inMistakeBook: boolean;
   nextReviewTimestamp: number;
   updatedAt: string;
+  /** SM-2 state. Optional: records saved before Đợt 3 do not have it. */
+  intervalDays?: number;
+  easeFactor?: number;
+  lapses?: number;
 }
 
 export const STORAGE_KEY_SRS_MISTAKE_BOOK = 'hanu_student_srs_mistake_book_v2';
@@ -340,6 +344,9 @@ export function mergeRemoteFirestoreSrsIntoLocal(
       inMistakeBook,
       nextReviewTimestamp: Number(remote.dueAt || prev?.nextReviewTimestamp || Date.now()),
       updatedAt: 'Đồng bộ Đám mây',
+      intervalDays: Number.isFinite(Number(remote.intervalDays)) ? Number(remote.intervalDays) : prev?.intervalDays,
+      easeFactor: Number.isFinite(Number(remote.easeFactor)) ? Number(remote.easeFactor) : prev?.easeFactor,
+      lapses: prev?.lapses,
     };
   }
 
@@ -358,36 +365,89 @@ export function isSrsDueToday(record?: SrsWordRecord | null): boolean {
   return false;
 }
 
+/* -------------------------------------------------------------------------- */
+/* SM-2 scheduling for the four memory buttons                                 */
+/* -------------------------------------------------------------------------- */
+
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+export const SRS_RELEARN_MS = 10 * MINUTE_MS;
+const MIN_EASE = 1.3;
+const DEFAULT_EASE = 2.5;
+
+export interface SrsSchedule {
+  /** 0 means "relearn in a few minutes". */
+  intervalDays: number;
+  dueInMs: number;
+  easeFactor: number;
+  lapses: number;
+}
+
+/**
+ * Next schedule for a rating, SM-2 style. New cards: Quên < 10 phút,
+ * Khó 1 ngày, Nhớ 3 ngày, Thuộc lòng 7 ngày; mature cards grow by the ease.
+ */
+export function scheduleSrsReview(record: Partial<SrsWordRecord> | undefined, rating: SrsRating): SrsSchedule {
+  const prev = Math.max(0, Number(record?.intervalDays) || 0);
+  const ease = Math.max(MIN_EASE, Number(record?.easeFactor) || DEFAULT_EASE);
+  const lapses = Math.max(0, Number(record?.lapses) || 0);
+  const r = rating === 'again' ? 'forgot' : rating;
+
+  if (r === 'forgot') {
+    return { intervalDays: 0, dueInMs: SRS_RELEARN_MS, easeFactor: Math.max(MIN_EASE, ease - 0.2), lapses: lapses + 1 };
+  }
+  let days: number;
+  let nextEase = ease;
+  if (r === 'hard') {
+    days = prev < 1 ? 1 : Math.max(prev + 1, Math.round(prev * 1.2));
+    nextEase = Math.max(MIN_EASE, ease - 0.15);
+  } else if (r === 'good') {
+    days = prev < 1 ? 3 : Math.max(prev + 1, Math.round(prev * ease));
+  } else {
+    const good = prev < 1 ? 3 : Math.max(prev + 1, Math.round(prev * ease));
+    days = prev < 1 ? 7 : Math.max(good + 1, Math.round(prev * ease * 1.3));
+    nextEase = ease + 0.15;
+  }
+  days = Math.min(days, 365);
+  return { intervalDays: days, dueInMs: days * DAY_MS, easeFactor: Math.round(nextEase * 100) / 100, lapses };
+}
+
+/** "< 10 phút", "1 ngày", "3 tuần", "2 tháng"… */
+export function formatSrsInterval(ms: number): string {
+  if (ms < 60 * MINUTE_MS) return `< ${Math.max(1, Math.round(ms / MINUTE_MS))} phút`;
+  const days = Math.round(ms / DAY_MS);
+  if (days < 1) return `${Math.round(ms / (60 * MINUTE_MS))} giờ`;
+  if (days < 14) return `${days} ngày`;
+  if (days < 60) return `${Math.round(days / 7)} tuần`;
+  if (days < 365) return `${Math.round(days / 30)} tháng`;
+  return '1 năm';
+}
+
+export function previewSrsIntervals(record: Partial<SrsWordRecord> | undefined): Record<'forgot' | 'hard' | 'good' | 'mastered', string> {
+  return {
+    forgot: formatSrsInterval(scheduleSrsReview(record, 'forgot').dueInMs),
+    hard: formatSrsInterval(scheduleSrsReview(record, 'hard').dueInMs),
+    good: formatSrsInterval(scheduleSrsReview(record, 'good').dueInMs),
+    mastered: formatSrsInterval(scheduleSrsReview(record, 'mastered').dueInMs),
+  };
+}
+
 export function applySrsRatingToRecords(
   currentRecords: Record<string, SrsWordRecord>,
   slide: VocabSlide,
-  rating: SrsRating
+  rating: SrsRating,
+  now = Date.now()
 ): Record<string, SrsWordRecord> {
   const existing = currentRecords[slide.id];
-  const prevCount = existing?.reviewCount || 0;
-  const now = Date.now();
-
-  let intervalLabel = 'Cần củng cố (10 phút)';
-  let nextReviewTimestamp = now + 10 * 60 * 1000;
-  let inMistakeBook = false;
-
-  if (rating === 'forgot' || rating === 'again') {
-    intervalLabel = 'Ôn lại ngay (1 phút)';
-    nextReviewTimestamp = now + 60 * 1000;
-    inMistakeBook = true;
-  } else if (rating === 'hard') {
-    intervalLabel = 'Cần củng cố (10 phút)';
-    nextReviewTimestamp = now + 10 * 60 * 1000;
-    inMistakeBook = true;
-  } else if (rating === 'good') {
-    intervalLabel = 'Ôn lại sau (1 ngày)';
-    nextReviewTimestamp = now + 24 * 60 * 60 * 1000;
-    inMistakeBook = false;
-  } else if (rating === 'mastered') {
-    intervalLabel = 'Thuộc làu (4 ngày)';
-    nextReviewTimestamp = now + 4 * 24 * 60 * 60 * 1000;
-    inMistakeBook = false;
-  }
+  const schedule = scheduleSrsReview(existing, rating);
+  const when = formatSrsInterval(schedule.dueInMs);
+  const labels: Record<SrsRating, string> = {
+    forgot: `Ôn lại ngay (${when})`,
+    again: `Ôn lại ngay (${when})`,
+    hard: `Cần củng cố (${when})`,
+    good: `Ôn lại sau (${when})`,
+    mastered: `Thuộc lòng (${when})`,
+  };
 
   const nextRecord: SrsWordRecord = {
     slideId: slide.id,
@@ -397,11 +457,14 @@ export function applySrsRatingToRecords(
     meaning: slide.meaning,
     hskLevel: slide.hskLevel,
     rating,
-    intervalLabel,
-    reviewCount: prevCount + 1,
-    inMistakeBook,
-    nextReviewTimestamp,
+    intervalLabel: labels[rating],
+    reviewCount: (existing?.reviewCount || 0) + 1,
+    inMistakeBook: rating === 'forgot' || rating === 'again' || rating === 'hard',
+    nextReviewTimestamp: now + schedule.dueInMs,
     updatedAt: 'Vừa xong',
+    intervalDays: schedule.intervalDays,
+    easeFactor: schedule.easeFactor,
+    lapses: schedule.lapses,
   };
 
   return {

@@ -967,3 +967,136 @@ html[data-theme="halora-sage"] .glass-popover-arrow {
 }
 /* Keep the 米字格 diagonals inside the tile's rounded corners */
 .mizige-tile > svg { clip-path: inset(0 round 17px); }
+
+/* ============================================================================
+   Flashcard SRS: 3D flip card and the four memory grades
+   ============================================================================ */
+:root {
+  --grade-forgot: #FF7A6B;   /* đỏ san hô */
+  --grade-hard: #F5A524;     /* cam hổ phách */
+  --grade-good: #2CC5B8;     /* xanh ngọc */
+  --grade-mastered: #34D36E; /* xanh lục bảo */
+}
+html[data-theme="daylight-pearl"],
+html[data-theme="halora-sage"] {
+  --grade-forgot: #C93C2E;
+  --grade-hard: #A35F00;
+  --grade-good: #0D7F78;
+  --grade-mastered: #157A3B;
+}
+.flashcard-3d { perspective: 1400px; }
+.flashcard-3d-inner {
+  position: relative;
+  display: grid;
+  min-height: 22rem;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.25, 0.9, 0.3, 1.12);
+}
+@media (min-width: 640px) { .flashcard-3d-inner { min-height: 25rem; } }
+.flashcard-3d[data-flipped="true"] .flashcard-3d-inner { transform: rotateY(180deg); }
+.flashcard-face {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 3rem 1.25rem 1.5rem;
+  border-radius: 28px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flashcard-back { transform: rotateY(180deg); padding-top: 1.5rem; }
+.flashcard-3d[data-flipped="false"] .flashcard-back,
+.flashcard-3d[data-flipped="true"] .flashcard-face:not(.flashcard-back) { pointer-events: none; }
+
+.srs-grade-btn {
+  --g: var(--grade-good);
+  position: relative;
+  display: flex;
+  min-height: 4rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  border-radius: 1.25rem;
+  color: var(--g);
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%),
+    color-mix(in oklab, var(--g) 16%, var(--token-surface));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--g) 40%, rgb(255 255 255 / 0.18)),
+    0 10px 24px -16px var(--g);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.srs-grade-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 1.5px var(--g), 0 14px 28px -14px var(--g);
+}
+.srs-grade-btn:active { transform: scale(0.97); }
+.srs-grade-btn[data-grade="forgot"] { --g: var(--grade-forgot); }
+.srs-grade-btn[data-grade="hard"] { --g: var(--grade-hard); }
+.srs-grade-btn[data-grade="good"] { --g: var(--grade-good); }
+.srs-grade-btn[data-grade="mastered"] { --g: var(--grade-mastered); }
+.srs-bar, .srs-dot { background: var(--grade-good); }
+:is(.srs-bar, .srs-dot)[data-grade="forgot"] { background: var(--grade-forgot); }
+:is(.srs-bar, .srs-dot)[data-grade="hard"] { background: var(--grade-hard); }
+:is(.srs-bar, .srs-dot)[data-grade="mastered"] { background: var(--grade-mastered); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-3d-inner { transition: none; }
+  .srs-grade-btn:hover, .srs-grade-btn:active { transform: none; }
+}
+
+/* ============================================================================
+   Shadowing: karaoke sentence, mic orb with live rings
+   ============================================================================ */
+.karaoke-token { transition: color 160ms ease, transform 160ms ease, background-color 160ms ease; color: var(--token-ink); }
+.karaoke-token .karaoke-pinyin { color: var(--token-ink-muted); }
+.karaoke-sung { color: var(--token-primary-text, var(--token-primary)); }
+.karaoke-sung .karaoke-pinyin { color: var(--token-primary-text, var(--token-primary)); }
+.karaoke-now { color: var(--token-primary-text, var(--token-primary)); transform: translateY(-2px) scale(1.08); text-shadow: 0 0 18px color-mix(in oklab, var(--token-primary) 55%, transparent); }
+.karaoke-now .karaoke-pinyin { color: var(--token-primary-text, var(--token-primary)); }
+.karaoke-good { color: var(--token-success); background: color-mix(in oklab, var(--token-success) 12%, transparent); }
+.karaoke-warn { color: var(--token-warning); background: color-mix(in oklab, var(--token-warning) 14%, transparent); }
+.karaoke-bad { color: var(--token-accent); background: color-mix(in oklab, var(--token-accent) 14%, transparent); }
+:is(.karaoke-good, .karaoke-warn, .karaoke-bad) .karaoke-pinyin { color: inherit; opacity: 0.85; }
+button.karaoke-token[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px currentColor; }
+
+.mic-orb {
+  color: var(--token-on-primary);
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 45%),
+    var(--token-primary);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.25),
+    inset 0 -6px 14px rgb(0 0 0 / 0.18),
+    0 16px 36px -14px var(--token-primary);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.mic-orb:not(:disabled):hover { transform: scale(1.04); }
+.mic-orb:not(:disabled):active { transform: scale(0.96); }
+.mic-orb-live { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 45%), var(--token-accent); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25), 0 16px 40px -10px var(--token-accent); }
+.mic-ring {
+  position: absolute;
+  inset: 20px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--token-accent) 35%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  transition: transform 90ms linear, opacity 90ms linear;
+}
+@keyframes micPulse {
+  0% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+.mic-ring-pulse { background: transparent; box-shadow: 0 0 0 2px color-mix(in oklab, var(--token-accent) 60%, transparent); animation: micPulse 1.6s ease-out infinite; }
+html[data-theme="daylight-pearl"] .karaoke-warn,
+html[data-theme="halora-sage"] .karaoke-warn { color: #9A5B00; }
+@media (prefers-reduced-motion: reduce) {
+  .mic-ring-pulse { animation: none; opacity: 0.3; }
+  .karaoke-now { transform: none; }
+}

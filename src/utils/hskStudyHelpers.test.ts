@@ -4,6 +4,9 @@ import { INITIAL_VOCAB_SLIDES } from '../data/chineseData';
 import {
   analyzeToneSandhi,
   applySrsRatingToRecords,
+  formatSrsInterval,
+  previewSrsIntervals,
+  scheduleSrsReview,
   evaluateDictationAttempt,
   evaluateSentenceBuilderOrder,
   generateAssignmentFromSlides,
@@ -74,7 +77,24 @@ test('Spaced Repetition (SRS) 4-level ratings filter difficult words into Mistak
   const afterMastered = applySrsRatingToRecords(afterGood, sampleSlide, 'mastered');
   assert.equal(afterMastered[sampleSlide.id].inMistakeBook, false);
   assert.equal(afterMastered[sampleSlide.id].rating, 'mastered');
-  assert.ok(afterMastered[sampleSlide.id].intervalLabel.includes('4 ngày'));
+  assert.ok(afterMastered[sampleSlide.id].intervalDays! > afterGood[sampleSlide.id].intervalDays!);
+});
+
+test('SM-2 schedule: new-card intervals and growth for mature cards', () => {
+  const fresh = previewSrsIntervals(undefined);
+  assert.deepEqual(fresh, { forgot: '< 10 phút', hard: '1 ngày', good: '3 ngày', mastered: '7 ngày' });
+
+  const good = scheduleSrsReview({ intervalDays: 3, easeFactor: 2.5 }, 'good');
+  assert.equal(good.intervalDays, 8);
+  const mastered = scheduleSrsReview({ intervalDays: 3, easeFactor: 2.5 }, 'mastered');
+  assert.ok(mastered.intervalDays > good.intervalDays);
+  const forgot = scheduleSrsReview({ intervalDays: 30, easeFactor: 2.0, lapses: 1 }, 'forgot');
+  assert.equal(forgot.intervalDays, 0);
+  assert.equal(forgot.lapses, 2);
+  assert.equal(forgot.easeFactor, 1.8);
+  assert.equal(scheduleSrsReview({ easeFactor: 1.3 }, 'hard').easeFactor, 1.3);
+  assert.equal(formatSrsInterval(45 * 24 * 3600 * 1000), '6 tuần');
+  assert.equal(formatSrsInterval(90 * 24 * 3600 * 1000), '3 tháng');
 });
 
 test('generateAssignmentFromSlides creates synchronized homework from teacher slides', () => {
