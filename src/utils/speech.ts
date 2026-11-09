@@ -39,6 +39,12 @@ export function selectBestChineseVoice(
   );
   if (zhVoices.length === 0) return null;
 
+  const chosen = getPreferredChineseVoiceName();
+  if (chosen) {
+    const match = zhVoices.find((v) => v.name === chosen);
+    if (match) return match;
+  }
+
   const preferredPriority = [
     'xiaoxiao',
     'yunxi',
@@ -65,6 +71,68 @@ export function selectBestChineseVoice(
     v.lang.toLowerCase().includes('cn')
   );
   return mainlandVoice || zhVoices[0];
+}
+
+/* ---------------------------- voice preference ---------------------------- */
+const VOICE_KEY = 'hanu_tts_voice_v1';
+let preferredVoiceName: string | null | undefined;
+
+export function getPreferredChineseVoiceName(): string | null {
+  if (preferredVoiceName !== undefined) return preferredVoiceName;
+  try {
+    preferredVoiceName = typeof localStorage !== 'undefined' ? localStorage.getItem(VOICE_KEY) : null;
+  } catch {
+    preferredVoiceName = null;
+  }
+  return preferredVoiceName;
+}
+
+export function setPreferredChineseVoice(name: string | null): void {
+  preferredVoiceName = name;
+  try {
+    if (name) localStorage.setItem(VOICE_KEY, name);
+    else localStorage.removeItem(VOICE_KEY);
+  } catch {
+    // ignore
+  }
+  settingsListeners.forEach((fn) => fn());
+}
+
+export type VoiceGender = 'female' | 'male' | 'unknown';
+
+const FEMALE_HINTS = ['xiaoxiao', 'xiaoyi', 'xiaohan', 'xiaomo', 'xiaorui', 'xiaoshuang', 'xiaoxuan', 'xiaoyan', 'huihui', 'yaoyao', 'tingting', 'ting-ting', 'meijia', 'sin-ji', 'lili', 'female', '女', 'google 普通话', 'google 國語', 'google 粤語'];
+const MALE_HINTS = ['yunxi', 'yunyang', 'yunjian', 'yunye', 'yunfeng', 'yunhao', 'kangkang', 'liang', 'male', '男'];
+
+export function guessVoiceGender(name: string): VoiceGender {
+  const n = (name || '').toLowerCase();
+  if (MALE_HINTS.some((h) => n.includes(h))) return 'male';
+  if (FEMALE_HINTS.some((h) => n.includes(h))) return 'female';
+  return 'unknown';
+}
+
+export interface ChineseVoiceOption {
+  name: string;
+  lang: string;
+  gender: VoiceGender;
+  local: boolean;
+}
+
+/** Mandarin voices this browser offers (zh-CN first). */
+export function listChineseVoices(): ChineseVoiceOption[] {
+  if (typeof window === 'undefined' || !window.speechSynthesis?.getVoices) return [];
+  return window.speechSynthesis
+    .getVoices()
+    .filter((v) => /^(zh|cmn)/i.test(v.lang || '') && !/hk|yue|tw/i.test(v.lang || ''))
+    .map((v) => ({ name: v.name, lang: v.lang, gender: guessVoiceGender(v.name), local: v.localService }))
+    .sort((a, b) => Number(/cn/i.test(b.lang)) - Number(/cn/i.test(a.lang)));
+}
+
+/** Voices load asynchronously in Chrome; call back when the list changes. */
+export function subscribeVoicesChanged(cb: () => void): () => void {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return () => {};
+  const synth = window.speechSynthesis as SpeechSynthesis & { onvoiceschanged: unknown };
+  synth.addEventListener?.('voiceschanged', cb);
+  return () => synth.removeEventListener?.('voiceschanged', cb);
 }
 
 export function getPreferredSpeechRate(): number {
@@ -190,7 +258,18 @@ export function cancelChineseSpeech(): void {
  * callers can chain listen → repeat steps. Resolves after an estimated
  * duration if the browser has no Chinese voice or never fires `onend`.
  */
-export function speakChineseAsync(text: string, rate = preferredSpeechRate): Promise<void> {
+export interface SpeakProgressOptions {
+  /** Fired when audio actually starts. */
+  onStart?: () => void;
+  /** Character index from the engine's boundary events, when it sends them. */
+  onBoundary?: (charIndex: number) => void;
+}
+
+export function speakChineseAsync(
+  text: string,
+  rate = preferredSpeechRate,
+  opts: SpeakProgressOptions = {}
+): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || !text) {
       resolve();
@@ -222,7 +301,12 @@ export function speakChineseAsync(text: string, rate = preferredSpeechRate): Pro
       const voice = selectBestChineseVoice(window.speechSynthesis.getVoices?.() || []);
       if (voice) utterance.voice = voice;
       utterance.onstart = () => {
-        if (generation === speechGeneration) notifySpeakingState(true);
+        if (generation !== speechGeneration) return;
+        notifySpeakingState(true);
+        opts.onStart?.();
+      };
+      utterance.onboundary = (e: SpeechSynthesisEvent) => {
+        if (generation === speechGeneration && typeof e.charIndex === 'number') opts.onBoundary?.(e.charIndex);
       };
       utterance.onend = finish;
       utterance.onerror = finish;
@@ -489,35 +573,56 @@ export function startChineseSpeechRecognition(
     const recognition = new SpeechRecognitionAPI();
     recognition.lang = 'zh-CN';
     recognition.continuous = false;
-    recognition.interimResults = false;
+    // Safari (macOS/iOS) often ends without a "final" result; interim results
+    // let us keep what was heard so far and grade that instead of failing.
+    recognition.interimResults = true;
     recognition.maxAlternatives = 3;
+    let lastInterim: string[] = [];
+
+    const collect = (event: any): { alternatives: string[]; isFinal: boolean } => {
+      const results = event?.results;
+      if (!results || typeof results.length !== 'number' || results.length === 0) return { alternatives: [], isFinal: false };
+      // Join every result segment; alternatives come from the last one.
+      let prefix = '';
+      for (let i = 0; i < results.length - 1; i++) prefix += String(results[i]?.[0]?.transcript || '');
+      const last = results[results.length - 1];
+      const alternatives: string[] = [];
+      for (let i = 0; i < (last?.length || 0); i++) {
+        const t = (prefix + String(last[i]?.transcript || '')).trim();
+        if (t && !alternatives.includes(t)) alternatives.push(t);
+      }
+      return { alternatives, isFinal: Boolean(last?.isFinal) };
+    };
 
     recognition.onresult = (event: any) => {
-      settled = true;
-      const firstResultList = event?.results?.[0];
-      const alternatives: string[] = [];
-      if (firstResultList && typeof firstResultList.length === 'number') {
-        for (let i = 0; i < firstResultList.length; i++) {
-          const t = String(firstResultList[i]?.transcript || '').trim();
-          if (t) alternatives.push(t);
-        }
+      if (settled) return;
+      const { alternatives, isFinal } = collect(event);
+      if (!isFinal) {
+        if (alternatives.length) lastInterim = alternatives;
+        return;
       }
-      const transcript = alternatives[0] || '';
-      onResult({ transcript, alternatives });
+      settled = true;
+      onResult({ transcript: alternatives[0] || '', alternatives });
     };
 
     recognition.onerror = (event: any) => {
-      if (!settled) {
+      if (settled) return;
+      const reason = toFailureReason(event?.error);
+      // "no-speech"/"aborted" after something was heard: grade what we have.
+      if (lastInterim.length && reason !== 'not-allowed' && reason !== 'audio-capture') {
         settled = true;
-        onErrorOrEnd(toFailureReason(event?.error));
+        onResult({ transcript: lastInterim[0], alternatives: lastInterim });
+        return;
       }
+      settled = true;
+      onErrorOrEnd(reason);
     };
 
     recognition.onend = () => {
-      if (!settled) {
-        settled = true;
-        onErrorOrEnd('no-result');
-      }
+      if (settled) return;
+      settled = true;
+      if (lastInterim.length) onResult({ transcript: lastInterim[0], alternatives: lastInterim });
+      else onErrorOrEnd('no-result');
     };
 
     recognition.start();
@@ -587,8 +692,9 @@ export function practiceChinesePronunciationWithMic(options: {
     typeof window !== 'undefined'
       ? window.setTimeout(() => {
           if (!finished) {
+            // Stopping flushes what was heard so far (interim results); give it a moment.
             stopRec();
-            finishUnavailable('timeout');
+            window.setTimeout(() => finishUnavailable('timeout'), 900);
           }
         }, timeoutMs)
       : null;

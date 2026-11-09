@@ -71,6 +71,7 @@ import {
 } from '../utils/speech';
 import { LessonAudioControls, LessonAudioSource, LessonWordHero } from './lesson/LessonWordHero';
 import { WordInsightTabs } from './lesson/WordInsightTabs';
+import { FlashcardReviewStudio } from './flashcard/FlashcardReviewStudio';
 import { StrokeWritingStudio, StrokeWritingStudioHandle } from './lesson/StrokeWritingStudio';
 
 import { alignPinyinToChars } from '../utils/lessonInsights';
@@ -405,8 +406,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     currentSlide.id
   );
 
-  const handleRateCurrentWordSrs = useCallback(
-    (rating: SrsRating) => {
+  const rateSlideSrs = useCallback(
+    (ratedSlide: VocabSlide, rating: SrsRating, advance: boolean) => {
+      const currentSlide = ratedSlide;
       const nextRecords = applySrsRatingToRecords(srsRecords, currentSlide, rating);
       setSrsRecords(nextRecords);
       saveStoredSrsRecords(nextRecords);
@@ -466,6 +468,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       };
       setToastMessage(labelMap[rating]);
       setIsCardFlipped(false);
+      if (!advance) return;
 
       // Automatically advance to next slide for smooth flashcard flow
       const nextIdx = (activeSlideIndex + 1) % slides.length;
@@ -474,7 +477,12 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       cancelChineseSpeech();
       onSelectSlideIndex(nextIdx);
     },
-    [srsRecords, currentSlide, onToggleLearned, activeSlideIndex, slides.length, onSelectSlideIndex]
+    [srsRecords, onToggleLearned, activeSlideIndex, slides, onSelectSlideIndex]
+  );
+
+  const handleRateCurrentWordSrs = useCallback(
+    (rating: SrsRating) => rateSlideSrs(currentSlide, rating, true),
+    [rateSlideSrs, currentSlide]
   );
 
   // Synchronously clamp character index to avoid undefined during rapid slide transitions
@@ -861,6 +869,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       ) {
         return;
       }
+      // The flashcard studio owns Space / 1–4 / R while reviewing.
+      if (roleMode === 'student' && studentStudyMode === 'flashcard') return;
       const target = e.target as HTMLElement | null;
       const activeEl = document.activeElement as HTMLElement | null;
       const isInteractiveElement = (el: HTMLElement | null): boolean => {
@@ -1821,273 +1831,19 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               4B. STUDENT SPACED REPETITION FLASHCARD & MISTAKE NOTEBOOK (错题本)
               ================================================================= */}
           {roleMode === 'student' && studentStudyMode === 'flashcard' && (
-            <div
-              data-testid="student-srs-flashcard-workspace"
-              className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start"
-            >
-              {/* Flashcard */}
-              <section className="xl:col-span-8 space-y-4" aria-label="Thẻ ôn tập">
-                {/* Card + its speak button are siblings: no button nested inside role="button" */}
-                <div className="relative">
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isCardFlipped}
-                    aria-label={
-                      isCardFlipped
-                        ? `Thẻ từ ${currentSlide.hanzi} (${currentSlide.pinyin}: ${currentSlide.meaning}) — đang xem mặt sau. Nhấn Space hoặc Enter để lật thẻ, mũi tên Trái/Phải để chuyển từ, phím 1 đến 4 để đánh giá mức độ thuộc.`
-                        : `Thẻ từ ${currentSlide.hanzi} — đang xem mặt trước. Nhấn Space hoặc Enter để lật thẻ xem đáp án, mũi tên Trái/Phải để chuyển từ.`
-                    }
-                    data-testid="flashcard-flip-toggle-btn"
-                    onClick={() => setIsCardFlipped((f) => !f)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setIsCardFlipped((f) => !f);
-                        speakChinese(currentSlide.hanzi, speechRate);
-                      } else if (e.key === 'ArrowLeft') {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handlePrev();
-                      } else if (e.key === 'ArrowRight') {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleNext();
-                      }
-                    }}
-                    className="flip-scene relative rounded-3xl bg-surface border border-border shadow-sm hover:shadow-md transition-shadow cursor-pointer min-h-[340px] sm:min-h-[380px] flex flex-col items-center justify-center px-6 py-10 text-center select-none"
-                  >
-                    <span className="absolute top-4 left-4 text-xs font-medium px-2 py-1 rounded-md bg-primary-soft text-primary">
-                      {currentHsk3Meta.hskLevelNormalized}
-                    </span>
-
-                    <div
-                      key={`${currentSlide.id}-${isCardFlipped ? 'back' : 'front'}`}
-                      className="animate-flip-in w-full flex flex-col items-center"
-                    >
-                      <div className="font-hanzi text-7xl sm:text-8xl text-ink leading-none">
-                        {currentSlide.hanzi}
-                      </div>
-
-                      {isCardFlipped ? (
-                        <div className="mt-6 w-full max-w-md space-y-2 animate-fade-in">
-                          <div className="text-2xl font-semibold text-primary">{currentSlide.pinyin}</div>
-                          {currentSlide.hanViet && (
-                            <div className="text-sm text-ink-subtle">Hán Việt: {currentSlide.hanViet}</div>
-                          )}
-                          <div className="text-lg text-ink">{currentSlide.meaning}</div>
-                          {currentToneSandhi.spokenPinyin &&
-                            currentToneSandhi.spokenPinyin !== currentSlide.pinyin && (
-                              <div className="text-xs text-ink-muted">
-                                {currentToneSandhi.ruleTitle}: <strong className="text-ink">{currentToneSandhi.spokenPinyin}</strong>
-                              </div>
-                            )}
-                          {currentSlide.exampleHanzi && (
-                            <div className="mt-3 pt-3 border-t border-border text-sm text-ink-muted">
-                              <span className="font-hanzi text-base text-ink">{currentSlide.exampleHanzi}</span>
-                              {currentSlide.exampleMeaning && <div className="mt-0.5">{currentSlide.exampleMeaning}</div>}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <p className="mt-6 text-sm text-ink-subtle">Nhẩm phiên âm và nghĩa, rồi bấm vào thẻ để lật</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Flashcard Audio & SpeechRecognition Pronunciation Practice Bar */}
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      data-testid="flashcard-pronounce-word-btn"
-                      onClick={() => speakChinese(currentSlide.hanzi, speechRate)}
-                      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors cursor-pointer"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                      <span>Phát âm</span>
-                    </button>
-                    <PronunciationPracticeButton
-                      isRecording={wordPronunciation.isRecording}
-                      onClick={() => wordPronunciation.startOrStopPractice()}
-                      testId="flashcard-pronounce-practice-btn"
-                    />
-                    {currentSlide.exampleHanzi && (
-                      <button
-                        type="button"
-                        onClick={() => speakChinese(currentSlide.exampleHanzi, speechRate)}
-                        className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-border bg-surface hover:bg-surface-2 text-ink text-sm font-medium transition-colors cursor-pointer"
-                      >
-                        <Volume2 className="w-4 h-4 text-primary" />
-                        <span>Nghe câu ví dụ</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <PronunciationResultBanner
-                    result={wordPronunciation.result}
-                    error={wordPronunciation.error}
-                    targetHanzi={currentSlide.hanzi}
-                    onRetry={wordPronunciation.startOrStopPractice}
-                    onClose={wordPronunciation.clearResult}
-                    testId="flashcard-pronunciation-result"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => speakChinese(currentSlide.hanzi, speechRate)}
-                    aria-label={`Nghe phát âm ${currentSlide.hanzi}`}
-                    className="absolute top-4 right-4 w-10 h-10 grid place-items-center rounded-full text-ink-muted hover:text-primary hover:bg-primary-soft transition-colors cursor-pointer"
-                  >
-                    <Volume2 className="w-5 h-5" />
-                  </button>
-                </div>
-                <div>
-                  <div className="text-xs text-ink-muted text-center mb-2">
-                    {isCardFlipped
-                      ? 'Bạn nhớ từ này đến mức nào? (Bấm nút hoặc phím 1 · 2 · 3)'
-                      : 'Bấm vào thẻ hoặc nhấn Space để lật thẻ · Phím 1 · 2 · 3 để tự chấm nhanh'}
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(
-                      [
-                        { key: 'forgot', shortcut: '1', testId: 'srs-rate-again-btn', label: 'Quên', when: '1 phút', tone: 'text-accent' },
-                        { key: 'hard', shortcut: '2', testId: 'srs-rate-hard-btn', label: 'Khó', when: '10 phút', tone: 'text-gold' },
-                        { key: 'good', shortcut: '3', testId: 'srs-rate-good-btn', label: 'Nhớ', when: '1 ngày', tone: 'text-primary' },
-                        { key: 'mastered', shortcut: '4', testId: 'srs-rate-mastered-btn', label: 'Thuộc làu', when: '4 ngày', tone: 'text-success' },
-                      ] as const
-                    ).map((r) => (
-                      <button
-                        key={r.key}
-                        type="button"
-                        data-testid={r.testId}
-                        title={`Phím tắt [${r.shortcut}]: ${r.label} (ôn lại sau ${r.when})`}
-                        onClick={() => {
-                          handleRateCurrentWordSrs(r.key);
-                          setIsCardFlipped(false);
-                        }}
-                        className="relative h-14 rounded-2xl border border-border bg-surface hover:border-border-strong hover:bg-surface-2 transition-colors cursor-pointer flex flex-col items-center justify-center"
-                      >
-                        <kbd className="absolute top-1.5 right-2 text-[11px] font-mono text-ink-subtle">
-                          {r.shortcut}
-                        </kbd>
-                        <span className={`text-sm font-semibold ${r.tone}`}>{r.label}</span>
-                        <span className="text-xs text-ink-subtle">ôn lại sau {r.when}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div
-                    data-testid="flashcard-keyboard-shortcuts-hint"
-                    className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-ink-muted"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <Keyboard className="w-3.5 h-3.5 text-ink-subtle" />
-                      <span>Phím tắt:</span>
-                    </span>
-                    <span>
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">Space</kbd> Lật thẻ &amp; phát âm
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">←</kbd>{' '}
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">→</kbd> Chuyển từ
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">1</kbd>{' '}
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">2</kbd>{' '}
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-2 text-ink font-mono text-[11px]">3</kbd> Chấm mức độ nhớ
-                    </span>
-                  </div>
-                </div>
-              </section>
-
-              {/* Mistake notebook */}
-              <aside
-                data-testid="student-mistake-notebook-panel"
-                className="xl:col-span-4 rounded-3xl bg-surface border border-border p-5 space-y-4"
-                aria-labelledby="mistake-notebook-title"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 id="mistake-notebook-title" className="text-base font-semibold text-ink">
-                      Sổ từ hay quên <span className="font-hanzi text-ink-subtle font-normal">错题本</span>
-                    </h2>
-                    <p className="text-xs text-ink-muted mt-0.5">
-                      Từ bạn chấm “Quên” hoặc “Khó” sẽ nằm ở đây.
-                    </p>
-                  </div>
-                  <span
-                    data-testid="mistake-notebook-count"
-                    className="shrink-0 px-2 py-0.5 rounded-md bg-accent-soft text-accent text-xs font-medium tabular-nums"
-                  >
-                    {mistakeNotebookList.length} từ
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 max-h-[320px] overflow-y-auto -mx-1 px-1">
-                  {mistakeNotebookList.length === 0 ? (
-                    <div className="py-8 text-center text-sm text-ink-muted">
-                      Chưa có từ nào. Cứ tiếp tục ôn nhé!
-                    </div>
-                  ) : (
-                    mistakeNotebookList.map((item) => {
-                      const slideIdx = slides.findIndex(
-                        (s) => s.id === item.slideId || s.hanzi === item.hanzi
-                      );
-                      return (
-                        <button
-                          key={item.slideId}
-                          type="button"
-                          data-testid={`mistake-word-${item.hanzi}`}
-                          onClick={() => {
-                            if (slideIdx !== -1) handleSelectSlide(slideIdx);
-                            setIsCardFlipped(false);
-                            speakChinese(item.hanzi, speechRate);
-                          }}
-                          className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-surface-2 text-left transition-colors cursor-pointer"
-                        >
-                          <span className="min-w-11 h-11 px-2 grid place-items-center rounded-xl bg-surface-2 font-hanzi text-lg text-ink whitespace-nowrap">
-                            {item.hanzi}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm text-ink truncate">
-                              {item.pinyin} · {item.meaning}
-                            </span>
-                            <span
-                              className={`block text-xs ${item.rating === 'again' ? 'text-accent' : 'text-gold'}`}
-                            >
-                              {item.rating === 'again' ? 'Chưa nhớ — ôn ngay' : 'Hơi nhớ — ôn củng cố'}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className="pt-3 border-t border-border flex flex-col gap-2">
-                  {onSwitchToStudentHomework && (
-                    <button
-                      type="button"
-                      onClick={onSwitchToStudentHomework}
-                      className="h-10 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold cursor-pointer transition-colors"
-                    >
-                      Làm bài tập HSK
-                    </button>
-                  )}
-                  {onChangeStudentStudyMode && (
-                    <button
-                      type="button"
-                      onClick={() => onChangeStudentStudyMode('writing')}
-                      className="h-10 rounded-xl border border-border-strong bg-surface hover:bg-surface-2 text-ink text-sm font-medium cursor-pointer transition-colors"
-                    >
-                      Luyện viết chữ
-                    </button>
-                  )}
-                </div>
-              </aside>
-            </div>
+            <FlashcardReviewStudio
+              slides={slides}
+              srsRecords={srsRecords}
+              onRate={(slide, rating) => rateSlideSrs(slide, rating, false)}
+              onCardChange={(slideId) => {
+                const idx = slides.findIndex((sl) => sl.id === slideId);
+                if (idx >= 0 && idx !== activeSlideIndex) onSelectSlideIndex(idx);
+              }}
+              speechRate={speechRate}
+              mistakeList={mistakeNotebookList}
+              onSwitchToHomework={onSwitchToStudentHomework}
+              onSwitchToWriting={onChangeStudentStudyMode ? () => onChangeStudentStudyMode('writing') : undefined}
+            />
           )}
 
           {/* =================================================================
