@@ -47,5 +47,6 @@ jobs:
         run: bun add -d playwright && npx playwright install --with-deps chromium
 
       - name: Run Real-Browser E2E Tests (Login, Flashcard SRS, Homework Submission)
+        timeout-minutes: 8
         run: npm run test:e2e
 
