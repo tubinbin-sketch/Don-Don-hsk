@@ -1100,3 +1100,58 @@ html[data-theme="halora-sage"] .karaoke-warn { color: #9A5B00; }
   .mic-ring-pulse { animation: none; opacity: 0.3; }
   .karaoke-now { transform: none; }
 }
+
+/* ============================================================================
+   A4 worksheet (paper colours, independent of the app theme)
+   ============================================================================ */
+.ws-sheet {
+  width: 100%;
+  max-width: 210mm;
+  min-height: 297mm;
+  padding: 12mm;
+  background: #ffffff;
+  color: #1c1917;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  box-shadow: 0 12px 40px -18px rgb(0 0 0 / 0.45);
+}
+.ws-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; border-bottom: 2px solid #c2410c; padding-bottom: 4mm; margin-bottom: 5mm; }
+.ws-brand { font-size: 8.5pt; font-weight: 700; color: #9a3412; letter-spacing: 0.02em; }
+.ws-title { font-size: 16pt; font-weight: 700; margin-top: 1mm; }
+.ws-meta { font-size: 9.5pt; color: #44403c; text-align: right; display: grid; gap: 2mm; }
+.ws-h2 { font-size: 11.5pt; font-weight: 700; margin: 5mm 0 2.5mm; color: #1c1917; }
+.ws-h3 { font-size: 10.5pt; font-weight: 600; margin: 3mm 0 1.5mm; }
+.ws-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.ws-table th, .ws-table td { border: 1px solid #e7e5e4; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+.ws-table th { background: #fff7ed; font-weight: 700; }
+.ws-hz { font-family: 'Noto Serif SC', 'Noto Sans SC', serif; font-size: 11.5pt; }
+.ws-upper { text-transform: uppercase; color: #57534e; }
+.ws-rows { display: block; }
+.ws-row { display: flex; align-items: center; gap: 2mm; margin-bottom: 2.5mm; break-inside: avoid; }
+.ws-row-label { flex: 0 0 24mm; }
+.ws-boxes { flex: 1 1 auto; min-width: 0; }
+.ws-row-label { display: flex; flex-direction: column; font-size: 8.5pt; line-height: 1.25; }
+.ws-py { font-weight: 700; color: #9a3412; font-size: 10pt; }
+.ws-sub { color: #78716c; }
+.ws-boxes { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.ws-box { display: block; width: 100%; aspect-ratio: 1 / 1; margin-left: -1px; }
+.ws-block { break-inside: avoid; }
+.ws-bank { display: inline-block; border: 1px dashed #c2410c; border-radius: 2mm; padding: 1.5mm 4mm; margin-bottom: 2mm; font-family: 'Noto Serif SC', 'Noto Sans SC', serif; font-size: 12pt; }
+.ws-list { list-style: decimal; padding-left: 6mm; display: grid; gap: 2.5mm; }
+.ws-line { border-bottom: 1px dashed #a8a29e; height: 7mm; }
+.ws-answer { color: #15803d; font-weight: 600; }
+
+#worksheet-print-root { display: none; }
+@media print {
+  html.worksheet-printing body > *:not(#worksheet-print-root) { display: none !important; }
+  html.worksheet-printing,
+  html.worksheet-printing body { background: #ffffff !important; color-scheme: light !important; }
+  html.worksheet-printing #worksheet-print-root { display: block !important; }
+  html.worksheet-printing #worksheet-print-root .ws-sheet {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  .ws-break { break-before: page; }
+}
