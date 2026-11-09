@@ -38,24 +38,31 @@ async function ensureServerRunning() {
   }
 
   console.log(`[E2E] Starting local server at ${BASE_URL}...`);
+  // Own process group so the whole npx → tsx → node tree can be stopped.
   const child = spawn('npx', ['tsx', 'server.ts'], {
-    stdio: 'pipe',
+    stdio: 'ignore',
+    detached: true,
     env: { ...process.env, PORT: '3000' },
   });
+  const stopTree = () => {
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      child.kill('SIGTERM');
+    }
+  };
 
   const start = Date.now();
   while (Date.now() - start < 25_000) {
     if (await isServerHealthy(BASE_URL)) {
       return {
-        stop: async () => {
-          child.kill('SIGTERM');
-        },
+        stop: async () => stopTree(),
       };
     }
     await new Promise((r) => setTimeout(r, 400));
   }
 
-  child.kill('SIGTERM');
+  stopTree();
   throw new Error(`Timed out waiting for server at ${BASE_URL}/healthz`);
 }
 
@@ -256,7 +263,9 @@ async function runE2EFlows() {
   }
 }
 
-runE2EFlows().catch((err) => {
-  console.error('❌ E2E Browser Test Failed:', err);
-  process.exit(1);
-});
+runE2EFlows()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('❌ E2E Browser Test Failed:', err);
+    process.exit(1);
+  });
