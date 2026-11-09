@@ -163,6 +163,15 @@ async function runE2EFlows() {
     // No assignment yet: the page is empty instead of showing a sample test.
     await page.getByTestId('empty-state-zero-assignments').waitFor({ state: 'visible', timeout: 10_000 });
 
+    // Self practice: build a 5-question test from the learner's own words and grade it.
+    await page.getByTestId('self-practice-count-5').click();
+    await page.getByTestId('self-practice-start-btn').click();
+    await page.getByTestId('arena-progress-stepper').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.locator('[aria-label="Các đáp án câu 1"] button').first().click();
+    await page.getByTestId('submit-student-assignment-btn').click();
+    await page.getByTestId('ai-grading-scorecard').waitFor({ state: 'visible', timeout: 5_000 });
+    console.log('   ✓ Phòng luyện đề tự chọn: tạo đề 5 câu, nộp và chấm ngay.');
+
     // A teacher assignment arrives (stored the same way the class sync stores it).
     await page.evaluate(() => {
       localStorage.setItem(

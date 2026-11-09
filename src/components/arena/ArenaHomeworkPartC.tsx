@@ -4,9 +4,12 @@ import {
   Check,
   Send,
   Volume2,
+  X,
 } from 'lucide-react';
+import type { VocabSlide } from '../../data/chineseData';
 import { UploadedAssignmentPackage } from '../../utils/assignmentParser';
 import { speakChinese } from '../../utils/speech';
+import { EssayInputHelper } from './EssayInputHelper';
 
 interface ArenaHomeworkPartCProps {
   assignmentPackage: UploadedAssignmentPackage;
@@ -21,6 +24,10 @@ interface ArenaHomeworkPartCProps {
   isSubmitted: boolean;
   isGrading: boolean;
   onSubmitAssignment: () => void;
+  /** Words for the pinyin keyboard. */
+  vocabSlides?: VocabSlide[];
+  /** Hide the photo upload (self practice). */
+  hidePhotoUpload?: boolean;
 }
 
 /** Part C (sentence writing) of an assigned homework, plus the submit bar. */
@@ -37,7 +44,10 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
   isSubmitted,
   isGrading,
   onSubmitAssignment,
+  vocabSlides = [],
+  hidePhotoUpload = false,
 }) => {
+  const isTranslate = (prompt: string) => /^Dịch/i.test(prompt || '');
   const essays = assignmentPackage.essayList;
   const sectionLetter =
     String.fromCharCode(
@@ -70,6 +80,9 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
               <div key={q.id} className="space-y-2.5 py-5 first:pt-0">
                 <div>
                   <div className="text-xs font-medium text-ink-subtle">Câu {idx + 1}</div>
+                  {isTranslate(q.suggestedPrompt) ? (
+                    <h3 className="text-sm font-semibold text-ink mt-0.5">{q.suggestedPrompt}</h3>
+                  ) : (
                   <h3 className="text-sm font-semibold text-ink mt-0.5">
                     Đặt câu với{' '}
                     <span lang="zh-CN" className="font-['Noto_Sans_SC'] text-base text-primary">
@@ -82,6 +95,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                       </span>
                     )}
                   </h3>
+                  )}
                 </div>
                 <textarea
                   rows={2}
@@ -92,6 +106,14 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                   placeholder={`Viết một câu có “${q.targetWord}”…`}
                   className="w-full p-3 rounded-xl bg-surface-2 border border-border text-base font-['Noto_Sans_SC',_inherit] text-ink placeholder:text-ink-subtle disabled:opacity-80"
                 />
+                {!isSubmitted && (
+                  <EssayInputHelper
+                    targetWord={q.targetWord}
+                    slides={vocabSlides}
+                    testIdPrefix={`essay-${idx}`}
+                    onInsert={(text) => onChangeEssayAnswer(q.id, `${essayAnswers[q.id] || ''}${text}`)}
+                  />
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   {userText.trim() ? (
                     hasTarget ? (
@@ -116,9 +138,31 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                     </button>
                   )}
                 </div>
+                {isSubmitted && (
+                  <div
+                    data-testid={`essay-verdict-${idx}`}
+                    data-correct={hasTarget && userText.trim().length >= 2 ? 'true' : 'false'}
+                    className={`flex items-start gap-2 rounded-xl p-3 text-sm ${
+                      hasTarget && userText.trim().length >= 2 ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent'
+                    }`}
+                  >
+                    {hasTarget && userText.trim().length >= 2 ? (
+                      <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {hasTarget && userText.trim().length >= 2
+                        ? `Đạt: câu đã dùng đúng từ “${q.targetWord}”. So sánh với câu mẫu bên dưới để tự chỉnh ngữ pháp.`
+                        : userText.trim()
+                        ? `Chưa đạt: câu chưa dùng từ “${q.targetWord}”.`
+                        : 'Chưa trả lời câu này.'}
+                    </span>
+                  </div>
+                )}
                 {isSubmitted && q.sampleSentence && (
                   <div className="p-3 rounded-xl bg-primary-soft text-sm space-y-0.5">
-                    <div className="text-xs font-medium text-ink-muted">Câu mẫu của giáo viên</div>
+                    <div className="text-xs font-medium text-ink-muted">Câu mẫu</div>
                     <p lang="zh-CN" className="font-['Noto_Sans_SC'] font-semibold text-ink">
                       {q.sampleSentence}
                     </p>
@@ -130,6 +174,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
           })}
           </div>
 
+          {!hidePhotoUpload && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-2">
             <div className="flex items-center gap-3 min-w-0">
               <Camera className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
@@ -166,6 +211,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
               {uploadedHomeworkFile ? 'Đổi ảnh' : 'Chọn ảnh'}
             </button>
           </div>
+          )}
         </section>
       )}
 

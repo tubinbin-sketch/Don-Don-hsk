@@ -4,6 +4,8 @@ export interface MultipleChoiceQ {
   id: string;
   type: 'meaning' | 'fill-blank';
   targetWord: string;
+  /** Vietnamese instruction shown above a Chinese-only question. */
+  prompt?: string;
   question: string;
   pinyinSentence?: string;
   options: { key: string; label: string; isCorrect: boolean }[];

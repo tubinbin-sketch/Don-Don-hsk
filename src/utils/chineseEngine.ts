@@ -46,6 +46,15 @@ export async function getAuthBearerHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
+/**
+ * The AI routes require a Firebase ID token. Without one (guest, not signed
+ * in yet) the request can only answer 401 and pollute the console, so callers
+ * use their offline fallback instead of sending it.
+ */
+export function hasAiCredentials(headers: Record<string, string>): boolean {
+  return Boolean(headers.Authorization);
+}
+
 
 export interface SmartDictEntry {
   pinyin: string;
@@ -1404,7 +1413,21 @@ async function fetchStrokeJson(url: string): Promise<HanziWriterJson | null> {
   return Array.isArray(data?.strokes) && data.strokes.length > 0 ? data : null;
 }
 
-async function loadHanziWriterJson(char: string): Promise<HanziWriterJson> {
+// One request per character, however many components ask at the same time
+// (hero, writing panel, flashcard…). Failures are remembered too, so a missing
+// character is not fetched again on every render.
+const HANZI_JSON_INFLIGHT = new Map<string, Promise<HanziWriterJson>>();
+
+function loadHanziWriterJson(char: string): Promise<HanziWriterJson> {
+  let pending = HANZI_JSON_INFLIGHT.get(char);
+  if (!pending) {
+    pending = loadHanziWriterJsonUncached(char);
+    HANZI_JSON_INFLIGHT.set(char, pending);
+  }
+  return pending;
+}
+
+async function loadHanziWriterJsonUncached(char: string): Promise<HanziWriterJson> {
   const name = `${encodeURIComponent(char)}.json`;
   try {
     const local = await fetchStrokeJson(`/hanzi-data/${name}`);
@@ -1519,6 +1542,10 @@ export async function enrichVocabSlideWithAI(
   const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
   try {
     const authHeaders = await getAuthBearerHeaders();
+    if (!hasAiCredentials(authHeaders)) {
+      clearTimeout(timeoutId);
+      return hydrateSlideStrokesFromCDN(slide);
+    }
     const response = await fetch('/api/hanzi/enrich', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -3367,6 +3394,10 @@ export async function askBinBinPandaAI(
 
   try {
     const authHeaders = await getAuthBearerHeaders();
+    if (!hasAiCredentials(authHeaders)) {
+      clearTimeout(timeoutId);
+      return fallbackReply;
+    }
     const res = await fetch('/api/binbin/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -3714,6 +3745,10 @@ export async function fetchAIVocabSuggestions(
 
   try {
     const authHeaders = await getAuthBearerHeaders();
+    if (!hasAiCredentials(authHeaders)) {
+      clearTimeout(timeoutId);
+      return localMatches;
+    }
     const res = await fetch('/api/hanzi/suggest', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -3784,6 +3819,8 @@ export interface ClassStudentRecord {
   lastSubmittedAt?: string;
   timeSeconds?: number;
   streak?: number;
+  /** Average best Shadowing score (0–100). */
+  pronunciationScore?: number;
 }
 
 export interface StrokeEvaluationDetail {
@@ -4040,8 +4077,14 @@ export function applyStudentSubmissionToRoster(
     reviewWords: string[];
     timeSeconds?: number;
     streakDelta?: number;
+    /** Average best Shadowing score (0–100), when the learner has practised. */
+    pronunciationScore?: number | null;
   }
 ): ClassStudentRecord[] {
+  const pronunciation =
+    typeof submission.pronunciationScore === 'number' && Number.isFinite(submission.pronunciationScore)
+      ? Math.max(0, Math.min(100, Math.round(submission.pronunciationScore)))
+      : undefined;
   const clampedTotal = Math.max(0, Math.min(100, Math.round(submission.totalScore)));
   const clampedWriting = Math.max(60, Math.min(100, Math.round(submission.writingAccuracy)));
   const cleanReview = Array.from(new Set(submission.reviewWords.filter(Boolean)));
@@ -4081,6 +4124,7 @@ export function applyStudentSubmissionToRoster(
       timeSeconds: clampedTime,
       streak: baseStreak + Math.max(0, streakInc),
       feedback: feedbackText,
+      pronunciationScore: pronunciation ?? st.pronunciationScore,
     };
   });
 
@@ -4103,6 +4147,7 @@ export function applyStudentSubmissionToRoster(
         timeSeconds: clampedTime,
         streak: (created.streak || 5) + Math.max(0, streakInc),
         feedback: feedbackText,
+        pronunciationScore: pronunciation,
       },
       ...roster,
     ];

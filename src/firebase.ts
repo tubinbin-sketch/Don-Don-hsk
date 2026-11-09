@@ -19,11 +19,9 @@ import {
 import {
   getFirestore,
   initializeFirestore,
-  enableNetwork,
   connectFirestoreEmulator,
   doc,
   getDoc,
-  getDocFromServer,
   getDocs,
   setDoc,
   updateDoc,
@@ -268,21 +266,12 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
-  if (typeof window === 'undefined') return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  try {
-    await enableNetwork(db).catch(() => {});
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        console.error('Please check your Firebase configuration.');
-      }
-    }
-  }
+// (A start-up probe that read /test/connection used to run here on every page
+// load. No rule allows that read, so it only produced a denied request; the
+// SDK reports connectivity problems on real reads anyway.)
+if (typeof window !== 'undefined' && (!firebaseConfig.apiKey || !firebaseConfig.projectId)) {
+  console.warn('Firebase chưa được cấu hình: thiếu apiKey hoặc projectId.');
 }
-testConnection();
 
 export interface ClassroomMetadata {
   id: string;

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList } from 'lucide-react';
+import { X } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
 import { playGentleChime, speakChinese } from '../utils/speech';
 import { StudentLeaderboard } from './StudentLeaderboard';
@@ -38,7 +38,18 @@ import {
 } from './arena/ArenaAssignmentSummary';
 import { ArenaHomeworkPartAB } from './arena/ArenaHomeworkPartAB';
 import { ArenaHomeworkPartC } from './arena/ArenaHomeworkPartC';
-import { EmptyState } from './ui/EmptyState';
+import { ArenaProgressStepper, type ArenaStep } from './arena/ArenaProgressStepper';
+import { SelfPracticeLauncher } from './arena/SelfPracticeLauncher';
+import { isSelfPracticePackage, suggestedTestSeconds } from '../utils/selfPracticeTest';
+import { loadShadowProgress } from '../utils/shadowing';
+
+/** Average of the best Shadowing score per sentence, or null if never scored. */
+function averageShadowingScore(): number | null {
+  const best = Object.values(loadShadowProgress())
+    .map((p) => p.best || 0)
+    .filter((b) => b > 0);
+  return best.length ? Math.round(best.reduce((a, b) => a + b, 0) / best.length) : null;
+}
 
 interface StudentAssignmentArenaProps {
   slides: VocabSlide[];
@@ -66,14 +77,21 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
   const navigate = useNavigate();
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
 
-  const [assignmentPackage, setAssignmentPackage] = useState<UploadedAssignmentPackage>(() =>
+  const [teacherPackage, setTeacherPackage] = useState<UploadedAssignmentPackage>(() =>
     getStoredAssignment()
   );
   useEffect(() => {
     if (latestAssignment) {
-      setAssignmentPackage(hasAssignmentQuestions(latestAssignment) ? latestAssignment : EMPTY_ASSIGNMENT);
+      setTeacherPackage(hasAssignmentQuestions(latestAssignment) ? latestAssignment : EMPTY_ASSIGNMENT);
     }
   }, [latestAssignment]);
+  // A self-built practice test (only when the teacher has not assigned anything).
+  const [selfPackage, setSelfPackage] = useState<UploadedAssignmentPackage | null>(null);
+  const hasTeacherWork = hasAssignmentQuestions(teacherPackage);
+  const assignmentPackage = hasTeacherWork ? teacherPackage : selfPackage || teacherPackage;
+  const isSelfPractice = !hasTeacherWork && Boolean(selfPackage);
+  const [mistakesSaved, setMistakesSaved] = useState(false);
+  const srsRecords = useMemo(() => loadStoredSrsRecords(slides, studentName), [slides, studentName]);
 
   const [mcAnswers, setMcAnswers] = useState<Record<string, string>>({});
   const [selectedTokensMap, setSelectedTokensMap] = useState<Record<string, string[]>>({});
@@ -89,6 +107,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const startTimeRef = useRef<number>(Date.now());
+  const [startedAt, setStartedAt] = useState(() => Date.now());
 
   useEffect(() => {
     setActiveStudentStorageId(studentName);
@@ -105,13 +124,20 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     setHomeworkImagePreview(null);
     setIsSubmitted(false);
     setResult(null);
+    setMistakesSaved(false);
     startTimeRef.current = Date.now();
+    setStartedAt(Date.now());
   };
 
   useEffect(() => {
     resetAnswers(assignmentPackage);
     const session = loadActiveClassroomSession();
-    if (session?.classId && assignmentPackage.id && hasAssignmentQuestions(assignmentPackage)) {
+    if (
+      session?.classId &&
+      assignmentPackage.id &&
+      hasAssignmentQuestions(assignmentPackage) &&
+      !isSelfPracticePackage(assignmentPackage)
+    ) {
       void startStudentAssignmentOnServer({
         classId: session.classId,
         assignmentId: assignmentPackage.id,
@@ -179,6 +205,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
       reviewWords,
       timeSeconds: seconds,
       streakDelta: 0,
+      pronunciationScore: averageShadowingScore(),
     });
     try {
       localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(roster));
@@ -211,17 +238,17 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         };
 
     setIsSubmitted(true);
-    markAssignmentSubmitted(assignmentPackage.id);
     setResult(local);
-    if (local.source === 'local') {
-      addWordsToMistakeBook(local.reviewWords);
+    const selfPractice = isSelfPracticePackage(assignmentPackage);
+    if (!selfPractice) markAssignmentSubmitted(assignmentPackage.id);
+    if (local.source === 'local' && !selfPractice) {
       saveToLocalRoster(local.score ?? 0, local.correctCount ?? 0, local.totalQuestions, local.reviewWords, seconds);
     }
     recordDailyWordReview(`assignment-${assignmentPackage.id}`, slides);
     playGentleChime(659.25, 0.2);
     setTimeout(() => resultRef.current?.focus({ preventScroll: false }), 60);
 
-    if (!session?.classId) {
+    if (!session?.classId || selfPractice) {
       setIsGrading(false);
       return;
     }
@@ -249,7 +276,6 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
           reviewWords,
           source: 'server',
         });
-        if (local.source !== 'local') addWordsToMistakeBook(reviewWords);
         saveToLocalRoster(
           res.score,
           res.correctCount ?? 0,
@@ -292,21 +318,73 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
 
   if (!hasAssignmentQuestions(assignmentPackage)) {
     return (
-      <EmptyState
-        testId="empty-state-zero-assignments"
-        icon={<ClipboardList aria-hidden="true" />}
-        title="Chưa có bài tập nào"
-        description="Khi giáo viên giao bài cho lớp, bài sẽ hiện ở đây. Trong lúc chờ, bạn có thể luyện nói theo câu hoặc ôn từ vựng."
-        actionLabel="Luyện Shadowing"
-        onAction={() => navigate('/shadowing')}
-        secondaryActionLabel="Ôn Flashcard"
-        onSecondaryAction={() => navigate('/flashcard')}
+      <SelfPracticeLauncher
+        slides={slides}
+        records={srsRecords}
+        onStart={(pkg) => {
+          setSelfPackage(pkg);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenShadowing={() => navigate('/shadowing')}
+        onOpenFlashcard={() => navigate('/flashcard')}
       />
     );
   }
 
+  const steps: ArenaStep[] = [
+    {
+      id: 'a',
+      letter: 'A',
+      label: 'Trắc nghiệm',
+      answered: assignmentPackage.multipleChoiceList.filter((q) => mcAnswers[q.id]).length,
+      total: assignmentPackage.multipleChoiceList.length,
+      targetId: 'part-a-heading',
+    },
+    {
+      id: 'b',
+      letter: 'B',
+      label: 'Sắp xếp câu',
+      answered: assignmentPackage.sentenceOrderingList.filter((q) => (selectedTokensMap[q.id] || []).length > 0)
+        .length,
+      total: assignmentPackage.sentenceOrderingList.length,
+      targetId: 'part-b-heading',
+    },
+    {
+      id: 'c',
+      letter: 'C',
+      label: isSelfPractice ? 'Luyện dịch' : 'Đặt câu',
+      answered: assignmentPackage.essayList.filter((q) => (essayAnswers[q.id] || '').trim()).length,
+      total: assignmentPackage.essayList.length,
+      targetId: 'part-c-heading',
+    },
+  ]
+    .filter((st) => st.total > 0)
+    .map((st, i) => ({ ...st, letter: String.fromCharCode(65 + i) }));
+
   return (
     <div className="space-y-6 pb-8">
+      {isSelfPractice && (
+        <div
+          className="flex items-center justify-between gap-2 rounded-2xl bg-primary-soft px-4 py-2.5 text-sm text-primary"
+          data-testid="self-practice-banner"
+        >
+          <span className="font-medium">Đề tự luyện — không gửi cho giáo viên, chấm ngay trên máy.</span>
+          <button
+            type="button"
+            onClick={() => setSelfPackage(null)}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 font-semibold hover:bg-primary/10 cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Đổi đề
+          </button>
+        </div>
+      )}
+      <ArenaProgressStepper
+        steps={steps}
+        limitSeconds={suggestedTestSeconds(assignmentPackage)}
+        startedAt={startedAt}
+        stopped={isSubmitted}
+      />
       <ArenaAssignmentHeader
         assignmentPackage={assignmentPackage}
         isListeningExamMode={isListeningExamMode}
@@ -318,6 +396,11 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
           result={result}
           resultRef={resultRef}
           onRetry={() => resetAnswers(assignmentPackage)}
+          mistakesSaved={mistakesSaved}
+          onSaveMistakes={() => {
+            addWordsToMistakeBook(result.reviewWords);
+            setMistakesSaved(true);
+          }}
           onResubmit={handleSubmitAssignment}
           onOpenLeaderboard={() => navigate('/bai-tap/leaderboard')}
           onAskBinBin={() =>
@@ -337,7 +420,9 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         mcAnswers={mcAnswers}
         onSelectMcAnswer={(qId, optKey, spoken) => {
           if (isSubmitted) return;
-          speakChinese(spoken);
+          // Only read Chinese options aloud (pinyin / Vietnamese options stay silent).
+          const chinese = spoken.replace(/\(.*?\)/g, '').trim();
+          if (/[一-鿿]/.test(chinese)) speakChinese(chinese);
           setMcAnswers((prev) => ({ ...prev, [qId]: optKey }));
         }}
         selectedTokensMap={selectedTokensMap}
@@ -386,6 +471,8 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         isSubmitted={isSubmitted}
         isGrading={isGrading}
         onSubmitAssignment={handleSubmitAssignment}
+        vocabSlides={slides}
+        hidePhotoUpload={isSelfPractice}
       />
     </div>
   );

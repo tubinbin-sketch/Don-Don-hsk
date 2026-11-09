@@ -1,5 +1,16 @@
 import React from 'react';
-import { CalendarClock, Headphones, MessageCircle, RotateCcw, Trophy } from 'lucide-react';
+import { GlassIcon } from '../ui/GlassIcon';
+import { isSelfPracticePackage } from '../../utils/selfPracticeTest';
+import {
+  BookmarkPlus,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  Headphones,
+  MessageCircle,
+  RotateCcw,
+  Trophy,
+} from 'lucide-react';
 import {
   countAssignmentQuestions,
   type UploadedAssignmentPackage,
@@ -35,9 +46,12 @@ export const ArenaAssignmentHeader: React.FC<{
       data-testid="student-roster-selector-bar"
       className="rounded-2xl bg-surface border border-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
     >
+      <div className="flex min-w-0 items-start gap-3">
+      <GlassIcon icon={ClipboardCheck} size="md" />
       <div className="min-w-0 space-y-1">
         <p className="text-xs font-medium text-ink-muted">
-          Bài được giao{assignmentPackage.teacherName ? ` · ${assignmentPackage.teacherName}` : ''}
+          {isSelfPracticePackage(assignmentPackage) ? 'Đề tự luyện' : 'Bài được giao'}
+          {assignmentPackage.teacherName ? ` · ${assignmentPackage.teacherName}` : ''}
         </p>
         <h2 className="text-lg sm:text-xl font-semibold text-ink leading-snug text-balance">
           {assignmentPackage.sessionTitle || 'Bài tập'}
@@ -51,6 +65,7 @@ export const ArenaAssignmentHeader: React.FC<{
             </span>
           )}
         </p>
+      </div>
       </div>
       {assignmentPackage.multipleChoiceList.length > 0 && (
         <button
@@ -79,7 +94,9 @@ export const ArenaResultCard: React.FC<{
   onResubmit?: () => void;
   onOpenLeaderboard: () => void;
   onAskBinBin: () => void;
-}> = ({ result, resultRef, onRetry, onResubmit, onOpenLeaderboard, onAskBinBin }) => {
+  onSaveMistakes?: () => void;
+  mistakesSaved?: boolean;
+}> = ({ result, resultRef, onRetry, onResubmit, onOpenLeaderboard, onAskBinBin, onSaveMistakes, mistakesSaved }) => {
   const { score } = result;
   const verdict =
     score === null
@@ -129,7 +146,7 @@ export const ArenaResultCard: React.FC<{
 
       {result.reviewWords.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm text-ink-muted">Đã thêm vào Sổ từ khó để ôn:</p>
+          <p className="text-sm text-ink-muted">Từ làm sai trong bài (bấm để nghe):</p>
           <div className="flex flex-wrap gap-2">
             {result.reviewWords.map((word) => (
               <button
@@ -144,6 +161,27 @@ export const ArenaResultCard: React.FC<{
             ))}
           </div>
         </div>
+      )}
+
+      {result.reviewWords.length > 0 && onSaveMistakes && (
+        <button
+          type="button"
+          data-testid="save-mistakes-btn"
+          disabled={mistakesSaved}
+          onClick={onSaveMistakes}
+          className={`inline-flex w-full sm:w-auto min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default ${
+            mistakesSaved ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent hover:bg-accent/20'
+          }`}
+        >
+          {mistakesSaved ? (
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+          )}
+          {mistakesSaved
+            ? `Đã lưu ${result.reviewWords.length} từ vào Hay quên — ôn bên Flashcard`
+            : `Lưu ${result.reviewWords.length} từ làm sai vào danh sách Hay quên`}
+        </button>
       )}
 
       <div className="flex flex-wrap gap-2 pt-1">

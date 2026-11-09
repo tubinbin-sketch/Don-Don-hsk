@@ -132,9 +132,12 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                       </div>
                     ) : (
                       <>
+                        {q.prompt && <p className="mt-1.5 text-xs font-medium text-ink-muted">{q.prompt}</p>}
                         <h3
                           lang="zh-CN"
-                          className="text-sm sm:text-base font-bold text-ink mt-1.5 font-['Noto_Sans_SC']"
+                          className={`font-bold text-ink mt-1.5 font-['Noto_Sans_SC'] ${
+                            q.question.length <= 4 ? 'text-3xl' : 'text-sm sm:text-base'
+                          }`}
                         >
                           {q.question}
                         </h3>

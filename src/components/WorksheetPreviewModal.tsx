@@ -1,6 +1,7 @@
-import React from 'react';
-import { Printer } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FileDown, Printer, X } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
+import { alignPinyinToChars, compactChineseSentence } from '../utils/lessonInsights';
 import { Dialog } from './ui/Dialog';
 
 export interface WorksheetPreviewModalProps {
@@ -9,193 +10,296 @@ export interface WorksheetPreviewModalProps {
   slides: VocabSlide[];
 }
 
-export const WorksheetPreviewModal: React.FC<WorksheetPreviewModalProps> = ({
-  isOpen,
-  onClose,
-  slides,
-}) => {
+const BOXES_PER_ROW = 10;
+const TRACE_BOXES = 3;
+
+/** One 米字格 box drawn for paper: fixed colours, independent of the app theme. */
+function GridBox({ char, variant }: { char?: string; variant: 'model' | 'trace' | 'empty' }) {
   return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      labelledBy="worksheet-modal-title"
-      maxWidthClass="max-w-4xl"
-      testId="worksheet-a4-modal"
-    >
-      <div className="w-full bg-surface rounded-3xl border-2 border-border-strong shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Modal Action Bar */}
-        <div className="px-5 py-3.5 bg-primary text-on-primary flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Printer className="w-4 h-4 shrink-0" />
-            <span id="worksheet-modal-title" className="text-xs sm:text-sm font-bold">
-              Bản Xem Trước Trang A4 — Phiếu Tập Viết Chữ Hán (<span lang="zh-CN">米字格</span> · {slides.length} từ vựng)
-            </span>
+    <svg viewBox="0 0 100 100" className="ws-box" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="98.5" height="98.5" fill="#fff" stroke="#C2410C" strokeWidth="1.5" />
+      <g stroke="#E8B4A0" strokeWidth="0.9" strokeDasharray="4 3">
+        <line x1="50" y1="0" x2="50" y2="100" />
+        <line x1="0" y1="50" x2="100" y2="50" />
+        <line x1="0" y1="0" x2="100" y2="100" />
+        <line x1="100" y1="0" x2="0" y2="100" />
+      </g>
+      {char && variant !== 'empty' && (
+        <text
+          x="50"
+          y="52"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize="74"
+          fontFamily="'Noto Serif SC','Noto Sans SC','Songti SC',serif"
+          fill={variant === 'model' ? '#1C1917' : '#D6D3D1'}
+        >
+          {char}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+/** Deterministic shuffle so preview and print show the same order. */
+function stableShuffle<T>(list: T[], seed: number): T[] {
+  const out = [...list];
+  let x = seed || 1;
+  for (let i = out.length - 1; i > 0; i--) {
+    x = (x * 16807) % 2147483647;
+    const j = x % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  if (out.join('') === list.join('') && out.length > 1) out.reverse();
+  return out;
+}
+
+export const WorksheetPreviewModal: React.FC<WorksheetPreviewModalProps> = ({ isOpen, onClose, slides }) => {
+  const [withAnswers, setWithAnswers] = useState(false);
+  const [withPinyin, setWithPinyin] = useState(true);
+
+  // Each unique character gets one practice row.
+  const charRows = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: { char: string; pinyin: string; word: string; strokes: number }[] = [];
+    for (const s of slides) {
+      const chars: string[] = Array.from(String(s.hanzi)).filter((c: string) => /[㐀-鿿]/.test(c));
+      const syl = alignPinyinToChars(s.pinyin, chars.length);
+      chars.forEach((c, i) => {
+        if (seen.has(c)) return;
+        seen.add(c);
+        const meta = s.characters.find((x) => x.char === c);
+        rows.push({ char: c, pinyin: syl?.[i] || meta?.pinyin || '', word: s.hanzi, strokes: meta?.strokeCount || 0 });
+      });
+    }
+    return rows;
+  }, [slides]);
+
+  const exercises = useMemo(() => {
+    const withExample = slides.filter((s) => s.exampleHanzi && compactChineseSentence(s.exampleHanzi).includes(s.hanzi));
+    const fill = withExample.slice(0, 5).map((s) => ({
+      sentence: compactChineseSentence(s.exampleHanzi).replace(s.hanzi, '＿＿＿＿'),
+      hint: `${s.pinyin} · ${s.meaning}`,
+      answer: s.hanzi,
+    }));
+    const order = slides
+      .filter((s) => {
+        const t = s.exampleHanzi.trim().split(/\s+/);
+        return t.length >= 3 && t.length <= 9;
+      })
+      .slice(0, 3)
+      .map((s, i) => {
+        const tokens = s.exampleHanzi
+          .trim()
+          .split(/\s+/)
+          .map((t) => t.replace(/[。！？，、]+$/, ''))
+          .filter(Boolean);
+        return { tokens: stableShuffle(tokens, i + 7), answer: compactChineseSentence(s.exampleHanzi) };
+      });
+    const translate = slides
+      .filter((s) => s.exampleMeaning && s.exampleHanzi)
+      .slice(5, 8)
+      .map((s) => ({ vi: s.exampleMeaning, word: s.hanzi, answer: compactChineseSentence(s.exampleHanzi) }));
+    return { fill, order, translate, bank: stableShuffle(fill.map((f) => f.answer), 3) };
+  }, [slides]);
+
+  // Print only the sheet. The dialog is position:fixed, which browsers repeat on
+  // every printed page, so a static copy of the sheet is placed directly under
+  // <body> for the print and the app is hidden.
+  const sheetRef = React.useRef<HTMLElement>(null);
+  const print = () => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    document.getElementById('worksheet-print-root')?.remove();
+    const root = document.createElement('div');
+    root.id = 'worksheet-print-root';
+    root.appendChild(sheet.cloneNode(true));
+    document.body.appendChild(root);
+    document.documentElement.classList.add('worksheet-printing');
+    const done = () => {
+      document.documentElement.classList.remove('worksheet-printing');
+      root.remove();
+      window.removeEventListener('afterprint', done);
+    };
+    window.addEventListener('afterprint', done);
+    window.print();
+    // Safari may not fire afterprint when the dialog is cancelled.
+    window.setTimeout(done, 1500);
+  };
+  useEffect(
+    () => () => {
+      document.documentElement.classList.remove('worksheet-printing');
+      document.getElementById('worksheet-print-root')?.remove();
+    },
+    []
+  );
+
+  const today = new Date().toLocaleDateString('vi-VN');
+
+  return (
+    <Dialog isOpen={isOpen} onClose={onClose} labelledBy="worksheet-modal-title" maxWidthClass="max-w-5xl" testId="worksheet-a4-modal">
+      <div className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-3xl glass-popover">
+        {/* Toolbar (not printed) */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileDown className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 id="worksheet-modal-title" className="text-sm font-semibold text-ink">
+                Phiếu luyện viết A4 · {charRows.length} chữ / {slides.length} từ
+              </h2>
+              <p className="text-xs text-ink-muted">Xem trước đúng như bản in. Chọn “Lưu dưới dạng PDF” trong hộp in để xuất file.</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm text-ink cursor-pointer">
+              <input type="checkbox" checked={withPinyin} onChange={(e) => setWithPinyin(e.target.checked)} className="h-4 w-4 accent-[var(--token-primary)]" />
+              Pinyin
+            </label>
+            <label className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                data-testid="worksheet-answers-toggle"
+                checked={withAnswers}
+                onChange={(e) => setWithAnswers(e.target.checked)}
+                className="h-4 w-4 accent-[var(--token-primary)]"
+              />
+              Kèm đáp án
+            </label>
             <button
               type="button"
               data-testid="print-worksheet-confirm-btn"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-canvas text-ink text-xs font-bold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
+              onClick={print}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>In ngay / Lưu PDF (A4)</span>
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              In / Lưu PDF
             </button>
             <button
               type="button"
               data-testid="close-worksheet-modal-btn"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-xl bg-surface/15 hover:bg-surface/25 text-on-primary text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
+              aria-label="Đóng phiếu"
+              className="grid h-10 w-10 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
             >
-              Đóng
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Printable A4 Sheet Container */}
-        <div className="print-a4-worksheet flex-1 overflow-y-auto p-6 sm:p-8 bg-canvas text-ink space-y-5">
-          {/* 1. Tiêu đề phiếu */}
-          <div className="border-b-2 border-primary pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold text-gold">
-                Don Don HSK · <span lang="zh-CN">咚咚汉语</span> · GIÁO ÁN THỰC HÀNH HÁN TỰ CHUẨN HSK 3.0
+        {/* Paper preview */}
+        <div className="flex-1 overflow-auto bg-surface-2/60 p-3 sm:p-6">
+          <article ref={sheetRef} className="print-a4-worksheet ws-sheet mx-auto" lang="vi">
+            <div className="ws-header">
+              <div>
+                <div className="ws-brand">
+                  Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
+                </div>
+                <h1 className="ws-title">
+                  Phiếu luyện viết chữ Hán <span lang="zh-CN">汉字练习</span>
+                </h1>
               </div>
-              <h2 className="text-xl font-bold text-ink mt-0.5">
-                PHIẾU TẬP VIẾT CHỮ MỄ &amp; BÀI TẬP TỰ LUYỆN (<span lang="zh-CN">汉字米字格与综合练习卷</span>)
-              </h2>
+              <div className="ws-meta">
+                <div>Họ tên: ________________________</div>
+                <div>Lớp: __________ Ngày: {today}</div>
+              </div>
             </div>
-            <div className="text-xs text-ink-muted space-y-1 sm:text-right">
-              <div>Họ và tên học viên: ___________________________</div>
-              <div>Lớp: ______________ · Điểm: _______/100</div>
-            </div>
-          </div>
 
-          {/* 2. Bảng tổng hợp từ vựng */}
-          <div data-testid="worksheet-vocab-summary-table" className="space-y-1.5">
-            <h3 className="text-xs font-semibold text-ink">
-              PHẦN I. BẢNG TỔNG HỢP TỪ VỰNG TRỌNG TÂM ({slides.length} TỪ CHUẨN HSK 3.0)
-            </h3>
-            <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-              <table className="w-full text-left border-collapse text-xs">
+            <section data-testid="worksheet-vocab-summary-table">
+              <h2 className="ws-h2">I. Từ vựng ({slides.length} từ)</h2>
+              <table className="ws-table">
                 <thead>
-                  <tr className="bg-canvas border-b border-border text-ink">
-                    <th className="py-1.5 px-2.5 font-bold w-10">STT</th>
-                    <th className="py-1.5 px-2.5 font-bold">Chữ Hán</th>
-                    <th className="py-1.5 px-2.5 font-bold">Pinyin</th>
-                    <th className="py-1.5 px-2.5 font-bold">Âm Hán Việt</th>
-                    <th className="py-1.5 px-2.5 font-bold">Nghĩa tiếng Việt</th>
-                    <th className="py-1.5 px-2.5 font-bold">Câu ví dụ ngữ cảnh</th>
+                  <tr>
+                    <th>#</th>
+                    <th>Chữ Hán</th>
+                    {withPinyin && <th>Pinyin</th>}
+                    <th>Hán Việt</th>
+                    <th>Nghĩa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
-                  {slides.slice(0, 12).map((s, idx) => (
+                <tbody>
+                  {slides.map((s, idx) => (
                     <tr key={`tbl-${s.id}-${idx}`}>
-                      <td className="py-1 px-2.5 font-bold text-gold tabular-nums">{idx + 1}</td>
-                      <td lang="zh-CN" className="py-1 px-2.5 font-['Noto_Sans_SC'] font-bold text-sm text-ink">{s.hanzi}</td>
-                      <td className="py-1 px-2.5 font-semibold text-gold">{s.pinyin}</td>
-                      <td className="py-1 px-2.5 uppercase font-semibold text-ink-muted">{s.hanViet}</td>
-                      <td className="py-1 px-2.5 font-semibold text-ink">{s.meaning}</td>
-                      <td lang="zh-CN" className="py-1 px-2.5 font-['Noto_Sans_SC'] text-xs text-ink-muted">{s.exampleHanzi}</td>
+                      <td>{idx + 1}</td>
+                      <td lang="zh-CN" className="ws-hz">{s.hanzi}</td>
+                      {withPinyin && <td>{s.pinyin}</td>}
+                      <td className="ws-upper">{s.hanViet}</td>
+                      <td>{s.meaning}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-          </div>
+            </section>
 
-          {/* 3. Hàng ô Mễ Tự Cách */}
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-semibold text-ink">
-              PHẦN II. LUYỆN VIẾT CHỮ HÁN TRÊN Ô MỄ TỰ CÁCH (<span lang="zh-CN">米字格描红与临摹</span>)
-            </h3>
-            {slides.map((s, idx) => (
-              <div
-                key={`ws-${s.id}-${idx}`}
-                className="p-3 rounded-2xl bg-surface border border-border flex flex-col md:flex-row md:items-center justify-between gap-3"
-              >
-                <div className="min-w-[190px] max-w-[230px]">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-bold text-gold tabular-nums">
-                      #{idx + 1}
-                    </span>
-                    <span lang="zh-CN" className="font-['Noto_Sans_SC'] text-2xl font-bold text-ink">
-                      {s.hanzi}
-                    </span>
-                    <span className="text-xs font-bold text-gold">{s.pinyin}</span>
+            <section data-testid="worksheet-grid-section">
+              <h2 className="ws-h2">
+                II. Luyện viết trên ô <span lang="zh-CN">米字格</span> — 1 ô mẫu, {TRACE_BOXES} ô tô, còn lại tự viết
+              </h2>
+              <div className="ws-rows">
+                {charRows.map((row) => (
+                  <div key={row.char} className="ws-row" data-testid={`worksheet-row-${row.char}`}>
+                    <div className="ws-row-label">
+                      {withPinyin && <span className="ws-py">{row.pinyin}</span>}
+                      <span className="ws-sub">
+                        {row.word}
+                        {row.strokes ? ` · ${row.strokes} nét` : ''}
+                      </span>
+                    </div>
+                    <div className="ws-boxes">
+                      {Array.from({ length: BOXES_PER_ROW }).map((_, i) => (
+                        <GridBox key={i} char={row.char} variant={i === 0 ? 'model' : i <= TRACE_BOXES ? 'trace' : 'empty'} />
+                      ))}
+                    </div>
                   </div>
-                  <div className="text-xs text-ink-muted mt-0.5">
-                    Hán Việt: <strong className="uppercase">{s.hanViet}</strong> · {s.meaning}
-                  </div>
-                  <div className="text-xs text-ink-muted mt-0.5">
-                    {s.characters.map((c) => `${c.char} (${c.strokeCount} nét)`).join(' · ')}
-                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section data-testid="worksheet-practice-exercises-section" className="ws-break">
+              <h2 className="ws-h2">III. Bài tập</h2>
+              {exercises.fill.length > 0 && (
+                <div className="ws-block">
+                  <h3 className="ws-h3">1. Chọn từ trong khung điền vào chỗ trống</h3>
+                  <div className="ws-bank" lang="zh-CN">{exercises.bank.join('　　')}</div>
+                  <ol className="ws-list">
+                    {exercises.fill.map((f, i) => (
+                      <li key={i}>
+                        <span lang="zh-CN" className="ws-hz">{f.sentence}</span>
+                        {withAnswers && <span className="ws-answer"> → {f.answer}</span>}
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-
-                <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-                  {Array.from({ length: 7 }).map((_, boxIdx) => {
-                    const charToRender =
-                      s.characters[boxIdx % s.characters.length]?.char || s.hanzi[0];
-                    const isModel = boxIdx < s.characters.length;
-                    const isTrace =
-                      boxIdx >= s.characters.length && boxIdx < s.characters.length * 2 + 1;
-                    return (
-                      <div
-                        key={`mzg-${idx}-${boxIdx}`}
-                        className="relative w-12 h-12 shrink-0 bg-canvas border border-border-strong"
-                      >
-                        <svg
-                          viewBox="0 0 100 100"
-                          className="w-full h-full"
-                          role="img"
-                          aria-label={`Ô tập viết chữ ${charToRender || s.hanzi} (ô ${boxIdx + 1})`}
-                        >
-                          <line x1="0" y1="50" x2="100" y2="50" stroke="#C5B358" strokeWidth="1" strokeDasharray="3 3" strokeOpacity="0.6" />
-                          <line x1="50" y1="0" x2="50" y2="100" stroke="#C5B358" strokeWidth="1" strokeDasharray="3 3" strokeOpacity="0.6" />
-                          <line x1="0" y1="0" x2="100" y2="100" stroke="#C5B358" strokeWidth="0.8" strokeDasharray="3 3" strokeOpacity="0.45" />
-                          <line x1="100" y1="0" x2="0" y2="100" stroke="#C5B358" strokeWidth="0.8" strokeDasharray="3 3" strokeOpacity="0.45" />
-                          {(isModel || isTrace) && (
-                            <text
-                              x="50"
-                              y="74"
-                              textAnchor="middle"
-                              lang="zh-CN"
-                              className="font-['Noto_Sans_SC'] font-bold"
-                              fontSize="68"
-                              fill={isModel ? '#0F382E' : '#C5CBB9'}
-                            >
-                              {charToRender}
-                            </text>
-                          )}
-                        </svg>
-                      </div>
-                    );
-                  })}
+              )}
+              {exercises.order.length > 0 && (
+                <div className="ws-block">
+                  <h3 className="ws-h3">2. Sắp xếp thành câu đúng</h3>
+                  <ol className="ws-list">
+                    {exercises.order.map((o, i) => (
+                      <li key={i}>
+                        <span lang="zh-CN" className="ws-hz">{o.tokens.join(' / ')}</span>
+                        <div className="ws-line" />
+                        {withAnswers && <span className="ws-answer" lang="zh-CN">{o.answer}</span>}
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 4. Phần bài tập tự luyện ở cuối trang */}
-          <div
-            data-testid="worksheet-practice-exercises-section"
-            className="p-4 rounded-2xl bg-surface border border-border space-y-2.5"
-          >
-            <h3 className="text-xs font-semibold text-ink">
-              PHẦN III. BÀI TẬP TỰ LUYỆN &amp; DỊCH CÂU CHUẨN HSK 3.0 (<span lang="zh-CN">课后综合练习</span>)
-            </h3>
-            <div className="space-y-2 text-xs text-ink">
-              <div>
-                <strong>Câu 1 (Điền từ vào chỗ trống):</strong> <span lang="zh-CN">春天的阳光非常</span> ________ (wēn nuǎn - ấm áp)，________ (zán men - chúng ta) <span lang="zh-CN">一起去公园散步吧。</span>
-              </div>
-              <div>
-                <strong>Câu 2 (Sắp xếp từ thành câu hoàn chỉnh):</strong> <span lang="zh-CN">打算 / 明天 / 去 / 我 / 图书馆 / 复习</span> → ________________________________________________
-              </div>
-              <div>
-                <strong>Câu 3 (Dịch sang tiếng Trung sử dụng từ vựng bài học):</strong> “Thời tiết hôm nay rất ấm áp, chúng ta cùng nhau luyện viết chữ Hán nhé.”
-                <div className="mt-1 border-b border-dashed border-border h-5" />
-              </div>
-            </div>
-          </div>
+              )}
+              {exercises.translate.length > 0 && (
+                <div className="ws-block">
+                  <h3 className="ws-h3">3. Dịch sang tiếng Trung (dùng từ gợi ý)</h3>
+                  <ol className="ws-list">
+                    {exercises.translate.map((t, i) => (
+                      <li key={i}>
+                        {t.vi} <span className="ws-sub">({t.word})</span>
+                        <div className="ws-line" />
+                        {withAnswers && <span className="ws-answer" lang="zh-CN">{t.answer}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </section>
+          </article>
         </div>
       </div>
     </Dialog>

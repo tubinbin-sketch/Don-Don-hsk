@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Scale,
   Send,
+  Sparkles,
   Target,
   Trash2,
   Volume2,
@@ -43,6 +44,15 @@ import {
   startChineseSpeechRecognition,
   subscribeSpeakingState,
 } from '../utils/speech';
+import { contextSuggestionsFor, splitReplyIntoSegments } from '../utils/binbinContext';
+import { GlassIcon } from './ui/GlassIcon';
+
+/** Unique message ids: two actions in the same millisecond must not share a React key. */
+let messageSeq = 0;
+function nextMessageId(prefix: string): string {
+  messageSeq += 1;
+  return `${prefix}-${Date.now().toString(36)}-${messageSeq}`;
+}
 
 export type PandaMood = 'idle' | 'happy' | 'thinking' | 'speaking' | 'cheering';
 export type BinBinDisplayMode = 'compact' | 'docked';
@@ -382,7 +392,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
     if (!queryText) return;
 
     const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: nextMessageId('user'),
       sender: 'user',
       text: queryText,
     };
@@ -394,7 +404,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
       activeSlide,
       quizContext
     );
-    const replyId = `binbin-${Date.now() + 1}`;
+    const replyId = nextMessageId('binbin');
     const binbinMsg: ChatMessage = {
       id: replyId,
       sender: 'binbin',
@@ -545,7 +555,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
     const addMicNotice = (text: string) =>
       setMessages((prev) => [
         ...prev,
-        { id: `binbin-mic-${Date.now()}`, sender: 'binbin', text },
+        { id: nextMessageId('binbin-mic'), sender: 'binbin', text },
       ]);
 
     if (!isSpeechRecognitionSupported()) {
@@ -748,7 +758,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
 
     return (
       <div
-        className="fixed bottom-2.5 right-2.5 z-40 flex items-center justify-center opacity-75 hover:opacity-100 transition-opacity duration-200"
+        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 lg:bottom-5 lg:right-5 z-40 flex items-center justify-center opacity-90 hover:opacity-100 transition-opacity duration-200"
         data-testid="binbin-floating-widget"
       >
         <button
@@ -770,8 +780,10 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
   // Determine container layout classes based on displayMode ('docked' 360px right sidebar vs 'compact' popover)
   const containerClassName =
     displayMode === 'docked'
-      ? 'fixed top-0 right-0 z-50 w-full sm:w-[360px] h-dvh flex flex-col bg-surface border-l border-border shadow-xl'
-      : 'fixed bottom-[calc(68px+env(safe-area-inset-bottom))] right-3 lg:bottom-5 lg:right-5 z-50 w-[calc(100vw-24px)] sm:w-[400px] h-[520px] max-h-[78dvh] rounded-3xl flex flex-col overflow-hidden bg-surface border border-border shadow-2xl animate-fade-in';
+      ? // Docked: full height on desktop; on phones it stops above the bottom tab bar.
+        'fixed top-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:bottom-0 z-50 w-full sm:w-[380px] flex flex-col glass-popover border-l border-border'
+      : // Floating drawer: sits above the bottom tab bar on phones, never over it.
+        'fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-2 left-2 sm:left-auto sm:right-3 lg:bottom-5 lg:right-5 z-50 sm:w-[400px] h-[min(560px,calc(100dvh-148px))] lg:h-[min(600px,calc(100dvh-96px))] rounded-3xl flex flex-col overflow-hidden glass-popover animate-pop-in';
 
   return (
     <div
@@ -973,17 +985,40 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
                 )}
 
                 {/* Main Structured Explanation (Non-duplicated Bullet Lines) */}
-                <div className="space-y-1 text-xs leading-relaxed text-ink">
-                  {nonDuplicateLines.map((trimmedLine, lIdx) => {
-                    const isBullet =
-                      trimmedLine.startsWith('•') || /^\d+\./.test(trimmedLine);
+                <div className="space-y-1.5 text-xs leading-relaxed text-ink">
+                  {splitReplyIntoSegments(nonDuplicateLines.join('\n')).map((seg, lIdx) => {
+                    if (seg.kind === 'example') {
+                      return (
+                        <div
+                          key={`${msg.id}-seg-${lIdx}`}
+                          data-testid="binbin-inline-example"
+                          className="flex items-start gap-2 rounded-xl liquid-glass-bar p-2"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p lang="zh-CN" className="font-hanzi text-sm font-semibold text-ink">
+                              {seg.hanzi}
+                            </p>
+                            {seg.pinyin && <p className="text-xs text-primary">{seg.pinyin}</p>}
+                            {seg.meaning && <p className="text-xs text-ink-muted">{seg.meaning}</p>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleSpeakPhrase(seg.hanzi)}
+                            aria-label={`Nghe: ${seg.hanzi}`}
+                            className="grid h-9 w-9 shrink-0 place-items-center rounded-full cursor-pointer"
+                          >
+                            <GlassIcon icon={Volume2} size="sm" className="!rounded-full" />
+                          </button>
+                        </div>
+                      );
+                    }
+                    const trimmedLine = seg.text;
+                    const isBullet = trimmedLine.startsWith('•') || /^\d+\./.test(trimmedLine);
                     return (
                       <p
-                        key={`${msg.id}-line-${lIdx}`}
+                        key={`${msg.id}-seg-${lIdx}`}
                         className={
-                          isBullet
-                            ? 'pl-2 border-l-2 border-highlight/70 py-0.5 text-xs'
-                            : 'font-bold text-ink text-xs'
+                          isBullet ? 'pl-2 border-l-2 border-highlight/70 py-0.5 text-xs' : 'font-bold text-ink text-xs'
                         }
                       >
                         {trimmedLine}
@@ -1384,6 +1419,33 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
           3. FLEX-WRAP QUICK-ACTION CHIPS + INPUT BOX + FOOTER LABEL
           ===================================================================== */}
       <div className="px-3 py-2 bg-surface/95 border-t border-primary/12 space-y-1.5 shrink-0">
+        {/* Questions about the word on screen (1 tap) */}
+        {activeSlide?.hanzi && (
+          <div className="space-y-1" data-testid="binbin-context-suggestions">
+            <div className="text-[11px] font-medium text-ink-subtle">
+              Gợi ý cho <span lang="zh-CN" className="font-hanzi text-primary">{activeSlide.hanzi}</span>
+            </div>
+            <div className="chip-rail -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+              {contextSuggestionsFor(activeSlide).map((sug) => (
+                <button
+                  key={sug.id}
+                  type="button"
+                  data-testid={`binbin-${sug.id}`}
+                  disabled={isLoading}
+                  onClick={() => {
+                    setActiveInteractivePanel('none');
+                    triggerAction(sug.action, sug.label, sug.prompt);
+                  }}
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full glass-pill px-3 text-xs font-semibold text-ink hover:text-primary disabled:opacity-50 cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  {sug.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Flex-Wrap Quick-Action Chips (All 5 buttons visible without clipping) */}
         <div
           data-testid="binbin-quick-chips-bar"
