@@ -1,6 +1,6 @@
 # HỒ SƠ ĐÁNH GIÁ & TUÂN THỦ BẢO VỆ DỮ LIỆU CÁ NHÂN (DATA PROTECTION COMPLIANCE)
 
-**Dự án**: Nền tảng Học tiếng Trung HSK 3.0 — Bin-Bin HSK (`HANU × 阮文受`)  
+**Dự án**: Nền tảng Học tiếng Trung HSK 3.0 — Don Don HSK (`咚咚汉语`)  
 **Căn cứ pháp lý tham chiếu tại Việt Nam**:
 - **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15** (có hiệu lực từ ngày 01/01/2026).
 - **Nghị định 356/2025/NĐ-CP** quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân.
@@ -24,7 +24,7 @@
 
 ### 1.2. Dữ liệu giọng nói khi luyện phát âm (Web Speech API)
 - Khi học viên bấm nút **"🎙️ Đọc thử"** ở trang Bài học, Flashcard hoặc Popup từ vựng, luồng âm thanh microphone chỉ được trình duyệt chuyển đổi thành văn bản tiếng Trung (`zh-CN`) tạm thời trong bộ nhớ RAM để chấm độ chính xác phiên âm.
-- Nền tảng **không ghi âm, không lưu trữ tệp âm thanh (`.wav`/`.mp3`)** và **không tải giọng nói của học viên lên máy chủ Bin-Bin HSK**.
+- Nền tảng **không ghi âm, không lưu trữ tệp âm thanh (`.wav`/`.mp3`)** và **không tải giọng nói của học viên lên máy chủ Don Don HSK**.
 
 ---
 

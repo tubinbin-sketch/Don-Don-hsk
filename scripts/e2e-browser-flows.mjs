@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Real-Browser Automated E2E Tests (Playwright Chromium)
- * Covers the 3 core user flows as a real user clicking in the browser:
- *   1. Login & Role Selection (/dang-nhap)
+ * Covers the core user flows as a real user clicking in the browser:
+ *   1. Login form validation, no demo entry (/dang-nhap)
  *   2. Flashcard SRS Study & Mistake Notebook (/flashcard)
- *   3. Homework Completion & Grading Submission (/bai-tap)
+ *   3. Homework: empty until assigned, then complete & grade (/bai-tap)
+ *   4. Shadowing page renders sentences for the chosen HSK level (/shadowing)
  * Plus verification of Browser Error Reporting (POST /api/client-errors) and zero runtime page errors.
  */
 import assert from 'node:assert/strict';
@@ -93,22 +94,16 @@ async function runE2EFlows() {
     await validationAlert.waitFor({ state: 'visible', timeout: 5_000 });
     const alertText = (await validationAlert.textContent()) || '';
     assert.equal(
-      alertText.includes('Mã học sinh'),
+      /Mã lớp|Mã học sinh/.test(alertText),
       true,
-      `Expected student code validation message, got: ${alertText}`
+      `Expected class/student code validation message, got: ${alertText}`
     );
 
-    // Activate Demo Student mode ("Học viên mẫu")
-    const demoStudentBtn = page.getByTestId('demo-mode-student-btn');
-    await demoStudentBtn.click();
-
-    const demoModeState = await page.evaluate(() => ({
-      mode: localStorage.getItem('hanu_classroom_data_mode_v1'),
-      activeStudentId: localStorage.getItem('hanu_active_student_id_v1'),
-    }));
-    assert.equal(demoModeState.mode, 'demo');
-    assert.equal(demoModeState.activeStudentId, 'HV-001');
-    console.log('   ✓ Đăng nhập chế độ Học viên mẫu (HV-001) thành công.');
+    // Demo mode was removed: no "sample student" entry and no demo data in storage.
+    assert.equal(await page.getByTestId('demo-mode-student-btn').count(), 0);
+    const storedMode = await page.evaluate(() => localStorage.getItem('hanu_classroom_data_mode_v1'));
+    assert.notEqual(storedMode, 'demo');
+    console.log('   ✓ Form đăng nhập kiểm tra mã lớp, không còn chế độ demo.');
 
     // =========================================================================
     // FLOW 2: Học Flashcard SRS & Sổ từ hay quên (/flashcard)
@@ -149,10 +144,58 @@ async function runE2EFlows() {
     console.log('3/4 [E2E] Kiểm tra luồng Làm & Nộp bài tập (/bai-tap)...');
     await page.goto(`${BASE_URL}/bai-tap`, { waitUntil: 'domcontentloaded' });
 
+    // No assignment yet: the page is empty instead of showing a sample test.
+    await page.getByTestId('empty-state-zero-assignments').waitFor({ state: 'visible', timeout: 10_000 });
+
+    // A teacher assignment arrives (stored the same way the class sync stores it).
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'hanu_active_assignment_v2',
+        JSON.stringify({
+          id: 'assign-e2e',
+          fileName: 'e2e.txt',
+          fileType: 'pasted',
+          sessionNumber: 0,
+          sessionTitle: 'Bài kiểm thử E2E',
+          uploadedAt: new Date().toISOString(),
+          dueDate: '',
+          teacherName: 'Giáo viên',
+          multipleChoiceList: [
+            {
+              id: 'mc-1',
+              type: 'fill-blank',
+              targetWord: '温暖',
+              question: '春天来了，阳光非常____。',
+              options: [
+                { key: 'A', label: '温暖', isCorrect: true },
+                { key: 'B', label: '空调', isCorrect: false },
+              ],
+              explanation: '',
+            },
+          ],
+          sentenceOrderingList: [],
+          essayList: [
+            {
+              id: 'es-1',
+              targetWord: '学习',
+              pinyin: '',
+              meaning: 'học',
+              suggestedPrompt: '',
+              sampleSentence: '',
+              samplePinyin: '',
+              sampleTranslation: '',
+            },
+          ],
+        })
+      );
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
     const topSummaryCard = page.getByTestId('student-roster-selector-bar');
     await topSummaryCard.waitFor({ state: 'visible', timeout: 10_000 });
 
     // Fill first essay textarea in Part C so the submission includes real student input
+    await page.getByRole('radio', { name: 'Đáp án A: 温暖' }).click();
     const firstTextarea = page.locator('textarea').first();
     if ((await firstTextarea.count()) > 0) {
       await firstTextarea.fill('我每天都努力学习汉语，因为我想去中国留学。');
@@ -172,6 +215,15 @@ async function runE2EFlows() {
       `Expected graded score in format XX / 100, got: ${totalScoreText}`
     );
     console.log(`   ✓ Nộp bài tập & chấm điểm thành công (Điểm đạt: ${totalScoreText.trim()}).`);
+
+    // Shadowing: sentences for the selected level, with listen & repeat controls.
+    await page.goto(`${BASE_URL}/shadowing`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('shadowing-studio').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('shadowing-level-1').click();
+    const hanzi = ((await page.getByTestId('shadowing-hanzi').textContent()) || '').trim();
+    assert.match(hanzi, /[\u3400-\u9fff]/, `Expected a Chinese sentence, got: ${hanzi}`);
+    await page.getByTestId('shadowing-play-btn').waitFor({ state: 'visible' });
+    console.log(`   ✓ Shadowing HSK 1 hiển thị câu: ${hanzi}`);
 
     // =========================================================================
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime

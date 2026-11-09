@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# HANU × 阮文受 — Production Deployment Script (PR #7 + Firestore Rules + App Check + Cloud Run)
+# Don Don HSK — Production Deployment Script (PR #7 + Firestore Rules + App Check + Cloud Run)
 # ==============================================================================
 set -euo pipefail
 
-SERVICE_NAME="${SERVICE_NAME:-hanu-hsk3-classroom}"
+SERVICE_NAME="${SERVICE_NAME:-don-don-hsk}"
 REGION="${REGION:-asia-southeast1}"
 FIREBASE_PROJECT_ID="${FIREBASE_PROJECT_ID:-gen-lang-client-0729047629}"
 TEACHER_EMAIL_ALLOWLIST="${TEACHER_EMAIL_ALLOWLIST:-teacher@example.edu.vn}"
@@ -89,4 +89,4 @@ gcloud run deploy "${SERVICE_NAME}" \
   --set-env-vars="NODE_ENV=production,FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID},ENFORCE_APP_CHECK=${ENFORCE_APP_CHECK},VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=${VITE_RECAPTCHA_ENTERPRISE_SITE_KEY},TEACHER_EMAIL_ALLOWLIST=${TEACHER_EMAIL_ALLOWLIST},AI_DAILY_LIMIT=${AI_DAILY_LIMIT},RATE_LIMIT_HMAC_SECRET=${RATE_LIMIT_HMAC_SECRET}" \
   --set-secrets="GEMINI_API_KEY=GEMINI_API_KEY:latest"
 
-echo "✅ Hoàn tất triển khai HANU HSK lên Cloud Run & cập nhật Firestore Rules!"
+echo "✅ Hoàn tất triển khai Don Don HSK lên Cloud Run & cập nhật Firestore Rules!"

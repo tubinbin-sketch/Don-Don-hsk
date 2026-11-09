@@ -35,8 +35,8 @@ describe('Gemini & Anthropic Claude (@anthropic-ai/sdk) Fallback and Parallel Ex
   });
 
   it('converts Gemini contents (string and multi-turn chat history) into valid Anthropic messages', () => {
-    const fromString = buildAnthropicMessagesFromContents('Xin chào 彬彬');
-    assert.deepEqual(fromString, [{ role: 'user', content: 'Xin chào 彬彬' }]);
+    const fromString = buildAnthropicMessagesFromContents('Xin chào 咚咚');
+    assert.deepEqual(fromString, [{ role: 'user', content: 'Xin chào 咚咚' }]);
 
     const fromTurns = buildAnthropicMessagesFromContents([
       { role: 'model', parts: [{ text: 'Leading assistant turn should be skipped' }] },

@@ -1,5 +1,5 @@
 # BÁO CÁO KIỂM TOÁN BẢO MẬT & KIẾN TRÚC (UPGRADE AUDIT REPORT)
-**Dự án:** Tiếng Trung HANU — Bin-Bin HSK 3.0  
+**Dự án:** Don Don HSK (咚咚汉语)  
 **Nhánh nâng cấp:** `feat/security-hardening-v2` (tạo từ nhánh gốc `main`)  
 **Phạm vi:** Rà soát thực tế toàn bộ repository và khắc phục 13 hạng mục ưu tiên về bảo mật, tính nguyên tử (atomicity), phân quyền Firestore, và công cụ kiểm thử.
 
