@@ -351,6 +351,10 @@ export function getHsk3StageForLevel(rawLevel: string): {
   return { stageId: 'advanced', stageLabel: 'Cao cấp (高等 · HSK 7–9)' };
 }
 
+export function hasCuratedHsk3Meta(hanzi: string): boolean {
+  return Boolean(CURATED_HSK3_META[hanzi]);
+}
+
 export function getHsk3VocabStandard(slide: VocabSlide): Hsk3VocabStandardMeta {
   const hskLevelNormalized = normalizeHskLevelLabel(slide.hskLevel);
   const { stageId, stageLabel } = getHsk3StageForLevel(hskLevelNormalized);

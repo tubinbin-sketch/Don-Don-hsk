@@ -674,7 +674,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 {currentHsk3Meta.hskLevelNormalized}
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-highlight font-semibold">
-                ⌨️ Phím tắt: ← → Chuyển từ · Space Phát âm · Esc Thoát
+                Phím tắt: ← → Chuyển từ · Space Phát âm · W Luyện viết · M Đã thuộc · Esc Thoát
               </span>
             </div>
 

@@ -272,9 +272,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       };
       saveActiveClassroomSession(nextSession);
       setActiveClassMeta(nextSession);
-      setActionBanner(`🆕 Đã tạo lớp học mới trên Firestore (Mã lớp: ${created.joinCode}).`);
+      setActionBanner(`Đã tạo lớp học mới trên Firestore (Mã lớp: ${created.joinCode}).`);
     } catch {
-      setActionBanner('🆕 Đã tạo lớp học mới (0 học viên). Bấm "+ Thêm học viên mới" để cấp Mã HV!');
+      setActionBanner('Đã tạo lớp học mới (0 học viên). Bấm "+ Thêm học viên mới" để cấp Mã HV!');
     }
     playGentleChime(587.33, 0.2);
   };

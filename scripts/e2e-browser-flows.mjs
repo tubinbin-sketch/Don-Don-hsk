@@ -6,6 +6,7 @@
  *   2. Flashcard SRS Study & Mistake Notebook (/flashcard)
  *   3. Homework: empty until assigned, then complete & grade (/bai-tap)
  *   4. Shadowing page renders sentences for the chosen HSK level (/shadowing)
+ *   5. Lesson: character pop-up, insight tabs, writing modes and shortcuts (/hoc)
  * Plus verification of Browser Error Reporting (POST /api/client-errors) and zero runtime page errors.
  */
 import assert from 'node:assert/strict';
@@ -231,6 +232,30 @@ async function runE2EFlows() {
     assert.match(hanzi, /[\u3400-\u9fff]/, `Expected a Chinese sentence, got: ${hanzi}`);
     await page.getByTestId('shadowing-play-btn').waitFor({ state: 'visible' });
     console.log(`   ✓ Shadowing HSK 1 hiển thị câu: ${hanzi}`);
+
+    // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
+    await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('hero-char-tile-0').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('hero-char-tile-0').click();
+    await page.getByTestId('char-info-popover').waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    await page.getByTestId('char-info-popover').waitFor({ state: 'detached' });
+    await page.getByTestId('col1-tab-grammar').click();
+    await page.getByTestId('grammar-examples').waitFor({ state: 'visible' });
+    await page.getByTestId('col1-tab-collocations').click();
+    await page.getByTestId('col1-collocations-panel').waitFor({ state: 'visible' });
+    await page.getByTestId('writing-mode-memory').click();
+    assert.equal(await page.getByTestId('inline-mizige-canvas').getAttribute('data-mode'), 'memory');
+    const lessonWord = ((await page.getByTestId('active-slide-hanzi').first().textContent()) || '').trim();
+    await page.locator('h1').first().click();
+    await page.keyboard.press('m');
+    await page.getByTestId(`learned-green-dot-${lessonWord}`).waitFor({ state: 'attached', timeout: 5_000 });
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(
+      (prev) => document.querySelector('[data-testid="active-slide-hanzi"]')?.textContent?.trim() !== prev,
+      lessonWord
+    );
+    console.log(`   ✓ Bài học: popup chữ, 3 tab, chế độ viết và phím tắt M / → hoạt động (${lessonWord}).`);
 
     // =========================================================================
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime

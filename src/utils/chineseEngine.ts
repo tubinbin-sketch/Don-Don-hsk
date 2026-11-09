@@ -2435,7 +2435,7 @@ export const SYNONYM_DISTINCTION_MAP: Record<string, BinBinSynonymComparison> = 
 /**
  * Second natural example sentence per word so every response includes 2 real-life examples
  */
-const SECOND_EXAMPLE_MAP: Record<string, BinBinExampleItem> = {
+export const SECOND_EXAMPLE_MAP: Record<string, BinBinExampleItem> = {
   初中: {
     hanzi: '我从初中二年级开始学习汉语。',
     pinyin: 'Wǒ cóng chūzhōng èr niánjí kāishǐ xuéxí Hànyǔ.',
@@ -3854,7 +3854,7 @@ export function evaluateStrokeWithFeedback(
       accuracy: base.accuracy,
       stars: 3,
       gradeLabel: 'Xuất sắc · 3 Sao thư pháp',
-      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% ()! Điểm đặt bút (起笔) và thu bút (收笔) rất chuẩn xác.`,
+      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}%! Điểm đặt bút (起笔) và thu bút (收笔) rất chuẩn xác.`,
     };
   }
   if (base.accuracy >= 80) {
@@ -3863,7 +3863,7 @@ export function evaluateStrokeWithFeedback(
       accuracy: base.accuracy,
       stars: 2,
       gradeLabel: 'Tốt · 2 Sao bút thuận',
-      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (). Đúng quy tắc bút thuận, chú ý giữ lực bút đều hơn ở tâm ô Mễ.`,
+      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}%. Đúng quy tắc bút thuận, chú ý giữ lực bút đều hơn ở tâm ô Mễ.`,
     };
   }
   return {
@@ -3871,7 +3871,7 @@ export function evaluateStrokeWithFeedback(
     accuracy: base.accuracy,
     stars: 1,
     gradeLabel: 'Đạt · 1 Sao căn chỉnh',
-    feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (). Hãy bám sát hơn trục ngang dọc của ô Mễ Tự Cách.`,
+    feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}%. Hãy bám sát hơn trục ngang dọc của ô Mễ Tự Cách.`,
   };
 }
 

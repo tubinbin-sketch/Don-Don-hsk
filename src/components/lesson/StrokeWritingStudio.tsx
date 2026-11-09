@@ -1,0 +1,710 @@
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Brain,
+  Check,
+  ChevronRight,
+  Lightbulb,
+  PenLine,
+  Play,
+  Printer,
+  RotateCcw,
+  Route,
+} from 'lucide-react';
+import type { StrokeData } from '../../data/chineseData';
+import { getCharacterInsight, STRUCTURE_LABELS } from '../../utils/lessonInsights';
+import { checkStroke } from '../../utils/strokeMatcher';
+import { playGentleChime, speakChinese } from '../../utils/speech';
+import {
+  loadWritingProgress,
+  recordCharWritingPractice,
+  WRITING_PROGRESS_EVENT,
+  WritingWordProgress,
+} from '../../utils/storageService';
+
+export type WritingMode = 'demo' | 'trace' | 'memory';
+
+export interface StrokeWritingStudioHandle {
+  /** Play the stroke-order demo and bring the panel into view (shortcut W). */
+  openAndPlay: () => void;
+}
+
+type Pt = number[];
+type Feedback = { tone: 'success' | 'error' | 'info'; text: string } | null;
+
+const MODES: { id: WritingMode; label: string; short: string; icon: typeof Play; testId: string; hint: string }[] = [
+  { id: 'demo', label: 'Xem nét mẫu', short: 'Nét mẫu', icon: Play, testId: 'writing-mode-demo', hint: 'Xem từng nét theo đúng thứ tự, có số thứ tự nét.' },
+  { id: 'trace', label: 'Tập tô', short: 'Tập tô', icon: Route, testId: 'writing-mode-trace', hint: 'Tô theo nét mờ, nét tiếp theo được gợi ý.' },
+  { id: 'memory', label: 'Viết tự do', short: 'Tự viết', icon: Brain, testId: 'writing-mode-memory', hint: 'Ẩn nét mẫu — viết lại từ trí nhớ.' },
+];
+
+const OUTLINE_TRANSFORM = 'scale(0.09765625, -0.09765625) translate(0, -900)';
+
+function pointsToPath(points: Pt[]): string {
+  if (points.length === 0) return '';
+  return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ');
+}
+
+function pointAlong(points: Pt[] | undefined, percent: number): Pt | null {
+  if (!points || points.length === 0) return null;
+  if (points.length === 1 || percent <= 0) return points[0];
+  const segs: number[] = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const d = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    segs.push(d);
+    total += d;
+  }
+  let target = (Math.min(100, percent) / 100) * total;
+  for (let i = 0; i < segs.length; i++) {
+    if (target <= segs[i] || i === segs.length - 1) {
+      const t = segs[i] === 0 ? 0 : Math.min(1, target / segs[i]);
+      return [points[i][0] + (points[i + 1][0] - points[i][0]) * t, points[i][1] + (points[i + 1][1] - points[i][1]) * t];
+    }
+    target -= segs[i];
+  }
+  return points[points.length - 1];
+}
+
+/** Where to draw a stroke's number: just before its start, nudged inside the box. */
+function labelPoint(points: Pt[] | undefined): Pt | null {
+  if (!points || points.length < 2) return points?.[0] || null;
+  const [x0, y0] = points[0];
+  const [x1, y1] = points[Math.min(points.length - 1, 2)];
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const x = x0 - ((x1 - x0) / len) * 5;
+  const y = y0 - ((y1 - y0) / len) * 5;
+  return [Math.max(5, Math.min(95, x)), Math.max(5, Math.min(95, y))];
+}
+
+export const StrokeWritingStudio = forwardRef<
+  StrokeWritingStudioHandle,
+  {
+    word: string;
+    characters: StrokeData[];
+    activeIndex: number;
+    onActiveIndexChange: (index: number) => void;
+    strokeSpeedMs: number;
+    speechRate: number;
+    onOpenWorksheet: () => void;
+    onWordPracticed?: (word: string) => void;
+  }
+>(function StrokeWritingStudio(
+  { word, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speechRate, onOpenWorksheet, onWordPracticed },
+  ref
+) {
+  const uid = useId().replace(/:/g, '');
+  const panelRef = useRef<HTMLElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const safeIndex = Math.min(activeIndex, Math.max(0, characters.length - 1));
+  const char = characters[safeIndex];
+
+  const [mode, setMode] = useState<WritingMode>('demo');
+  const [animIndex, setAnimIndex] = useState(1);
+  const [subProgress, setSubProgress] = useState(100);
+  const [isAnimating, setIsAnimating] = useState(true);
+  const [doneCount, setDoneCount] = useState(0);
+  const [accuracies, setAccuracies] = useState<number[]>([]);
+  const [currentStroke, setCurrentStroke] = useState<Pt[]>([]);
+  const drawingRef = useRef(false);
+  const [missesOnStroke, setMissesOnStroke] = useState(0);
+  const [totalMistakes, setTotalMistakes] = useState(0);
+  const [hintIdx, setHintIdx] = useState<number | null>(null);
+  const hintTimer = useRef<number | null>(null);
+  const [feedback, setFeedback] = useState<Feedback>(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const [progress, setProgress] = useState<Record<string, WritingWordProgress>>(() => loadWritingProgress());
+
+  const outlines = char?.hanziWriterStrokes && char.hanziWriterStrokes.length > 0 ? char.hanziWriterStrokes : null;
+  const medians = char?.strokePoints || [];
+  const total = Math.max(1, outlines?.length || char?.strokes.length || char?.strokeCount || 1);
+  const isComplete = mode !== 'demo' && doneCount >= total;
+  const info = useMemo(() => (char ? getCharacterInsight(char) : null), [char]);
+  const wordChars = useMemo(() => characters.map((c) => c.char), [characters]);
+  const wordProgress = progress[word];
+
+  useEffect(() => {
+    const sync = () => setProgress(loadWritingProgress());
+    window.addEventListener(WRITING_PROGRESS_EVENT, sync);
+    return () => window.removeEventListener(WRITING_PROGRESS_EVENT, sync);
+  }, []);
+
+  const resetPractice = useCallback(() => {
+    setDoneCount(0);
+    setAccuracies([]);
+    setCurrentStroke([]);
+    drawingRef.current = false;
+    setMissesOnStroke(0);
+    setTotalMistakes(0);
+    setHintIdx(null);
+    setFeedback(null);
+  }, []);
+
+  // New word or new character: back to the demo.
+  useEffect(() => {
+    resetPractice();
+    setMode('demo');
+    setIsAnimating(true);
+  }, [word, safeIndex, char?.char, resetPractice]);
+
+  useEffect(() => () => {
+    if (hintTimer.current) window.clearTimeout(hintTimer.current);
+  }, []);
+
+  // Stroke-by-stroke demo animation.
+  useEffect(() => {
+    if (mode !== 'demo' || !isAnimating) {
+      setAnimIndex(total);
+      setSubProgress(100);
+      return;
+    }
+    let step = 1;
+    let stepStart = performance.now();
+    setAnimIndex(1);
+    setSubProgress(0);
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const elapsed = now - stepStart;
+      const drawMs = Math.max(200, strokeSpeedMs * 0.78);
+      const eased = 1 - Math.pow(1 - Math.min(1, elapsed / drawMs), 2.4);
+      setSubProgress(Math.round(eased * 100));
+      if (elapsed >= strokeSpeedMs) {
+        if (step < total) {
+          step += 1;
+          stepStart = now;
+          setAnimIndex(step);
+          setSubProgress(0);
+        } else {
+          setSubProgress(100);
+          setIsAnimating(false);
+          window.clearInterval(id);
+        }
+      }
+    }, 38);
+    return () => window.clearInterval(id);
+  }, [mode, isAnimating, strokeSpeedMs, total, char?.char]);
+
+  const switchMode = (next: WritingMode) => {
+    resetPractice();
+    setMode(next);
+    if (next === 'demo') {
+      setIsAnimating(true);
+      if (char) speakChinese(char.char, speechRate);
+    } else {
+      setIsAnimating(false);
+      setFeedback({
+        tone: 'info',
+        text: next === 'trace' ? `Tô nét 1/${total} — bắt đầu từ chấm đỏ.` : `Viết chữ ${char?.char} từ trí nhớ, nét 1/${total}.`,
+      });
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    openAndPlay: () => {
+      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      panelRef.current?.focus({ preventScroll: true });
+      switchMode('demo');
+    },
+  }));
+
+  const flashHint = () => {
+    if (mode === 'demo') {
+      switchMode('trace');
+    }
+    const idx = Math.min(mode === 'demo' ? 0 : doneCount, total - 1);
+    if (hintTimer.current) window.clearTimeout(hintTimer.current);
+    setHintIdx(idx);
+    hintTimer.current = window.setTimeout(() => setHintIdx(null), 1600);
+  };
+
+  /* ---------------------------- drawing input ---------------------------- */
+
+  const toBoxPoint = (e: React.PointerEvent): Pt | null => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return null;
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    return [Math.round(Math.max(0, Math.min(100, x)) * 10) / 10, Math.round(Math.max(0, Math.min(100, y)) * 10) / 10];
+  };
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!char || isComplete) return;
+    if (mode === 'demo') {
+      // Drawing on the demo starts tracing right away.
+      resetPractice();
+      setMode('trace');
+      setIsAnimating(false);
+    }
+    const pt = toBoxPoint(e);
+    if (!pt) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    drawingRef.current = true;
+    setCurrentStroke([pt]);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!drawingRef.current) return;
+    const pt = toBoxPoint(e);
+    if (!pt) return;
+    setCurrentStroke((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && Math.hypot(last[0] - pt[0], last[1] - pt[1]) < 0.8) return prev;
+      return [...prev, pt];
+    });
+  };
+
+  const finishStroke = () => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+    const drawn = currentStroke;
+    setCurrentStroke([]);
+    if (!char || drawn.length < 2) return;
+
+    const expected = doneCount;
+    const result = checkStroke(drawn, medians, expected);
+    const n = expected + 1;
+
+    if (result.status === 'too-short') return;
+
+    if (result.status === 'correct') {
+      const nextDone = expected + 1;
+      const nextAcc = [...accuracies, result.accuracy];
+      setDoneCount(nextDone);
+      setAccuracies(nextAcc);
+      setMissesOnStroke(0);
+      setHintIdx(null);
+      if (nextDone >= total) {
+        const avg = Math.round(nextAcc.reduce((a, b) => a + b, 0) / nextAcc.length);
+        const saved = recordCharWritingPractice(word, char.char, wordChars, avg, mode === 'memory' ? 'memory' : 'trace');
+        playGentleChime(783.99, 0.2);
+        setFeedback({
+          tone: 'success',
+          text: `Hoàn thành chữ ${char.char} · chính xác ${avg}%${totalMistakes ? ` · ${totalMistakes} lần sai` : ''}.`,
+        });
+        if (saved.justCompleted) onWordPracticed?.(word);
+      } else {
+        playGentleChime(659.25, 0.12);
+        setFeedback({ tone: 'success', text: `Nét ${n} đúng thứ tự (${result.accuracy}%). Tiếp: nét ${n + 1}/${total}.` });
+      }
+      return;
+    }
+
+    const misses = missesOnStroke + 1;
+    setMissesOnStroke(misses);
+    setTotalMistakes((t) => t + 1);
+    setShakeKey((k) => k + 1);
+    if (result.status === 'wrong-order' && result.matchedIndex !== null) {
+      setFeedback({
+        tone: 'error',
+        text: `Sai thứ tự: bạn vừa viết nét ${result.matchedIndex + 1}. Cần viết nét ${n} trước.`,
+      });
+    } else if (result.status === 'reversed') {
+      setFeedback({ tone: 'error', text: `Nét ${n} bị ngược chiều bút. Viết lại từ điểm bắt đầu.` });
+    } else {
+      setFeedback({ tone: 'error', text: `Chưa khớp nét ${n}. ${mode === 'trace' ? 'Tô theo nét được tô sáng.' : 'Thử lại, hoặc bấm Gợi ý 1 nét.'}` });
+    }
+    // Tracing: after two misses on the same stroke, show it briefly.
+    if (mode === 'trace' && misses >= 2) {
+      if (hintTimer.current) window.clearTimeout(hintTimer.current);
+      setHintIdx(expected);
+      hintTimer.current = window.setTimeout(() => setHintIdx(null), 1600);
+    }
+  };
+
+  if (!char || !info) return null;
+
+  /* ------------------------------ rendering ------------------------------ */
+
+  const showAnimatedUpTo = mode === 'demo' ? animIndex : 0;
+  const nextIdx = mode === 'demo' ? -1 : doneCount;
+  const strokeState = (idx: number): 'done' | 'current' | 'next' | 'hint' | 'ghost' | 'hidden' => {
+    if (mode === 'demo') {
+      if (idx < showAnimatedUpTo - 1) return 'done';
+      if (idx === showAnimatedUpTo - 1) return isAnimating ? 'current' : 'done';
+      return 'ghost';
+    }
+    if (idx < doneCount) return 'done';
+    if (idx === hintIdx) return 'hint';
+    if (mode === 'memory') return 'hidden';
+    return idx === nextIdx ? 'next' : 'ghost';
+  };
+  const fillFor = (state: ReturnType<typeof strokeState>): string | undefined => {
+    switch (state) {
+      case 'done':
+        return 'var(--token-ink)';
+      case 'next':
+        return 'color-mix(in oklab, var(--token-primary) 38%, transparent)';
+      case 'hint':
+        return 'var(--token-primary)';
+      case 'ghost':
+        return 'color-mix(in oklab, var(--token-ink) 13%, transparent)';
+      default:
+        return undefined;
+    }
+  };
+
+  const numbersToShow: number[] =
+    mode === 'demo'
+      ? Array.from({ length: Math.min(showAnimatedUpTo, total) }, (_, i) => i)
+      : mode === 'trace' && !isComplete
+      ? [nextIdx]
+      : hintIdx !== null
+      ? [hintIdx]
+      : [];
+
+  const brushTip =
+    mode === 'demo' && isAnimating ? pointAlong(medians[animIndex - 1], subProgress) : null;
+  const practicedChars = wordProgress?.chars || {};
+  const wordDone = Boolean(wordProgress?.completedAt);
+  const counter = mode === 'demo' ? Math.min(animIndex, total) : Math.min(doneCount, total);
+  const nextCharIndex = safeIndex + 1 < characters.length ? safeIndex + 1 : null;
+
+  return (
+    <section
+      ref={panelRef}
+      tabIndex={-1}
+      aria-labelledby={`${uid}-title`}
+      className="lg:col-span-5 rounded-3xl liquid-glass-card p-4 sm:p-5 flex flex-col gap-3 outline-none"
+      data-testid="inline-stroke-panel"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 id={`${uid}-title`} className="text-base font-semibold text-ink">
+            Luyện viết <span lang="zh-CN" className="font-hanzi font-normal text-ink-subtle">米字格</span>
+          </h2>
+          <p className="text-sm text-ink-muted" data-testid="inline-stroke-meta">
+            {MODES.find((m) => m.id === mode)?.hint}
+          </p>
+        </div>
+        {wordDone ? (
+          <span
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success"
+            data-testid="writing-practiced-badge"
+          >
+            <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+            Đã luyện viết
+          </span>
+        ) : (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink-muted">
+            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+            {Object.keys(practicedChars).filter((c) => wordChars.includes(c)).length}/{new Set(wordChars).size} chữ
+          </span>
+        )}
+      </div>
+
+      {/* Mode switch */}
+      <div role="radiogroup" aria-label="Chế độ luyện viết" className="grid grid-cols-3 gap-1 rounded-2xl liquid-glass-bar p-1">
+        {MODES.map((m) => {
+          const Icon = m.icon;
+          const active = mode === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              data-testid={m.testId}
+              onClick={() => switchMode(m.id)}
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-colors cursor-pointer ${
+                active ? 'bg-primary font-semibold text-on-primary shadow-[0_8px_18px_-10px_var(--token-primary)]' : 'font-medium text-ink-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">{m.short}</span>
+              <span className="hidden sm:inline">{m.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Character facts */}
+      <dl className="grid grid-cols-3 gap-2 text-center" data-testid="writing-char-stats">
+        <div className="rounded-2xl liquid-glass-bar px-2 py-2">
+          <dt className="text-[11px] text-ink-subtle">Tổng số nét</dt>
+          <dd className="text-lg font-semibold text-ink tabular-nums" data-testid="inline-stroke-counter">
+            <span className="text-primary">{counter}</span>
+            <span className="text-ink-subtle text-sm">/{total}</span>
+          </dd>
+        </div>
+        <div className="rounded-2xl liquid-glass-bar px-2 py-2">
+          <dt className="text-[11px] text-ink-subtle">Bộ thủ chính</dt>
+          <dd className="text-sm font-semibold text-ink leading-tight">
+            <span lang="zh-CN" className="font-hanzi text-lg">{info.radicalGlyph || '—'}</span>{' '}
+            <span className="block truncate text-[11px] font-normal text-ink-muted">{info.radicalName}</span>
+          </dd>
+        </div>
+        <div className="rounded-2xl liquid-glass-bar px-2 py-2">
+          <dt className="text-[11px] text-ink-subtle">Cấu trúc</dt>
+          <dd className="text-sm font-semibold text-ink leading-tight">
+            {info.structure ? STRUCTURE_LABELS[info.structure].label : '—'}
+            {info.structure && (
+              <span lang="zh-CN" className="block font-hanzi text-[11px] font-normal text-ink-muted">
+                {STRUCTURE_LABELS[info.structure].zh}
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
+
+      {/* Canvas */}
+      <div className="flex flex-col items-center">
+        <div
+          key={shakeKey}
+          className={`relative mx-auto aspect-square w-full max-w-[17rem] sm:max-w-[18rem] mizige-tile overflow-hidden select-none touch-none ${shakeKey ? 'stroke-shake' : ''}`}
+        >
+          <svg
+            ref={svgRef}
+            viewBox="0 0 100 100"
+            role="img"
+            aria-label={`Ô 米字格 luyện viết chữ ${char.char}, ${total} nét`}
+            className={`h-full w-full ${isComplete ? 'cursor-default' : 'cursor-crosshair'}`}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={finishStroke}
+            onPointerCancel={finishStroke}
+            onPointerLeave={finishStroke}
+            data-testid="inline-mizige-canvas"
+            data-mode={mode}
+          >
+            <defs>
+              {mode === 'demo' && isAnimating && char.strokes[animIndex - 1] && (
+                <mask id={`${uid}-brush`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+                  <path
+                    d={char.strokes[animIndex - 1]}
+                    pathLength={100}
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="28"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray="100"
+                    strokeDashoffset={Math.max(0, 100 - subProgress)}
+                  />
+                </mask>
+              )}
+            </defs>
+
+            {/* 米字格 guide */}
+            <g className="text-primary" stroke="currentColor" fill="none">
+              <rect x="1.5" y="1.5" width="97" height="97" strokeWidth="0.9" strokeOpacity="0.5" rx="2" />
+              <g strokeWidth="0.6" strokeDasharray="2.5 2.5" strokeOpacity="0.4">
+                <line x1="0" y1="50" x2="100" y2="50" />
+                <line x1="50" y1="0" x2="50" y2="100" />
+                <line x1="0" y1="0" x2="100" y2="100" />
+                <line x1="100" y1="0" x2="0" y2="100" />
+              </g>
+            </g>
+
+            {outlines ? (
+              <g transform={OUTLINE_TRANSFORM}>
+                {outlines.map((d, idx) => {
+                  const state = strokeState(idx);
+                  if (state === 'hidden' || state === 'current') return null;
+                  return <path key={idx} d={d} fill={fillFor(state)} className={state === 'hint' ? 'animate-pulse' : undefined} />;
+                })}
+              </g>
+            ) : (
+              <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                {char.strokes.map((d, idx) => {
+                  const state = strokeState(idx);
+                  if (state === 'hidden' || state === 'current') return null;
+                  return <path key={idx} d={d} stroke={fillFor(state)} strokeWidth="6.5" className={state === 'hint' ? 'animate-pulse' : undefined} />;
+                })}
+              </g>
+            )}
+
+            {/* The stroke being drawn in the demo */}
+            {mode === 'demo' && isAnimating && animIndex >= 1 && (
+              outlines && outlines[animIndex - 1] ? (
+                <g mask={char.strokes[animIndex - 1] ? `url(#${uid}-brush)` : undefined}>
+                  <g transform={OUTLINE_TRANSFORM}>
+                    <path d={outlines[animIndex - 1]} fill="var(--token-primary)" />
+                  </g>
+                </g>
+              ) : char.strokes[animIndex - 1] ? (
+                <path
+                  d={char.strokes[animIndex - 1]}
+                  pathLength={100}
+                  fill="none"
+                  stroke="var(--token-primary)"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray="100"
+                  strokeDashoffset={Math.max(0, 100 - subProgress)}
+                />
+              ) : null
+            )}
+
+            {brushTip && (
+              <g transform={`translate(${brushTip[0]}, ${brushTip[1]})`} aria-hidden="true">
+                <circle r="3.6" fill="var(--token-primary)" opacity="0.25" />
+                <circle r="1.7" fill="var(--token-gold)" />
+              </g>
+            )}
+
+            {/* Start dot of the stroke to write next */}
+            {mode === 'trace' && !isComplete && medians[nextIdx]?.[0] && (
+              <circle cx={medians[nextIdx][0][0]} cy={medians[nextIdx][0][1]} r="2.6" fill="var(--token-primary)" />
+            )}
+
+            {/* Stroke numbers */}
+            {numbersToShow.map((idx) => {
+              const p = labelPoint(medians[idx]);
+              if (!p) return null;
+              const active = mode === 'demo' ? idx === animIndex - 1 && isAnimating : true;
+              return (
+                <g key={`n-${idx}`} transform={`translate(${p[0]}, ${p[1]})`} data-testid={`stroke-number-${idx + 1}`}>
+                  <circle r="3.9" fill={active ? 'var(--token-primary)' : 'var(--token-surface)'} stroke="var(--token-primary)" strokeWidth="0.6" />
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize="4.4"
+                    fontWeight="700"
+                    fill={active ? 'var(--token-on-primary)' : 'var(--token-primary)'}
+                  >
+                    {idx + 1}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Live ink */}
+            {currentStroke.length > 1 && (
+              <path
+                d={pointsToPath(currentStroke)}
+                fill="none"
+                stroke="var(--token-primary)"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+          </svg>
+
+          {isComplete && (
+            <div className="pointer-events-none absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-success text-on-primary shadow-lg animate-pop-in">
+              <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+            </div>
+          )}
+        </div>
+
+        <p
+          role="status"
+          aria-live="polite"
+          data-testid="stroke-practice-feedback"
+          data-tone={feedback?.tone || 'none'}
+          className={`mt-2 min-h-10 w-full rounded-xl px-3 py-2 text-center text-sm leading-snug ${
+            feedback?.tone === 'success'
+              ? 'bg-success-soft text-success'
+              : feedback?.tone === 'error'
+              ? 'bg-accent-soft text-accent'
+              : feedback
+              ? 'bg-surface-2/70 text-ink-muted'
+              : 'text-ink-subtle'
+          }`}
+        >
+          {feedback?.text ||
+            (mode === 'demo' ? (isAnimating ? `Đang viết nét ${Math.min(animIndex, total)}/${total}…` : 'Bấm “Tập tô” hoặc vẽ thẳng lên ô để luyện.') : '')}
+        </p>
+
+        {isComplete && nextCharIndex !== null && (
+          <button
+            type="button"
+            data-testid="writing-next-char-btn"
+            onClick={() => onActiveIndexChange(nextCharIndex)}
+            className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
+          >
+            Chữ tiếp theo
+            <span lang="zh-CN" className="font-hanzi">{characters[nextCharIndex].char}</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+        {isComplete && nextCharIndex === null && mode === 'trace' && (
+          <button
+            type="button"
+            onClick={() => switchMode('memory')}
+            className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-xl liquid-glass-bar px-4 text-sm font-semibold text-ink cursor-pointer"
+          >
+            <Brain className="h-4 w-4 text-primary" aria-hidden="true" />
+            Thử viết tự do
+          </button>
+        )}
+      </div>
+
+      {/* Characters + actions */}
+      <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+        {characters.length > 1 && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Chọn chữ để luyện">
+            {characters.map((c, idx) => {
+              const practiced = Boolean(practicedChars[c.char]);
+              return (
+                <button
+                  key={`${c.char}-${idx}`}
+                  type="button"
+                  data-testid={`char-tab-${c.char}`}
+                  aria-pressed={safeIndex === idx}
+                  onClick={() => {
+                    onActiveIndexChange(idx);
+                    speakChinese(c.char, speechRate);
+                  }}
+                  className="mizige-tile relative h-11 w-11 cursor-pointer"
+                  title={practiced ? `${c.char} — đã luyện viết` : c.char}
+                >
+                  <span lang="zh-CN" className={`font-hanzi text-xl ${safeIndex === idx ? 'text-primary' : 'text-ink'}`}>
+                    {c.char}
+                  </span>
+                  {practiced && (
+                    <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-success text-on-primary">
+                      <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />
+                      <span className="sr-only">đã luyện</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            data-testid="writing-clear-btn"
+            onClick={() => (mode === 'demo' ? switchMode('demo') : switchMode(mode))}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl liquid-glass-bar px-2 text-[13px] sm:text-sm font-medium text-ink hover:-translate-y-px transition-transform cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            {mode === 'demo' ? 'Phát lại' : 'Xóa viết lại'}
+          </button>
+          <button
+            type="button"
+            data-testid="flash-stroke-hint-btn"
+            onClick={flashHint}
+            disabled={isComplete}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl liquid-glass-bar px-2 text-[13px] sm:text-sm font-medium text-ink hover:-translate-y-px transition-transform disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Lightbulb className="h-4 w-4 text-gold" aria-hidden="true" />
+            Gợi ý 1 nét
+          </button>
+          <button
+            type="button"
+            data-testid="open-print-worksheet-btn"
+            onClick={onOpenWorksheet}
+            title="In phiếu tập viết (A4)"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl liquid-glass-bar px-2 text-[13px] sm:text-sm font-medium text-ink hover:-translate-y-px transition-transform cursor-pointer"
+          >
+            <Printer className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            In phiếu
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+});

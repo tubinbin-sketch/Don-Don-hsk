@@ -94,6 +94,25 @@ export function subscribeSlideSettings(listener: () => void): () => void {
   };
 }
 
+/**
+ * Each call to speakChinese / speakChineseAsync / cancelChineseSpeech starts a
+ * new "generation". Callbacks from an older utterance (Chrome fires `onerror`
+ * with "interrupted" after cancel) are ignored, so a stale callback can never
+ * switch off the speaking indicator of the sentence that replaced it.
+ */
+let speechGeneration = 0;
+
+function clearSpeakingTimer(): void {
+  if (speakingResetTimer) {
+    clearTimeout(speakingResetTimer);
+    speakingResetTimer = null;
+  }
+}
+
+export function getSpeechGeneration(): number {
+  return speechGeneration;
+}
+
 export function speakChinese(text: string, customRate?: number): void {
   if (typeof window === 'undefined' || !text) return;
 
@@ -102,24 +121,22 @@ export function speakChinese(text: string, customRate?: number): void {
       ? Math.max(0.45, Math.min(1.5, customRate))
       : preferredSpeechRate;
 
-  if (speakingResetTimer) {
-    clearTimeout(speakingResetTimer);
-    speakingResetTimer = null;
-  }
+  const generation = ++speechGeneration;
+  clearSpeakingTimer();
   notifySpeakingState(true);
   const estimatedMs = Math.max(
     650,
     Math.min(4500, Math.round((text.length * 360) / effectiveRate))
   );
   speakingResetTimer = setTimeout(() => {
-    notifySpeakingState(false);
+    if (generation === speechGeneration) notifySpeakingState(false);
   }, estimatedMs);
 
   try {
     if ('speechSynthesis' in window && window.speechSynthesis) {
-      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-        window.speechSynthesis.cancel();
-      }
+      // Always cancel: `speaking`/`pending` are unreliable in some browsers and a
+      // queued utterance would otherwise play on top of (or after) this one.
+      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'zh-CN';
       utterance.rate = effectiveRate;
@@ -131,21 +148,16 @@ export function speakChinese(text: string, customRate?: number): void {
         utterance.voice = bestVoice;
       }
 
-      utterance.onstart = () => notifySpeakingState(true);
-      utterance.onend = () => {
-        if (speakingResetTimer) {
-          clearTimeout(speakingResetTimer);
-          speakingResetTimer = null;
-        }
+      const finish = () => {
+        if (generation !== speechGeneration) return;
+        clearSpeakingTimer();
         notifySpeakingState(false);
       };
-      utterance.onerror = () => {
-        if (speakingResetTimer) {
-          clearTimeout(speakingResetTimer);
-          speakingResetTimer = null;
-        }
-        notifySpeakingState(false);
+      utterance.onstart = () => {
+        if (generation === speechGeneration) notifySpeakingState(true);
       };
+      utterance.onend = finish;
+      utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
     }
   } catch {
@@ -163,6 +175,8 @@ export function estimateChineseSpeechMs(text: string, rate = 1): number {
 
 /** Stop any sentence that is being read aloud. */
 export function cancelChineseSpeech(): void {
+  speechGeneration++;
+  clearSpeakingTimer();
   try {
     window.speechSynthesis?.cancel();
   } catch {
@@ -183,12 +197,15 @@ export function speakChineseAsync(text: string, rate = preferredSpeechRate): Pro
       return;
     }
     const clampedRate = Math.max(0.45, Math.min(1.5, rate));
+    const generation = ++speechGeneration;
+    clearSpeakingTimer();
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       window.clearTimeout(fallback);
-      notifySpeakingState(false);
+      // A newer sentence owns the speaking indicator; still resolve so chains continue.
+      if (generation === speechGeneration) notifySpeakingState(false);
       resolve();
     };
     const fallback = window.setTimeout(finish, estimateChineseSpeechMs(text, clampedRate) * 2 + 1500);
@@ -204,7 +221,9 @@ export function speakChineseAsync(text: string, rate = preferredSpeechRate): Pro
       utterance.rate = clampedRate;
       const voice = selectBestChineseVoice(window.speechSynthesis.getVoices?.() || []);
       if (voice) utterance.voice = voice;
-      utterance.onstart = () => notifySpeakingState(true);
+      utterance.onstart = () => {
+        if (generation === speechGeneration) notifySpeakingState(true);
+      };
       utterance.onend = finish;
       utterance.onerror = finish;
       notifySpeakingState(true);

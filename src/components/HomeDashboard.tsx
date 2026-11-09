@@ -42,6 +42,7 @@ import {
   PronunciationResultBanner,
   usePronunciationPractice,
 } from './PronunciationPracticeWidget';
+import { MiZiGeBackdrop } from './ui/MiZiGe';
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -113,25 +114,6 @@ function ProgressRing({ value, max, size = 44 }: { value: number; max: number; s
 }
 
 /** Faint 米字格 grid behind the featured character. */
-function MiZiGeBackdrop() {
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      className="absolute inset-0 w-full h-full text-primary/35"
-      aria-hidden="true"
-      preserveAspectRatio="none"
-    >
-      <rect x="1" y="1" width="98" height="98" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      <g stroke="currentColor" strokeWidth="0.6" strokeDasharray="3 3" fill="none">
-        <line x1="50" y1="0" x2="50" y2="100" />
-        <line x1="0" y1="50" x2="100" y2="50" />
-        <line x1="0" y1="0" x2="100" y2="100" />
-        <line x1="100" y1="0" x2="0" y2="100" />
-      </g>
-    </svg>
-  );
-}
-
 export function HomeDashboard({
   userProfile,
   slides,

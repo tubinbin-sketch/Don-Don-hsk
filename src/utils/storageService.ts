@@ -501,3 +501,72 @@ export function saveSelfStudyName(name: string): string {
   }
   return clean || DEFAULT_SELF_STUDY_NAME;
 }
+
+// ---------------------------------------------------------------------------
+// Writing practice progress ("Đã luyện viết")
+// ---------------------------------------------------------------------------
+export const WRITING_PROGRESS_KEY = 'hanu_writing_progress_v1';
+export const WRITING_PROGRESS_EVENT = 'hanu_writing_progress_updated';
+
+export type WritingPracticeMode = 'trace' | 'memory';
+
+export interface WritingCharProgress {
+  bestAccuracy: number;
+  /** Best mode reached: a memory test counts more than tracing. */
+  mode: WritingPracticeMode;
+  practicedAt: number;
+}
+
+export interface WritingWordProgress {
+  chars: Record<string, WritingCharProgress>;
+  /** Set once every character of the word has been written at least once. */
+  completedAt?: number;
+}
+
+export function loadWritingProgress(): Record<string, WritingWordProgress> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(WRITING_PROGRESS_KEY) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function isWordWritingPracticed(word: string, progress = loadWritingProgress()): boolean {
+  return Boolean(progress[word]?.completedAt);
+}
+
+/**
+ * Save one finished character of `word`. Returns whether the whole word is
+ * now practiced and whether this call completed it.
+ */
+export function recordCharWritingPractice(
+  word: string,
+  char: string,
+  wordChars: string[],
+  accuracy: number,
+  mode: WritingPracticeMode,
+  now = Date.now()
+): { wordCompleted: boolean; justCompleted: boolean } {
+  if (!word || !char) return { wordCompleted: false, justCompleted: false };
+  const all = loadWritingProgress();
+  const entry: WritingWordProgress = all[word] || { chars: {} };
+  const prev = entry.chars[char];
+  entry.chars[char] = {
+    bestAccuracy: Math.max(prev?.bestAccuracy || 0, Math.round(accuracy)),
+    mode: prev?.mode === 'memory' || mode === 'memory' ? 'memory' : 'trace',
+    practicedAt: now,
+  };
+  const wasCompleted = Boolean(entry.completedAt);
+  const unique = Array.from(new Set(wordChars.length ? wordChars : [char]));
+  const wordCompleted = unique.every((c) => Boolean(entry.chars[c]));
+  if (wordCompleted && !entry.completedAt) entry.completedAt = now;
+  all[word] = entry;
+  try {
+    localStorage.setItem(WRITING_PROGRESS_KEY, JSON.stringify(all));
+    window.dispatchEvent(new CustomEvent(WRITING_PROGRESS_EVENT, { detail: { word, char } }));
+  } catch {
+    // storage unavailable: progress only lives for this view
+  }
+  return { wordCompleted, justCompleted: wordCompleted && !wasCompleted };
+}
