@@ -52,7 +52,7 @@ export function EssayInputHelper({
           <span className="sr-only">Gõ pinyin để chọn chữ Hán</span>
           <input
             type="text"
-            inputMode="latin"
+            inputMode="text"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
