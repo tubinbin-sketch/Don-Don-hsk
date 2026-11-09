@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Check, Eye, EyeOff, ChevronDown, Volume2, Edit3 } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Clock,
+  Edit3,
+  Eye,
+  EyeOff,
+  SlidersHorizontal,
+  Volume2,
+} from 'lucide-react';
 import { HSK3_STAGES, Hsk3LevelFilter, Hsk3StageId } from '../utils/hsk3Engine';
 
 interface FilterDisplayPopoverProps {
@@ -156,7 +165,7 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-1.5">
-                    <span>⏰</span>
+                    <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Cần ôn tập hôm nay (SRS &amp; Sổ lỗi)</span>
                   </span>
                   {isDueTodayFilterActive && <Check className="w-4 h-4" />}

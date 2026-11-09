@@ -3149,7 +3149,7 @@ export function generateBinBinSmartReply(
     );
 
     return {
-      replyText: `🎯 Don Don đã thiết kế trọn bộ 5 câu hỏi kiểm tra thực hành chuẩn HSK 3.0 cho từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) bên dưới:`,
+      replyText: `Don Don đã thiết kế trọn bộ 5 câu hỏi kiểm tra thực hành chuẩn HSK 3.0 cho từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) bên dưới:`,
       chinesePhrase: examples[0].hanzi,
       pinyinPhrase: examples[0].pinyin,
       vietnamesePhrase: examples[0].meaning,
@@ -3172,7 +3172,7 @@ export function generateBinBinSmartReply(
     const c2 = collocations[1]?.hanzi || wordCard.hanzi;
     return {
       replyText:
-        `🗣️ Đóng vai hội thoại thực tế HSK 3.0 với từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don:\n` +
+        `Đóng vai hội thoại thực tế HSK 3.0 với từ khóa “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don:\n` +
         `• A (Giáo viên / Bạn đồng hành): 你知道“${wordCard.hanzi}”常跟哪些词搭配吗？ (Bạn có biết “${wordCard.hanzi}” thường kết hợp với cụm từ nào không?)\n` +
         `• B (Học viên): 老师，我们可以说“${c1}”或者“${c2}”。 (${examples[0].hanzi})\n` +
         `• A (Mở rộng tình huống): 太棒了！那你能再用“${wordCard.hanzi}”造一个句子吗？ (${examples[1].hanzi} — ${examples[1].meaning})`,
@@ -3195,7 +3195,7 @@ export function generateBinBinSmartReply(
   ) {
     return {
       replyText:
-        `⚖️ Phân biệt chuyên sâu cho từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don:\n` +
+        `Phân biệt chuyên sâu cho từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don:\n` +
         `• Nguyên tắc cốt lõi: ${synonymDistinction.summary}`,
       chinesePhrase: examples[0].hanzi,
       pinyinPhrase: examples[0].pinyin,
@@ -3227,7 +3227,7 @@ export function generateBinBinSmartReply(
     );
     return {
       replyText:
-        `✍️ Phân tích ngữ pháp & Chữa câu chuẩn bản xứ cùng Don Don (Kiểm tra câu: “${targetSentence}”):\n` +
+        `Phân tích ngữ pháp & Chữa câu chuẩn bản xứ cùng Don Don (Kiểm tra câu: “${targetSentence}”):\n` +
         `• Nhận xét & Quy tắc ngữ pháp: ${correction.explanation}`,
       chinesePhrase: correction.correctedHanzi,
       pinyinPhrase: correction.correctedPinyin,
@@ -3252,7 +3252,7 @@ export function generateBinBinSmartReply(
 
     return {
       replyText:
-        `💡 Gợi ý nhanh từ Don Don cho bạn ở câu “${quizPrompt}”:\n` +
+        `Gợi ý nhanh từ Don Don cho bạn ở câu “${quizPrompt}”:\n` +
         `• Khung ngữ pháp áp dụng: 【${grammarHint}】\n` +
         `• Phiên âm Pinyin gợi mở: “${pinyinHint}”\n` +
         `• Mẹo làm bài: Xác định Chủ ngữ đứng đầu câu, đặt trạng ngữ chỉ thời gian/địa điểm trước động từ chính.`,
@@ -3272,7 +3272,7 @@ export function generateBinBinSmartReply(
   if (actionType === 'mnemonic') {
     return {
       replyText:
-        `💡 Giải mã chiết tự & Mẹo nhớ nhanh từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don dành cho bạn:\n` +
+        `Giải mã chiết tự & Mẹo nhớ nhanh từ “${wordCard.hanzi}” (${wordCard.pinyin} — ${wordCard.meaning}) cùng Don Don dành cho bạn:\n` +
         `• Bản chất & Ngữ cảnh: ${essenceAndContext}\n` +
         `• Chiết tự bộ thủ: ${wordCard.radicalMnemonic}`,
       chinesePhrase: examples[0].hanzi,
@@ -3294,7 +3294,7 @@ export function generateBinBinSmartReply(
     const correction = buildSentenceCorrectionAnalysis(cleanInput, wordCard, examples[0]);
     return {
       replyText:
-        `🔍 Dịch song ngữ & Phân tích câu “${cleanInput}” (Don Don giải đáp cho bạn):\n` +
+        `Dịch song ngữ & Phân tích câu “${cleanInput}” (Don Don giải đáp cho bạn):\n` +
         `• Điểm ngữ pháp cốt lõi: ${correction.explanation}`,
       chinesePhrase: correction.correctedHanzi,
       pinyinPhrase: correction.correctedPinyin,
@@ -3311,7 +3311,7 @@ export function generateBinBinSmartReply(
 
   return {
     replyText:
-      `📌 Phân tích thực dụng từ “${wordCard.hanzi}” (${wordCard.pinyin} · Hán Việt: ${wordCard.hanViet.toUpperCase()} · ${wordCard.meaning}) — Don Don tổng hợp cho bạn:\n` +
+      `Phân tích thực dụng từ “${wordCard.hanzi}” (${wordCard.pinyin} · Hán Việt: ${wordCard.hanViet.toUpperCase()} · ${wordCard.meaning}) — Don Don tổng hợp cho bạn:\n` +
       `• Bản chất & Ngữ cảnh: ${essenceAndContext}\n` +
       `• Chiết tự nhớ nhanh: ${wordCard.radicalMnemonic}`,
     chinesePhrase: examples[0].hanzi,
@@ -3854,7 +3854,7 @@ export function evaluateStrokeWithFeedback(
       accuracy: base.accuracy,
       stars: 3,
       gradeLabel: 'Xuất sắc · 3 Sao thư pháp',
-      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (⭐⭐⭐)! Điểm đặt bút (起笔) và thu bút (收笔) rất chuẩn xác.`,
+      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% ()! Điểm đặt bút (起笔) và thu bút (收笔) rất chuẩn xác.`,
     };
   }
   if (base.accuracy >= 80) {
@@ -3863,7 +3863,7 @@ export function evaluateStrokeWithFeedback(
       accuracy: base.accuracy,
       stars: 2,
       gradeLabel: 'Tốt · 2 Sao bút thuận',
-      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (⭐⭐). Đúng quy tắc bút thuận, chú ý giữ lực bút đều hơn ở tâm ô Mễ.`,
+      feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (). Đúng quy tắc bút thuận, chú ý giữ lực bút đều hơn ở tâm ô Mễ.`,
     };
   }
   return {
@@ -3871,7 +3871,7 @@ export function evaluateStrokeWithFeedback(
     accuracy: base.accuracy,
     stars: 1,
     gradeLabel: 'Đạt · 1 Sao căn chỉnh',
-    feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (⭐). Hãy bám sát hơn trục ngang dọc của ô Mễ Tự Cách.`,
+    feedback: `Nét thứ ${strokeNumber}/${totalStrokes} đạt ${base.accuracy}% (). Hãy bám sát hơn trục ngang dọc của ô Mễ Tự Cách.`,
   };
 }
 
@@ -4130,7 +4130,7 @@ export function awardStudentBonusPoints(
       ...st,
       totalPoints: nextPoints,
       status: needsSupport ? 'Cần kèm thêm' : 'Đã chấm tự động',
-      feedback: `🎁 +${delta}đ thưởng (${reason}) · Tổng điểm mới: ${nextPoints}/100đ.`,
+      feedback: `+${delta}đ thưởng (${reason}) · Tổng điểm mới: ${nextPoints}/100đ.`,
     };
   });
 }

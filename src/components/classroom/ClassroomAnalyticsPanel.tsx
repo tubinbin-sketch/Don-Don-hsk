@@ -1,5 +1,9 @@
 import React from 'react';
-import { Mic, Printer, Star } from 'lucide-react';
+import {
+  Mic,
+  Printer,
+  Star,
+} from 'lucide-react';
 
 interface ClassroomAnalyticsPanelProps {
   readingHistory: any[];
@@ -127,7 +131,7 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
                     Nhận diện: <span lang="zh-CN" className="font-mono text-ink">{r.transcript}</span>
                   </div>
                   <div className="text-xs text-success font-medium">
-                    ✓ {r.feedback}
+                    {r.feedback}
                   </div>
                 </div>
               ))
@@ -165,14 +169,16 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
                       <span className="text-ink font-bold text-xs tabular-nums">
                         {h.accuracy}%
                       </span>
-                      <span className="text-gold font-bold">
-                        {'★'.repeat(h.stars || 1)}
+                      <span className="inline-flex text-gold" aria-label={`${h.stars || 1} sao`}>
+                        {Array.from({ length: h.stars || 1 }, (_, k) => (
+                          <Star key={k} className="w-3 h-3 fill-current" aria-hidden="true" />
+                        ))}
                       </span>
                     </div>
                   </div>
                   {h.isReversedDirection && (
                     <div className="text-xs text-warning font-semibold">
-                      ⚠️ Học sinh kéo ngược hướng bút thuận
+                      Học sinh kéo ngược hướng bút thuận
                     </div>
                   )}
                   <div className="text-xs text-ink-muted">

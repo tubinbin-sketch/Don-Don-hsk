@@ -452,3 +452,52 @@ export function parseSystemBackupPayload(rawJson: string): {
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Homework "new" badge & self-study display name
+// ---------------------------------------------------------------------------
+const SUBMITTED_ASSIGNMENTS_KEY = 'hanu_submitted_assignments_v1';
+const SELF_STUDY_NAME_KEY = 'hanu_self_study_name_v1';
+export const DEFAULT_SELF_STUDY_NAME = 'Học viên Don Don';
+
+export function isAssignmentSubmitted(assignmentId: string): boolean {
+  if (!assignmentId) return false;
+  try {
+    const list = JSON.parse(localStorage.getItem(SUBMITTED_ASSIGNMENTS_KEY) || '[]');
+    return Array.isArray(list) && list.includes(assignmentId);
+  } catch {
+    return false;
+  }
+}
+
+export function markAssignmentSubmitted(assignmentId: string): void {
+  if (!assignmentId) return;
+  try {
+    const list = JSON.parse(localStorage.getItem(SUBMITTED_ASSIGNMENTS_KEY) || '[]');
+    const next = Array.from(new Set([...(Array.isArray(list) ? list : []), assignmentId])).slice(-50);
+    localStorage.setItem(SUBMITTED_ASSIGNMENTS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('hanu_assignment_submitted', { detail: assignmentId }));
+  } catch {
+    // storage unavailable: the badge just stays
+  }
+}
+
+/** Name shown for a learner who studies alone (not signed in to a class). */
+export function loadSelfStudyName(): string {
+  try {
+    return (localStorage.getItem(SELF_STUDY_NAME_KEY) || '').trim() || DEFAULT_SELF_STUDY_NAME;
+  } catch {
+    return DEFAULT_SELF_STUDY_NAME;
+  }
+}
+
+export function saveSelfStudyName(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trim().slice(0, 40);
+  try {
+    if (clean) localStorage.setItem(SELF_STUDY_NAME_KEY, clean);
+    else localStorage.removeItem(SELF_STUDY_NAME_KEY);
+  } catch {
+    // ignore
+  }
+  return clean || DEFAULT_SELF_STUDY_NAME;
+}

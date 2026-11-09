@@ -115,7 +115,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
               Mini-Game Tương Tác Lớp Học · Kết nối trực tiếp Sổ Điểm ({studentsList.length} Học viên)
             </div>
             <h3 id="lucky-wheel-modal-title" className="text-lg sm:text-xl font-bold text-ink mt-0.5">
-              🎡 Vòng Quay Gọi Tên Ngẫu Nhiên &amp; Ghép Thẻ Từ Vựng
+              Vòng Quay Gọi Tên Ngẫu Nhiên &amp; Ghép Thẻ Từ Vựng
             </h3>
           </div>
           <button
@@ -142,7 +142,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
                   : 'bg-surface text-ink hover:bg-canvas'
               }`}
             >
-              🎡 Vòng Quay Gọi Tên ({studentsList.length} HV)
+              Vòng Quay Gọi Tên ({studentsList.length} HV)
             </button>
             <button
               type="button"
@@ -256,7 +256,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
                 onClick={handleSpinWheel}
                 className="mt-4 px-5 py-2.5 rounded-xl bg-primary hover:opacity-95 text-on-primary text-xs font-bold border border-transparent shadow-xs transition-all cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                {isSpinningWheel ? '🎡 Đang quay chọn học viên...' : '🎡 Quay gọi tên ngẫu nhiên'}
+                {isSpinningWheel ? 'Đang quay chọn học viên...' : 'Quay gọi tên ngẫu nhiên'}
               </button>
             </div>
 
@@ -314,7 +314,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
                         }
                         className="py-2 px-3 rounded-xl bg-primary/10 hover:bg-primary text-ink hover:text-on-primary border border-border text-xs font-bold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
-                        ⭐ +5 điểm thưởng
+                        +5 điểm thưởng
                       </button>
                       <button
                         type="button"
@@ -328,7 +328,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
                         }
                         className="py-2 px-3 rounded-xl bg-primary hover:opacity-95 text-on-primary border border-transparent text-xs font-bold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
-                        🏆 +10 điểm thưởng
+                        +10 điểm thưởng
                       </button>
                     </div>
                   </div>
@@ -370,7 +370,7 @@ export const ClassroomLuckyWheelModal: React.FC<ClassroomLuckyWheelModalProps> =
                     }
                     className="px-3 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer"
                   >
-                    🏆 Thưởng +10đ cho {selectedWheelStudent.name}
+                    Thưởng +10đ cho {selectedWheelStudent.name}
                   </button>
                 )}
               </div>

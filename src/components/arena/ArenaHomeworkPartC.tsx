@@ -1,5 +1,10 @@
 import React from 'react';
-import { Camera, Check, Send, Volume2 } from 'lucide-react';
+import {
+  Camera,
+  Check,
+  Send,
+  Volume2,
+} from 'lucide-react';
 import { UploadedAssignmentPackage } from '../../utils/assignmentParser';
 import { speakChinese } from '../../utils/speech';
 
@@ -90,7 +95,10 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   {userText.trim() ? (
                     hasTarget ? (
-                      <span className="text-success font-medium">✓ Đã dùng “{q.targetWord}”</span>
+                      <span className="inline-flex items-center gap-1 text-success font-medium">
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        Đã dùng “{q.targetWord}”
+                      </span>
                     ) : (
                       <span className="text-warning">Câu chưa có “{q.targetWord}”</span>
                     )

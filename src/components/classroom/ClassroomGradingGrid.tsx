@@ -218,7 +218,7 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
             </div>
 
             <p className="text-xs text-ink-muted leading-relaxed">
-              ⚠️ Học viên này sẽ bị xóa khỏi danh sách lớp và sĩ số sẽ tự động giảm tương ứng.
+              Học viên này sẽ bị xóa khỏi danh sách lớp và sĩ số sẽ tự động giảm tương ứng.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-1">

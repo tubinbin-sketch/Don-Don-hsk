@@ -367,8 +367,8 @@ export function getHsk3VocabStandard(slide: VocabSlide): Hsk3VocabStandardMeta {
 
   const charCategoryLabel =
     charCategory === 'handwriting'
-      ? '✍️ Chữ cần viết tay (手写字 - 300 chữ/cấp sơ cấp)'
-      : '👁️ Chữ nhận diện đọc hiểu (认读字)';
+      ? 'Chữ cần viết tay (手写字 - 300 chữ/cấp sơ cấp)'
+      : 'Chữ nhận diện đọc hiểu (认读字)';
 
   const charCategoryShort =
     charCategory === 'handwriting' ? '手写字 · Viết tay' : '认读字 · Nhận diện';

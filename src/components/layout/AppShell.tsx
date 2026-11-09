@@ -132,25 +132,50 @@ export function AppSidebar({
 /* Mobile bottom tab bar                                                       */
 /* -------------------------------------------------------------------------- */
 export function AppTabBar({ items, activeId }: { items: NavItem[]; activeId: string }) {
+  const activeIndex = items.findIndex((item) => item.id === activeId);
   return (
     <nav
       data-testid="app-tabbar"
       aria-label="Điều hướng nhanh"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 liquid-glass-bar !rounded-none !border-x-0 !border-b-0 pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      <ul
+        className="relative grid px-1.5"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
+        {activeIndex >= 0 && (
+          // One column wide; slides by whole columns. The pill itself is inset inside it.
+          <li
+            aria-hidden="true"
+            className="absolute top-0 bottom-0 left-1.5 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none"
+            style={{ width: `calc((100% - 12px) / ${items.length})`, transform: `translateX(${activeIndex * 100}%)` }}
+          >
+            <span className="app-tabbar-pill inset-x-1" data-testid="app-tabbar-pill" />
+          </li>
+        )}
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = item.id === activeId;
+          const badge =
+            typeof item.badge === 'number' ? (item.badge > 99 ? '99+' : item.badge > 0 ? item.badge : null) : item.badge || null;
           return (
             <li key={item.id}>
               <button
                 type="button"
+                data-testid={item.testId ? `${item.testId}-tab` : undefined}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={badge ? `${item.shortLabel || item.label} (${badge} mục mới)` : undefined}
                 onClick={item.onSelect}
                 className="app-tabbar-link w-full cursor-pointer"
               >
-                <Icon aria-hidden="true" />
+                <span className="relative inline-flex">
+                  <Icon aria-hidden="true" />
+                  {badge && (
+                    <span className="app-tabbar-badge" aria-hidden="true">
+                      {badge}
+                    </span>
+                  )}
+                </span>
                 <span className="max-w-full px-1 leading-tight text-center">{item.shortLabel || item.label}</span>
               </button>
             </li>

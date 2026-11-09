@@ -1,5 +1,12 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Headphones, Sparkles, Volume2 } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Drum,
+  Headphones,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
 import { UploadedAssignmentPackage } from '../../utils/assignmentParser';
 import { speakChinese } from '../../utils/speech';
 
@@ -119,7 +126,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                           <Headphones className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                           <span>
                             Chế độ Nghe hiểu HSK (<span lang="zh-CN">听力</span>): Đang ẩn chữ Hán gốc — Hãy bấm{' '}
-                            <strong>&ldquo;🔊 Nghe câu&rdquo;</strong> để chọn đáp án đúng!
+                            <strong>&ldquo;Nghe câu&rdquo;</strong> để chọn đáp án đúng!
                           </span>
                         </div>
                       </div>
@@ -240,7 +247,8 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                         }
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
                       >
-                        <span>🥁 Hỏi 咚咚 câu này</span>
+                        <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Hỏi 咚咚 câu này</span>
                       </button>
                     </div>
                     {q.explanation && <div className="text-sm">{q.explanation}</div>}
@@ -310,7 +318,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-primary/10 hover:bg-primary/15 border border-primary/20 text-xs font-bold text-primary transition-all cursor-pointer"
                       >
                         <span>
-                          {revealedPinyinHints[q.id] ? '🙈 Ẩn gợi ý Pinyin' : '💡 Xem gợi ý Pinyin'}
+                          {revealedPinyinHints[q.id] ? 'Ẩn gợi ý Pinyin' : 'Xem gợi ý Pinyin'}
                         </span>
                       </button>
                     )}
@@ -410,7 +418,8 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                         }
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
                       >
-                        <span>🥁 Hỏi 咚咚 câu này</span>
+                        <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Hỏi 咚咚 câu này</span>
                       </button>
                     </div>
 

@@ -222,7 +222,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Printable A4 Mi Zi Ge Worksheet Preview Modal State
   const [isWorksheetModalOpen, setIsWorksheetModalOpen] = useState(false);
 
-  // Quick Edit Current Slide Modal State (✏️ Sửa nhanh thẻ này)
+  // Quick Edit Current Slide Modal State (Sửa nhanh thẻ này)
   const [isQuickEditModalOpen, setIsQuickEditModalOpen] = useState(false);
   const [editPinyin, setEditPinyin] = useState('');
   const [editHanViet, setEditHanViet] = useState('');
@@ -232,7 +232,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [editExampleMeaning, setEditExampleMeaning] = useState('');
   const [editCustomImagePrompt, setEditCustomImagePrompt] = useState('');
 
-  // Batch Import Vocabulary Modal State (📋 Nhập danh sách từ hàng loạt)
+  // Batch Import Vocabulary Modal State (Nhập danh sách từ hàng loạt)
   const [isBatchImportModalOpen, setIsBatchImportModalOpen] = useState(false);
   const [batchRawInput, setBatchRawInput] = useState('明天, 考试, 照顾, 旅行');
 
@@ -474,11 +474,11 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         onToggleLearned(currentSlide.id);
       }
       const labelMap: Record<SrsRating, string> = {
-        again: `😰 Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
-        forgot: `😰 Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
-        hard: `🤔 Đã đánh dấu "${currentSlide.hanzi}" (Cần củng cố) vào Sổ tay từ hay quên (错题本).`,
-        good: `✅ Đã thuộc nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
-        mastered: `🌟 Đã thuộc làu "${currentSlide.hanzi}"! Tự tin làm chủ từ vựng.`,
+        again: `Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
+        forgot: `Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
+        hard: `Đã đánh dấu "${currentSlide.hanzi}" (Cần củng cố) vào Sổ tay từ hay quên (错题本).`,
+        good: `Đã thuộc nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
+        mastered: `Đã thuộc làu "${currentSlide.hanzi}"! Tự tin làm chủ từ vựng.`,
       };
       setToastMessage(labelMap[rating]);
       setIsCardFlipped(false);
@@ -1051,7 +1051,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 500);
       setIsLessonFileMenuOpen(false);
-      setToastMessage(`📤 Đã xuất file bài giảng (.json) gồm ${slides.length} thẻ từ vựng thành công!`);
+      setToastMessage(`Đã xuất file bài giảng (.json) gồm ${slides.length} thẻ từ vựng thành công!`);
       playGentleChime(783.99, 0.22);
     } catch {
       setToastMessage('Không thể xuất file bài giảng. Vui lòng thử lại.');
@@ -1079,7 +1079,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           }
           setIsLessonFileMenuOpen(false);
           setToastMessage(
-            `📥 Đã nạp thành công file bài giảng "${file.name}" (${importedSlides.length} thẻ từ vựng)!`
+            `Đã nạp thành công file bài giảng "${file.name}" (${importedSlides.length} thẻ từ vựng)!`
           );
           playGentleChime(783.99, 0.25);
         } else {
@@ -1096,7 +1096,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const handleResetDefaultLesson = () => {
     onResetDefaultSlides?.();
     setIsLessonFileMenuOpen(false);
-    setToastMessage('🔄 Đã khôi phục bộ bài giảng HSK 3.0 mặc định ban đầu!');
+    setToastMessage('Đã khôi phục bộ bài giảng HSK 3.0 mặc định ban đầu!');
     playGentleChime(659.25, 0.2);
   };
 
@@ -1455,7 +1455,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         imageUrl: generatedUrl,
       });
     }
-    setToastMessage(`🎨 Đã tạo & đồng bộ thẻ SVG minh họa ngữ cảnh an toàn cho "${currentSlide.hanzi}"!`);
+    setToastMessage(`Đã tạo & đồng bộ thẻ SVG minh họa ngữ cảnh an toàn cho "${currentSlide.hanzi}"!`);
   };
 
   useEffect(() => {
@@ -1498,7 +1498,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       });
     }
     setIsQuickEditModalOpen(false);
-    setToastMessage(`✅ Đã cập nhật thẻ bài giảng "${currentSlide.hanzi}"!`);
+    setToastMessage(`Đã cập nhật thẻ bài giảng "${currentSlide.hanzi}"!`);
   };
 
   const batchPreviewSlides = useMemo(
@@ -1519,7 +1519,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       onAddSlides(newUnique);
       handleSelectSlide(targetIdx);
       setToastMessage(
-        `📋 Đã chuẩn hóa & thêm ${newUnique.length} từ mới (${newUnique.map((s) => s.hanzi).join(', ')}) vào bài giảng!`
+        `Đã chuẩn hóa & thêm ${newUnique.length} từ mới (${newUnique.map((s) => s.hanzi).join(', ')}) vào bài giảng!`
       );
     } else {
       const firstMatchIdx = slides.findIndex((s) => s.hanzi === batchPreviewSlides[0].hanzi);
@@ -1527,7 +1527,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         handleSelectSlide(firstMatchIdx);
       }
       setToastMessage(
-        `📋 Đã mở từ "${batchPreviewSlides[0].hanzi}" (${batchPreviewSlides[0].meaning}) trong bộ Slide chuẩn HSK 3.0!`
+        `Đã mở từ "${batchPreviewSlides[0].hanzi}" (${batchPreviewSlides[0].meaning}) trong bộ Slide chuẩn HSK 3.0!`
       );
     }
     setIsBatchImportModalOpen(false);
@@ -3053,7 +3053,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     </div>
                     {practiceEvalDetail.isReversedDirection && (
                       <div className="px-2 py-0.5 rounded bg-amber-100/90 border border-amber-300 text-amber-900 font-bold text-xs flex items-center gap-1">
-                        <span>⚠️ Lưu ý: Bạn đang kéo ngược hướng bút thuận (Quy tắc: từ trái qua phải, từ trên xuống dưới)!</span>
+                        <span>Lưu ý: Bạn đang kéo ngược hướng bút thuận (Quy tắc: từ trái qua phải, từ trên xuống dưới)!</span>
                       </div>
                     )}
                     <div className="text-ink-muted text-xs leading-snug">
@@ -3063,7 +3063,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 )}
               </div>
 
-              {/* Compact Control Row Beneath Canvas: [Chạy nét] [Viết thử] [🙈 Ẩn chữ mẫu (听写)] [💡 Gợi ý 1 nét] [Xóa] + Character Tabs */}
+              {/* Compact Control Row Beneath Canvas: [Chạy nét] [Viết thử] [Ẩn chữ mẫu (听写)] [Gợi ý 1 nét] [Xóa] + Character Tabs */}
               <div className="pt-3 border-t border-border flex flex-col gap-3">
                 {/* Character switcher (multi-character words) + print */}
                 <div className="flex flex-wrap items-center justify-center gap-1.5 order-first">
@@ -3438,7 +3438,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                               : 'bg-surface border-border text-ink-muted'
                           }`}
                         >
-                          {showPinyin ? '✓ Pinyin' : 'Pinyin'}
+                          {showPinyin ? 'Pinyin' : 'Pinyin'}
                         </button>
                         <button
                           type="button"
@@ -3454,7 +3454,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                               : 'bg-surface border-border text-ink-muted'
                           }`}
                         >
-                          {showMeaning ? '✓ Dịch nghĩa' : 'Dịch nghĩa'}
+                          {showMeaning ? 'Dịch nghĩa' : 'Dịch nghĩa'}
                         </button>
                       </div>
                     </div>
@@ -3632,7 +3632,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           </LazyErrorBoundary>
 
           {/* =================================================================
-              MODAL 3: ✏️ SỬA NHANH THẺ BÀI GIẢNG & TẠO ẢNH KHỚP CÂU VÍ DỤ
+              MODAL 3: SỬA NHANH THẺ BÀI GIẢNG & TẠO ẢNH KHỚP CÂU VÍ DỤ
               ================================================================= */}
           {isQuickEditModalOpen && (
             <div
@@ -3653,7 +3653,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       FULL LESSON AUTHORING STUDIO · CHỈNH SỬA TRỰC TIẾP
                     </div>
                     <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
-                      ✏️ Sửa nhanh thẻ từ vựng “{currentSlide.hanzi}”
+                      Sửa nhanh thẻ từ vựng “{currentSlide.hanzi}”
                     </h3>
                   </div>
                   <button
@@ -3742,7 +3742,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
                 <div className="p-3 rounded-2xl bg-surface/90 border border-highlight/50 space-y-2">
                   <label className="block text-xs font-bold text-ink">
-                    🎨 Mô tả cảnh minh họa tùy chỉnh (Để trống sẽ tự động phân tích theo Câu ví dụ)
+                    Mô tả cảnh minh họa tùy chỉnh (Để trống sẽ tự động phân tích theo Câu ví dụ)
                   </label>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <input
@@ -3759,7 +3759,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       onClick={handleGenerateContextualImageForEdit}
                       className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-accent hover:bg-accent/90 text-on-primary text-xs font-bold shadow-xs cursor-pointer shrink-0"
                     >
-                      <span>🎨 Tạo ảnh khớp câu ví dụ</span>
+                      <span>Tạo ảnh khớp câu ví dụ</span>
                     </button>
                   </div>
                 </div>
@@ -3777,7 +3777,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     data-testid="save-quick-edit-slide-btn"
                     className="px-4 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    💾 Lưu thay đổi
+                    Lưu thay đổi
                   </button>
                 </div>
               </form>
@@ -3785,7 +3785,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           )}
 
           {/* =================================================================
-              MODAL 4: 📋 NHẬP DANH SÁCH TỪ HÀNG LOẠT (BATCH IMPORT STUDIO)
+              MODAL 4: NHẬP DANH SÁCH TỪ HÀNG LOẠT (BATCH IMPORT STUDIO)
               ================================================================= */}
           {isBatchImportModalOpen && (
             <div
@@ -3806,7 +3806,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       BATCH VOCABULARY IMPORT · CHUẨN HÓA HSK 3.0 TỰ ĐỘNG
                     </div>
                     <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
-                      📋 Nhập danh sách từ vựng hàng loạt (1-Click Batch Import)
+                      Nhập danh sách từ vựng hàng loạt (1-Click Batch Import)
                     </h3>
                   </div>
                   <button
@@ -3871,7 +3871,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     data-testid="confirm-batch-import-btn"
                     className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    ✨ Chuẩn hóa &amp; Tạo {batchPreviewSlides.length} Slide
+                    Chuẩn hóa &amp; Tạo {batchPreviewSlides.length} Slide
                   </button>
                 </div>
               </form>

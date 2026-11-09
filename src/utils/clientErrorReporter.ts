@@ -98,12 +98,16 @@ export function shouldSendClientErrorReport(
 
 export function resetClientErrorReporterStateForTest(): void {
   sessionReportCount = 0;
+  errorEndpointAvailable = true;
   recentErrorTimestamps.clear();
 }
 
 /**
  * Optional direct forwarding to Sentry Store/Envelope endpoint if VITE_SENTRY_DSN is configured.
  */
+/** Turns false once the server answers 404/405, i.e. there is no error endpoint. */
+let errorEndpointAvailable = true;
+
 function forwardToSentryIfConfigured(payload: ClientErrorReportPayload): void {
   try {
     const env =
@@ -111,7 +115,8 @@ function forwardToSentryIfConfigured(payload: ClientErrorReportPayload): void {
         ? (import.meta.env as Record<string, string>)
         : {};
     const dsn = (env.VITE_SENTRY_DSN || '').trim();
-    if (!dsn) return;
+    // Not configured (or a placeholder): skip quietly.
+    if (!/^https:\/\/[^@\s]+@[^/\s]+\/\d+$/.test(dsn)) return;
 
     const parsed = new URL(dsn);
     const publicKey = parsed.username;
@@ -181,13 +186,19 @@ export function reportClientError(
 
     const serialized = JSON.stringify(payload);
 
-    if (typeof fetch === 'function') {
+    if (!errorEndpointAvailable) {
+      // A static host without the API (e.g. Netlify preview): don't add 404 noise.
+    } else if (typeof fetch === 'function') {
       void fetch('/api/client-errors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: serialized,
         keepalive: true,
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (res.status === 404 || res.status === 405) errorEndpointAvailable = false;
+        })
+        .catch(() => {});
     } else if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       const blob = new Blob([serialized], { type: 'application/json' });
       navigator.sendBeacon('/api/client-errors', blob);

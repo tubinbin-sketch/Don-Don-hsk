@@ -363,7 +363,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
               明天
             </text>
             <text x="66" y="98" textAnchor="middle" fill="#B45309" fontSize="10.5" fontWeight="700">
-              去北京看长城 ☀
+              去北京看长城 
             </text>
           </g>
           {renderSceneFrameAndBadge('明天 · míngtiān', semanticProfile.sceneCaptionVi, '#182A21')}
@@ -710,7 +710,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
               <line x1="16" y1="44" x2="208" y2="44" stroke="#94A3B8" strokeWidth="2.5" />
               <rect x="164" y="14" width="42" height="20" rx="5" fill="#0F172A" />
               <text x="185" y="28" textAnchor="middle" fill="#38BDF8" fontSize="11" fontWeight="700">
-                24°C ❄
+                24°C 
               </text>
               {/* Cool Breeze Waves */}
               {[0, 1, 2].map((i) => (
@@ -788,7 +788,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
               {/* Digital Display */}
               <rect x="24" y="18" width="36" height="16" rx="3" fill="#0F172A" />
               <text x="42" y="29" textAnchor="middle" fill="#38BDF8" fontSize="9" fontWeight="700">
-                4°C ❄
+                4°C 
               </text>
             </g>
             {renderSceneFrameAndBadge(hanzi || '冰箱 · bīngxiāng', semanticProfile.sceneCaptionVi, '#0F172A')}
@@ -1344,7 +1344,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
         renderProceduralSvgArtwork()
       )}
 
-      {/* Top-Right Controls: [🔄 Đổi ảnh] + [🔗 Tự cập nhật] + [Tranh vẽ/Ảnh thật] */}
+      {/* Top-Right Controls: [Đổi ảnh] + [Tự cập nhật] + [Tranh vẽ/Ảnh thật] */}
       <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1">
         <button
           type="button"
