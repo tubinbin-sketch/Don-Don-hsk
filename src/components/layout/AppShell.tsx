@@ -76,55 +76,55 @@ export function AppSidebar({
   footer: React.ReactNode;
 }) {
   return (
-    <aside
-      data-testid="app-sidebar"
-      className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-border bg-surface"
-      aria-label="Điều hướng chính"
-    >
-      <div className="h-16 px-5 flex items-center shrink-0">
-        <BrandMark onClick={onHome} />
-      </div>
+      <aside
+        data-testid="app-sidebar"
+        className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-border bg-surface backdrop-blur-xl"
+        aria-label="Điều hướng chính"
+      >
+        <div className="h-16 px-5 flex items-center shrink-0">
+          <BrandMark onClick={onHome} />
+        </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-6" aria-label="Mục chính">
-        {sections.map((section) => (
-          <div key={section.id}>
-            {section.label && (
-              <div className="px-3 pb-1.5 text-xs font-medium text-ink-subtle">{section.label}</div>
-            )}
-            <ul className="space-y-0.5">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = item.id === activeId;
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      data-testid={item.testId}
-                      aria-current={isActive ? 'page' : undefined}
-                      onClick={item.onSelect}
-                      className="app-nav-link cursor-pointer"
-                    >
-                      <Icon aria-hidden="true" />
-                      <span className="flex-1 text-left leading-snug">{item.label}</span>
-                      {item.locked && (
-                        <Lock className="!w-3.5 !h-3.5 text-ink-subtle" aria-label="Cần đăng nhập giáo viên" />
-                      )}
-                      {item.badge !== undefined && !item.locked && (
-                        <span className="min-w-6 px-1.5 py-0.5 rounded-md bg-surface-2 text-ink-muted text-xs font-medium tabular-nums text-center">
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
+        <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-6" aria-label="Mục chính">
+          {sections.map((section) => (
+            <div key={section.id}>
+              {section.label && (
+                <div className="px-3 pb-1.5 text-xs font-medium text-ink-subtle">{section.label}</div>
+              )}
+              <ul className="space-y-0.5">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = item.id === activeId;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        data-testid={item.testId}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={item.onSelect}
+                        className="app-nav-link cursor-pointer"
+                      >
+                        <Icon aria-hidden="true" />
+                        <span className="flex-1 text-left leading-snug">{item.label}</span>
+                        {item.locked && (
+                          <Lock className="!w-3.5 !h-3.5 text-ink-subtle" aria-label="Cần đăng nhập giáo viên" />
+                        )}
+                        {item.badge !== undefined && !item.locked && (
+                          <span className="min-w-6 px-1.5 py-0.5 rounded-md bg-surface-2 text-ink-muted text-xs font-medium tabular-nums text-center">
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
 
-      <div className="shrink-0 border-t border-border p-3">{footer}</div>
-    </aside>
+        <div className="shrink-0 border-t border-border p-3">{footer}</div>
+      </aside>
   );
 }
 
@@ -136,7 +136,7 @@ export function AppTabBar({ items, activeId }: { items: NavItem[]; activeId: str
     <nav
       data-testid="app-tabbar"
       aria-label="Điều hướng nhanh"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
@@ -162,41 +162,60 @@ export function AppTabBar({ items, activeId }: { items: NavItem[]; activeId: str
 }
 
 /* -------------------------------------------------------------------------- */
-/* Theme picker (used inside the user menu)                                    */
+/* Theme picker (used on Header & inside the user menu)                        */
 /* -------------------------------------------------------------------------- */
 export function ThemePicker({
   themes,
   selectedId,
   onSelect,
+  testId = 'theme-switcher',
+  compact = false,
 }: {
   themes: TeacherThemePreset[];
   selectedId: string;
   onSelect: (theme: TeacherThemePreset) => void;
+  testId?: string;
+  compact?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label="Giao diện" data-testid="theme-switcher" className="flex items-center gap-2">
+    <div
+      role="radiogroup"
+      aria-label="Chủ đề màu sắc giao diện"
+      data-testid={testId}
+      className={
+        compact
+          ? 'inline-flex items-center gap-1.5 px-2 py-1 rounded-full liquid-glass-bar'
+          : 'flex flex-wrap items-center gap-2'
+      }
+    >
       {themes.map((t) => {
         const isSelected = t.id === selectedId;
+        const isLightSwatch = t.id === 'daylight-pearl';
         return (
           <button
             key={t.id}
             type="button"
             role="radio"
             aria-checked={isSelected}
+            data-testid={`theme-option-${t.id}`}
             title={`${t.name} — ${t.subtitle}`}
-            aria-label={t.name}
+            aria-label={`Chủ đề ${t.name}`}
             onClick={() => onSelect(t)}
-            className={`relative w-8 h-8 rounded-full grid place-items-center cursor-pointer transition-shadow ${
-              isSelected ? 'ring-2 ring-offset-2 ring-offset-surface ring-ink' : 'ring-1 ring-border-strong'
+            className={`relative ${
+              compact ? 'w-6 h-6' : 'w-8 h-8'
+            } rounded-full grid place-items-center cursor-pointer transition-all ${
+              isSelected
+                ? 'ring-2 ring-offset-2 ring-offset-surface ring-primary scale-105'
+                : 'ring-1 ring-border-strong opacity-85 hover:opacity-100 hover:scale-105'
             }`}
             style={{
-              background: `linear-gradient(135deg, ${t.bgSurface} 0 50%, ${t.accentColor} 50% 100%)`,
+              background: `linear-gradient(135deg, ${t.bgCanvas} 0 48%, ${t.accentColor} 52% 100%)`,
             }}
           >
             {isSelected && (
               <Check
-                className="w-3.5 h-3.5"
-                style={{ color: t.id === 'moon-night' ? '#ECEEF1' : '#15181D' }}
+                className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'}
+                style={{ color: isLightSwatch ? '#14110F' : '#FFFFFF' }}
                 aria-hidden="true"
               />
             )}
@@ -206,3 +225,4 @@ export function ThemePicker({
     </div>
   );
 }
+

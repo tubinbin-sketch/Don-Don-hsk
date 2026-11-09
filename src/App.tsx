@@ -216,12 +216,20 @@ export default function App() {
   const [selectedTheme, setSelectedTheme] = useState<TeacherThemePreset>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY_UI_THEME);
-      const match = TEACHER_THEME_PRESETS.find((t) => t.id === stored);
+      const legacyMap: Record<string, string> = {
+        'moon-night': 'warm-amber',
+        'halora-sage': 'daylight-pearl',
+        'classic-amber': 'bamboo-jade',
+        'warm-crimson': 'midnight-ios',
+        'minimal-ink': 'daylight-pearl',
+      };
+      const resolvedId = stored ? legacyMap[stored] || stored : 'classic';
+      const match = TEACHER_THEME_PRESETS.find((t) => t.id === resolvedId);
       if (match) return match;
     } catch {
-      // storage unavailable: fall back to default dark theme
+      // storage unavailable: fall back to classic liquid glass theme
     }
-    return TEACHER_THEME_PRESETS.find((t) => t.id === 'moon-night') || TEACHER_THEME_PRESETS[0];
+    return TEACHER_THEME_PRESETS.find((t) => t.id === 'classic') || TEACHER_THEME_PRESETS[0];
   });
   const [classroomStudentCount, setClassroomStudentCount] = useState<number>(
     () => getStoredStudentRoster().length
@@ -764,7 +772,7 @@ export default function App() {
     appStore.clearBinBinSlidePayload();
   }, [binbinApplyPayload]);
 
-  const isDarkTheme = selectedTheme.id === 'moon-night';
+  const isDarkTheme = selectedTheme.id !== 'daylight-pearl';
   const activeClassIdForUrl = userProfile.classId || 'lop-cua-toi';
   const displayName = userProfile.name.replace(/\s*\(.*?\)\s*/g, '').trim() || 'Học viên';
   const teacherLocked = !hasTeacherAccess();
@@ -976,9 +984,9 @@ export default function App() {
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"
-          className="sticky top-0 z-20 h-14 lg:h-16 border-b border-border bg-surface/90 backdrop-blur-md"
+          className="sticky top-0 z-20 h-14 lg:h-16 border-b border-border bg-surface/85 backdrop-blur-xl"
         >
-          <div className="h-full max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center gap-3">
+          <div className="h-full max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center gap-2.5 sm:gap-3">
             <div className="lg:hidden shrink-0">
               <button
                 type="button"
@@ -989,9 +997,20 @@ export default function App() {
                 <span className="app-seal">咚</span>
               </button>
             </div>
-            <h1 className="flex-1 min-w-0 text-lg lg:text-2xl font-semibold text-ink">
+            <h1 className="flex-1 min-w-0 text-base sm:text-lg lg:text-2xl font-semibold text-ink truncate">
               {pageTitle}
             </h1>
+
+            {/* Header iOS Liquid Glass 5-Theme Switcher */}
+            <div className="hidden sm:flex items-center shrink-0">
+              <ThemePicker
+                themes={TEACHER_THEME_PRESETS}
+                selectedId={selectedTheme.id}
+                onSelect={setSelectedTheme}
+                testId="header-theme-switcher"
+                compact
+              />
+            </div>
 
             <PWAInstallButton />
 
