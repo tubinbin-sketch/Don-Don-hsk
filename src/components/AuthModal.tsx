@@ -17,6 +17,7 @@ import {
   signInTeacherWithGoogle,
   joinClassAsStudent,
   linkAnonymousStudentWithGoogle,
+  formatFirebaseAuthClientError,
   type ClassroomMetadata,
 } from '../firebase';
 import {
@@ -83,8 +84,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleTeacherGoogleLogin = async () => {
     setTeacherError('');
+    setStudentError('');
     setIsTeacherLoading(true);
     try {
+      if (auth.currentUser) {
+        await auth.currentUser.getIdToken(true).catch(() => {});
+      }
       const { user, classroom } = await signInTeacherWithGoogle();
       setTeacherSessionUnlocked(true);
       const teacherName = user.displayName || user.email || 'Giáo viên Don Don';
@@ -112,11 +117,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       });
       onClose();
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Không thể đăng nhập Google lúc này. Vui lòng thử lại.';
-      setTeacherError(msg);
+      setTeacherError(formatFirebaseAuthClientError(err));
     } finally {
       setIsTeacherLoading(false);
     }
@@ -125,6 +126,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleStudentJoinSubmit = async (e: React.FormEvent, useGooglePopup = false) => {
     e.preventDefault();
     setStudentError('');
+    setTeacherError('');
     const cleanJoin = joinCodeInput.trim().toUpperCase();
     const cleanCode = studentCodeInput.trim().toUpperCase();
 
@@ -139,6 +141,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setIsStudentLoading(true);
     try {
+      if (auth.currentUser) {
+        await auth.currentUser.getIdToken(true).catch(() => {});
+      }
       const { user, classroom, studentRecord } = await joinClassAsStudent({
         joinCode: cleanJoin,
         studentCode: cleanCode || undefined,
@@ -171,11 +176,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       });
       onClose();
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Không thể tham gia lớp học. Hãy kiểm tra lại Mã lớp và Mã học sinh.';
-      setStudentError(msg);
+      setStudentError(formatFirebaseAuthClientError(err));
     } finally {
       setIsStudentLoading(false);
     }
@@ -399,6 +400,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <button
               type="button"
+              data-testid="teacher-google-login-btn"
+              onMouseDown={() => setTeacherError('')}
               onClick={handleTeacherGoogleLogin}
               disabled={isTeacherLoading}
               className="w-full py-3 rounded-xl font-semibold text-sm text-white bg-inverse hover:bg-inverse-hover shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

@@ -8,7 +8,12 @@ import {
   RATE_LIMIT_SCOPES,
   resolveClientIp,
 } from '../middleware/authAndRateLimitMiddleware';
-import { getActiveServerStore } from '../services/storeAndGradingService';
+import {
+  CLIENT_FIREBASE_PROJECT_ID,
+  defaultFirebaseProjectId,
+  firebaseAdminApp,
+  getActiveServerStore,
+} from '../services/storeAndGradingService';
 
 function sanitizeClientSubmittedAnswers(rawAnswers: Record<string, any>): Record<string, any> {
   const cleaned: Record<string, any> = {};
@@ -99,6 +104,10 @@ export function registerClassroomRoutes(app: Express): void {
       res.status(200).json({
         ok: true,
         role: 'teacher',
+        projectId:
+          firebaseAdminApp?.options?.projectId ||
+          defaultFirebaseProjectId ||
+          CLIENT_FIREBASE_PROJECT_ID,
         teacher: teacherDoc,
       });
     } catch (err) {

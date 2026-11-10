@@ -213,6 +213,7 @@ export function LessonWordHero({
   onToggleToneColors,
   speechRate,
   onPracticeChar,
+  isSpeaking = false,
 }: {
   slide: VocabSlide;
   characters: StrokeData[];
@@ -222,12 +223,16 @@ export function LessonWordHero({
   onToggleToneColors: () => void;
   speechRate: number;
   onPracticeChar: (index: number) => void;
+  isSpeaking?: boolean;
 }) {
   const [openIdx, setOpenIdx] = useState<number | null>(null);
   const [arrowLeft, setArrowLeft] = useState<number | null>(null);
+  const [bouncingIdx, setBouncingIdx] = useState<number | 'all' | null>(null);
+  const [bounceKey, setBounceKey] = useState(0);
   const rowRef = useRef<HTMLDivElement>(null);
   const tileRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lastOpenedRef = useRef<number | null>(null);
+  const bounceTimerRef = useRef<number | null>(null);
 
   const chars = characters.length > 0 ? characters : slide.characters;
   const perCharPinyin = alignPinyinToChars(slide.pinyin, chars.length);
@@ -237,7 +242,47 @@ export function LessonWordHero({
   // Close the pop-up when the word changes.
   useEffect(() => {
     setOpenIdx(null);
+    setBouncingIdx(null);
   }, [slide.id]);
+
+  // Trigger syllable bounce across all character tiles when word audio plays
+  useEffect(() => {
+    if (isSpeaking) {
+      setBouncingIdx('all');
+      setBounceKey((k) => k + 1);
+      if (bounceTimerRef.current) window.clearTimeout(bounceTimerRef.current);
+      bounceTimerRef.current = window.setTimeout(() => {
+        setBouncingIdx(null);
+      }, 950);
+    }
+  }, [isSpeaking]);
+
+  useEffect(() => {
+    return () => {
+      if (bounceTimerRef.current) window.clearTimeout(bounceTimerRef.current);
+    };
+  }, []);
+
+  const handleTilePointerMove = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / Math.max(1, rect.width);
+    const y = (e.clientY - rect.top) / Math.max(1, rect.height);
+    const rx = ((0.5 - y) * 11).toFixed(2);
+    const ry = ((x - 0.5) * 11).toFixed(2);
+    el.style.setProperty('--rx', `${rx}deg`);
+    el.style.setProperty('--ry', `${ry}deg`);
+    el.style.setProperty('--sheen-x', `${(x * 100).toFixed(1)}%`);
+    el.style.setProperty('--sheen-y', `${(y * 100).toFixed(1)}%`);
+  };
+
+  const handleTilePointerLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--sheen-x', '50%');
+    el.style.setProperty('--sheen-y', '25%');
+  };
 
   useLayoutEffect(() => {
     if (openIdx === null) return;
@@ -273,38 +318,63 @@ export function LessonWordHero({
     <div className="space-y-3 py-1 text-center">
       <div ref={rowRef} className="relative inline-flex flex-col items-center">
         <div className="flex items-end justify-center gap-2 sm:gap-3" data-testid="active-slide-hanzi-tiles">
-          {chars.map((ch, idx) => (
-            <div key={`${ch.char}-${idx}`} className="flex flex-col items-center gap-1.5">
-              {showPinyin && perCharPinyin && (
-                <PinyinText
-                  pinyin={perCharPinyin[idx]}
-                  toneColors={toneColors}
-                  className="text-base sm:text-lg font-semibold leading-none"
-                />
-              )}
-              <button
-                type="button"
-                ref={(el) => {
-                  tileRefs.current[idx] = el;
-                }}
-                data-testid={`hero-char-tile-${idx}`}
-                aria-expanded={openIdx === idx}
-                aria-haspopup="dialog"
-                aria-label={`Chữ ${ch.char}${perCharPinyin ? ` (${perCharPinyin[idx]})` : ''} — xem nghĩa và bộ thủ`}
-                onClick={() => {
-                  lastOpenedRef.current = idx;
-                  setOpenIdx((cur) => (cur === idx ? null : idx));
-                  speakChinese(ch.char, speechRate);
-                }}
-                className={`mizige-tile group cursor-pointer ${tileSize}`}
-              >
-                <MiZiGeBackdrop className="text-primary/45" frame={false} lineWidth={0.9} />
-                <span lang="zh-CN" className="relative font-hanzi leading-none text-ink group-hover:text-primary transition-colors">
-                  {ch.char}
-                </span>
-              </button>
-            </div>
-          ))}
+          {chars.map((ch, idx) => {
+            const isTileBouncing = bouncingIdx === 'all' || bouncingIdx === idx || isSpeaking;
+            return (
+              <div key={`${ch.char}-${idx}`} className="flex flex-col items-center gap-1.5">
+                {showPinyin && perCharPinyin && (
+                  <PinyinText
+                    pinyin={perCharPinyin[idx]}
+                    toneColors={toneColors}
+                    className="text-base sm:text-lg font-semibold leading-none"
+                  />
+                )}
+                <div className="relative">
+                  {isTileBouncing && (
+                    <span
+                      key={`ripple-${bounceKey}-${idx}`}
+                      aria-hidden="true"
+                      data-testid={`hero-char-ripple-${idx}`}
+                      className="acoustic-ripple-ring"
+                      style={{ '--syl-idx': idx } as React.CSSProperties}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    ref={(el) => {
+                      tileRefs.current[idx] = el;
+                    }}
+                    data-testid={`hero-char-tile-${idx}`}
+                    aria-expanded={openIdx === idx}
+                    aria-haspopup="dialog"
+                    aria-label={`Chữ ${ch.char}${perCharPinyin ? ` (${perCharPinyin[idx]})` : ''} — xem nghĩa và bộ thủ`}
+                    onMouseMove={handleTilePointerMove}
+                    onMouseLeave={handleTilePointerLeave}
+                    onClick={() => {
+                      lastOpenedRef.current = idx;
+                      setOpenIdx((cur) => (cur === idx ? null : idx));
+                      setBouncingIdx(idx);
+                      setBounceKey((k) => k + 1);
+                      if (bounceTimerRef.current) window.clearTimeout(bounceTimerRef.current);
+                      bounceTimerRef.current = window.setTimeout(() => {
+                        setBouncingIdx(null);
+                      }, 700);
+                      speakChinese(ch.char, speechRate);
+                    }}
+                    style={{ '--syl-idx': bouncingIdx === 'all' ? idx : 0 } as React.CSSProperties}
+                    className={`mizige-tile group cursor-pointer ${tileSize} ${
+                      isTileBouncing ? 'mizige-tile-bouncing' : ''
+                    }`}
+                  >
+                    <MiZiGeBackdrop className="text-primary/45" frame={false} lineWidth={0.9} />
+                    <span lang="zh-CN" className="relative z-10 font-hanzi leading-none text-ink group-hover:text-primary transition-colors">
+                      {ch.char}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
         {/* Screen readers and tests read the whole word */}
         <span className="sr-only" data-testid="active-slide-hanzi">
@@ -351,7 +421,7 @@ export function LessonWordHero({
             aria-pressed={toneColors}
             data-testid="toggle-tone-colors-btn"
             title={toneColors ? 'Tắt màu thanh điệu' : 'Tô màu theo thanh điệu (1–4, thanh nhẹ)'}
-            className={`glass-pill h-8 px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+            className={`glass-pill interactive-spring-pill h-8 px-2.5 text-xs font-medium cursor-pointer transition-colors ${
               toneColors ? 'text-ink' : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -398,7 +468,7 @@ export function LessonAudioControls({
   onTogglePractice: () => void;
 }) {
   const base =
-    'relative inline-flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-2xl px-2 py-2 text-[13px] sm:text-sm font-semibold transition-[transform,background-color,box-shadow] active:scale-[0.97] cursor-pointer';
+    'relative inline-flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-2xl px-2 py-2 text-[13px] sm:text-sm font-semibold transition-[transform,background-color,box-shadow] hover:-translate-y-0.5 active:scale-[0.96] cursor-pointer';
   return (
     <div data-testid="col1-card-controls-row" className="grid grid-cols-3 gap-2">
       <button
@@ -406,7 +476,9 @@ export function LessonAudioControls({
         data-testid="pronounce-active-word-btn"
         aria-pressed={playing === 'normal'}
         onClick={() => onPlay('normal')}
-        className={`${base} bg-primary text-on-primary shadow-[0_10px_22px_-12px_var(--token-primary)] hover:bg-primary-hover`}
+        className={`${base} bg-primary text-on-primary shadow-[0_10px_22px_-12px_var(--token-primary)] hover:bg-primary-hover ${
+          playing === 'normal' ? 'audio-wave' : ''
+        }`}
       >
         {playing === 'normal' ? (
           <EqualizerBars className="h-4" />
@@ -421,7 +493,7 @@ export function LessonAudioControls({
         data-testid="pronounce-slow-btn"
         aria-pressed={playing === 'slow'}
         onClick={() => onPlay('slow')}
-        className={`${base} liquid-glass-bar text-ink hover:-translate-y-px`}
+        className={`${base} liquid-glass-bar text-ink ${playing === 'slow' ? 'audio-wave' : ''}`}
       >
         {playing === 'slow' ? (
           <EqualizerBars className="h-4 text-primary" />
@@ -439,7 +511,7 @@ export function LessonAudioControls({
         onClick={onTogglePractice}
         title="Đọc to từ này, Don Don sẽ chấm điểm phát âm"
         className={`${base} ${
-          isRecording ? 'bg-accent-soft text-accent ring-1 ring-accent/40' : 'liquid-glass-bar text-ink hover:-translate-y-px'
+          isRecording ? 'bg-accent-soft text-accent ring-1 ring-accent/40' : 'liquid-glass-bar text-ink'
         }`}
       >
         {isRecording ? (

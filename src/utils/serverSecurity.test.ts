@@ -8,8 +8,11 @@ import {
   checkAndIncrementAiFirestoreQuota,
   checkJoinClassRateLimit,
   checkSharedRateLimit,
+  CLIENT_FIREBASE_PROJECT_ID,
   computeServerAuthoritativeTimeSeconds,
   createInMemoryServerStoreAdapter,
+  defaultFirebaseProjectId,
+  firebaseAdminApp,
   generateServerRandomCode,
   getAiDailyLimit,
   getTeacherEmailAllowlist,
@@ -1462,6 +1465,25 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
       body: JSON.stringify({ classId: 'class-hsk3', assignmentId: 'assign-b14' }),
     });
     assert.equal(expiredRes.status, 401);
+  });
+
+  await t.test('16. Firebase Admin projectId matches gen-lang-client-0729047629 and getAuthBearerHeaders(true) passes forceRefresh=true', async () => {
+    assert.equal(CLIENT_FIREBASE_PROJECT_ID, 'gen-lang-client-0729047629');
+    assert.equal(defaultFirebaseProjectId, 'gen-lang-client-0729047629');
+    assert.equal(firebaseAdminApp.options.projectId, 'gen-lang-client-0729047629');
+
+    const observedFlags: boolean[] = [];
+    registerFirebaseTokenGetter(async (forceRefresh = false) => {
+      observedFlags.push(Boolean(forceRefresh));
+      return forceRefresh ? 'fresh-id-token-after-401' : 'cached-id-token';
+    });
+
+    const cachedHeaders = await getAuthBearerHeaders(false);
+    assert.equal(cachedHeaders.Authorization, 'Bearer cached-id-token');
+
+    const refreshedHeaders = await getAuthBearerHeaders(true);
+    assert.equal(refreshedHeaders.Authorization, 'Bearer fresh-id-token-after-401');
+    assert.deepEqual(observedFlags, [false, true]);
   });
 });
 

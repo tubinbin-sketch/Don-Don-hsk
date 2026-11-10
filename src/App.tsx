@@ -1063,10 +1063,10 @@ export default function App() {
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
-              className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.97] text-sm font-medium text-ink transition cursor-pointer shrink-0"
+              className="interactive-spring-pill inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.96] text-sm font-medium text-ink transition cursor-pointer shrink-0"
               title="Hỏi trợ giảng 咚咚"
             >
-              <GlassIcon icon={Drum} size="sm" tone="solid" />
+              <GlassIcon icon={Drum} size="sm" tone="solid" className="companion-idle-breathe" />
               <span className="hidden sm:inline">Hỏi 咚咚</span>
               <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
             </button>
@@ -1236,6 +1236,7 @@ export default function App() {
             isBinBinDockedOpen ? 'lg:pr-[384px]' : ''
           }`}
         >
+        <div key={location.pathname} className="stagger-spring-item">
         <Routes>
           <Route
             path="/"
@@ -1541,6 +1542,7 @@ export default function App() {
             }
           />
         </Routes>
+        </div>
         </main>
       </div>
 

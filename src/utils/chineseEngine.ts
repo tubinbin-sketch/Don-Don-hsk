@@ -8,10 +8,12 @@ import {
   VocabSlide,
 } from '../data/chineseData';
 
-let firebaseTokenGetter: (() => Promise<string | null>) | null = null;
+let firebaseTokenGetter: ((forceRefresh?: boolean) => Promise<string | null>) | null = null;
 let firebaseAppCheckGetter: (() => Promise<string | null>) | null = null;
 
-export function registerFirebaseTokenGetter(getter: () => Promise<string | null>): void {
+export function registerFirebaseTokenGetter(
+  getter: (forceRefresh?: boolean) => Promise<string | null>
+): void {
   firebaseTokenGetter = getter;
 }
 
@@ -19,13 +21,13 @@ export function registerFirebaseAppCheckGetter(getter: () => Promise<string | nu
   firebaseAppCheckGetter = getter;
 }
 
-export async function getAuthBearerHeaders(): Promise<Record<string, string>> {
+export async function getAuthBearerHeaders(forceRefresh = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'X-Firebase-AppCheck': '',
   };
   try {
     if (firebaseTokenGetter) {
-      const token = await firebaseTokenGetter();
+      const token = await firebaseTokenGetter(forceRefresh);
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }

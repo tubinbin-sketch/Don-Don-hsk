@@ -121,7 +121,7 @@ export const PandaMascotSVG: React.FC<{
   return (
     <svg
       viewBox="0 0 120 120"
-      className={`${className} select-none`}
+      className={`${className} select-none companion-idle-breathe`}
       role="img"
       aria-label="Don Don (咚咚)"
     >
@@ -211,7 +211,7 @@ export const PandaMascotSVG: React.FC<{
           <circle cx="73.3" cy="64.6" r="1.2" fill="#FFFFFF" />
         </g>
       ) : (
-        <g fill={ink}>
+        <g fill={ink} className="companion-eye-blink">
           <ellipse cx="47" cy="68" rx="3.8" ry="4.4" />
           <ellipse cx="73" cy="68" rx="3.8" ry="4.4" />
           <circle cx="48.4" cy="66.4" r="1.3" fill="#FFFFFF" />

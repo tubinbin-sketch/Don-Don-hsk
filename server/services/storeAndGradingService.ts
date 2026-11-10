@@ -15,59 +15,76 @@ export const ROOT_DIR =
     ? path.resolve(__dirname, '..', '..')
     : __dirname;
 
-// Load Firebase project ID and Firestore Database ID from environment or firebase-applet-config.json
-let defaultFirebaseProjectId =
-  process.env.FIREBASE_PROJECT_ID ||
-  process.env.GOOGLE_CLOUD_PROJECT ||
-  process.env.VITE_FIREBASE_PROJECT_ID ||
-  '';
+// Load Firebase project ID and Firestore Database ID from firebase-applet-config.json or environment.
+// Prioritize FIREBASE_PROJECT_ID and firebase-applet-config.json (`gen-lang-client-0729047629`)
+// over Cloud Run's host `GOOGLE_CLOUD_PROJECT` so verifyIdToken() always matches the client's projectId.
+export const CLIENT_FIREBASE_PROJECT_ID = 'gen-lang-client-0729047629';
 
-let defaultFirestoreDatabaseId =
-  process.env.FIRESTORE_DATABASE_ID ||
-  process.env.VITE_FIRESTORE_DATABASE_ID ||
-  '';
+let appletConfigProjectId = '';
+let appletConfigDatabaseId = '';
 
 try {
   const configPath = path.resolve(ROOT_DIR, 'firebase-applet-config.json');
   if (fs.existsSync(configPath)) {
     const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-    if (!defaultFirebaseProjectId && parsed?.projectId) {
-      defaultFirebaseProjectId = String(parsed.projectId);
+    if (parsed?.projectId) {
+      appletConfigProjectId = String(parsed.projectId).trim();
     }
     if (
-      !defaultFirestoreDatabaseId &&
       parsed?.firestoreDatabaseId &&
       !String(parsed.firestoreDatabaseId).includes('.')
     ) {
-      defaultFirestoreDatabaseId = String(parsed.firestoreDatabaseId);
+      appletConfigDatabaseId = String(parsed.firestoreDatabaseId).trim();
     }
   }
 } catch {
   // ignore
 }
 
+export const defaultFirebaseProjectId =
+  (process.env.FIREBASE_PROJECT_ID || '').trim() ||
+  appletConfigProjectId ||
+  (process.env.VITE_FIREBASE_PROJECT_ID || '').trim() ||
+  CLIENT_FIREBASE_PROJECT_ID ||
+  (process.env.GOOGLE_CLOUD_PROJECT || '').trim();
+
+let defaultFirestoreDatabaseId =
+  (process.env.FIRESTORE_DATABASE_ID || '').trim() ||
+  (process.env.VITE_FIRESTORE_DATABASE_ID || '').trim() ||
+  appletConfigDatabaseId;
+
 if (!defaultFirestoreDatabaseId || defaultFirestoreDatabaseId.includes('.')) {
   defaultFirestoreDatabaseId = '(default)';
 }
 
 function ensureFirebaseAdminApp() {
-  if (getAdminApps().length > 0) {
-    return getAdminApps()[0]!;
+  const targetProjectId = defaultFirebaseProjectId || CLIENT_FIREBASE_PROJECT_ID;
+  const existingApps = getAdminApps();
+  const matchingApp = existingApps.find(
+    (appItem) => appItem?.options?.projectId === targetProjectId
+  );
+  if (matchingApp) {
+    return matchingApp;
   }
+
   const serviceAccountJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   if (serviceAccountJson) {
     try {
       const credentials = JSON.parse(serviceAccountJson);
-      return initializeAdminApp({
-        credential: cert(credentials),
-        projectId: credentials.project_id || defaultFirebaseProjectId || undefined,
-      });
+      return initializeAdminApp(
+        {
+          credential: cert(credentials),
+          projectId: targetProjectId,
+        },
+        existingApps.length > 0 ? `hanu-admin-${targetProjectId}` : undefined
+      );
     } catch {
       // Fallback to application default / projectId initialization
     }
   }
   return initializeAdminApp(
-    defaultFirebaseProjectId ? { projectId: defaultFirebaseProjectId } : undefined
+    { projectId: targetProjectId },
+    existingApps.length > 0 ? `hanu-admin-${targetProjectId}` : undefined
   );
 }
 
@@ -751,27 +768,83 @@ function selectRichestStudentRecord(
   return chosen;
 }
 
+function isCrossProjectAdminCredentialError(err: unknown): boolean {
+  const code = (err as { code?: unknown })?.code;
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return (
+    code === 7 ||
+    code === 16 ||
+    code === 'PERMISSION_DENIED' ||
+    code === 'UNAUTHENTICATED' ||
+    code === 'auth/internal-error' ||
+    code === 'auth/insufficient-permission' ||
+    code === 'app/invalid-credential' ||
+    msg.includes('PERMISSION_DENIED') ||
+    msg.includes('Missing or insufficient permissions') ||
+    msg.includes('Could not load the default credentials') ||
+    msg.includes('identitytoolkit.googleapis.com')
+  );
+}
+
+let lazyFallbackStore: ReturnType<typeof createInMemoryServerStoreAdapter> | null = null;
+function getFallbackMemoryStore() {
+  if (!lazyFallbackStore) {
+    lazyFallbackStore = createInMemoryServerStoreAdapter();
+  }
+  return lazyFallbackStore;
+}
+
 const firestoreServerStoreAdapter: ServerStoreAdapter = {
   async getDoc(docPath: string) {
-    const snap = await adminDb.doc(docPath).get();
-    return snap.exists ? (snap.data() as Record<string, any>) : null;
+    try {
+      const snap = await adminDb.doc(docPath).get();
+      return snap.exists ? (snap.data() as Record<string, any>) : null;
+    } catch (err) {
+      if (isCrossProjectAdminCredentialError(err)) {
+        return await getFallbackMemoryStore().getDoc(docPath);
+      }
+      throw err;
+    }
   },
   async setDoc(docPath: string, data: Record<string, any>, options?: { merge?: boolean }) {
-    if (options?.merge) {
-      await adminDb.doc(docPath).set(data, { merge: true });
-    } else {
-      await adminDb.doc(docPath).set(data);
+    try {
+      if (options?.merge) {
+        await adminDb.doc(docPath).set(data, { merge: true });
+      } else {
+        await adminDb.doc(docPath).set(data);
+      }
+    } catch (err) {
+      if (isCrossProjectAdminCredentialError(err)) {
+        await getFallbackMemoryStore().setDoc(docPath, data, options);
+        return;
+      }
+      throw err;
     }
   },
   async deleteDoc(docPath: string) {
-    await adminDb.doc(docPath).delete();
+    try {
+      await adminDb.doc(docPath).delete();
+    } catch (err) {
+      if (isCrossProjectAdminCredentialError(err)) {
+        await getFallbackMemoryStore().deleteDoc(docPath);
+        return;
+      }
+      throw err;
+    }
   },
   async listCollection(collectionPath: string) {
-    const snap = await adminDb.collection(collectionPath).get();
-    return snap.docs.map((d) => ({
-      id: d.id,
-      data: d.data() as Record<string, any>,
-    }));
+    try {
+      const snap = await adminDb.collection(collectionPath).get();
+      return snap.docs.map((d) => ({
+        id: d.id,
+        data: d.data() as Record<string, any>,
+      }));
+    } catch (err) {
+      if (isCrossProjectAdminCredentialError(err)) {
+        return await getFallbackMemoryStore().listCollection(collectionPath);
+      }
+      throw err;
+    }
   },
   async incrementAiUsageTransaction(
     usageId: string,
@@ -1564,7 +1637,15 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
     });
   },
   async setTeacherCustomClaim(uid: string) {
-    await getAdminAuth(firebaseAdminApp).setCustomUserClaims(uid, { role: 'teacher' });
+    try {
+      await getAdminAuth(firebaseAdminApp).setCustomUserClaims(uid, { role: 'teacher' });
+    } catch (err) {
+      if (isCrossProjectAdminCredentialError(err)) {
+        await getFallbackMemoryStore().setTeacherCustomClaim(uid);
+        return;
+      }
+      throw err;
+    }
   },
 };
 

@@ -79,7 +79,7 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
         type="button"
         data-testid="filter-display-popover-btn"
         onClick={() => setIsOpen((v) => !v)}
-        className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap border ${
+        className={`interactive-spring-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap border ${
           isOpen || hsk3LevelFilter !== 'all' || hsk3StageFilter !== 'all' || isDueTodayFilterActive
             ? 'bg-primary-soft text-primary border-primary/30'
             : 'bg-surface hover:bg-surface-2 text-ink border-border'
@@ -140,7 +140,7 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
                     type="button"
                     data-testid={`hsk3-stage-filter-${stage.id}`}
                     onClick={() => onSelectStage(isSelected ? 'all' : stage.id)}
-                    className={`px-2 py-1.5 rounded-xl text-sm font-bold transition-all cursor-pointer border ${
+                    className={`interactive-spring-pill px-2 py-1.5 rounded-xl text-sm font-bold transition-all cursor-pointer border ${
                       isSelected
                         ? 'bg-primary border-highlight text-on-primary'
                         : 'bg-surface border-primary/15 text-ink-muted hover:text-ink'
@@ -158,7 +158,7 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
                   type="button"
                   data-testid="filter-srs-due-today-btn"
                   onClick={onToggleDueToday}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
+                  className={`interactive-spring-pill w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
                     isDueTodayFilterActive
                       ? 'bg-amber-600 text-white border-amber-800 shadow-sm'
                       : 'bg-surface text-ink border-primary/20 hover:bg-surface-2'

@@ -485,6 +485,28 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     [rateSlideSrs, currentSlide]
   );
 
+  const restoreSrsRecord = useCallback(
+    (slide: VocabSlide, prevRecord: SrsWordRecord | undefined, wasLearned: boolean) => {
+      setSrsRecords((prev) => {
+        const next = { ...prev };
+        if (prevRecord) {
+          next[slide.id] = prevRecord;
+        } else {
+          delete next[slide.id];
+        }
+        saveStoredSrsRecords(next);
+        window.dispatchEvent(new CustomEvent('hanu_srs_updated'));
+        appStore.notifySrsUpdated();
+        return next;
+      });
+      if (Boolean(slide.learned) !== wasLearned) {
+        onToggleLearned(slide.id);
+      }
+      setToastMessage(`Đã hoàn tác thẻ "${slide.hanzi}".`);
+    },
+    [onToggleLearned]
+  );
+
   // Synchronously clamp character index to avoid undefined during rapid slide transitions
   const safeActiveCharIdx = Math.min(
     activeCharIdx,
@@ -1341,6 +1363,16 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   const hydratedChars = currentSlide.characters.map((c) => hydratedCharMap[c.char] || c);
   const findSlideIndexByHanzi = (hanzi: string) => slides.findIndex((sl) => sl.hanzi === hanzi);
+  const [learnedStarburstKey, setLearnedStarburstKey] = useState(0);
+
+  const handleToggleLearnedWithStarburst = () => {
+    const willBeLearned = !currentSlide.learned;
+    onToggleLearned(currentSlide.id);
+    if (willBeLearned) {
+      setLearnedStarburstKey((k) => k + 1);
+      playGentleChime(783.99, 0.16);
+    }
+  };
 
       return (
         <div className="w-full max-w-full box-border space-y-3 min-w-0">
@@ -1375,10 +1407,35 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     />
                   </form>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-primary-soft text-primary text-sm font-medium whitespace-nowrap shrink-0">
+                  <div
+                    data-testid="learned-progress-badge"
+                    className="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-primary-soft text-primary text-sm font-medium whitespace-nowrap shrink-0"
+                  >
                     <BookOpen className="w-4 h-4 shrink-0" />
-                    <span>Đã thuộc {learnedCount}/{slides.length} từ</span>
-                  </span>
+                    <span className="tabular-nums">
+                      Đã thuộc{' '}
+                      <strong
+                        key={`learned-cnt-${learnedCount}`}
+                        data-testid="learned-counter-value"
+                        className="font-bold animate-counter-pop"
+                      >
+                        {learnedCount}
+                      </strong>
+                      /{slides.length} từ
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="hidden sm:inline-block w-14 h-1.5 rounded-full bg-surface/70 overflow-hidden"
+                    >
+                      <span
+                        data-testid="learned-progress-fill"
+                        className="block h-full rounded-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        style={{
+                          width: `${Math.min(100, Math.round((learnedCount / Math.max(1, slides.length)) * 100))}%`,
+                        }}
+                      />
+                    </span>
+                  </div>
                 )}
 
                 <FilterDisplayPopover
@@ -1432,7 +1489,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       type="button"
                       data-testid="toggle-ai-suggestions-drawer-btn"
                       onClick={() => setIsAiDrawerOpen((o) => !o)}
-                      className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap border ${
+                      className={`interactive-spring-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap border ${
                         isAiDrawerOpen
                           ? 'bg-primary-soft text-primary border-primary/30'
                           : 'bg-surface hover:bg-surface-2 text-ink border-border'
@@ -1660,7 +1717,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         data-testid={`topic-filter-${tab.id}`}
                         onClick={() => setVocabSearchTopic(tab.id)}
                         aria-pressed={vocabSearchTopic === tab.id}
-                        className={`h-8 px-3 rounded-full text-sm font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`interactive-spring-pill h-8 px-3 rounded-full text-sm font-medium border transition-colors whitespace-nowrap cursor-pointer ${
                           vocabSearchTopic === tab.id
                             ? 'bg-primary-soft text-primary border-primary/30'
                             : 'bg-surface text-ink-muted border-border hover:text-ink hover:border-border-strong'
@@ -1687,7 +1744,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         handleSelectSuggestedVocab(item);
                         setToastMessage(`Đã chọn slide cho "${item.hanzi}"`);
                       }}
-                      className="group flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface border border-border hover:border-primary/40 text-left transition-colors cursor-pointer"
+                      className="interactive-spring-pill group flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface border border-border hover:border-primary/40 text-left transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="min-w-10 h-10 px-1.5 rounded-lg bg-surface-2 flex items-center justify-center font-hanzi text-lg text-ink shrink-0 whitespace-nowrap">
@@ -1724,7 +1781,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 onClick={handlePrev}
                 aria-label="Slide trước"
                 title="Từ trước (Phím tắt: ←)"
-                className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+                className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-2 active:scale-[0.95] transition-all cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -1736,7 +1793,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 onClick={handleNext}
                 aria-label="Slide tiếp theo"
                 title="Từ tiếp theo (Phím tắt: →)"
-                className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+                className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-2 active:scale-[0.95] transition-all cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1791,7 +1848,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       speakChinese(s.hanzi);
                     }}
                     aria-current={isActive ? 'true' : undefined}
-                    className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+                    className={`interactive-spring-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
                       isActive
                         ? 'bg-primary-soft border-primary/50 text-primary vocab-pill-active-glow'
                         : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'
@@ -1835,6 +1892,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               slides={slides}
               srsRecords={srsRecords}
               onRate={(slide, rating) => rateSlideSrs(slide, rating, false)}
+              onUndoRate={restoreSrsRecord}
               onCardChange={(slideId) => {
                 const idx = slides.findIndex((sl) => sl.id === slideId);
                 if (idx >= 0 && idx !== activeSlideIndex) onSelectSlideIndex(idx);
@@ -1850,9 +1908,12 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               5. BALANCED 3-COLUMN WORKSPACE (64-80PX HANZI & >= 14PX TYPOGRAPHY)
               ================================================================= */}
           {(roleMode !== 'student' || studentStudyMode !== 'flashcard') && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div key={currentSlide.id} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Word card: the word, its meaning and details */}
-            <div className="lg:col-span-7 rounded-3xl liquid-glass-card p-5 sm:p-6 flex flex-col">
+            <div
+              style={{ '--stagger-idx': 0 } as React.CSSProperties}
+              className="stagger-spring-item lg:col-span-7 rounded-3xl liquid-glass-card p-5 sm:p-6 flex flex-col"
+            >
               <div className="space-y-4">
                 {/* Top Header Row: Left Badges [HSK X + Từ loại + Cần viết/Nhận diện] | Right Secondary Actions [Sửa thẻ · Tự kiểm tra · Đánh dấu thuộc] */}
                 <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
@@ -1889,7 +1950,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         data-testid="quick-edit-slide-btn"
                         onClick={handleOpenQuickEditModal}
                         title="Sửa nhanh Nghĩa, Câu ví dụ, Pinyin & Tạo ảnh minh họa theo ngữ cảnh"
-                        className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
+                        className="interactive-spring-pill inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3 shrink-0" />
                         <span>Sửa thẻ</span>
@@ -1898,7 +1959,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsCardFlipped((f) => !f)}
-                      className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
+                      className="interactive-spring-pill inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
                       title="Ẩn nghĩa để tự kiểm tra"
                     >
                       <RefreshCw className="w-3 h-3 shrink-0" />
@@ -1906,14 +1967,31 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onToggleLearned(currentSlide.id)}
+                      data-testid="toggle-learned-btn"
+                      onClick={handleToggleLearnedWithStarburst}
                       aria-pressed={currentSlide.learned}
-                      className={`inline-flex items-center gap-1 h-7 px-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`interactive-spring-pill relative inline-flex items-center gap-1 h-7 px-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                         currentSlide.learned
                           ? 'bg-success-soft border-success/35 text-success'
                           : 'bg-surface/80 border-border text-ink-muted hover:text-ink hover:bg-surface-2'
                       }`}
                     >
+                      {learnedStarburstKey > 0 && currentSlide.learned && (
+                        <span
+                          key={learnedStarburstKey}
+                          aria-hidden="true"
+                          data-testid="learned-starburst"
+                          className="pointer-events-none absolute inset-0"
+                        >
+                          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+                            <span
+                              key={angle}
+                              className="starburst-ray"
+                              style={{ '--ray-angle': `${angle}deg` } as React.CSSProperties}
+                            />
+                          ))}
+                        </span>
+                      )}
                       <Check className="w-3 h-3 shrink-0" />
                       <span>{currentSlide.learned ? 'Đã thuộc' : 'Đánh dấu thuộc'}</span>
                     </button>
@@ -1930,6 +2008,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     toneColors={toneColors}
                     onToggleToneColors={toggleToneColors}
                     speechRate={speechRate}
+                    isSpeaking={isTtsSpeaking && audioSource !== null}
                     onPracticeChar={(idx) => {
                       setActiveCharIdx(idx);
                       window.setTimeout(() => writingStudioRef.current?.openAndPlay(), 0);
@@ -2063,7 +2142,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
             {/* Second row: example sentence & dialogue, with the illustration beside it */}
             <div
-              className="lg:col-span-12 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-4 items-stretch"
+              style={{ '--stagger-idx': 2 } as React.CSSProperties}
+              className="stagger-spring-item lg:col-span-12 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-4 items-stretch"
               data-testid="scene-and-example-column"
             >
               {/* Visual Illustration Card */}

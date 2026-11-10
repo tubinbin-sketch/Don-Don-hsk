@@ -75,6 +75,30 @@ export function AppSidebar({
   onHome: () => void;
   footer: React.ReactNode;
 }) {
+  const navRef = React.useRef<HTMLElement | null>(null);
+  const itemRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
+  const [pillRect, setPillRect] = React.useState<{ top: number; height: number } | null>(null);
+
+  React.useLayoutEffect(() => {
+    const updatePill = () => {
+      const navEl = navRef.current;
+      const activeBtn = itemRefs.current.get(activeId);
+      if (!navEl || !activeBtn) {
+        setPillRect(null);
+        return;
+      }
+      const navBox = navEl.getBoundingClientRect();
+      const btnBox = activeBtn.getBoundingClientRect();
+      setPillRect({
+        top: btnBox.top - navBox.top + navEl.scrollTop,
+        height: btnBox.height,
+      });
+    };
+    updatePill();
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [activeId, sections]);
+
   return (
       <aside
         data-testid="app-sidebar"
@@ -85,9 +109,25 @@ export function AppSidebar({
           <BrandMark onClick={onHome} />
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-6" aria-label="Mục chính">
+        <nav
+          ref={navRef}
+          className="relative flex-1 overflow-y-auto px-3 pb-4 space-y-6"
+          aria-label="Mục chính"
+        >
+          {pillRect && (
+            <span
+              aria-hidden="true"
+              data-testid="app-sidebar-active-pill"
+              className="pointer-events-none absolute left-3 right-3 rounded-xl bg-primary-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--token-primary)_32%,transparent),0_8px_20px_-10px_color-mix(in_oklab,var(--token-primary)_50%,transparent)] transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{
+                top: 0,
+                height: `${pillRect.height}px`,
+                transform: `translateY(${pillRect.top}px)`,
+              }}
+            />
+          )}
           {sections.map((section) => (
-            <div key={section.id}>
+            <div key={section.id} className="relative z-10">
               {section.label && (
                 <div className="px-3 pb-1.5 text-xs font-medium text-ink-subtle">{section.label}</div>
               )}
@@ -98,11 +138,15 @@ export function AppSidebar({
                   return (
                     <li key={item.id}>
                       <button
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(item.id, el);
+                          else itemRefs.current.delete(item.id);
+                        }}
                         type="button"
                         data-testid={item.testId}
                         aria-current={isActive ? 'page' : undefined}
                         onClick={item.onSelect}
-                        className="app-nav-link cursor-pointer"
+                        className={`app-nav-link cursor-pointer ${isActive ? '!bg-transparent' : ''}`}
                       >
                         <Icon aria-hidden="true" />
                         <span className="flex-1 text-left leading-snug">{item.label}</span>
@@ -147,7 +191,7 @@ export function AppTabBar({ items, activeId }: { items: NavItem[]; activeId: str
           // One column wide; slides by whole columns. The pill itself is inset inside it.
           <li
             aria-hidden="true"
-            className="absolute top-0 bottom-0 left-1.5 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none"
+            className="absolute top-0 bottom-0 left-1.5 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             style={{ width: `calc((100% - 12px) / ${items.length})`, transform: `translateX(${activeIndex * 100}%)` }}
           >
             <span className="app-tabbar-pill inset-x-1" data-testid="app-tabbar-pill" />

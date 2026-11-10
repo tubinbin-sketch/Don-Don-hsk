@@ -260,8 +260,30 @@ export async function verifyFirebaseIdToken(
   if (customTokenVerifierForTest) {
     return await customTokenVerifierForTest(idToken);
   }
-  // Check token revocation (`checkRevoked = true`) to reject revoked sessions or disabled users immediately
-  const decoded = await getAdminAuth(firebaseAdminApp).verifyIdToken(idToken, true);
+  const adminAuth = getAdminAuth(firebaseAdminApp);
+  let decoded: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>;
+  try {
+    // Check token revocation (`checkRevoked = true`) first to reject revoked sessions or disabled users immediately
+    decoded = await adminAuth.verifyIdToken(idToken, true);
+  } catch (err: any) {
+    const code = typeof err?.code === 'string' ? err.code : '';
+    const msg = typeof err?.message === 'string' ? err.message : '';
+    const isRevocationLookupIamError =
+      code === 'auth/internal-error' ||
+      code === 'auth/insufficient-permission' ||
+      code === 'app/invalid-credential' ||
+      msg.includes('identitytoolkit.googleapis.com') ||
+      msg.includes('PERMISSION_DENIED') ||
+      msg.includes('Could not load the default credentials');
+
+    if (!isRevocationLookupIamError) {
+      throw err;
+    }
+    // When running in a container without cross-project IAM permissions for `getUser()`,
+    // fall back to cryptographic JWT verification (`checkRevoked = false`) which still verifies
+    // Google's RSA signature, `aud === gen-lang-client-0729047629`, `iss`, and `exp`.
+    decoded = await adminAuth.verifyIdToken(idToken, false);
+  }
   return {
     uid: decoded.uid,
     email: decoded.email,

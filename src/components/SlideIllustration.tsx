@@ -1093,15 +1093,18 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
               </linearGradient>
             </defs>
             <rect width="400" height="220" rx="14" fill="url(#gardenSky)" />
+            <circle cx="332" cy="46" r="32" fill="#FDE047" opacity="0.28" className="ambient-sun-pulse" />
             <circle cx="332" cy="46" r="24" fill="#FEF08A" opacity="0.88" />
             <path d="M0 144 Q120 116 240 142 T400 134 L400 220 L0 220 Z" fill="#3B6E52" />
             <path d="M0 168 Q150 146 290 168 T400 162 L400 220 L0 220 Z" fill="#234835" />
             {/* Blooming Garden Flowers */}
             {[84, 156, 232, 304].map((fx, idx) => (
               <g key={fx} transform={`translate(${fx}, ${148 + (idx % 2) * 10})`}>
-                <line x1="0" y1="0" x2="0" y2="28" stroke="#4ADE80" strokeWidth="3" />
-                <circle cx="0" cy="0" r="11" fill={idx % 2 === 0 ? '#FB7185' : '#FBBF24'} />
-                <circle cx="0" cy="0" r="4.5" fill="#FFFBEB" />
+                <g className="ambient-leaf-sway" style={{ animationDelay: `${idx * 0.45}s` }}>
+                  <line x1="0" y1="0" x2="0" y2="28" stroke="#4ADE80" strokeWidth="3" />
+                  <circle cx="0" cy="0" r="11" fill={idx % 2 === 0 ? '#FB7185' : '#FBBF24'} />
+                  <circle cx="0" cy="0" r="4.5" fill="#FFFBEB" />
+                </g>
               </g>
             ))}
             {renderSceneFrameAndBadge(hanzi || '花园 · huāyuán', semanticProfile.sceneCaptionVi, '#14532D')}
@@ -1176,7 +1179,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
               </linearGradient>
             </defs>
             <rect width="400" height="220" rx="14" fill="url(#warmSkyGrad)" />
-            <circle cx="316" cy="58" r="42" fill="#F59E0B" opacity="0.4" />
+            <circle cx="316" cy="58" r="46" fill="#F59E0B" opacity="0.4" className="ambient-sun-pulse" />
             <circle cx="316" cy="58" r="24" fill="#FFFBEB" stroke="#F59E0B" strokeWidth="2" />
             <g transform="translate(52, 86)">
               <path d="M-10 36 Q52 0 114 36 Z" fill="#7C2D12" stroke="#FDE68A" strokeWidth="1.5" />
@@ -1280,6 +1283,17 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
       data-testid="vocab-visual-engine-frame"
       data-archetype={semanticProfile.archetype}
       data-hanzi={hanzi}
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const dx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 8;
+        const dy = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 6;
+        e.currentTarget.style.setProperty('--ill-px', `${dx.toFixed(1)}px`);
+        e.currentTarget.style.setProperty('--ill-py', `${dy.toFixed(1)}px`);
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.setProperty('--ill-px', '0px');
+        e.currentTarget.style.setProperty('--ill-py', '0px');
+      }}
     >
       {/* If Photo Mode is active and image hasn't errored */}
       {viewMode === 'photo' && !imageError ? (
@@ -1343,6 +1357,84 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
       ) : (
         renderProceduralSvgArtwork()
       )}
+
+      {/* Ambient Living Motion Overlay: warm sun aura, drifting clouds, swaying botanical branch & floating light motes */}
+      <svg
+        viewBox="0 0 400 220"
+        aria-hidden="true"
+        data-testid="ambient-living-illustration-layer"
+        className="pointer-events-none absolute inset-0 w-full h-full z-[5] transition-transform duration-300 ease-out"
+        style={{
+          transform: 'translate3d(var(--ill-px, 0px), var(--ill-py, 0px), 0)',
+        }}
+      >
+        <defs>
+          <radialGradient id="ambientWarmSunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.42" />
+            <stop offset="55%" stopColor="#F59E0B" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Warm Sun Aura Pulsing in Top-Right Sky */}
+        <circle
+          cx="326"
+          cy="48"
+          r="44"
+          fill="url(#ambientWarmSunGlow)"
+          className="ambient-sun-pulse"
+        />
+
+        {/* Soft Drifting Clouds */}
+        <g className="ambient-cloud-drift" opacity="0.22" fill="#FFFBEB">
+          <ellipse cx="148" cy="36" rx="26" ry="7.5" />
+          <ellipse cx="162" cy="33" rx="18" ry="6" />
+        </g>
+        <g className="ambient-cloud-drift-slow" opacity="0.16" fill="#FDE68A">
+          <ellipse cx="256" cy="54" rx="22" ry="6" />
+          <ellipse cx="268" cy="51" rx="14" ry="4.5" />
+        </g>
+
+        {/* Gentle Swaying Bamboo / Blossom Sprig in Bottom-Left Foreground */}
+        <g transform="translate(26, 198)" className="ambient-leaf-sway" opacity="0.55">
+          <path
+            d="M0 0 Q10 -22 24 -36"
+            fill="none"
+            stroke="#6EE7B7"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <ellipse cx="12" cy="-18" rx="7" ry="2.8" transform="rotate(-28 12 -18)" fill="#34D399" />
+          <ellipse cx="21" cy="-30" rx="6.5" ry="2.5" transform="rotate(-18 21 -30)" fill="#A7F3D0" />
+          <circle cx="24" cy="-36" r="3" fill="#FDE68A" />
+        </g>
+
+        {/* Floating Golden Light Particles (Sun Motes) */}
+        {[
+          { cx: 88, cy: 112, r: 2.2, dx: '8px', dy: '-14px', dur: '5.2s', delay: '0s' },
+          { cx: 164, cy: 138, r: 1.8, dx: '-7px', dy: '-12px', dur: '6.1s', delay: '-1.4s' },
+          { cx: 238, cy: 96, r: 2.5, dx: '9px', dy: '-16px', dur: '4.8s', delay: '-2.6s' },
+          { cx: 312, cy: 126, r: 2.0, dx: '-6px', dy: '-11px', dur: '5.8s', delay: '-0.9s' },
+          { cx: 198, cy: 68, r: 1.7, dx: '6px', dy: '-10px', dur: '6.4s', delay: '-3.2s' },
+        ].map((mote, i) => (
+          <circle
+            key={i}
+            cx={mote.cx}
+            cy={mote.cy}
+            r={mote.r}
+            fill="#FEF08A"
+            className="ambient-light-mote"
+            style={
+              {
+                '--mote-dx': mote.dx,
+                '--mote-dy': mote.dy,
+                '--mote-dur': mote.dur,
+                '--mote-delay': mote.delay,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </svg>
 
       {/* Top-Right Controls: [Đổi ảnh] + [Tự cập nhật] + [Tranh vẽ/Ảnh thật] */}
       <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1">

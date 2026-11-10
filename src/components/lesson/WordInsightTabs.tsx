@@ -531,7 +531,8 @@ export function WordInsightTabs({
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-1 top-1 left-1 rounded-xl bg-surface shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18),0_6px_16px_-10px_rgb(0_0_0/0.6)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none"
+          data-testid="word-insight-sliding-pill"
+          className="pointer-events-none absolute bottom-1 top-1 left-1 rounded-xl bg-surface shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18),0_6px_16px_-10px_rgb(0_0_0/0.6)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{ width: 'calc((100% - 16px) / 3)', transform: `translateX(calc(${activeIndex} * (100% + 4px)))` }}
         />
         {TABS.map((tab, i) => {
@@ -552,7 +553,7 @@ export function WordInsightTabs({
               data-testid={tab.testId}
               title={tab.full}
               onClick={() => onTabChange(tab.id)}
-              className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
+              className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm whitespace-nowrap transition-all active:scale-[0.96] cursor-pointer ${
                 isActive ? 'font-semibold text-primary' : 'font-medium text-ink-muted hover:text-ink'
               }`}
             >
@@ -563,7 +564,13 @@ export function WordInsightTabs({
         })}
       </div>
 
-      <div role="tabpanel" id={panelId} aria-labelledby={`word-insight-tab-${activeTab}`} key={activeTab} className="animate-fade-in">
+      <div
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={`word-insight-tab-${activeTab}`}
+        key={`${slide.id}-${activeTab}`}
+        className="stagger-spring-item"
+      >
         {activeTab === 'radical' ? (
           <RadicalPanel slide={slide} characters={chars} mnemonic={insight.mnemonic} />
         ) : activeTab === 'grammar' ? (

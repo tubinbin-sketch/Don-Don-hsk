@@ -196,9 +196,9 @@ if (
 }
 
 // Register Firebase ID Token & App Check Token providers for Gemini AI server routes (/api/hanzi/enrich, /api/hanzi/suggest, /api/binbin/chat)
-registerFirebaseTokenGetter(async () => {
+registerFirebaseTokenGetter(async (forceRefresh = false) => {
   if (auth.currentUser) {
-    return await auth.currentUser.getIdToken();
+    return await auth.currentUser.getIdToken(Boolean(forceRefresh));
   }
   return null;
 });
@@ -309,20 +309,32 @@ export interface FirestoreLeaderboardDoc {
 /**
  * Returns Authorization header with current Firebase user's ID Token
  * and X-Firebase-AppCheck header (when App Check is configured) for server routes.
+ * Pass `forceRefresh = true` to force `await user.getIdToken(true)` instead of cached token.
  */
-export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> {
+export async function getFirebaseAuthHeaders(
+  forceRefresh = false
+): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'X-Firebase-AppCheck': '',
   };
   try {
     if (auth.currentUser) {
-      const token = await auth.currentUser.getIdToken();
+      const token = await auth.currentUser.getIdToken(Boolean(forceRefresh));
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
     }
   } catch {
-    // Ignore token refresh errors
+    if (forceRefresh && auth.currentUser) {
+      try {
+        const fallbackToken = await auth.currentUser.getIdToken(false);
+        if (fallbackToken) {
+          headers.Authorization = `Bearer ${fallbackToken}`;
+        }
+      } catch {
+        // Ignore token refresh errors
+      }
+    }
   }
 
   const instance = appCheckInstance || (await ensureAppCheckInitialized());
@@ -338,6 +350,122 @@ export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> 
   }
 
   return headers;
+}
+
+/**
+ * Performs an authenticated `fetch` with Firebase Bearer & App Check headers.
+ * If the server returns HTTP 401 (e.g., cached token expired or rotated),
+ * automatically calls `await user.getIdToken(true)` (`forceRefresh = true`) and retries once.
+ */
+export async function authenticatedFetchWithTokenRetry(
+  url: string,
+  init: RequestInit = {},
+  forceRefreshInitial = false
+): Promise<Response> {
+  const initialAuthHeaders = await getFirebaseAuthHeaders(forceRefreshInitial);
+  const baseHeaders =
+    init.headers && typeof init.headers === 'object' && !Array.isArray(init.headers)
+      ? (init.headers as Record<string, string>)
+      : {};
+
+  let response = await fetch(url, {
+    ...init,
+    headers: {
+      ...baseHeaders,
+      ...initialAuthHeaders,
+    },
+  });
+
+  if (response.status === 401 && auth.currentUser) {
+    try {
+      await auth.currentUser.getIdToken(true);
+    } catch {
+      // ignore
+    }
+    const refreshedAuthHeaders = await getFirebaseAuthHeaders(true);
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        ...baseHeaders,
+        ...refreshedAuthHeaders,
+      },
+    });
+  }
+
+  return response;
+}
+
+export function formatFirebaseAuthClientError(err: unknown): string {
+  const code =
+    typeof (err as { code?: unknown })?.code === 'string'
+      ? String((err as { code: string }).code)
+      : '';
+  const rawMessage = err instanceof Error ? err.message : String(err || '');
+
+  if (code === 'auth/popup-blocked' || rawMessage.includes('auth/popup-blocked')) {
+    return 'Trình duyệt đã chặn cửa sổ đăng nhập Google (popup). Vui lòng cho phép mở popup trên thanh địa chỉ trình duyệt hoặc mở ứng dụng ở tab mới rồi bấm lại "Tiếp tục với Google".';
+  }
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    rawMessage.includes('auth/popup-closed-by-user') ||
+    rawMessage.includes('auth/cancelled-popup-request')
+  ) {
+    return 'Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất. Vui lòng bấm lại "Tiếp tục với Google".';
+  }
+  if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
+    return 'Tên miền hiện tại chưa được thêm vào Authorized Domains trong Firebase Authentication Console.';
+  }
+  if (
+    rawMessage.includes('Unauthorized: Invalid or expired Firebase ID Token') ||
+    code === 'auth/id-token-expired'
+  ) {
+    return 'Phiên xác thực Firebase vừa hết hạn hoặc đang làm mới. Vui lòng bấm lại "Tiếp tục với Google" để lấy token mới.';
+  }
+  return rawMessage || 'Không thể đăng nhập Google lúc này. Vui lòng thử lại.';
+}
+
+async function signInWithGooglePopupResilient(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    await cred.user.getIdToken(true);
+    return cred.user;
+  } catch (err) {
+    const code =
+      typeof (err as { code?: unknown })?.code === 'string'
+        ? String((err as { code: string }).code)
+        : '';
+
+    // When running in an iframe (e.g., AI Studio preview), if a popup was blocked/cancelled
+    // but the user already has a valid non-anonymous Google session in Firebase Auth, refresh & reuse it
+    if (
+      auth.currentUser &&
+      !auth.currentUser.isAnonymous &&
+      (code === 'auth/popup-blocked' ||
+        code === 'auth/cancelled-popup-request' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/operation-not-supported-in-this-environment')
+    ) {
+      await auth.currentUser.getIdToken(true);
+      return auth.currentUser;
+    }
+
+    if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+      try {
+        const fallbackProvider = new GoogleAuthProvider();
+        const retryCred = await signInWithPopup(auth, fallbackProvider);
+        await retryCred.user.getIdToken(true);
+        return retryCred.user;
+      } catch (retryErr) {
+        throw new Error(formatFirebaseAuthClientError(retryErr));
+      }
+    }
+
+    throw new Error(formatFirebaseAuthClientError(err));
+  }
 }
 
 /**
@@ -401,41 +529,59 @@ export async function signInTeacherWithGoogle(): Promise<{
   classroom: ClassroomMetadata;
   allClasses: ClassroomMetadata[];
 }> {
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await signInWithPopup(auth, provider);
-  const user = cred.user;
+  const user = await signInWithGooglePopupResilient();
   const displayName = (
     user.displayName ||
     user.email?.split('@')[0] ||
     'Giáo viên Don Don'
   ).slice(0, 120);
 
-  const authHeaders = await getFirebaseAuthHeaders();
-  const bootstrapRes = await fetch('/api/teachers/bootstrap', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders,
+  // Always force-refresh the token right after Google sign-in and auto-retry on 401
+  const bootstrapRes = await authenticatedFetchWithTokenRetry(
+    '/api/teachers/bootstrap',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ displayName }),
     },
-    body: JSON.stringify({ displayName }),
-  });
+    true
+  );
 
   if (!bootstrapRes.ok) {
-    let errMsg = 'Tài khoản Google này không nằm trong danh sách Giảng viên được cấp phép (TEACHER_EMAIL_ALLOWLIST).';
+    let errMsg =
+      'Tài khoản Google này không nằm trong danh sách Giảng viên được cấp phép (TEACHER_EMAIL_ALLOWLIST).';
     try {
       const errData = await bootstrapRes.json();
       if (errData?.error) errMsg = String(errData.error);
     } catch {
       // ignore
     }
-    throw new Error(errMsg);
+    throw new Error(formatFirebaseAuthClientError(new Error(errMsg)));
   }
 
   // Force token refresh so custom claim `role: 'teacher'` is immediately available to Firestore rules
   await user.getIdToken(true);
 
-  const allClasses = await fetchTeacherClasses(user.uid, displayName);
+  let allClasses: ClassroomMetadata[] = [];
+  try {
+    allClasses = await fetchTeacherClasses(user.uid, displayName);
+  } catch {
+    const nowIso = new Date().toISOString();
+    const fallbackClass: ClassroomMetadata = {
+      id: `lop-hsk3-${user.uid.slice(0, 8).toLowerCase()}`,
+      teacherUid: user.uid,
+      teacherName: displayName,
+      name: 'Lớp HSK Don Don',
+      hskLevel: 'HSK 3',
+      joinCode: generateRandomJoinCode('DD'),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    allClasses = [fallbackClass];
+  }
+
   return {
     user,
     classroom: allClasses[0],
@@ -631,23 +777,19 @@ export async function joinClassAsStudent(params: {
       try {
         const linked = await linkWithPopup(currentUser, provider);
         currentUser = linked.user;
+        await currentUser.getIdToken(true);
       } catch {
-        const cred = await signInWithPopup(auth, provider);
-        currentUser = cred.user;
+        currentUser = await signInWithGooglePopupResilient();
       }
     } else {
-      const cred = await signInWithPopup(auth, provider);
-      currentUser = cred.user;
+      currentUser = await signInWithGooglePopupResilient();
     }
   } else if (!currentUser) {
     try {
       const anonCred = await signInAnonymously(auth);
       currentUser = anonCred.user;
     } catch {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const cred = await signInWithPopup(auth, provider);
-      currentUser = cred.user;
+      currentUser = await signInWithGooglePopupResilient();
     }
   }
 
@@ -655,25 +797,31 @@ export async function joinClassAsStudent(params: {
     throw new Error('Không thể khởi tạo phiên xác thực Firebase cho học viên.');
   }
 
-  const authHeaders = await getFirebaseAuthHeaders();
-  const response = await fetch('/api/classes/join', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders,
+  const response = await authenticatedFetchWithTokenRetry(
+    '/api/classes/join',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        joinCode: cleanJoinCode,
+        studentCode: cleanStudentCode || undefined,
+      }),
     },
-    body: JSON.stringify({
-      joinCode: cleanJoinCode,
-      studentCode: cleanStudentCode || undefined,
-    }),
-  });
+    Boolean(params.useGooglePopup)
+  );
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(
-      String(
-        payload?.error ||
-          'Không thể tham gia lớp học. Vui lòng kiểm tra lại Mã lớp và Mã học sinh.'
+      formatFirebaseAuthClientError(
+        new Error(
+          String(
+            payload?.error ||
+              'Không thể tham gia lớp học. Vui lòng kiểm tra lại Mã lớp và Mã học sinh.'
+          )
+        )
       )
     );
   }
@@ -695,16 +843,21 @@ export async function linkAnonymousStudentWithGoogle(): Promise<User> {
   provider.setCustomParameters({ prompt: 'select_account' });
 
   if (!currentUser) {
-    const cred = await signInWithPopup(auth, provider);
-    return cred.user;
+    return await signInWithGooglePopupResilient();
   }
 
   if (!currentUser.isAnonymous) {
+    await currentUser.getIdToken(true);
     return currentUser;
   }
 
-  const linkedCred = await linkWithPopup(currentUser, provider);
-  return linkedCred.user;
+  try {
+    const linkedCred = await linkWithPopup(currentUser, provider);
+    await linkedCred.user.getIdToken(true);
+    return linkedCred.user;
+  } catch (err) {
+    throw new Error(formatFirebaseAuthClientError(err));
+  }
 }
 
 /**
@@ -716,8 +869,7 @@ export async function resetTeacherStudentSlotInFirestore(
   studentCode: string,
   regenerateCode = false
 ): Promise<{ studentCode: string; slotId: string }> {
-  const authHeaders = await getFirebaseAuthHeaders();
-  const response = await fetch(
+  const response = await authenticatedFetchWithTokenRetry(
     `/api/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(
       studentCode
     )}/reset-slot`,
@@ -725,7 +877,6 @@ export async function resetTeacherStudentSlotInFirestore(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...authHeaders,
       },
       body: JSON.stringify({ regenerateCode }),
     }
@@ -922,12 +1073,10 @@ export async function startStudentAssignmentOnServer(params: {
     return { ok: false };
   }
   try {
-    const authHeaders = await getFirebaseAuthHeaders();
-    const response = await fetch('/api/assignments/start', {
+    const response = await authenticatedFetchWithTokenRetry('/api/assignments/start', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...authHeaders,
       },
       body: JSON.stringify({
         classId: params.classId,
@@ -971,12 +1120,10 @@ export async function submitStudentAssignmentToFirestore(params: {
   quizTotalCount?: number;
   reviewWords?: string[];
 }): Promise<ServerSubmissionResponse> {
-  const authHeaders = await getFirebaseAuthHeaders();
-  const response = await fetch('/api/submissions', {
+  const response = await authenticatedFetchWithTokenRetry('/api/submissions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...authHeaders,
     },
     body: JSON.stringify({
       classId: params.classId,

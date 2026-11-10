@@ -121,6 +121,7 @@ export const StrokeWritingStudio = forwardRef<
   const hintTimer = useRef<number | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [shakeKey, setShakeKey] = useState(0);
+  const [lastCompletedStrokeIdx, setLastCompletedStrokeIdx] = useState<number | null>(null);
   const [progress, setProgress] = useState<Record<string, WritingWordProgress>>(() => loadWritingProgress());
 
   const outlines = char?.hanziWriterStrokes && char.hanziWriterStrokes.length > 0 ? char.hanziWriterStrokes : null;
@@ -145,6 +146,7 @@ export const StrokeWritingStudio = forwardRef<
     setMissesOnStroke(0);
     setTotalMistakes(0);
     setHintIdx(null);
+    setLastCompletedStrokeIdx(null);
     setFeedback(null);
   }, []);
 
@@ -278,6 +280,7 @@ export const StrokeWritingStudio = forwardRef<
       const nextDone = expected + 1;
       const nextAcc = [...accuracies, result.accuracy];
       setDoneCount(nextDone);
+      setLastCompletedStrokeIdx(expected);
       setAccuracies(nextAcc);
       setMissesOnStroke(0);
       setHintIdx(null);
@@ -366,13 +369,15 @@ export const StrokeWritingStudio = forwardRef<
   const wordDone = Boolean(wordProgress?.completedAt);
   const counter = mode === 'demo' ? Math.min(animIndex, total) : Math.min(doneCount, total);
   const nextCharIndex = safeIndex + 1 < characters.length ? safeIndex + 1 : null;
+  const activeModeIndex = Math.max(0, MODES.findIndex((m) => m.id === mode));
 
   return (
     <section
       ref={panelRef}
       tabIndex={-1}
       aria-labelledby={`${uid}-title`}
-      className="lg:col-span-5 rounded-3xl liquid-glass-card p-4 sm:p-5 flex flex-col gap-3 outline-none"
+      style={{ '--stagger-idx': 1 } as React.CSSProperties}
+      className="stagger-spring-item lg:col-span-5 rounded-3xl liquid-glass-card p-4 sm:p-5 flex flex-col gap-3 outline-none"
       data-testid="inline-stroke-panel"
     >
       <div className="flex items-start justify-between gap-2">
@@ -386,7 +391,7 @@ export const StrokeWritingStudio = forwardRef<
         </div>
         {wordDone ? (
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success animate-badge-bounce"
             data-testid="writing-practiced-badge"
           >
             <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
@@ -400,8 +405,17 @@ export const StrokeWritingStudio = forwardRef<
         )}
       </div>
 
-      {/* Mode switch */}
-      <div role="radiogroup" aria-label="Chế độ luyện viết" className="grid grid-cols-3 gap-1 rounded-2xl liquid-glass-bar p-1">
+      {/* Mode switch with sliding active pill indicator */}
+      <div role="radiogroup" aria-label="Chế độ luyện viết" className="relative grid grid-cols-3 gap-1 rounded-2xl liquid-glass-bar p-1">
+        <span
+          aria-hidden="true"
+          data-testid="writing-mode-sliding-pill"
+          className="pointer-events-none absolute bottom-1 top-1 left-1 rounded-xl bg-primary shadow-[0_8px_18px_-10px_var(--token-primary)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{
+            width: 'calc((100% - 16px) / 3)',
+            transform: `translateX(calc(${activeModeIndex} * (100% + 4px)))`,
+          }}
+        />
         {MODES.map((m) => {
           const Icon = m.icon;
           const active = mode === m.id;
@@ -413,8 +427,8 @@ export const StrokeWritingStudio = forwardRef<
               aria-checked={active}
               data-testid={m.testId}
               onClick={() => switchMode(m.id)}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-colors cursor-pointer ${
-                active ? 'bg-primary font-semibold text-on-primary shadow-[0_8px_18px_-10px_var(--token-primary)]' : 'font-medium text-ink-muted hover:text-ink'
+              className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-all active:scale-[0.96] cursor-pointer ${
+                active ? 'font-semibold text-on-primary' : 'font-medium text-ink-muted hover:text-ink'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -430,7 +444,7 @@ export const StrokeWritingStudio = forwardRef<
         <div className="rounded-2xl liquid-glass-bar px-2 py-2">
           <dt className="text-[11px] text-ink-subtle">Tổng số nét</dt>
           <dd className="text-lg font-semibold text-ink tabular-nums" data-testid="inline-stroke-counter">
-            <span className="text-primary">{counter}</span>
+            <span key={`cnt-${counter}`} className="text-primary animate-counter-pop">{counter}</span>
             <span className="text-ink-subtle text-sm">/{total}</span>
           </dd>
         </div>
@@ -454,6 +468,36 @@ export const StrokeWritingStudio = forwardRef<
         </div>
       </dl>
 
+      {/* Stroke progress number pills (1..N) that pop green as each stroke is completed */}
+      <div
+        className="flex flex-wrap items-center justify-center gap-1"
+        data-testid="stroke-progress-strip"
+        aria-label={`Tiến độ ${counter}/${total} nét`}
+      >
+        {Array.from({ length: total }, (_, idx) => {
+          const isStrokeDone = mode === 'demo' ? idx < showAnimatedUpTo : idx < doneCount;
+          const isCurrentStroke = mode === 'demo' ? idx === showAnimatedUpTo - 1 && isAnimating : idx === doneCount && !isComplete;
+          const justPopped = mode !== 'demo' && lastCompletedStrokeIdx === idx;
+          return (
+            <span
+              key={idx}
+              data-testid={`stroke-pill-${idx + 1}`}
+              className={`inline-grid h-5 min-w-5 px-1 place-items-center rounded-md text-[10px] font-bold tabular-nums transition-colors ${
+                justPopped ? 'stroke-pill-pop' : ''
+              } ${
+                isStrokeDone
+                  ? 'bg-success-soft text-success border border-success/40'
+                  : isCurrentStroke
+                  ? 'bg-primary text-on-primary shadow-2xs'
+                  : 'bg-surface-2 text-ink-subtle'
+              }`}
+            >
+              {idx + 1}
+            </span>
+          );
+        })}
+      </div>
+
       {/* Canvas */}
       <div className="flex flex-col items-center">
         <div
@@ -475,6 +519,11 @@ export const StrokeWritingStudio = forwardRef<
             data-mode={mode}
           >
             <defs>
+              <radialGradient id={`${uid}-brush-glow`} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="var(--token-highlight)" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="var(--token-primary)" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="var(--token-primary)" stopOpacity="0" />
+              </radialGradient>
               {mode === 'demo' && isAnimating && char.strokes[animIndex - 1] && (
                 <mask id={`${uid}-brush`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
                   <path
@@ -508,7 +557,21 @@ export const StrokeWritingStudio = forwardRef<
                 {outlines.map((d, idx) => {
                   const state = strokeState(idx);
                   if (state === 'hidden' || state === 'current') return null;
-                  return <path key={idx} d={d} fill={fillFor(state)} className={state === 'hint' ? 'animate-pulse' : undefined} />;
+                  const isJustCompleted = mode !== 'demo' && state === 'done' && lastCompletedStrokeIdx === idx;
+                  return (
+                    <path
+                      key={`${idx}-${isJustCompleted ? 'flash' : 'idle'}`}
+                      d={d}
+                      fill={isJustCompleted ? 'var(--token-success)' : fillFor(state)}
+                      className={
+                        isJustCompleted
+                          ? 'stroke-gold-jade-flash'
+                          : state === 'hint'
+                          ? 'animate-pulse'
+                          : undefined
+                      }
+                    />
+                  );
                 })}
               </g>
             ) : (
@@ -516,7 +579,22 @@ export const StrokeWritingStudio = forwardRef<
                 {char.strokes.map((d, idx) => {
                   const state = strokeState(idx);
                   if (state === 'hidden' || state === 'current') return null;
-                  return <path key={idx} d={d} stroke={fillFor(state)} strokeWidth="6.5" className={state === 'hint' ? 'animate-pulse' : undefined} />;
+                  const isJustCompleted = mode !== 'demo' && state === 'done' && lastCompletedStrokeIdx === idx;
+                  return (
+                    <path
+                      key={`${idx}-${isJustCompleted ? 'flash' : 'idle'}`}
+                      d={d}
+                      stroke={isJustCompleted ? 'var(--token-success)' : fillFor(state)}
+                      strokeWidth="6.5"
+                      className={
+                        isJustCompleted
+                          ? 'stroke-gold-jade-flash'
+                          : state === 'hint'
+                          ? 'animate-pulse'
+                          : undefined
+                      }
+                    />
+                  );
                 })}
               </g>
             )}
@@ -544,9 +622,15 @@ export const StrokeWritingStudio = forwardRef<
               ) : null
             )}
 
+            {/* Glowing brush tip during demo animation */}
             {brushTip && (
-              <g transform={`translate(${brushTip[0]}, ${brushTip[1]})`} aria-hidden="true">
-                <circle r="3.6" fill="var(--token-primary)" opacity="0.25" />
+              <g
+                transform={`translate(${brushTip[0]}, ${brushTip[1]})`}
+                aria-hidden="true"
+                data-testid="glowing-brush-tip"
+              >
+                <circle r="6.2" fill={`url(#${uid}-brush-glow)`} className="brush-tip-halo" />
+                <circle r="2.8" fill="var(--token-primary)" opacity="0.55" />
                 <circle r="1.7" fill="var(--token-gold)" />
               </g>
             )}
@@ -591,9 +675,49 @@ export const StrokeWritingStudio = forwardRef<
           </svg>
 
           {isComplete && (
-            <div className="pointer-events-none absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-success text-on-primary shadow-lg animate-pop-in">
-              <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
-            </div>
+            <>
+              {/* Celebratory Confetti & Sparkle Burst over the 米字格 box */}
+              <div
+                aria-hidden="true"
+                data-testid="stroke-complete-confetti"
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+              >
+                {[
+                  { left: '50%', top: '52%', tx: '-54px', ty: '-58px', rot: '-140deg', color: 'var(--token-gold)' },
+                  { left: '50%', top: '52%', tx: '56px', ty: '-52px', rot: '160deg', color: 'var(--token-success)' },
+                  { left: '50%', top: '52%', tx: '-62px', ty: '18px', rot: '-95deg', color: 'var(--token-primary)' },
+                  { left: '50%', top: '52%', tx: '64px', ty: '22px', rot: '120deg', color: 'var(--token-highlight)' },
+                  { left: '50%', top: '52%', tx: '-24px', ty: '-68px', rot: '-65deg', color: 'var(--token-success)' },
+                  { left: '50%', top: '52%', tx: '28px', ty: '-66px', rot: '80deg', color: 'var(--token-gold)' },
+                  { left: '50%', top: '52%', tx: '-38px', ty: '52px', rot: '-130deg', color: 'var(--token-highlight)' },
+                  { left: '50%', top: '52%', tx: '42px', ty: '48px', rot: '145deg', color: 'var(--token-primary)' },
+                ].map((p, idx) => (
+                  <span
+                    key={idx}
+                    className="confetti-sparkle-particle absolute h-2.5 w-2.5 rounded-full"
+                    style={
+                      {
+                        left: p.left,
+                        top: p.top,
+                        backgroundColor: p.color,
+                        boxShadow: `0 0 8px ${p.color}`,
+                        '--tx': p.tx,
+                        '--ty': p.ty,
+                        '--rot': p.rot,
+                        animationDelay: `${idx * 25}ms`,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </div>
+              <div
+                data-testid="stroke-complete-reward-badge"
+                className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-success px-2.5 py-1 text-xs font-bold text-on-primary shadow-lg animate-badge-bounce"
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                <span>Hoàn thành!</span>
+              </div>
+            </>
           )}
         </div>
 
