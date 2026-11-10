@@ -17,6 +17,7 @@ export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
 export * from './server/middleware/authAndRateLimitMiddleware';
 export * from './server/routes/hanziAndAiRoutes';
+export * from './server/vercelRequestPath';
 
 const __filename = fileURLToPath(import.meta.url);
 
