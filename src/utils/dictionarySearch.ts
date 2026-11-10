@@ -1,0 +1,305 @@
+/**
+ * Tra từ: chỉ mục tìm kiếm nhẹ cho kho từ HSK 3.0 (cấp 1–9).
+ *
+ * Người học Việt Nam tra từ theo bốn cách, nên chỉ mục chuẩn hoá sẵn cả bốn:
+ * chữ Hán, pinyin (có dấu hoặc không), âm Hán Việt (có dấu hoặc không) và
+ * nghĩa tiếng Việt. Module này không nạp dữ liệu và không chạm vào DOM để
+ * dùng được cả trên luồng chính, trong Web Worker và trong unit test.
+ */
+
+/** Một dòng trong hskDictionary.json, theo thứ tự cột của `fields`. */
+export type RawDictRow = [
+  hanzi: string,
+  pinyin: string,
+  hanViet: string,
+  level: number,
+  meaning: string,
+  pos: string,
+  radical: string,
+  frequency: number,
+  traditional: string,
+];
+
+export interface DictEntry {
+  hanzi: string;
+  /** Pinyin có dấu thanh, các âm tiết cách nhau bằng khoảng trắng. */
+  pinyin: string;
+  hanViet: string;
+  /** 1–6, hoặc 7 cho HSK 7–9. */
+  level: number;
+  meaning: string;
+  /** Mã từ loại, xem POS_LABELS. */
+  pos: string[];
+  radical: string;
+  /** Hạng độ phổ biến, càng nhỏ càng thông dụng (0 = không rõ). */
+  frequency: number;
+  /** Chữ phồn thể, rỗng khi trùng chữ giản thể. */
+  traditional: string;
+}
+
+export interface DictSearchHit {
+  entry: DictEntry;
+  /** Cao hơn = khớp sát hơn. */
+  score: number;
+  matchedOn: 'hanzi' | 'pinyin' | 'hanViet' | 'meaning';
+}
+
+export interface DictionaryPayload {
+  format?: string;
+  entries: RawDictRow[];
+  sources?: Record<string, string>;
+  license?: string;
+}
+
+const HANZI_RE = /[㐀-鿿豈-﫿]/;
+
+export function hasHanzi(text: string): boolean {
+  return HANZI_RE.test(text || '');
+}
+
+/** Bỏ dấu (pinyin, tiếng Việt) và chuyển về chữ thường: "ôn hòa" → "on hoa". */
+export function stripDiacritics(text: string): string {
+  return (text || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/gi, (d) => (d === 'Đ' ? 'D' : 'd'))
+    .toLowerCase();
+}
+
+/**
+ * Người gõ pinyin trên bàn phím thường thay "ü" bằng "v" ("nv" = nǚ, "lv" = lǜ).
+ * Chỉ mục giữ dạng không dấu ("nu"), nên đưa truy vấn về cùng dạng đó.
+ */
+export function normalizePinyinQuery(text: string): string {
+  return stripDiacritics(text).replace(/([nlj qxy]|^)v/g, '$1u');
+}
+
+export function levelLabel(level: number): string {
+  return level >= 7 ? 'HSK 7-9' : `HSK ${level}`;
+}
+
+export const POS_LABELS: Record<string, string> = {
+  a: 'tính từ',
+  ad: 'tính từ làm trạng ngữ',
+  ag: 'tố tính từ',
+  an: 'tính từ làm danh từ',
+  b: 'tính từ phi vị ngữ',
+  c: 'liên từ',
+  d: 'phó từ',
+  f: 'từ chỉ phương vị',
+  h: 'tiền tố',
+  i: 'thành ngữ',
+  intj: 'thán từ',
+  j: 'từ viết tắt',
+  k: 'hậu tố',
+  l: 'quán ngữ',
+  m: 'số từ',
+  mq: 'số lượng từ',
+  n: 'danh từ',
+  nr: 'tên người',
+  ns: 'địa danh',
+  nt: 'tên tổ chức',
+  nx: 'chuỗi ký tự',
+  nz: 'danh từ riêng',
+  o: 'từ tượng thanh',
+  p: 'giới từ',
+  pron: 'đại từ',
+  q: 'lượng từ',
+  r: 'đại từ',
+  s: 'từ chỉ nơi chốn',
+  t: 'từ chỉ thời gian',
+  u: 'trợ từ',
+  v: 'động từ',
+  vd: 'động từ làm trạng ngữ',
+  vn: 'động từ làm danh từ',
+  w: 'dấu câu',
+  x: 'từ chưa phân loại',
+  y: 'ngữ khí từ',
+  z: 'trạng thái từ',
+};
+
+export function posLabels(pos: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  pos.forEach((code) => {
+    const label = POS_LABELS[code] || POS_LABELS[code.replace(/\d+$/, '')] || '';
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      out.push(label);
+    }
+  });
+  return out;
+}
+
+export function rowToEntry(row: RawDictRow): DictEntry {
+  return {
+    hanzi: row[0],
+    pinyin: row[1],
+    hanViet: row[2],
+    level: row[3],
+    meaning: row[4],
+    pos: row[5] ? row[5].split(',').filter(Boolean) : [],
+    radical: row[6],
+    frequency: row[7],
+    traditional: row[8],
+  };
+}
+
+interface IndexedEntry {
+  entry: DictEntry;
+  /** Pinyin không dấu, không khoảng trắng: "aihao". */
+  py: string;
+  /** Pinyin không dấu, giữ khoảng trắng: "ai hao". */
+  pySpaced: string;
+  /** Chữ đầu mỗi âm tiết: "ah" (gõ tắt). */
+  pyInitials: string;
+  hv: string;
+  meaning: string;
+}
+
+export interface DictionaryIndex {
+  entries: DictEntry[];
+  byHanzi: Map<string, DictEntry>;
+  /** @internal */
+  indexed: IndexedEntry[];
+}
+
+export function buildDictionaryIndex(rows: RawDictRow[]): DictionaryIndex {
+  const entries: DictEntry[] = [];
+  const indexed: IndexedEntry[] = [];
+  const byHanzi = new Map<string, DictEntry>();
+
+  rows.forEach((row) => {
+    if (!row || !row[0]) return;
+    const entry = rowToEntry(row);
+    entries.push(entry);
+    if (!byHanzi.has(entry.hanzi)) byHanzi.set(entry.hanzi, entry);
+    const pySpaced = stripDiacritics(entry.pinyin).replace(/\s+/g, ' ').trim();
+    indexed.push({
+      entry,
+      py: pySpaced.replace(/\s+/g, ''),
+      pySpaced,
+      pyInitials: pySpaced
+        .split(' ')
+        .map((s) => s[0] || '')
+        .join(''),
+      hv: stripDiacritics(entry.hanViet),
+      meaning: stripDiacritics(entry.meaning),
+    });
+  });
+
+  return { entries, byHanzi, indexed };
+}
+
+/** Từ thông dụng và cấp thấp được ưu tiên khi điểm khớp bằng nhau. */
+function commonnessBonus(entry: DictEntry): number {
+  const levelBonus = (8 - Math.min(7, entry.level)) * 2;
+  const freq = entry.frequency || 100000;
+  const freqBonus = freq <= 500 ? 12 : freq <= 2000 ? 8 : freq <= 6000 ? 4 : 0;
+  return levelBonus + freqBonus;
+}
+
+function scoreEntry(item: IndexedEntry, queryRaw: string, queryPlain: string): DictSearchHit | null {
+  const { entry } = item;
+
+  if (hasHanzi(queryRaw)) {
+    if (entry.hanzi === queryRaw) return { entry, score: 1000, matchedOn: 'hanzi' };
+    if (entry.hanzi.startsWith(queryRaw)) return { entry, score: 800, matchedOn: 'hanzi' };
+    if (entry.hanzi.includes(queryRaw)) return { entry, score: 600, matchedOn: 'hanzi' };
+    if (entry.traditional && entry.traditional.includes(queryRaw)) {
+      return { entry, score: 560, matchedOn: 'hanzi' };
+    }
+    return null;
+  }
+
+  if (!queryPlain) return null;
+  const noSpace = queryPlain.replace(/\s+/g, '');
+
+  if (item.py === noSpace) return { entry, score: 900, matchedOn: 'pinyin' };
+  if (item.hv === queryPlain) return { entry, score: 880, matchedOn: 'hanViet' };
+  if (item.py.startsWith(noSpace) || item.pySpaced.startsWith(queryPlain)) {
+    return { entry, score: 700, matchedOn: 'pinyin' };
+  }
+  if (item.hv.startsWith(queryPlain)) return { entry, score: 660, matchedOn: 'hanViet' };
+  if (noSpace.length >= 2 && item.pyInitials === noSpace) {
+    return { entry, score: 520, matchedOn: 'pinyin' };
+  }
+  if (item.meaning === queryPlain) return { entry, score: 500, matchedOn: 'meaning' };
+  if (noSpace.length >= 2 && item.py.includes(noSpace)) {
+    return { entry, score: 320, matchedOn: 'pinyin' };
+  }
+  if (item.hv.includes(queryPlain)) return { entry, score: 300, matchedOn: 'hanViet' };
+  if (queryPlain.length >= 2) {
+    // Khớp cả cụm, rồi mới tới khớp từng tiếng, để "nước nóng" không nhảy
+    // lên trước những từ có đúng cụm đó.
+    if (item.meaning.includes(queryPlain)) return { entry, score: 260, matchedOn: 'meaning' };
+    const words = queryPlain.split(/\s+/).filter((w) => w.length >= 2);
+    if (words.length > 1 && words.every((w) => item.meaning.includes(w))) {
+      return { entry, score: 180, matchedOn: 'meaning' };
+    }
+  }
+  return null;
+}
+
+export interface SearchOptions {
+  limit?: number;
+  /** Chỉ lấy từ thuộc các cấp này (1–7); rỗng = mọi cấp. */
+  levels?: number[];
+}
+
+export function searchDictionary(
+  index: DictionaryIndex,
+  query: string,
+  options: SearchOptions = {}
+): DictSearchHit[] {
+  const limit = options.limit ?? 30;
+  const levels = options.levels && options.levels.length > 0 ? new Set(options.levels) : null;
+  const raw = (query || '').trim();
+  if (!raw) return [];
+  const plain = normalizePinyinQuery(raw).replace(/\s+/g, ' ').trim();
+
+  const hits: DictSearchHit[] = [];
+  for (const item of index.indexed) {
+    if (levels && !levels.has(item.entry.level)) continue;
+    const hit = scoreEntry(item, raw, plain);
+    if (hit) hits.push(hit);
+  }
+
+  hits.sort((a, b) => {
+    const byScore = b.score + commonnessBonus(b.entry) - (a.score + commonnessBonus(a.entry));
+    if (byScore !== 0) return byScore;
+    if (a.entry.hanzi.length !== b.entry.hanzi.length) {
+      return a.entry.hanzi.length - b.entry.hanzi.length;
+    }
+    return a.entry.hanzi.localeCompare(b.entry.hanzi);
+  });
+
+  return hits.slice(0, limit);
+}
+
+/** Những từ cùng chứa một chữ với từ đang xem (gợi ý "từ ghép liên quan"). */
+export function relatedWords(index: DictionaryIndex, hanzi: string, limit = 12): DictEntry[] {
+  const chars = Array.from(hanzi || '').filter((c) => hasHanzi(c));
+  if (chars.length === 0) return [];
+  const out: DictEntry[] = [];
+  for (const entry of index.entries) {
+    if (entry.hanzi === hanzi) continue;
+    if (!chars.some((c) => entry.hanzi.includes(c))) continue;
+    out.push(entry);
+  }
+  out.sort((a, b) => {
+    const byShare =
+      chars.filter((c) => b.hanzi.includes(c)).length - chars.filter((c) => a.hanzi.includes(c)).length;
+    if (byShare !== 0) return byShare;
+    return (a.frequency || 100000) - (b.frequency || 100000);
+  });
+  return out.slice(0, limit);
+}
+
+/** Từ gợi ý khi ô tra từ còn trống: những từ thông dụng nhất của một cấp. */
+export function frequentWords(index: DictionaryIndex, level: number, limit = 12): DictEntry[] {
+  return index.entries
+    .filter((e) => e.level === level && e.frequency > 0 && Array.from(e.hanzi).length >= 2)
+    .sort((a, b) => a.frequency - b.frequency)
+    .slice(0, limit);
+}

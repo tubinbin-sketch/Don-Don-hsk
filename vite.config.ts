@@ -61,6 +61,9 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
+          // Kho từ điển ~0,5 MB: không nạp sẵn lúc cài, chỉ lưu lại sau lần
+          // tra từ đầu tiên (xem runtimeCaching bên dưới).
+          globIgnores: ['**/hsk-dictionary-*.js'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//],
           runtimeCaching: [
@@ -89,6 +92,18 @@ export default defineConfig(() => {
                 cacheableResponse: {
                   statuses: [0, 200],
                 },
+              },
+            },
+            {
+              // Kho từ điển: lưu lại sau lần tra đầu để lần sau mở ngay cả khi offline.
+              urlPattern: ({ url }) =>
+                url.origin === self.location.origin &&
+                /\/assets\/hsk-dictionary-[^/]+\.js$/i.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hsk-dictionary-cache',
+                expiration: { maxEntries: 3, maxAgeSeconds: 60 * 60 * 24 * 180 },
+                cacheableResponse: { statuses: [0, 200] },
               },
             },
             {
@@ -141,6 +156,11 @@ export default defineConfig(() => {
         },
       }),
     ],
+    // Kho từ điển là JSON lớn: JSON.parse nhanh hơn nhiều so với đọc object
+    // literal trong JS, nên đặt stringify cho mọi file JSON.
+    json: {
+      stringify: true,
+    },
     resolve: {
       dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
       alias: {
@@ -195,6 +215,9 @@ export default defineConfig(() => {
                 return 'vendor-react';
               }
               return 'vendor-misc';
+            }
+            if (moduleId.includes('/src/data/dictionary/')) {
+              return 'hsk-dictionary';
             }
             if (moduleId.includes('/src/data/chineseData')) {
               return 'hsk-vocab-data';

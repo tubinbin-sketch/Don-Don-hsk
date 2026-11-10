@@ -5,7 +5,7 @@
  *   1. Login form validation, no demo entry (/dang-nhap)
  *   2. Flashcard SRS Study & Mistake Notebook (/flashcard)
  *   3. Homework: empty until assigned, then complete & grade (/bai-tap)
- *   4. Shadowing page renders sentences for the chosen HSK level (/shadowing)
+ *   4. Dictionary search (/tu-dien) and the Shadowing reading library (/shadowing)
  *   5. Lesson: character pop-up, insight tabs, writing modes and shortcuts (/hoc)
  * Plus verification of Browser Error Reporting (POST /api/client-errors) and zero runtime page errors.
  */
@@ -241,6 +241,35 @@ async function runE2EFlows() {
     );
     console.log(`   ✓ Nộp bài tập & chấm điểm thành công (Điểm đạt: ${totalScoreText.trim()}).`);
 
+    // Dictionary: search by pinyin without tone marks, open a word, add it to the deck.
+    await page.goto(`${BASE_URL}/tu-dien`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('dictionary-search-input').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('dictionary-search-input').fill('wen nuan');
+    await page.getByTestId('dictionary-result-0').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('dictionary-result-0').click();
+    await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 10_000 });
+    const dictHanzi = (await page.getByTestId('dictionary-word-hanzi').textContent())?.trim();
+    assert.equal(dictHanzi, '温暖', `Expected the dictionary to open 温暖, got: ${dictHanzi}`);
+    const dictMeaning = (await page.getByTestId('dictionary-word-meaning').textContent())?.trim();
+    assert.match(dictMeaning || '', /ấm/, `Expected a Vietnamese meaning, got: ${dictMeaning}`);
+    // 温暖 is already in the starter deck, so the button reports that instead of adding again.
+    const addBtn = page.getByTestId('dictionary-add-deck-btn');
+    if (await addBtn.isEnabled()) {
+      await addBtn.click();
+      await page.getByTestId('dictionary-notice').waitFor({ state: 'visible', timeout: 5_000 });
+    } else {
+      const addLabel = (await addBtn.textContent()) || '';
+      assert.match(addLabel, /Đã có trong danh sách học/, `Unexpected add-button state: ${addLabel}`);
+    }
+    console.log(`   ✓ Tra từ: gõ pinyin không dấu ra ${dictHanzi}, nối thẳng sang danh sách học.`);
+
+    // Searching by Vietnamese meaning without diacritics also works.
+    await page.getByTestId('dictionary-search-input').fill('hoc tap');
+    await page.getByTestId('dictionary-result-0').waitFor({ state: 'visible', timeout: 10_000 });
+    const byMeaning = (await page.getByTestId('dictionary-result-0').textContent()) || '';
+    assert.match(byMeaning, /[\u3400-\u9fff]/, `Expected a Chinese word, got: ${byMeaning}`);
+    console.log('   ✓ Tra từ bằng nghĩa tiếng Việt không dấu.');
+
     // Shadowing: sentences for the selected level, with listen & repeat controls.
     await page.goto(`${BASE_URL}/shadowing`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('shadowing-studio').waitFor({ state: 'visible', timeout: 10_000 });
@@ -263,6 +292,18 @@ async function runE2EFlows() {
       delete window.__HANU_MOCK_SPEECH_TRANSCRIPT;
     });
     console.log('   ✓ Shadowing chấm từng âm tiết và tô màu kết quả.');
+
+    // Reading library: pick a Tang poem and jump from a character into the dictionary.
+    await page.getByTestId('shadowing-mode-passage').click();
+    await page.getByTestId('shadowing-tier-cao-cap').click();
+    await page.getByTestId('shadowing-passage-tho-tinh-da-tu').click();
+    const poemNote = (await page.getByTestId('shadowing-passage-note').textContent()) || '';
+    assert.match(poemNote, /李白/, `Expected the poem note to credit the author, got: ${poemNote}`);
+    const poemLine = (await page.getByTestId('shadowing-hanzi').getAttribute('aria-label')) || '';
+    assert.match(poemLine, /[\u3400-\u9fff]/, `Expected a poem line, got: ${poemLine}`);
+    await page.getByTestId('shadowing-char-0').click();
+    await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 10_000 });
+    console.log(`   ✓ Thơ Đường: ${poemLine} — bấm chữ mở thẳng từ điển.`);
 
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
     await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });

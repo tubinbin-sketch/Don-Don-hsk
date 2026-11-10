@@ -1745,3 +1745,11 @@ html[data-theme="halora-sage"] .karaoke-warn { color: #9A5B00; }
   }
   .ws-break { break-before: page; }
 }
+
+/* Ô tra từ đã có nút xoá riêng, nên ẩn nút xoá mặc định của trình duyệt để
+   không hiện hai dấu X cạnh nhau. */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}

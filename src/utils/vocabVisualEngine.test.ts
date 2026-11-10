@@ -90,3 +90,25 @@ test('buildContextualImagePrompt and buildSafeContextualSvgDataUrl generate scho
   assert.ok(url.startsWith('data:image/svg+xml;charset=utf-8,'));
   assert.equal(url.includes('pollinations'), false);
 });
+
+function decodeSvgDataUrl(url: string): string {
+  return decodeURIComponent(url.replace('data:image/svg+xml;charset=utf-8,', ''));
+}
+
+test('hình minh họa dự phòng là SVG hợp lệ, kể cả khi chữ có & < >', () => {
+  // Nhãn chủ đề "Cảm xúc & Thời tiết" có dấu & chưa thoát nên SVG hỏng,
+  // trình duyệt không vẽ được gì và thẻ từ chỉ còn ô trống.
+  const svg = decodeSvgDataUrl(buildSafeContextualSvgDataUrl('温暖', 'ấm áp', '', ''));
+  assert.ok(svg.startsWith('<svg'));
+  assert.ok(!/&(?!(amp|lt|gt|quot|apos|#\d+);)/.test(svg), 'còn dấu & chưa thoát');
+
+  const tricky = decodeSvgDataUrl(buildSafeContextualSvgDataUrl('测试', 'a & b <c> "d"', '', ''));
+  assert.ok(tricky.includes('&amp;'));
+  assert.ok(!tricky.includes('<c>'));
+});
+
+test('data URL của hình dự phòng không chứa ký tự làm hỏng thuộc tính src', () => {
+  const url = buildSafeContextualSvgDataUrl('温暖', 'ấm áp', '', '');
+  assert.ok(!url.includes('#'), 'dấu # sẽ bị coi là fragment');
+  assert.ok(!/\s/.test(url));
+});
