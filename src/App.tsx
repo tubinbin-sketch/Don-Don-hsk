@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   AudioLines,
   BookOpen,
+  BookOpenCheck,
   Puzzle,
   Check,
   Cloud,
@@ -79,6 +80,9 @@ const PracticeStudio = React.lazy(() =>
 );
 const ShadowingStudio = React.lazy(() =>
   import('./components/ShadowingStudio').then((m) => ({ default: m.ShadowingStudio }))
+);
+const DictionaryStudio = React.lazy(() =>
+  import('./components/dictionary/DictionaryStudio').then((m) => ({ default: m.DictionaryStudio }))
 );
 const ClassroomManager = React.lazy(() =>
   import('./components/ClassroomManager').then((m) => ({ default: m.ClassroomManager }))
@@ -803,6 +807,8 @@ export default function App() {
       ? 'lesson'
       : path === '/flashcard'
       ? 'flashcard'
+      : path.startsWith('/tu-dien')
+      ? 'dictionary'
       : path === '/bai-tap/leaderboard' || path === '/bai-tap/xep-hang'
       ? 'leaderboard'
       : path.startsWith('/bai-tap')
@@ -819,6 +825,7 @@ export default function App() {
 
   const PAGE_TITLES: Record<string, string> = {
     home: 'Tổng quan',
+    dictionary: 'Tra từ',
     lesson: 'Bài học',
     flashcard: 'Flashcard',
     homework: 'Bài tập',
@@ -895,6 +902,13 @@ export default function App() {
     testId: 'student-tab-flashcard',
     badge: dueReviewCount > 0 ? dueReviewCount : undefined,
   };
+  const navDictionary: NavItem = {
+    id: 'dictionary',
+    label: 'Tra từ',
+    icon: BookOpenCheck,
+    onSelect: () => goStudent('/tu-dien'),
+    testId: 'nav-dictionary',
+  };
   const navShadowing: NavItem = {
     id: 'shadowing',
     label: 'Shadowing',
@@ -949,14 +963,14 @@ export default function App() {
 
   const navSections: NavSection[] = [
     { id: 'main', label: '', items: [navHome] },
-    { id: 'learn', label: 'Học tập', items: [navLesson, navFlashcard, navShadowing, navPractice, navHomework, navLeaderboard] },
+    { id: 'learn', label: 'Học tập', items: [navDictionary, navLesson, navFlashcard, navShadowing, navPractice, navHomework, navLeaderboard] },
     { id: 'teach', label: 'Giảng dạy', items: [navBuilder, navClassroom] },
   ];
 
   const tabBarItems: NavItem[] =
     userProfile.role === 'teacher'
       ? [navHome, navBuilder, navClassroom, navLesson, navHomework]
-      : [navHome, navLesson, navFlashcard, navShadowing, navHomework];
+      : [navHome, navDictionary, navLesson, navFlashcard, navShadowing, navHomework];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1375,13 +1389,37 @@ export default function App() {
             }
           />
 
+          {/* /tu-dien: Dictionary lookup → study flow */}
+          <Route
+            path="/tu-dien"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không thể tải trang Tra từ.">
+                <Suspense fallback={<PageSkeleton label="Đang tải kho từ…" />}>
+                  <DictionaryStudio
+                    initialQuery={new URLSearchParams(location.search).get('q') || ''}
+                    slides={slides}
+                    onAddSlides={handleAddSlides}
+                    onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
+                    onGoFlashcards={() => {
+                      setStudentTab('flashcard-srs');
+                      navigate('/flashcard');
+                    }}
+                  />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+
           {/* /shadowing: listen-and-repeat practice by HSK level */}
           <Route
             path="/shadowing"
             element={
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Shadowing.">
                 <Suspense fallback={<PageSkeleton label="Đang tải Shadowing…" />}>
-                  <ShadowingStudio slides={slides} />
+                  <ShadowingStudio
+                    slides={slides}
+                    onLookupWord={(word) => goStudent(`/tu-dien?q=${encodeURIComponent(word)}`)}
+                  />
                 </Suspense>
               </LazyErrorBoundary>
             }

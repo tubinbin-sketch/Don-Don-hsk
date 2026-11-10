@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  BookOpenCheck,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,14 @@ import {
   X,
 } from 'lucide-react';
 import type { VocabSlide } from '../data/chineseData';
+import {
+  GENRE_LABELS,
+  READING_PASSAGES,
+  passagesForTier,
+  TIER_LABELS,
+  tierForLevel,
+  type ReadingTier,
+} from '../data/readingLibrary';
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import { getStoredAssignment, hasAssignmentQuestions } from '../utils/assignmentParser';
 import { SMART_HANZI_DICTIONARY } from '../utils/chineseEngine';
@@ -76,6 +85,7 @@ import { GlassIcon } from './ui/GlassIcon';
 
 const SPEEDS = [
   { value: 0.6, label: '0.6×', hint: 'Chậm rõ âm' },
+  { value: 0.7, label: '0.7×', hint: 'Chậm, đọc thơ' },
   { value: 0.85, label: '0.85×', hint: 'Vừa phải' },
   { value: 1, label: '1.0×', hint: 'Tự nhiên' },
 ];
@@ -180,7 +190,11 @@ function MicButton({
 /* Studio                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) => {
+export const ShadowingStudio: React.FC<{
+  slides: VocabSlide[];
+  /** Bấm vào một chữ để tra nghĩa trong trang Tra từ. */
+  onLookupWord?: (word: string) => void;
+}> = ({ slides, onLookupWord }) => {
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
   const assignment = useMemo(() => {
     if (latestAssignment) return hasAssignmentQuestions(latestAssignment) ? latestAssignment : null;
@@ -208,7 +222,33 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
   const [showMeaning, setShowMeaning] = useState(true);
   const [showHanzi, setShowHanzi] = useState(true);
 
-  const sentences = useMemo(() => library.filter((s) => s.level === level), [library, level]);
+  const [mode, setMode] = useState<'level' | 'passage'>('level');
+  const [tier, setTier] = useState<ReadingTier>(() => tierForLevel(loadShadowLevel() || 1));
+  const [passageId, setPassageId] = useState<string | null>(null);
+  const passage = useMemo(
+    () => (mode === 'passage' ? READING_PASSAGES.find((item) => item.id === passageId) || null : null),
+    [mode, passageId]
+  );
+  const tierPassages = useMemo(() => passagesForTier(tier), [tier]);
+
+  /**
+   * Câu để luyện: khi đang mở một bài đọc thì lấy từng câu của bài, còn lại là
+   * câu lẻ theo cấp HSK như trước.
+   */
+  const sentences = useMemo(() => {
+    if (passage) {
+      return passage.lines.map((line, i) => ({
+        id: `read-${passage.id}-${i}`,
+        hanzi: line.hanzi,
+        pinyin: line.pinyin,
+        meaning: line.meaning,
+        level: (passage.levels[0] || 5) as HskLevel,
+        source: 'library' as const,
+        sourceLabel: passage.title,
+      }));
+    }
+    return library.filter((s) => s.level === level);
+  }, [passage, library, level]);
   const [index, setIndex] = useState(0);
   const safeIndex = sentences.length ? Math.min(index, sentences.length - 1) : 0;
   const current: ShadowSentence | undefined = sentences[safeIndex];
@@ -652,8 +692,118 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
 
   return (
     <div className="space-y-5" data-testid="shadowing-studio">
+      {/* Chọn kiểu luyện: câu lẻ theo cấp, hay bài đọc & văn thơ */}
+      <div role="tablist" aria-label="Kiểu bài luyện" className="flex gap-1.5">
+        {([
+          ['level', 'Câu theo cấp HSK'],
+          ['passage', 'Bài đọc & Văn thơ'],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            data-testid={`shadowing-mode-${value}`}
+            onClick={() => {
+              setMode(value);
+              setIndex(0);
+              setResult(null);
+              setSelectedSyl(null);
+              if (value === 'passage' && !passageId) {
+                setPassageId(passagesForTier(tier)[0]?.id || null);
+              }
+            }}
+            className={`min-h-10 rounded-xl px-3.5 text-sm transition-colors cursor-pointer ${
+              mode === value
+                ? 'bg-primary text-on-primary font-semibold'
+                : 'liquid-glass-bar text-ink hover:text-primary font-medium'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'passage' && (
+        <div className="space-y-3" data-testid="shadowing-passage-picker">
+          <div role="radiogroup" aria-label="Tầng nội dung" className="flex flex-wrap gap-1.5">
+            {(Object.keys(TIER_LABELS) as ReadingTier[]).map((value) => {
+              const active = tier === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-testid={`shadowing-tier-${value}`}
+                  onClick={() => {
+                    setTier(value);
+                    setPassageId(passagesForTier(value)[0]?.id || null);
+                    setIndex(0);
+                    setResult(null);
+                    setSelectedSyl(null);
+                  }}
+                  className={`min-h-10 rounded-xl px-3 text-sm transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-primary text-on-primary font-semibold'
+                      : 'liquid-glass-bar text-ink hover:text-primary font-medium'
+                  }`}
+                >
+                  {TIER_LABELS[value].label}
+                </button>
+              );
+            })}
+            <span className="self-center text-xs text-ink-subtle">{TIER_LABELS[tier].hint}</span>
+          </div>
+
+          <ul className="flex gap-2 overflow-x-auto pb-1">
+            {tierPassages.map((item) => {
+              const active = item.id === passageId;
+              return (
+                <li key={item.id} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`shadowing-passage-${item.id}`}
+                    onClick={() => {
+                      setPassageId(item.id);
+                      setIndex(0);
+                      setResult(null);
+                      setSelectedSyl(null);
+                      setRate(item.genre === 'tho-duong' || item.genre === 'tong-tu' ? 0.7 : nearestSpeed(LEVEL_PRESETS[level].rate));
+                    }}
+                    className={`w-44 rounded-2xl border p-3 text-left transition-colors cursor-pointer ${
+                      active ? 'border-primary bg-primary-soft/40' : 'border-border bg-surface hover:bg-surface-2'
+                    }`}
+                  >
+                    <span className="block text-[11px] font-medium text-ink-subtle">
+                      {GENRE_LABELS[item.genre]} · {item.lines.length} câu
+                    </span>
+                    <span lang="zh-CN" className="mt-0.5 block font-hanzi text-base font-semibold text-ink">
+                      {item.title}
+                    </span>
+                    <span className="block text-xs text-ink-muted">{item.titleVi}</span>
+                    {item.author && <span className="mt-0.5 block text-[11px] text-ink-subtle">{item.author}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {passage && (
+            <div className="rounded-2xl liquid-glass-bar p-4" data-testid="shadowing-passage-note">
+              <h2 className="text-sm font-semibold text-ink">
+                <span lang="zh-CN" className="font-hanzi">{passage.title}</span> — {passage.titleVi}
+                {passage.author && <span className="font-normal text-ink-muted"> · {passage.author}</span>}
+              </h2>
+              <p className="mt-1 text-sm text-ink-muted">{passage.note}</p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Level picker */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${mode === 'passage' ? 'hidden' : ''}`}>
         <div role="radiogroup" aria-label="Cấp độ HSK" className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
           {HSK_LEVELS.map((lv) => {
             const active = lv === level;
@@ -743,6 +893,18 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
                           aria-label={`${t.char} ${t.pinyin}: ${syl?.score} điểm, ${REASON_LABELS[syl!.reason]}`}
                           onClick={() => setSelectedSyl(t.hanziIndex)}
                           className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer ${cls}`}
+                        >
+                          {content}
+                        </button>
+                      ) : onLookupWord ? (
+                        <button
+                          key={i}
+                          type="button"
+                          data-testid={`shadowing-char-${t.hanziIndex}`}
+                          onClick={() => onLookupWord(t.char)}
+                          aria-label={`Tra chữ ${t.char} trong từ điển`}
+                          title={`Tra ${t.char}`}
+                          className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer hover:bg-primary-soft/60 ${cls}`}
                         >
                           {content}
                         </button>
@@ -859,6 +1021,17 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
                       </div>
                     </div>
                   ))}
+                  {onLookupWord && (
+                    <button
+                      type="button"
+                      data-testid="shadowing-lookup-btn"
+                      onClick={() => onLookupWord(selected.char)}
+                      className="mr-2 inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
+                    >
+                      <BookOpenCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+                      Tra chữ {selected.char}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1031,7 +1204,11 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
               </div>
             </>
           ) : (
-            <p className="text-sm text-ink-muted text-center py-10">Chưa có câu nào ở HSK {level}. Thêm đoạn văn của bạn ở bên cạnh để bắt đầu.</p>
+            <p className="text-sm text-ink-muted text-center py-10">
+              {passage
+                ? 'Bài đọc này chưa có câu nào.'
+                : `Chưa có câu nào ở HSK ${level}. Thêm đoạn văn của bạn ở bên cạnh để bắt đầu.`}
+            </p>
           )}
         </section>
 
@@ -1039,8 +1216,12 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
         <aside className="space-y-4 min-w-0">
           <div className="rounded-2xl bg-surface border border-border">
             <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">Câu HSK {level}</h2>
-              <span className="text-xs text-ink-subtle">{preset.label}</span>
+              <h2 className="text-sm font-semibold text-ink">
+                {passage ? <span lang="zh-CN" className="font-hanzi">{passage.title}</span> : `Câu HSK ${level}`}
+              </h2>
+              <span className="text-xs text-ink-subtle">
+                {passage ? `${passage.lines.length} câu` : preset.label}
+              </span>
             </div>
             <ol ref={listRef} className="max-h-[22rem] lg:max-h-[30rem] overflow-y-auto p-1.5">
               {sentences.map((s, i) => {
@@ -1081,7 +1262,7 @@ export const ShadowingStudio: React.FC<{ slides: VocabSlide[] }> = ({ slides }) 
             </ol>
           </div>
 
-          <div className="rounded-2xl bg-surface border border-border px-4 py-2 space-y-3">
+          <div className={`rounded-2xl bg-surface border border-border px-4 py-2 space-y-3 ${passage ? 'hidden' : ''}`}>
             <button
               type="button"
               aria-expanded={isAddOpen}
