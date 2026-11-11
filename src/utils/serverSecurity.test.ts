@@ -574,7 +574,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     assert.ok(seenCodes.size >= 38, 'CSPRNG codes must be non-deterministic');
   });
 
-  await t.test('8. Shared rate limiter persists buckets in rateLimits/{bucketId} across all scopes (api_general, teacher_bootstrap, ai_minute, join_class, assignment_start, reset_student_slot)', async () => {
+  await t.test('8. Shared rate limiter persists sensitive-route buckets in rateLimits/{bucketId} (teacher_bootstrap, ai_minute, join_class, assignment_start, reset_student_slot)', async () => {
     resetAllRateLimitersForTest();
 
     // Verify distinct scopes are configured
@@ -619,8 +619,8 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     const rateBucketDocs = await store.listCollection('rateLimits');
     const bucketIds = rateBucketDocs.map((d) => d.id);
     assert.ok(
-      bucketIds.some((id) => id.startsWith('api_general_')),
-      'General /api rate limiter must persist in rateLimits/api_general_*'
+      !bucketIds.some((id) => id.startsWith('api_general_')),
+      'General /api rate limiter is in-memory only and must not write rateLimits/api_general_*'
     );
     assert.ok(
       bucketIds.some((id) => id.startsWith('teacher_bootstrap_')),

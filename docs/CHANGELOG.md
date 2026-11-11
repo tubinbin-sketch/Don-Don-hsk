@@ -1,5 +1,25 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Đợt 1 — Dọn dẹp và sửa lỗi (2026-11-12)
+
+### Đã làm
+- **Không dựng lại trang khi đổi URL.** Bỏ `key={location.pathname}` bọc `<Routes>`; hiệu ứng vào trang chạy bằng Web Animations API (`src/hooks/usePageEnterAnimation.ts`), tắt khi người dùng bật giảm chuyển động.
+- **Bỏ số liệu giả ở bảng xếp hạng.** Không còn điền `'18/18 từ'`, `'95% độ chuẩn nét'`, `'10/10 câu đúng'`; cột nào Firestore không có thì để trống. Dữ liệu cũ trong localStorage được giữ, ba chuỗi giả bị lọc khi đọc (`stripLegacyPlaceholderStats`).
+- **Đổi tên còn sót.** `package.json`/`bun.lock` → `don-don-hsk`; `metadata.json`; `BinBinPandaAI` → `DonDonAssistant` (component, props, `askDonDonAssistant`, `DonDonMascotSVG`, `AssistantMood`); xóa `public/assets/aistudio/`; User-Agent gọi Gemini → `don-don-hsk`. Từ vựng 熊猫 (gấu trúc) và hình minh họa của nó là nội dung bài học nên giữ nguyên.
+- **Content-Security-Policy.** `server/securityHeaders.ts` là nguồn duy nhất; `server.ts` gửi header ở production, `public/_headers` chứa cùng chuỗi (có test so khớp). Không cho script nội tuyến.
+- **Danh sách model AI qua biến môi trường** (`server/services/aiModelConfig.ts`): `GEMINI_CHAT_MODELS`, `GEMINI_FAST_MODELS`, `GEMINI_MODELS`, `ANTHROPIC_CHAT_MODELS`, `ANTHROPIC_FAST_MODELS`, `CLAUDE_MODELS`. Mặc định mới: Gemini 3.8 Flash / 3.6 Flash / 3.5 Flash-Lite / 3.1 Flash-Lite (bỏ `gemini-2.5-flash` đã thành legacy); Claude `claude-sonnet-5-5`, `claude-haiku-5-5` (bỏ `claude-sonnet-4-20250514`, `claude-3-5-*`). Ghi trong `.env.example`.
+- **Bộ đếm giới hạn.** Bộ đếm chung `/api` chuyển sang RAM (không còn ghi Firestore ở mọi request). Bộ đếm Firestore dùng chung chỉ còn ở route nhạy cảm: đăng ký giáo viên, vào lớp, đặt lại chỗ, bắt đầu làm bài, AI, và **mới thêm cho nộp bài** (`/api/submissions`, 12 lượt/phút mỗi tài khoản + IP).
+
+### File đã đổi
+`src/App.tsx`, `src/hooks/usePageEnterAnimation.ts` (mới), `src/components/DonDonAssistant.tsx` (đổi tên từ `BinBinPandaAI.tsx`), `src/components/SlideDeckStudio.tsx`, `src/components/classroom/classroomRosterData.ts`, `src/utils/chineseEngine.ts`, `server.ts`, `server/securityHeaders.ts` (mới), `server/services/aiModelConfig.ts` (mới), `server/services/geminiAiService.ts`, `server/routes/hanziAndAiRoutes.ts`, `server/routes/classroomRoutes.ts`, `server/middleware/authAndRateLimitMiddleware.ts`, `public/_headers`, `.env.example`, `package.json`, `bun.lock`, `metadata.json`, test: `securityHeaders.test.ts`, `classroomRosterData.test.ts` (mới), `serverSecurity.test.ts`.
+
+### Còn dang dở
+- **ESLint (typescript-eslint, react-hooks, jsx-a11y) chưa thêm.** Cần cài gói và cập nhật `bun.lock`, môi trường làm việc lần này không cài được gói. `npm run lint` vẫn là `tsc --noEmit`.
+- **Chưa chạy được `npm run lint` / `npm test` / `npm run build` đầy đủ** (không cài được gói; GitHub Actions bị chặn vì thanh toán). Đã chạy: 16 bộ unit test không cần gói máy chủ (đều qua), so sánh lỗi kiểu trước/sau (không có lỗi mới), bản dựng Vercel. Các test máy chủ (`serverSecurity`, `aiProviderFallback`, `geminiFallback`) **chưa được chạy** sau thay đổi bộ đếm và danh sách model.
+- **CSP chưa áp dụng trên Vercel**: Vercel bỏ qua `public/_headers`; cần thêm cùng chuỗi vào `vercel.json` (file này đang ở PR #8). Sau khi bật, cần thử đăng nhập Google và App Check trên trang thật.
+- Tên `binbin` còn ở đường dẫn API `/api/binbin/chat`, `binbinContext.ts` và các `data-testid`: đổi sẽ ảnh hưởng client cũ đang mở và e2e, để sang Đợt 3.
+- Lighthouse chưa đo.
+
 ## [v3.0.0] — Nhánh `feat/security-hardening-v2` (2026-11-05)
 
 ### Bảo mật & Phân quyền Backend (`server.ts`, `src/firebase.ts`)
