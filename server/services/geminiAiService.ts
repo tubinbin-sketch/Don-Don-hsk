@@ -3,18 +3,6 @@ import { GoogleGenAI } from '@google/genai';
 // ============================================================================
 // GEMINI MODELS, SHARED CLIENT, FALLBACK & CACHE
 // ============================================================================
-const DEFAULT_CHAT_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-2.5-flash',
-];
-const DEFAULT_FAST_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash',
-  'gemini-2.5-flash',
-];
 // Per-call timeout and an overall budget across retries/fallbacks, kept under the
 // browser's own timeout (GEMINI_API_TIMEOUT_MS in chineseEngine.ts).
 export const GEMINI_REQUEST_TIMEOUT_MS = 12_000;
@@ -38,16 +26,8 @@ export const ALLOWED_BINBIN_ACTION_TYPES = new Set([
 
 export type GeminiTask = 'chat' | 'fast';
 
-export function geminiModelChain(task: GeminiTask): string[] {
-  const preferred = [
-    task === 'chat' ? process.env.GEMINI_CHAT_MODEL : process.env.GEMINI_FAST_MODEL,
-    process.env.GEMINI_MODEL,
-  ]
-    .map((m) => m?.trim())
-    .filter((m): m is string => Boolean(m));
-  const defaults = task === 'chat' ? DEFAULT_CHAT_MODELS : DEFAULT_FAST_MODELS;
-  return Array.from(new Set([...preferred, ...defaults]));
-}
+export { geminiModelChain } from './aiModelConfig';
+import { geminiModelChain } from './aiModelConfig';
 
 let cachedGeminiClient: { key: string; client: GoogleGenAI } | null = null;
 
@@ -62,7 +42,7 @@ export function getGeminiClient(): GoogleGenAI | null {
         apiKey,
         httpOptions: {
           timeout: GEMINI_REQUEST_TIMEOUT_MS,
-          headers: { 'User-Agent': 'aistudio-build' },
+          headers: { 'User-Agent': 'don-don-hsk' },
         },
       }),
     };

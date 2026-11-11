@@ -36,7 +36,7 @@ import {
   buildSafeContextualSvgDataUrl,
   saveCustomVocabImage,
 } from '../utils/vocabVisualEngine';
-import type { PandaMood } from './BinBinPandaAI';
+import type { AssistantMood } from './DonDonAssistant';
 import {
   getStoredHsk3FilterState,
   saveStoredHsk3FilterState,
@@ -201,7 +201,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [audioSource, setAudioSource] = useState<LessonAudioSource | null>(null);
   const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
   const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
-  const [pandaMood, setPandaMood] = useState<PandaMood>('idle');
+  const [assistantMood, setAssistantMood] = useState<AssistantMood>('idle');
   const pillStripRef = useRef<HTMLDivElement | null>(null);
   const chipRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
@@ -792,8 +792,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
       setSpeechResult(resultPayload);
       playGentleChime(783.99, 0.25);
-      setPandaMood('cheering');
-      setTimeout(() => setPandaMood('idle'), 2500);
+      setAssistantMood('cheering');
+      setTimeout(() => setAssistantMood('idle'), 2500);
 
       try {
         const spKey = 'hanu_student_reading_eval_history_v2';
@@ -833,8 +833,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         charMatches,
       });
       playGentleChime(783.99, 0.25);
-      setPandaMood('cheering');
-      setTimeout(() => setPandaMood('idle'), 2500);
+      setAssistantMood('cheering');
+      setTimeout(() => setAssistantMood('idle'), 2500);
 
       try {
         const spKey = 'hanu_student_reading_eval_history_v2';
@@ -1094,7 +1094,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     onAddSlides(createdList);
     handleSelectSlide(targetIdx);
     setIsAiDrawerOpen(false);
-    setPandaMood('cheering');
+    setAssistantMood('cheering');
     setQuickFeedback({
       type: 'success',
       text: `Trợ giảng Don Don · 咚咚 đã phân tích & tạo bài giảng "${createdList
@@ -1109,7 +1109,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       if (!isCurated && onUpdateSlide) {
         enrichVocabSlideWithAI(createdSlide).then((enriched) => {
           onUpdateSlide(enriched);
-          setPandaMood('cheering');
+          setAssistantMood('cheering');
         });
       }
     });
@@ -1120,7 +1120,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     const existingIdx = slides.findIndex((s) => s.hanzi === item.hanzi);
     if (existingIdx !== -1) {
       handleSelectSlide(existingIdx);
-      setPandaMood('cheering');
+      setAssistantMood('cheering');
       setQuickFeedback({
         type: 'success',
         text: `Đã chọn từ vựng "${item.hanzi}" (${item.pinyin} · Hán Việt: ${item.hanViet} — ${item.meaning}) từ Kho Từ Vựng Gợi Ý!`,
@@ -1144,7 +1144,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       const targetIdx = slides.length;
       onAddSlides([enrichedSlide]);
       handleSelectSlide(targetIdx);
-      setPandaMood('cheering');
+      setAssistantMood('cheering');
       setQuickFeedback({
         type: 'success',
         text: `Đã chọn & tạo Slide tức thì cho từ "${item.hanzi}" (${item.pinyin} · Hán Việt: ${item.hanViet} · ${item.meaning})!`,
@@ -1239,7 +1239,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     onAddSlides([newSlide]);
     handleSelectSlide(targetIdx);
     setIsAddVocabModalOpen(false);
-    setPandaMood('cheering');
+    setAssistantMood('cheering');
     setToastMessage(`Đã thêm từ vựng "${newSlide.hanzi}" (${newSlide.meaning}) vào bài giảng!`);
     speakChinese(newSlide.hanzi, speechRate);
 
@@ -1358,7 +1358,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       );
     }
     setIsBatchImportModalOpen(false);
-    setPandaMood('cheering');
+    setAssistantMood('cheering');
   };
 
   const hydratedChars = currentSlide.characters.map((c) => hydratedCharMap[c.char] || c);

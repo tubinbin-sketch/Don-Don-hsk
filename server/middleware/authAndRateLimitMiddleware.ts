@@ -31,6 +31,9 @@ export const ASSIGNMENT_START_MAX_REQUESTS = 20;
 export const RESET_SLOT_WINDOW_MS = 10 * 60_000; // 10 minutes
 export const RESET_SLOT_MAX_REQUESTS = 15;
 
+export const SUBMISSION_WINDOW_MS = 60_000; // 1 minute
+export const SUBMISSION_MAX_REQUESTS = 12;
+
 export const RATE_LIMIT_SCOPES = {
   api_general: { maxRequests: RATE_LIMIT_MAX_REQUESTS, windowMs: RATE_LIMIT_WINDOW_MS },
   teacher_bootstrap: {
@@ -44,6 +47,7 @@ export const RATE_LIMIT_SCOPES = {
     windowMs: ASSIGNMENT_START_WINDOW_MS,
   },
   reset_student_slot: { maxRequests: RESET_SLOT_MAX_REQUESTS, windowMs: RESET_SLOT_WINDOW_MS },
+  submission: { maxRequests: SUBMISSION_MAX_REQUESTS, windowMs: SUBMISSION_WINDOW_MS },
 } as const;
 
 const RATE_LIMIT_CLEANUP_INTERVAL_MS = 10 * 60_000; // 10 minutes
@@ -196,18 +200,27 @@ export function resolveClientIp(req: Request): string {
   return socketIp || 'local';
 }
 
-export async function apiRateLimiter(req: Request, res: Response, next: NextFunction) {
-  const clientIp = resolveClientIp(req);
-  const sharedRate = await checkSharedRateLimit({
-    scope: 'api_general',
-    key: clientIp,
-    maxRequests: RATE_LIMIT_SCOPES.api_general.maxRequests,
-    windowMs: RATE_LIMIT_SCOPES.api_general.windowMs,
-  });
+/**
+ * Bộ đếm chung cho mọi route /api: đếm trong RAM của từng instance.
+ *
+ * Trước đây mỗi request (kể cả /api/public-config) ghi một lần vào Firestore.
+ * Nay chỉ các route nhạy cảm (đăng ký giáo viên, vào lớp, đặt lại chỗ, bắt đầu
+ * làm bài, nộp bài, AI) mới dùng bộ đếm Firestore dùng chung giữa các instance,
+ * qua checkSharedRateLimit ngay trong route đó. Bộ đếm RAM này chỉ là lớp chặn
+ * thô chống gọi dồn dập; khóa là IP đã băm, không lưu IP thô.
+ */
+export function apiRateLimiter(req: Request, res: Response, next: NextFunction) {
+  const bucketId = buildPrivacySafeRateLimitBucketId('api_general', resolveClientIp(req));
+  const rate = checkBoundedInMemoryBucket(
+    bucketId,
+    RATE_LIMIT_SCOPES.api_general.maxRequests,
+    RATE_LIMIT_SCOPES.api_general.windowMs
+  );
 
-  if (!sharedRate.allowed) {
-    res.status(sharedRate.httpStatus || 429).json({
-      error: sharedRate.error || 'Too many requests. Please try again in a minute.',
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))));
+    res.status(429).json({
+      error: 'Too many requests. Please try again in a minute.',
       fallback: true,
     });
     return;

@@ -386,6 +386,22 @@ export function registerClassroomRoutes(app: Express): void {
     const verifiedUser = await authenticateBearerRequest(req, res);
     if (!verifiedUser) return;
 
+    // Nộp bài là route nhạy cảm: đếm bằng Firestore, dùng chung giữa các instance.
+    const submitRate = await checkSharedRateLimit({
+      scope: 'submission',
+      key: `${verifiedUser.uid}:${resolveClientIp(req)}`,
+      maxRequests: RATE_LIMIT_SCOPES.submission.maxRequests,
+      windowMs: RATE_LIMIT_SCOPES.submission.windowMs,
+    });
+    if (!submitRate.allowed) {
+      res.status(submitRate.httpStatus || 429).json({
+        error:
+          submitRate.error ||
+          'Bạn đã gửi quá nhiều lượt nộp bài. Vui lòng đợi 1 phút trước khi thử lại.',
+      });
+      return;
+    }
+
     if (
       req.body?.studentUid !== undefined &&
       String(req.body.studentUid).trim() !== '' &&

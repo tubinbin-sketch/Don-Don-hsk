@@ -1,3 +1,4 @@
+import { anthropicModelChain } from '../services/aiModelConfig';
 import express, { Express } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -27,17 +28,6 @@ import {
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
 
-const DEFAULT_ANTHROPIC_CHAT_MODELS = [
-  'claude-sonnet-4-20250514',
-  'claude-3-5-sonnet-latest',
-  'claude-3-5-haiku-latest',
-];
-
-const DEFAULT_ANTHROPIC_FAST_MODELS = [
-  'claude-3-5-haiku-latest',
-  'claude-sonnet-4-20250514',
-];
-
 export type AiProviderName = 'gemini' | 'anthropic';
 export type AiProviderMode = 'fallback' | 'anthropic-first' | 'parallel';
 
@@ -62,17 +52,7 @@ export function getAnthropicClient(): Anthropic | null {
   return cachedAnthropicClient.client;
 }
 
-export function anthropicModelChain(task: GeminiTask): string[] {
-  const preferred = [
-    task === 'chat' ? process.env.ANTHROPIC_CHAT_MODEL : process.env.ANTHROPIC_FAST_MODEL,
-    process.env.ANTHROPIC_MODEL,
-  ]
-    .map((m) => m?.trim())
-    .filter((m): m is string => Boolean(m));
-  const defaults =
-    task === 'chat' ? DEFAULT_ANTHROPIC_CHAT_MODELS : DEFAULT_ANTHROPIC_FAST_MODELS;
-  return Array.from(new Set([...preferred, ...defaults]));
-}
+export { anthropicModelChain } from '../services/aiModelConfig';
 
 export function getAiProviderMode(): AiProviderMode {
   const raw = (process.env.AI_PROVIDER_MODE || 'fallback').trim().toLowerCase();

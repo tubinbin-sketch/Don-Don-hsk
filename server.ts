@@ -18,6 +18,7 @@ export * from './server/services/geminiAiService';
 export * from './server/middleware/authAndRateLimitMiddleware';
 export * from './server/routes/hanziAndAiRoutes';
 
+import { CONTENT_SECURITY_POLICY } from './server/securityHeaders';
 const __filename = fileURLToPath(import.meta.url);
 
 export const app = express();
@@ -35,6 +36,8 @@ app.use((_req, res, next) => {
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    // Chỉ bật ở production: máy chủ dev của Vite cần script nội tuyến và WebSocket cho HMR.
+    res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   }
   next();
 });
