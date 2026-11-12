@@ -137,3 +137,29 @@ test('tra được trong kho thật, đủ cấp 1 đến 7-9', async () => {
   assert.ok(withHanViet / real.entries.length > 0.99);
   assert.ok(withMeaning / real.entries.length > 0.99);
 });
+
+test('cụm chữ Hán không có trong kho thì trả về từng chữ theo thứ tự', () => {
+  const hits = searchDictionary(index, '水很温暖吗').map((h) => h.entry.hanzi);
+  assert.deepEqual(hits, ['水']);
+});
+
+test('câu giao tiếp thường ngày tra được dù không thuộc danh sách HSK', async () => {
+  const data = (await import('../data/dictionary/hskDictionary.json', {
+    with: { type: 'json' },
+  })) as unknown as { default: { entries: RawDictRow[] } };
+  const { COMMON_PHRASE_ROWS } = await import('../data/dictionary/commonPhrases');
+  const { HSK_DICTIONARY_WORD_COUNT } = await import('../data/dictionary/meta');
+  assert.equal(data.default.entries.length, HSK_DICTIONARY_WORD_COUNT, 'meta.ts phải khớp file dữ liệu');
+  const hskWords = new Set(data.default.entries.map((row) => row[0]));
+  for (const row of COMMON_PHRASE_ROWS) {
+    assert.ok(!hskWords.has(row[0]), `${row[0]} đã có trong kho HSK, không cần bổ sung`);
+    assert.equal(row[1].split(' ').length, Array.from(row[0]).length, `pinyin của ${row[0]} lệch số âm tiết`);
+    assert.equal(row[2].split(' ').length, Array.from(row[0]).length, `Hán Việt của ${row[0]} lệch số tiếng`);
+  }
+  const real = buildDictionaryIndex([...data.default.entries, ...COMMON_PHRASE_ROWS]);
+  assert.equal(searchDictionary(real, 'ni hao')[0].entry.hanzi, '你好');
+  assert.equal(searchDictionary(real, '你好')[0].entry.hanzi, '你好');
+  // "xin chao" cũng là pinyin của 新潮, nên 你好 chỉ cần nằm trong mấy kết quả đầu.
+  assert.ok(searchDictionary(real, 'xin chào').slice(0, 3).some((h) => h.entry.hanzi === '你好'));
+  assert.equal(searchDictionary(real, 'bao nhieu tien')[0].entry.hanzi, '多少钱');
+});

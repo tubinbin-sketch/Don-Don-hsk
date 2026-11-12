@@ -1,5 +1,23 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Giao diện và bố cục (2026-11-13)
+
+### Đã làm
+- **Một nhận diện, hai chế độ.** Mặc định là Sáng (nền giấy ấm `#FAF7F2`, cam trống `#B93C0B`), kèm Tối. Lần đầu mở theo cài đặt sáng/tối của máy. Mã của 5 chủ đề cũ trong localStorage được quy về Sáng hoặc Tối (`src/utils/themePreference.ts`), không xóa dữ liệu.
+- **Hết nháy khi tải trang.** `public/theme-init.js` đặt chủ đề trước lần vẽ đầu; là file riêng vì CSP chặn script nội tuyến.
+- **Thanh tab điện thoại 5 ô:** Tổng quan, Bài học, Flashcard, Tra từ, và "Thêm" (Shadowing, Luyện tập, Bài tập, Bảng xếp hạng).
+- **Tra từ từ mọi trang:** ô tra nhanh trên thanh trên cùng (điện thoại là nút kính lúp).
+- **Trang Tổng quan:** mục "Học gì tiếp theo" có đủ 6 lối vào (trước thiếu Tra từ, Luyện tập, Bảng xếp hạng); ô "Kho từ HSK" hiện đúng 10.969 từ và bấm được (trước ghi 90); thanh chuỗi ngày không còn bị cắt trên điện thoại.
+- **Tra từ:** thêm 26 câu giao tiếp thường ngày không có trong danh sách HSK (你好, 多少钱, 生日快乐…) — trước đây tra "你好" hay "ni hao" không ra gì; cụm chữ Hán không có trong kho thì trả về từng chữ.
+
+### File đã đổi
+`index.html`, `public/theme-init.js` (mới), `src/App.tsx`, `src/components/HomeDashboard.tsx`, `src/components/layout/AppShell.tsx`, `src/components/layout/HeaderQuickSearch.tsx` (mới), `src/utils/themePreference.ts` (mới), `src/data/dictionary/commonPhrases.ts` (mới), `src/data/dictionary/meta.ts` (mới), `src/utils/dictionarySearch.ts`, `src/utils/dictionaryClient.ts`, `src/workers/dictionaryWorker.ts`, test: `themePreference.test.ts` (mới), `dictionarySearch.test.ts`.
+
+### Còn dang dở
+- Khối CSS của 3 chủ đề cũ và các luật ghi đè lớp stone/gray vẫn còn trong `index.css` (chưa gỡ, chưa giảm `!important`, chưa giảm kính mờ trên thẻ nội dung).
+- Font vẫn tải từ Google Fonts (chưa tự lưu trữ được vì môi trường làm việc không tải được file font).
+- Chưa đo Lighthouse; `docs/DESIGN.md` chưa cập nhật.
+
 ## Đợt 1 — Dọn dẹp và sửa lỗi (2026-11-12)
 
 ### Đã làm

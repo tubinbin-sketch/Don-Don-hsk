@@ -5,6 +5,7 @@
  * worker (trình duyệt cũ, bản build không hỗ trợ) thì tự nạp kho và tra ngay
  * trên luồng chính. Kho được nạp động nên không nằm trong bundle đầu tiên.
  */
+import { COMMON_PHRASE_ROWS } from '../data/dictionary/commonPhrases';
 import {
   buildDictionaryIndex,
   frequentWords,
@@ -102,7 +103,7 @@ async function getLocalIndex(): Promise<DictionaryIndex> {
   if (!localLoading) {
     localLoading = import('../data/dictionary/hskDictionary.json').then((mod) => {
       const payload = (mod.default ?? mod) as unknown as { entries: RawDictRow[] };
-      localIndex = buildDictionaryIndex(payload.entries || []);
+      localIndex = buildDictionaryIndex([...(payload.entries || []), ...COMMON_PHRASE_ROWS]);
       entryCount = localIndex.entries.length;
       return localIndex;
     });

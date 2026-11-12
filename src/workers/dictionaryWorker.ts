@@ -3,6 +3,7 @@
  * ngoài luồng chính, nên ô tra từ không bị giật khi gõ. Nếu trình duyệt không
  * tạo được worker, dictionaryClient tự tra ngay trên luồng chính.
  */
+import { COMMON_PHRASE_ROWS } from '../data/dictionary/commonPhrases';
 import {
   buildDictionaryIndex,
   frequentWords,
@@ -26,7 +27,7 @@ async function getIndex(): Promise<DictionaryIndex> {
   if (!loading) {
     loading = import('../data/dictionary/hskDictionary.json').then((mod) => {
       const payload = (mod.default ?? mod) as unknown as { entries: RawDictRow[] };
-      index = buildDictionaryIndex(payload.entries || []);
+      index = buildDictionaryIndex([...(payload.entries || []), ...COMMON_PHRASE_ROWS]);
       return index;
     });
   }
