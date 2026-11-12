@@ -1,0 +1,50 @@
+/**
+ * Câu giao tiếp thường ngày không nằm trong danh sách từ HSK 3.0.
+ *
+ * Danh sách HSK chỉ có từ đơn lẻ ("你", "好") nên tra "你好" hay "ni hao" trước
+ * đây không ra gì. Các cụm dưới đây do nhóm Don Don HSK soạn (pinyin, âm Hán
+ * Việt, nghĩa) và được gộp vào chỉ mục tra từ cùng kho HSK.
+ * Thứ tự cột giống hskDictionary.json.
+ */
+import type { RawDictRow } from '../../utils/dictionarySearch';
+
+const phrase = (hanzi: string, pinyin: string, hanViet: string, meaning: string): RawDictRow => [
+  hanzi,
+  pinyin,
+  hanViet,
+  1,
+  meaning,
+  'l',
+  '',
+  0,
+  '',
+];
+
+export const COMMON_PHRASE_ROWS: RawDictRow[] = [
+  phrase('你好', 'nǐ hǎo', 'nhĩ hảo', 'xin chào'),
+  phrase('您好', 'nín hǎo', 'nâm hảo', 'xin chào (kính trọng)'),
+  phrase('你好吗', 'nǐ hǎo ma', 'nhĩ hảo ma', 'bạn khỏe không?'),
+  phrase('我很好', 'wǒ hěn hǎo', 'ngã ngận hảo', 'tôi rất khỏe'),
+  phrase('早上好', 'zǎo shang hǎo', 'tảo thượng hảo', 'chào buổi sáng'),
+  phrase('晚上好', 'wǎn shang hǎo', 'vãn thượng hảo', 'chào buổi tối'),
+  phrase('明天见', 'míng tiān jiàn', 'minh thiên kiến', 'mai gặp lại'),
+  phrase('好久不见', 'hǎo jiǔ bú jiàn', 'hảo cửu bất kiến', 'lâu rồi không gặp'),
+  phrase('认识你很高兴', 'rèn shi nǐ hěn gāo xìng', 'nhận thức nhĩ ngận cao hứng', 'rất vui được biết bạn'),
+  phrase('不用谢', 'bú yòng xiè', 'bất dụng tạ', 'không cần cảm ơn; không có gì'),
+  phrase('辛苦了', 'xīn kǔ le', 'tân khổ liễu', 'bạn vất vả rồi'),
+  phrase('麻烦你', 'má fan nǐ', 'ma phiền nhĩ', 'làm phiền bạn'),
+  phrase('打扰一下', 'dǎ rǎo yí xià', 'đả nhiễu nhất hạ', 'xin làm phiền một chút'),
+  phrase('多少钱', 'duō shao qián', 'đa thiểu tiền', 'bao nhiêu tiền?'),
+  phrase('没问题', 'méi wèn tí', 'một vấn đề', 'không vấn đề gì'),
+  phrase('是的', 'shì de', 'thị đích', 'đúng vậy; vâng'),
+  phrase('不是', 'bú shì', 'bất thị', 'không phải'),
+  phrase('好的', 'hǎo de', 'hảo đích', 'được; vâng'),
+  phrase('不知道', 'bù zhī dào', 'bất tri đạo', 'không biết'),
+  phrase('听不懂', 'tīng bu dǒng', 'thính bất đổng', 'nghe không hiểu'),
+  phrase('慢一点', 'màn yì diǎn', 'mạn nhất điểm', 'chậm một chút'),
+  phrase('再说一遍', 'zài shuō yí biàn', 'tái thuyết nhất biến', 'nói lại một lần nữa'),
+  phrase('慢走', 'màn zǒu', 'mạn tẩu', 'đi thong thả nhé (lời tiễn khách)'),
+  phrase('生日快乐', 'shēng rì kuài lè', 'sinh nhật khoái lạc', 'chúc mừng sinh nhật'),
+  phrase('新年快乐', 'xīn nián kuài lè', 'tân niên khoái lạc', 'chúc mừng năm mới'),
+  phrase('我爱你', 'wǒ ài nǐ', 'ngã ái nhĩ', 'anh yêu em; tôi yêu bạn'),
+];

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, Lock, LucideIcon } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Check, Ellipsis, Lock, LucideIcon } from 'lucide-react';
 import { TeacherThemePreset } from '../../data/chineseData';
 
 export interface NavItem {
@@ -175,58 +175,163 @@ export function AppSidebar({
 /* -------------------------------------------------------------------------- */
 /* Mobile bottom tab bar                                                       */
 /* -------------------------------------------------------------------------- */
-export function AppTabBar({ items, activeId }: { items: NavItem[]; activeId: string }) {
-  const activeIndex = items.findIndex((item) => item.id === activeId);
+export function AppTabBar({
+  items,
+  activeId,
+  moreItems = [],
+}: {
+  items: NavItem[];
+  activeId: string;
+  /** Các mục ít dùng hơn, gom vào nút "Thêm" để thanh tab chỉ còn 5 ô. */
+  moreItems?: NavItem[];
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const sheetId = useId();
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  const hasMore = moreItems.length > 0;
+  const columns = items.length + (hasMore ? 1 : 0);
+  const activeInMore = moreItems.some((item) => item.id === activeId);
+  const activeIndex = activeInMore ? items.length : items.findIndex((item) => item.id === activeId);
+  const moreBadge = moreItems.reduce((sum, item) => sum + (typeof item.badge === 'number' ? item.badge : 0), 0);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false);
+        moreButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
+
+  const renderBadge = (badge: NavItem['badge']) =>
+    typeof badge === 'number' ? (badge > 99 ? '99+' : badge > 0 ? badge : null) : badge || null;
+
   return (
-    <nav
-      data-testid="app-tabbar"
-      aria-label="Điều hướng nhanh"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 liquid-glass-bar !rounded-none !border-x-0 !border-b-0 pb-[env(safe-area-inset-bottom)]"
-    >
-      <ul
-        className="relative grid px-1.5"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
-      >
-        {activeIndex >= 0 && (
-          // One column wide; slides by whole columns. The pill itself is inset inside it.
-          <li
-            aria-hidden="true"
-            className="absolute top-0 bottom-0 left-1.5 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ width: `calc((100% - 12px) / ${items.length})`, transform: `translateX(${activeIndex * 100}%)` }}
+    <>
+      {moreOpen && (
+        <div className="lg:hidden fixed inset-0 z-30" data-testid="app-tabbar-more-sheet">
+          <button
+            type="button"
+            aria-label="Đóng danh sách"
+            tabIndex={-1}
+            onClick={() => setMoreOpen(false)}
+            className="absolute inset-0 bg-black/40 cursor-default"
+          />
+          <ul
+            id={sheetId}
+            aria-label="Các trang khác"
+            className="absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
+            style={{ backgroundColor: 'var(--token-canvas)' }}
           >
-            <span className="app-tabbar-pill inset-x-1" data-testid="app-tabbar-pill" />
-          </li>
-        )}
-        {items.map((item) => {
-          const Icon = item.icon;
-          const isActive = item.id === activeId;
-          const badge =
-            typeof item.badge === 'number' ? (item.badge > 99 ? '99+' : item.badge > 0 ? item.badge : null) : item.badge || null;
-          return (
-            <li key={item.id}>
+            {moreItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = item.id === activeId;
+              const badge = renderBadge(item.badge);
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    data-testid={item.testId ? `${item.testId}-tab` : undefined}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      item.onSelect();
+                    }}
+                    className={`flex w-full min-h-14 items-center gap-3 rounded-2xl px-3.5 text-left text-sm font-medium cursor-pointer ${
+                      isActive ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-ink'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{item.label}</span>
+                    {badge && (
+                      <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-white tabular-nums">
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <nav
+        data-testid="app-tabbar"
+        aria-label="Điều hướng nhanh"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 liquid-glass-bar !rounded-none !border-x-0 !border-b-0 pb-[env(safe-area-inset-bottom)]"
+      >
+        <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {activeIndex >= 0 && (
+            // One column wide; slides by whole columns. The pill itself is inset inside it.
+            <li
+              aria-hidden="true"
+              className="absolute top-0 bottom-0 left-1.5 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{ width: `calc((100% - 12px) / ${columns})`, transform: `translateX(${activeIndex * 100}%)` }}
+            >
+              <span className="app-tabbar-pill inset-x-1" data-testid="app-tabbar-pill" />
+            </li>
+          )}
+          {items.map((item) => {
+            const Icon = item.icon;
+            const isActive = item.id === activeId;
+            const badge = renderBadge(item.badge);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  data-testid={item.testId ? `${item.testId}-tab` : undefined}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-label={badge ? `${item.shortLabel || item.label} (${badge} mục mới)` : undefined}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    item.onSelect();
+                  }}
+                  className="app-tabbar-link w-full cursor-pointer"
+                >
+                  <span className="relative inline-flex">
+                    <Icon aria-hidden="true" />
+                    {badge && (
+                      <span className="app-tabbar-badge" aria-hidden="true">
+                        {badge}
+                      </span>
+                    )}
+                  </span>
+                  <span className="max-w-full px-1 leading-tight text-center">{item.shortLabel || item.label}</span>
+                </button>
+              </li>
+            );
+          })}
+          {hasMore && (
+            <li>
               <button
+                ref={moreButtonRef}
                 type="button"
-                data-testid={item.testId ? `${item.testId}-tab` : undefined}
-                aria-current={isActive ? 'page' : undefined}
-                aria-label={badge ? `${item.shortLabel || item.label} (${badge} mục mới)` : undefined}
-                onClick={item.onSelect}
+                data-testid="app-tabbar-more-btn"
+                aria-expanded={moreOpen}
+                aria-controls={sheetId}
+                aria-current={activeInMore ? 'page' : undefined}
+                aria-label={moreBadge > 0 ? `Thêm (${moreBadge} mục mới)` : undefined}
+                onClick={() => setMoreOpen((open) => !open)}
                 className="app-tabbar-link w-full cursor-pointer"
               >
                 <span className="relative inline-flex">
-                  <Icon aria-hidden="true" />
-                  {badge && (
+                  <Ellipsis aria-hidden="true" />
+                  {moreBadge > 0 && (
                     <span className="app-tabbar-badge" aria-hidden="true">
-                      {badge}
+                      {moreBadge > 99 ? '99+' : moreBadge}
                     </span>
                   )}
                 </span>
-                <span className="max-w-full px-1 leading-tight text-center">{item.shortLabel || item.label}</span>
+                <span className="max-w-full px-1 leading-tight text-center">Thêm</span>
               </button>
             </li>
-          );
-        })}
-      </ul>
-    </nav>
+          )}
+        </ul>
+      </nav>
+    </>
   );
 }
 
