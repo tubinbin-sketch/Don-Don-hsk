@@ -66,12 +66,58 @@ export function stripDiacritics(text: string): string {
     .toLowerCase();
 }
 
+const TRADITIONAL_TO_SIMPLIFIED_MAP: Record<string, string> = {
+  詞: '词',
+  溫: '温',
+  銀: '银',
+  漢: '汉',
+  語: '语',
+  學: '学',
+  習: '习',
+  電: '电',
+  腦: '脑',
+  機: '机',
+  場: '场',
+  車: '车',
+  書: '书',
+  長: '长',
+  門: '门',
+  開: '开',
+  關: '关',
+  見: '见',
+  詞典: '词典',
+  溫暖: '温暖',
+  銀行: '银行',
+  堅持: '坚持',
+  融會貫通: '融会贯通',
+};
+
+export function normalizeTraditionalToSimplified(input: string): string {
+  if (!input) return '';
+  if (TRADITIONAL_TO_SIMPLIFIED_MAP[input]) {
+    return TRADITIONAL_TO_SIMPLIFIED_MAP[input];
+  }
+  let out = '';
+  for (const ch of input) {
+    out += TRADITIONAL_TO_SIMPLIFIED_MAP[ch] || ch;
+  }
+  return out;
+}
+
 /**
- * Người gõ pinyin trên bàn phím thường thay "ü" bằng "v" ("nv" = nǚ, "lv" = lǜ).
- * Chỉ mục giữ dạng không dấu ("nu"), nên đưa truy vấn về cùng dạng đó.
+ * Người gõ pinyin trên bàn phím thường thay "ü" bằng "v" ("nv" = nǚ, "lv" = lǜ)
+ * hoặc gõ số thanh điệu ("ci2dian3", "wen1 nuan3").
+ * Chỉ mục giữ dạng không dấu ("nu", "cidian"), nên đưa truy vấn về cùng dạng đó.
  */
 export function normalizePinyinQuery(text: string): string {
-  return stripDiacritics(text).replace(/([nlj qxy]|^)v/g, '$1u');
+  const withoutTones = stripDiacritics(text)
+    .replace(/u:/gi, 'u')
+    .replace(/([nljqxy]|^)v/g, '$1u');
+  // Strip tone numbers 1-5 when attached to Latin letters (e.g. "ci2dian3" -> "cidian")
+  if (/[a-z][1-5]/i.test(withoutTones)) {
+    return withoutTones.replace(/([a-z])[1-5]/gi, '$1');
+  }
+  return withoutTones;
 }
 
 export function levelLabel(level: number): string {
@@ -174,6 +220,9 @@ export function buildDictionaryIndex(rows: RawDictRow[]): DictionaryIndex {
     const entry = rowToEntry(row);
     entries.push(entry);
     if (!byHanzi.has(entry.hanzi)) byHanzi.set(entry.hanzi, entry);
+    if (entry.traditional && !byHanzi.has(entry.traditional)) {
+      byHanzi.set(entry.traditional, entry);
+    }
     const pySpaced = stripDiacritics(entry.pinyin).replace(/\s+/g, ' ').trim();
     indexed.push({
       entry,
@@ -203,9 +252,22 @@ function scoreEntry(item: IndexedEntry, queryRaw: string, queryPlain: string): D
   const { entry } = item;
 
   if (hasHanzi(queryRaw)) {
-    if (entry.hanzi === queryRaw) return { entry, score: 1000, matchedOn: 'hanzi' };
-    if (entry.hanzi.startsWith(queryRaw)) return { entry, score: 800, matchedOn: 'hanzi' };
-    if (entry.hanzi.includes(queryRaw)) return { entry, score: 600, matchedOn: 'hanzi' };
+    const simplifiedQuery = normalizeTraditionalToSimplified(queryRaw);
+    if (entry.hanzi === queryRaw || entry.hanzi === simplifiedQuery) {
+      return { entry, score: 1000, matchedOn: 'hanzi' };
+    }
+    if (entry.traditional && entry.traditional === queryRaw) {
+      return { entry, score: 990, matchedOn: 'hanzi' };
+    }
+    if (entry.hanzi.startsWith(queryRaw) || entry.hanzi.startsWith(simplifiedQuery)) {
+      return { entry, score: 800, matchedOn: 'hanzi' };
+    }
+    if (entry.traditional && entry.traditional.startsWith(queryRaw)) {
+      return { entry, score: 780, matchedOn: 'hanzi' };
+    }
+    if (entry.hanzi.includes(queryRaw) || entry.hanzi.includes(simplifiedQuery)) {
+      return { entry, score: 600, matchedOn: 'hanzi' };
+    }
     if (entry.traditional && entry.traditional.includes(queryRaw)) {
       return { entry, score: 560, matchedOn: 'hanzi' };
     }
@@ -239,6 +301,64 @@ function scoreEntry(item: IndexedEntry, queryRaw: string, queryPlain: string): D
     }
   }
   return null;
+}
+
+export interface SegmentedSentenceToken {
+  text: string;
+  isWord: boolean;
+  entry?: DictEntry;
+}
+
+/**
+ * Tách câu tiếng Trung dài thành các từ vựng theo thuật toán Forward Maximum Matching (正向最大匹配)
+ * để người học bấm vào từng từ trong câu tra ngay lập tức.
+ */
+export function segmentChineseSentenceWithIndex(
+  index: DictionaryIndex | null | undefined,
+  sentence: string
+): SegmentedSentenceToken[] {
+  const clean = normalizeTraditionalToSimplified((sentence || '').trim());
+  if (!clean) return [];
+
+  const chars = Array.from(clean);
+  const tokens: SegmentedSentenceToken[] = [];
+  let i = 0;
+
+  while (i < chars.length) {
+    const ch = chars[i];
+    if (!hasHanzi(ch)) {
+      tokens.push({ text: ch, isWord: false });
+      i++;
+      continue;
+    }
+
+    let matchedEntry: DictEntry | undefined;
+    let matchedLen = 1;
+
+    if (index) {
+      for (let len = Math.min(4, chars.length - i); len >= 2; len--) {
+        const candidate = chars.slice(i, i + len).join('');
+        const found = index.byHanzi.get(candidate);
+        if (found) {
+          matchedEntry = found;
+          matchedLen = len;
+          break;
+        }
+      }
+      if (!matchedEntry) {
+        matchedEntry = index.byHanzi.get(ch);
+      }
+    }
+
+    tokens.push({
+      text: chars.slice(i, i + matchedLen).join(''),
+      isWord: true,
+      entry: matchedEntry,
+    });
+    i += matchedLen;
+  }
+
+  return tokens;
 }
 
 export interface SearchOptions {

@@ -1695,4 +1695,121 @@ export async function importLegacyBackupToFirestore(
   }
 }
 
+export interface UserVideoLibraryDoc {
+  videoId: string;
+  studentUid?: string;
+  title: string;
+  titleVi?: string;
+  channelName: string;
+  thumbnail?: string;
+  durationSec?: number;
+  topic?: string;
+  topicTag: string;
+  hskLevel?: number;
+  estimatedHskLevel: number;
+  isShort: boolean;
+  status: 'saved' | 'my-videos' | 'practicing' | 'completed';
+  lastCueIndex: number;
+  dictationScore?: number;
+  dictationBestScore: number;
+  shadowingBestScore: number;
+  savedWordsCount?: number;
+  updatedAt: string;
+}
+
+export async function upsertUserVideoLibraryFirestore(
+  itemOrUid: UserVideoLibraryDoc | string,
+  maybeItem?: Partial<UserVideoLibraryDoc>
+): Promise<void> {
+  const studentUid =
+    typeof itemOrUid === 'string' ? itemOrUid : auth?.currentUser?.uid || '';
+  const item = (typeof itemOrUid === 'string' ? maybeItem : itemOrUid) as
+    | UserVideoLibraryDoc
+    | undefined;
+  if (!db || !studentUid || !item?.videoId) return;
+  const path = `users/${studentUid}/videoLibrary/${item.videoId}`;
+  const normalizedStatus =
+    item.status === 'completed' || item.status === 'practicing'
+      ? item.status
+      : 'my-videos';
+  try {
+    await setDoc(
+      doc(db, 'users', studentUid, 'videoLibrary', item.videoId),
+      {
+        videoId: String(item.videoId).slice(0, 24),
+        studentUid: String(studentUid).slice(0, 128),
+        title: String(item.title || '').slice(0, 200),
+        titleVi: String(item.titleVi || item.title || '').slice(0, 200),
+        channelName: String(item.channelName || '').slice(0, 120),
+        topic: String(item.topicTag || item.topic || 'Education').slice(0, 40),
+        hskLevel: Math.min(
+          9,
+          Math.max(1, Number(item.estimatedHskLevel ?? item.hskLevel) || 1)
+        ),
+        isShort: Boolean(item.isShort),
+        status: normalizedStatus,
+        lastCueIndex: Math.min(2000, Math.max(0, Number(item.lastCueIndex) || 0)),
+        dictationScore: Math.min(
+          100,
+          Math.max(0, Number(item.dictationBestScore ?? item.dictationScore) || 0)
+        ),
+        shadowingBestScore: Math.min(
+          100,
+          Math.max(0, Number(item.shadowingBestScore) || 0)
+        ),
+        savedWordsCount: Math.min(500, Math.max(0, Number(item.savedWordsCount) || 0)),
+        updatedAt: new Date().toISOString().slice(0, 40),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchUserVideoLibraryFirestore(
+  explicitUid?: string
+): Promise<UserVideoLibraryDoc[]> {
+  const studentUid = explicitUid || auth?.currentUser?.uid || '';
+  if (!db || !studentUid) return [];
+  const path = `users/${studentUid}/videoLibrary`;
+  try {
+    const snap = await getDocs(collection(db, 'users', studentUid, 'videoLibrary'));
+    return snap.docs.map((d) => {
+      const raw = d.data() as Record<string, any>;
+      return {
+        videoId: String(raw.videoId || d.id),
+        studentUid: String(raw.studentUid || studentUid),
+        title: String(raw.title || ''),
+        titleVi: String(raw.titleVi || raw.title || ''),
+        channelName: String(raw.channelName || ''),
+        thumbnail: `https://i.ytimg.com/vi/${raw.videoId || d.id}/hqdefault.jpg`,
+        durationSec: Number(raw.durationSec || 45),
+        topic: String(raw.topic || 'Education'),
+        topicTag: String(raw.topicTag || raw.topic || 'Education'),
+        hskLevel: Number(raw.hskLevel || 1),
+        estimatedHskLevel: Number(raw.estimatedHskLevel || raw.hskLevel || 1),
+        isShort: Boolean(raw.isShort),
+        status:
+          raw.status === 'my-videos'
+            ? 'saved'
+            : raw.status === 'completed' || raw.status === 'practicing'
+            ? raw.status
+            : 'saved',
+        lastCueIndex: Number(raw.lastCueIndex || 0),
+        dictationScore: Number(raw.dictationScore || 0),
+        dictationBestScore: Number(raw.dictationBestScore ?? raw.dictationScore ?? 0),
+        shadowingBestScore: Number(raw.shadowingBestScore || 0),
+        savedWordsCount: Number(raw.savedWordsCount || 0),
+        updatedAt: String(raw.updatedAt || new Date().toISOString()),
+      } satisfies UserVideoLibraryDoc;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+    return [];
+  }
+}
+
 export { onAuthStateChanged, type User };
+
+

@@ -27,7 +27,7 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
 }) => {
   const [activeCharIdx, setActiveCharIdx] = useState(0);
   const [hydratedCharMap, setHydratedCharMap] = useState<Record<string, StrokeData>>({});
-  const [mode, setMode] = useState<'animate' | 'practice'>('animate');
+  const [mode, setMode] = useState<'animate' | 'practice' | 'blind-quiz'>('animate');
   const [animatedStrokeIndex, setAnimatedStrokeIndex] = useState<number>(1);
   const [strokeSubProgress, setStrokeSubProgress] = useState<number>(100);
   const [isAnimating, setIsAnimating] = useState(true);
@@ -35,6 +35,13 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
   const [currentStroke, setCurrentStroke] = useState<number[][]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [practiceAccuracy, setPracticeAccuracy] = useState<number | null>(null);
+  const [blindQuizMistakes, setBlindQuizMistakes] = useState<number>(0);
+  const [currentStrokeMisses, setCurrentStrokeMisses] = useState<number>(0);
+  const [blindQuizGrade, setBlindQuizGrade] = useState<{
+    rating: 'mastered' | 'good' | 'forgot';
+    label: string;
+    mistakes: number;
+  } | null>(null);
   const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
   const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
 
@@ -71,6 +78,9 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
     setUserStrokes([]);
     setCurrentStroke([]);
     setPracticeAccuracy(null);
+    setBlindQuizMistakes(0);
+    setCurrentStrokeMisses(0);
+    setBlindQuizGrade(null);
     setMode('animate');
     setIsAnimating(true);
   }, [activeCharIdx]);
@@ -121,15 +131,30 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
   const handleStartAnimate = () => {
     setMode('animate');
     setIsAnimating(true);
+    setBlindQuizGrade(null);
     speakChinese(currentChar.char, speechRate);
   };
 
   const handleResetPractice = () => {
     setIsAnimating(false);
-    setMode('practice');
+    if (mode === 'animate') setMode('practice');
     setUserStrokes([]);
     setCurrentStroke([]);
     setPracticeAccuracy(null);
+    setBlindQuizMistakes(0);
+    setCurrentStrokeMisses(0);
+    setBlindQuizGrade(null);
+  };
+
+  const handleStartBlindQuiz = () => {
+    setIsAnimating(false);
+    setMode('blind-quiz');
+    setUserStrokes([]);
+    setCurrentStroke([]);
+    setPracticeAccuracy(null);
+    setBlindQuizMistakes(0);
+    setCurrentStrokeMisses(0);
+    setBlindQuizGrade(null);
   };
 
   const getRelativePoint = (
@@ -158,7 +183,7 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
     e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>
   ) => {
     setIsAnimating(false);
-    if (mode !== 'practice') setMode('practice');
+    if (mode === 'animate') setMode('practice');
     const pt = getRelativePoint(e);
     if (!pt) return;
     setIsDrawing(true);
@@ -174,6 +199,27 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
     setCurrentStroke((prev) => [...prev, pt]);
   };
 
+  const finalizeBlindQuizIfComplete = (completedCount: number, totalMistakes: number) => {
+    const total =
+      currentChar.hanziWriterStrokes?.length ||
+      currentChar.strokes.length ||
+      currentChar.strokeCount;
+    if (completedCount >= total) {
+      const rating: 'mastered' | 'good' | 'forgot' =
+        totalMistakes === 0 ? 'mastered' : totalMistakes <= 2 ? 'good' : 'forgot';
+      const label =
+        rating === 'mastered'
+          ? 'Thuộc lòng (Mastered · 0 lỗi)'
+          : rating === 'good'
+          ? `Nhớ (Good · ${totalMistakes} lỗi)`
+          : `Quên (Again · ${totalMistakes} lỗi — cần ôn lại)`;
+      setBlindQuizGrade({ rating, label, mistakes: totalMistakes });
+      if (rating === 'mastered' && !slide.learned) {
+        onToggleLearned(slide.id);
+      }
+    }
+  };
+
   const handlePointerUp = () => {
     if (!isDrawing) return;
     setIsDrawing(false);
@@ -186,15 +232,29 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
         currentStroke,
         currentChar.strokePoints[targetIdx] || []
       );
-      setUserStrokes((prev) => [...prev, currentStroke]);
-      setPracticeAccuracy(evalResult.accuracy);
+      if (mode === 'blind-quiz' && evalResult.accuracy < 55) {
+        const nextTotalMistakes = blindQuizMistakes + 1;
+        const nextMisses = currentStrokeMisses + 1;
+        setBlindQuizMistakes(nextTotalMistakes);
+        setCurrentStrokeMisses(nextMisses);
+        setPracticeAccuracy(evalResult.accuracy);
+      } else {
+        const nextStrokes = [...userStrokes, currentStroke];
+        setUserStrokes(nextStrokes);
+        setCurrentStrokeMisses(0);
+        setPracticeAccuracy(evalResult.accuracy);
+        if (mode === 'blind-quiz') {
+          finalizeBlindQuizIfComplete(nextStrokes.length, blindQuizMistakes);
+        }
+      }
     }
     setCurrentStroke([]);
   };
 
   const handleSimulateHandwritingStroke = () => {
     setIsAnimating(false);
-    setMode('practice');
+    const activeMode = mode === 'animate' ? 'practice' : mode;
+    if (mode === 'animate') setMode('practice');
     const totalCount = Math.max(
       1,
       currentChar.strokePoints.length || currentChar.hanziWriterStrokes?.length || 1
@@ -204,8 +264,13 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
       [25, 25],
       [75, 75],
     ];
-    setUserStrokes((prev) => [...prev, sampleStroke]);
+    const nextStrokes = [...userStrokes, sampleStroke];
+    setUserStrokes(nextStrokes);
+    setCurrentStrokeMisses(0);
     setPracticeAccuracy(97);
+    if (activeMode === 'blind-quiz') {
+      finalizeBlindQuizIfComplete(nextStrokes.length, blindQuizMistakes);
+    }
   };
 
   const pointsToSvgPath = (pts: number[][]): string => {
@@ -362,39 +427,43 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
               <g transform="scale(0.09765625, -0.09765625) translate(0, -900)">
                 {currentChar.hanziWriterStrokes!.map((d, idx) => {
                   const isCompletedAnim = mode === 'animate' && idx < animatedStrokeIndex;
-                  const isCompletedPractice = mode === 'practice' && idx < userStrokes.length;
-                  return (
-                    <path
-                      key={`modal-hw-guide-${idx}`}
-                      d={d}
-                      fill={
-                        isCompletedAnim
-                          ? idx === animatedStrokeIndex - 1
-                            ? '#F97316'
-                            : '#FAF7F0'
-                          : isCompletedPractice
-                          ? '#10B981'
-                          : '#334155'
-                      }
-                    />
-                  );
+                  const isCompletedPractice =
+                    (mode === 'practice' || mode === 'blind-quiz') && idx < userStrokes.length;
+                  const isHintedBlindStroke =
+                    mode === 'blind-quiz' &&
+                    idx === userStrokes.length &&
+                    currentStrokeMisses >= 3;
+                  const fill = isCompletedAnim
+                    ? idx === animatedStrokeIndex - 1
+                      ? '#F97316'
+                      : '#FAF7F0'
+                    : isCompletedPractice
+                    ? '#10B981'
+                    : isHintedBlindStroke
+                    ? '#F59E0B'
+                    : mode === 'blind-quiz'
+                    ? 'transparent'
+                    : '#334155';
+                  return <path key={`modal-hw-guide-${idx}`} d={d} fill={fill} />;
                 })}
               </g>
             ) : (
-              currentChar.strokes.slice(0, animatedStrokeIndex).map((pathStr, idx) => (
-                <path
-                  key={`anim-${idx}`}
-                  d={pathStr}
-                  fill="none"
-                  stroke={idx === animatedStrokeIndex - 1 ? '#F97316' : '#FAF7F0'}
-                  strokeWidth="6.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))
+              currentChar.strokes
+                .slice(0, mode === 'blind-quiz' ? userStrokes.length : animatedStrokeIndex)
+                .map((pathStr, idx) => (
+                  <path
+                    key={`anim-${idx}`}
+                    d={pathStr}
+                    fill="none"
+                    stroke={idx === animatedStrokeIndex - 1 ? '#F97316' : '#FAF7F0'}
+                    strokeWidth="6.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))
             )}
 
-            {mode === 'practice' &&
+            {(mode === 'practice' || mode === 'blind-quiz') &&
               userStrokes.map((pts, idx) => (
                 <path
                   key={`user-${idx}`}
@@ -419,6 +488,25 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
             )}
           </svg>
         </div>
+
+        {mode === 'blind-quiz' && (
+          <div
+            data-testid="modal-blind-quiz-status"
+            className="mt-2.5 rounded-xl bg-surface border border-border px-3 py-2 text-xs flex items-center justify-between"
+          >
+            <span className="text-ink-muted">
+              Chế độ viết chữ mù (<code className="font-mono">showOutline: false</code>) · Lỗi:{' '}
+              <strong className="text-ink">{blindQuizMistakes}</strong>
+            </span>
+            {blindQuizGrade ? (
+              <span className="font-bold text-primary" data-testid="modal-blind-quiz-grade">
+                SRS: {blindQuizGrade.label}
+              </span>
+            ) : (
+              <span className="text-ink-subtle">Gợi ý sau 3 lần sai</span>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
           <button
@@ -448,6 +536,19 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>Tập viết</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="stroke-modal-blind-quiz-btn"
+            onClick={handleStartBlindQuiz}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              mode === 'blind-quiz'
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface text-ink border border-border'
+            }`}
+          >
+            <span>Kiểm tra viết mù</span>
           </button>
 
           <button

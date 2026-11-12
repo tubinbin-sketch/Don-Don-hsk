@@ -220,7 +220,8 @@ service cloud.firestore {
       // 3b. Decks Subcollection: /classes/{classId}/decks/{deckId}
       // =============================================================
       match /decks/{deckId} {
-        allow read: if isValidId(classId) && isValidId(deckId) && isClassMember(classId);
+        allow get: if isValidId(classId) && isValidId(deckId) && isClassMember(classId);
+        allow list: if isValidId(classId) && isClassMember(classId);
         allow create, update: if isValidId(classId) &&
           isValidId(deckId) &&
           isClassTeacher(classId) &&
@@ -241,7 +242,8 @@ service cloud.firestore {
       // 3c. Assignments Subcollection: /classes/{classId}/assignments/{assignmentId}
       // =============================================================
       match /assignments/{assignmentId} {
-        allow read: if isValidId(classId) && isValidId(assignmentId) && isClassMember(classId);
+        allow get: if isValidId(classId) && isValidId(assignmentId) && isClassMember(classId);
+        allow list: if isValidId(classId) && isClassMember(classId);
         allow create, update: if isValidId(classId) &&
           isValidId(assignmentId) &&
           isClassTeacher(classId) &&
@@ -276,7 +278,8 @@ service cloud.firestore {
       // =============================================================
       match /answerKeys/{assignmentId} {
         // Strictly teacher-only! Students can never read or write answer keys.
-        allow read: if isValidId(classId) && isValidId(assignmentId) && isClassTeacher(classId);
+        allow get: if isValidId(classId) && isValidId(assignmentId) && isClassTeacher(classId);
+        allow list: if isValidId(classId) && isClassTeacher(classId);
         allow create, update: if isValidId(classId) &&
           isValidId(assignmentId) &&
           isClassTeacher(classId) &&
@@ -306,8 +309,10 @@ service cloud.firestore {
       // =============================================================
       match /submissions/{submissionId} {
         // Students can ONLY read their own submissions; Teacher can read all submissions in their class.
-        allow read: if isValidId(classId) &&
+        allow get: if isValidId(classId) &&
           isValidId(submissionId) &&
+          (isClassTeacher(classId) || (isSignedIn() && resource.data.studentUid == request.auth.uid));
+        allow list: if isValidId(classId) &&
           (isClassTeacher(classId) || (isSignedIn() && resource.data.studentUid == request.auth.uid));
 
         // Clients CANNOT create, update, or delete submissions directly (server POST /api/submissions only).
@@ -318,21 +323,23 @@ service cloud.firestore {
       // 3f. Leaderboard Summary Subcollection: /classes/{classId}/leaderboard/{studentUid}
       // =============================================================
       match /leaderboard/{studentUid} {
-        allow read: if isValidId(classId) && isValidId(studentUid) && isClassMember(classId);
+        allow get: if isValidId(classId) && isValidId(studentUid) && isClassMember(classId);
+        allow list: if isValidId(classId) && isClassMember(classId);
         // Clients CANNOT write directly to leaderboard (server POST /api/submissions only).
         allow create, update, delete: if false;
       }
     }
 
     // ===============================================================
-    // 4. Student Profile & Private SRS Progress: /users/{studentUid}
+    // 4. Student Profile, Private SRS & Video Library: /users/{studentUid}
     // ===============================================================
     match /users/{studentUid} {
       allow get: if isValidId(studentUid) && isOwner(studentUid);
       allow list, create, update, delete: if false;
 
       match /srs/{wordId} {
-        allow read: if isValidId(studentUid) && isValidId(wordId) && isOwner(studentUid);
+        allow get: if isValidId(studentUid) && isValidId(wordId) && isOwner(studentUid);
+        allow list: if isValidId(studentUid) && isOwner(studentUid);
         allow create, update: if isValidId(studentUid) &&
           isValidId(wordId) &&
           isOwner(studentUid) &&
@@ -355,10 +362,54 @@ service cloud.firestore {
           request.resource.data.learned is bool;
         allow delete: if isValidId(studentUid) && isValidId(wordId) && isOwner(studentUid);
       }
+
+      match /videoLibrary/{videoId} {
+        allow get: if isValidId(studentUid) && isValidId(videoId) && isOwner(studentUid);
+        allow list: if isValidId(studentUid) && isOwner(studentUid);
+        allow create, update: if isValidId(studentUid) &&
+          isValidId(videoId) &&
+          isOwner(studentUid) &&
+          request.resource.data.keys().hasOnly([
+            'videoId',
+            'studentUid',
+            'title',
+            'titleVi',
+            'channelName',
+            'topic',
+            'hskLevel',
+            'isShort',
+            'status',
+            'lastCueIndex',
+            'dictationScore',
+            'shadowingBestScore',
+            'savedWordsCount',
+            'updatedAt'
+          ]) &&
+          request.resource.data.studentUid == studentUid &&
+          isValidString(request.resource.data.videoId, 1, 24) &&
+          isValidString(request.resource.data.title, 1, 200) &&
+          request.resource.data.status in ['my-videos', 'practicing', 'completed'] &&
+          request.resource.data.isShort is bool &&
+          request.resource.data.hskLevel is number &&
+          request.resource.data.lastCueIndex is number &&
+          request.resource.data.dictationScore is number &&
+          request.resource.data.shadowingBestScore is number &&
+          request.resource.data.savedWordsCount is number &&
+          isValidString(request.resource.data.updatedAt, 1, 40);
+        allow delete: if isValidId(studentUid) && isValidId(videoId) && isOwner(studentUid);
+      }
     }
 
     // ===============================================================
-    // 5. Server-Only AI Usage Quota & Shared Rate Limits: /aiUsage/{usageId}, /rateLimits/{bucketId}
+    // 5. Server-Cached Video Lessons: /videoLessons/{videoId}
+    // ===============================================================
+    match /videoLessons/{videoId} {
+      allow get: if isSignedIn() && isValidId(videoId);
+      allow list, create, update, delete: if false;
+    }
+
+    // ===============================================================
+    // 6. Server-Only AI Usage Quota & Shared Rate Limits: /aiUsage/{usageId}, /rateLimits/{bucketId}
     // ===============================================================
     match /aiUsage/{usageId} {
       allow read, write: if false;
@@ -369,10 +420,11 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // 6. Default Deny All Other Paths
+    // 7. Default Deny All Other Paths
     // ===============================================================
     match /{document=**} {
       allow read, write: if false;
     }
   }
 }
+

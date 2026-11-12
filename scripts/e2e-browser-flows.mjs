@@ -305,6 +305,24 @@ async function runE2EFlows() {
     await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 10_000 });
     console.log(`   ✓ Thơ Đường: ${poemLine} — bấm chữ mở thẳng từ điển.`);
 
+    // Video & Shorts Hub (OpenQuiz + Todaii Style): Add Video, Dictation, AI Active Speaking & Shorts Feed.
+    await page.getByTestId('shadowing-mode-video').click();
+    await page.getByTestId('youtube-openquiz-hub').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('openquiz-add-video-input').fill('https://youtu.be/oRdxUFDoQe0');
+    await page.getByTestId('openquiz-add-video-btn').click();
+    await page.getByTestId('openquiz-youtube-iframe').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('openquiz-mode-dictation').click();
+    await page.getByTestId('openquiz-dictation-workspace').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-dictation-input').fill('今天早上我去咖啡店买了一杯热美式咖啡');
+    await page.getByTestId('openquiz-dictation-check-btn').click();
+    await page.getByTestId('openquiz-dictation-result').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-mode-ai-speaking').click();
+    await page.getByTestId('openquiz-ai-speaking-workspace').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-tab-shorts').click();
+    await page.getByTestId('openquiz-shorts-feed').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('shorts-bilingual-subtitle').waitFor({ state: 'visible', timeout: 5_000 });
+    console.log('   ✓ Video & Shorts Hub (OpenQuiz): + Add Video, Chép chính tả (Dictation), AI Active Speaking & Shorts Feed hoạt động mượt.');
+
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
     await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('hero-char-tile-0').waitFor({ state: 'visible', timeout: 10_000 });

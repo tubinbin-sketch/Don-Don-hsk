@@ -1,0 +1,37 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper functions for authenticated access, size limit (<= 5MB), and MIME validation
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidSize() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function isValidMediaMime() {
+      return request.resource != null
+        && (request.resource.contentType.matches('image/(png|jpeg|jpg|webp)')
+            || request.resource.contentType.matches('audio/(webm|mp4|mpeg|ogg|wav)'));
+    }
+
+    // User-scoped OCR images & Shadowing recordings
+    match /users/{uid}/{allPaths=**} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidSize() && isValidMediaMime();
+      allow delete: if isOwner(uid);
+    }
+
+    // Default deny for all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

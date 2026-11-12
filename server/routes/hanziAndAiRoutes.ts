@@ -742,5 +742,252 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
       });
     }
   });
+
+  // Phân hệ 2 & 4: AI Sentence Translation & Grammar Analysis (/api/ai/translate-analyze)
+  app.post('/api/ai/translate-analyze', protectAiRoute, async (req, res) => {
+    try {
+      const rawSentence = sanitizeAiUserInput(req.body?.sentence, 260);
+      if (!rawSentence || rawSentence.length < 2) {
+        res.status(400).json({ error: 'Sentence must be between 2 and 260 characters.' });
+        return;
+      }
+
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
+        return;
+      }
+
+      const prompt = `Phân tích câu tiếng Trung sau cho học viên Việt Nam (HSK 1-6):
+Câu gốc: "${rawSentence}"
+Trả về JSON gồm:
+- original: câu gốc
+- pinyin: phiên âm Pinyin có dấu thanh điệu
+- naturalVi: bản dịch tiếng Việt tự nhiên
+- literalVi: nghĩa từng phần S-V-O
+- grammarCorrection: lời nhận xét ngữ pháp hoặc gợi ý sửa câu tự nhiên hơn`;
+
+      const { response, model, provider } = await callHybridAiModel('fast', {
+        contents: prompt,
+        config: {
+          systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              original: { type: Type.STRING },
+              pinyin: { type: Type.STRING },
+              naturalVi: { type: Type.STRING },
+              literalVi: { type: Type.STRING },
+              grammarCorrection: { type: Type.STRING },
+            },
+            required: ['original', 'pinyin', 'naturalVi', 'literalVi'],
+          },
+        },
+      });
+
+      const parsed = sanitizeAiOutputObject(
+        parseModelJson<Record<string, unknown>>(response.text, {})
+      );
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json({
+        ...parsed,
+        tokens: Array.isArray(parsed.tokens) ? parsed.tokens : [],
+      });
+    } catch (err) {
+      const status = classifyErrorStatus(err);
+      res.status(status).json({ fallback: true, error: 'Unable to analyze sentence right now.' });
+    }
+  });
+
+  // Phân hệ 3 & 4: AI HSK Writing Rubric Grader (/api/ai/grade-writing)
+  app.post('/api/ai/grade-writing', protectAiRoute, async (req, res) => {
+    try {
+      const sentence = sanitizeAiUserInput(req.body?.sentence, 400);
+      const targetKeywords = Array.isArray(req.body?.targetKeywords)
+        ? req.body.targetKeywords
+            .map((k: unknown) => sanitizeAiUserInput(String(k ?? ''), 20))
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+      if (!sentence || sentence.length < 2) {
+        res.status(400).json({ error: 'Sentence is required for HSK writing evaluation.' });
+        return;
+      }
+
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
+        return;
+      }
+
+      const prompt = `Chấm điểm bài viết câu tiếng Trung theo chuẩn HSK 3.0:
+Câu học viên viết: "${sentence}"
+Từ khóa yêu cầu: ${targetKeywords.join(', ') || 'không bắt buộc'}
+Trả về JSON gồm: score (0-100), grammarScore (0-100), vocabScore (0-100), naturalnessScore (0-100), correctedSentence, feedback, matchedKeywords (mảng từ khóa đã dùng).`;
+
+      const { response, model, provider } = await callHybridAiModel('fast', {
+        contents: prompt,
+        config: {
+          systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              score: { type: Type.NUMBER },
+              grammarScore: { type: Type.NUMBER },
+              vocabScore: { type: Type.NUMBER },
+              naturalnessScore: { type: Type.NUMBER },
+              correctedSentence: { type: Type.STRING },
+              feedback: { type: Type.STRING },
+              matchedKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: [
+              'score',
+              'grammarScore',
+              'vocabScore',
+              'naturalnessScore',
+              'correctedSentence',
+              'feedback',
+            ],
+          },
+        },
+      });
+
+      const parsed = sanitizeAiOutputObject(
+        parseModelJson<Record<string, unknown>>(response.text, {})
+      );
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(parsed);
+    } catch (err) {
+      const status = classifyErrorStatus(err);
+      res.status(status).json({ fallback: true, error: 'Unable to grade writing at this time.' });
+    }
+  });
+
+  // Phân hệ 5: AI Mnemonic Story Generator (/api/ai/mnemonic)
+  app.post('/api/ai/mnemonic', protectAiRoute, async (req, res) => {
+    try {
+      const hanzi = sanitizeAiUserInput(req.body?.hanzi, 16);
+      const pinyin = sanitizeAiUserInput(req.body?.pinyin, 40);
+      const sinoViet = sanitizeAiUserInput(req.body?.sinoViet, 40);
+      const meaning = sanitizeAiUserInput(req.body?.meaning, 120);
+      if (!hanzi) {
+        res.status(400).json({ error: 'hanzi is required.' });
+        return;
+      }
+
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
+        return;
+      }
+
+      const prompt = `Tạo một câu chuyện mẹo nhớ (Mnemonic) ngắn gọn, giàu hình ảnh dựa trên chiết tự bộ thủ và âm Hán Việt cho từ "${hanzi}" (${pinyin}, Hán Việt: ${sinoViet}, nghĩa: ${meaning}). Trả về JSON { "mnemonic": "..." }.`;
+      const { response, model, provider } = await callHybridAiModel('fast', {
+        contents: prompt,
+        config: {
+          systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              mnemonic: { type: Type.STRING },
+            },
+            required: ['mnemonic'],
+          },
+        },
+      });
+      const parsed = sanitizeAiOutputObject(
+        parseModelJson<{ mnemonic?: string }>(response.text, {})
+      );
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json({
+        mnemonic: parsed.mnemonic || '',
+      });
+    } catch (err) {
+      const status = classifyErrorStatus(err);
+      res.status(status).json({ fallback: true, error: 'Unable to generate mnemonic right now.' });
+    }
+  });
+
+  // BinBin AI Shadowing Studio: Generate graded HSK news or A/B Role-Play Dialogue (/api/ai/shadowing-passage)
+  app.post('/api/ai/shadowing-passage', protectAiRoute, async (req, res) => {
+    try {
+      const hskLevel = Math.min(6, Math.max(1, Number(req.body?.hskLevel) || 3));
+      const topic = sanitizeAiUserInput(String(req.body?.topic || 'Đời sống'), 60) || 'Đời sống';
+      const format = req.body?.format === 'news' ? 'news' : 'dialogue';
+      const targetWords = Array.isArray(req.body?.targetWords)
+        ? req.body.targetWords
+            .map((w: unknown) => sanitizeAiUserInput(String(w ?? ''), 16))
+            .filter(Boolean)
+            .slice(0, 6)
+        : [];
+
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic) {
+        res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
+        return;
+      }
+
+      const prompt = `Hãy tạo một ${
+        format === 'dialogue' ? 'đoạn hội thoại 4 câu phân vai A và B' : 'bản tin ngắn 4 câu'
+      } bằng tiếng Trung giản thể ở trình độ HSK ${hskLevel}, chủ đề "${topic}" để học viên luyện đọc đuổi (Shadowing).
+Ưu tiên lồng ghép tự nhiên các từ vựng sau: ${targetWords.join(', ') || 'từ vựng thông dụng HSK ' + hskLevel}.
+Trả về JSON gồm:
+- title: tiêu đề tiếng Trung
+- titleVi: tiêu đề tiếng Việt
+- summaryVi: tóm tắt ngắn 1 câu tiếng Việt
+- grammarNote: ghi chú ngắn về biến điệu thanh điệu (3+3, 一, 不) hoặc ngắt nhịp trong bài
+- lines: mảng 4 câu, mỗi phần tử gồm { speaker ("A" | "B" | "Narrator"), speakerName, hanzi, pinyin, meaning }`;
+
+      const { response, model, provider } = await callHybridAiModel('fast', {
+        contents: prompt,
+        config: {
+          systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              titleVi: { type: Type.STRING },
+              summaryVi: { type: Type.STRING },
+              grammarNote: { type: Type.STRING },
+              lines: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    speaker: { type: Type.STRING },
+                    speakerName: { type: Type.STRING },
+                    hanzi: { type: Type.STRING },
+                    pinyin: { type: Type.STRING },
+                    meaning: { type: Type.STRING },
+                  },
+                  required: ['hanzi', 'pinyin', 'meaning'],
+                },
+              },
+            },
+            required: ['title', 'titleVi', 'lines'],
+          },
+        },
+      });
+
+      const parsed = sanitizeAiOutputObject(
+        parseModelJson<Record<string, unknown>>(response.text, {})
+      );
+      if (!Array.isArray(parsed.lines) || parsed.lines.length === 0) {
+        res.status(502).json({ fallback: true, error: 'AI returned empty shadowing lines.' });
+        return;
+      }
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(parsed);
+    } catch (err) {
+      const status = classifyErrorStatus(err);
+      res.status(status).json({ fallback: true, error: 'Unable to generate shadowing passage right now.' });
+    }
+  });
 }
+
+
 

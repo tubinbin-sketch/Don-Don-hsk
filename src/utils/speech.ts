@@ -545,7 +545,12 @@ function toFailureReason(code: unknown): SpeechFailureReason {
 
 export function startChineseSpeechRecognition(
   onResult: (result: { transcript: string; alternatives?: string[] }) => void,
-  onErrorOrEnd: (reason?: SpeechFailureReason) => void
+  onErrorOrEnd: (reason?: SpeechFailureReason) => void,
+  options?: {
+    continuousUntilStop?: boolean;
+    maxDurationSeconds?: number;
+    onInterim?: (transcript: string) => void;
+  }
 ): () => void {
   if (typeof window === 'undefined') {
     onErrorOrEnd('unsupported');
@@ -556,6 +561,7 @@ export function startChineseSpeechRecognition(
   const mockTranscript = (window as any).__HANU_MOCK_SPEECH_TRANSCRIPT;
   if (typeof mockTranscript === 'string' && mockTranscript.trim()) {
     const timer = window.setTimeout(() => {
+      options?.onInterim?.(mockTranscript.trim());
       onResult({ transcript: mockTranscript.trim(), alternatives: [mockTranscript.trim()] });
     }, 180);
     return () => window.clearTimeout(timer);
@@ -569,10 +575,16 @@ export function startChineseSpeechRecognition(
   }
 
   let settled = false;
+  let manualStopped = false;
+  const continuousMode = Boolean(options?.continuousUntilStop);
+  const maxMs = Math.min(MAX_RECORDING_SECONDS, options?.maxDurationSeconds || MAX_RECORDING_SECONDS) * 1000;
+  const startedAt = Date.now();
+  let accumulatedSegments: string[] = [];
+
   try {
     const recognition = new SpeechRecognitionAPI();
     recognition.lang = 'zh-CN';
-    recognition.continuous = false;
+    recognition.continuous = continuousMode;
     // Safari (macOS/iOS) often ends without a "final" result; interim results
     // let us keep what was heard so far and grade that instead of failing.
     recognition.interimResults = true;
@@ -583,7 +595,7 @@ export function startChineseSpeechRecognition(
       const results = event?.results;
       if (!results || typeof results.length !== 'number' || results.length === 0) return { alternatives: [], isFinal: false };
       // Join every result segment; alternatives come from the last one.
-      let prefix = '';
+      let prefix = accumulatedSegments.join('');
       for (let i = 0; i < results.length - 1; i++) prefix += String(results[i]?.[0]?.transcript || '');
       const last = results[results.length - 1];
       const alternatives: string[] = [];
@@ -597,17 +609,27 @@ export function startChineseSpeechRecognition(
     recognition.onresult = (event: any) => {
       if (settled) return;
       const { alternatives, isFinal } = collect(event);
+      if (alternatives.length) {
+        lastInterim = alternatives;
+        options?.onInterim?.(alternatives[0]);
+      }
       if (!isFinal) {
-        if (alternatives.length) lastInterim = alternatives;
         return;
       }
-      settled = true;
-      onResult({ transcript: alternatives[0] || '', alternatives });
+      // In non-continuous mode, or if manual stop was already requested, settle immediately
+      if (!continuousMode || manualStopped) {
+        settled = true;
+        onResult({ transcript: alternatives[0] || '', alternatives });
+      }
     };
 
     recognition.onerror = (event: any) => {
       if (settled) return;
       const reason = toFailureReason(event?.error);
+      // In continuous 58s mode, ignore transient no-speech mid-breath pauses if time remains
+      if (continuousMode && !manualStopped && reason === 'no-speech' && Date.now() - startedAt < maxMs - 1000) {
+        return;
+      }
       // "no-speech"/"aborted" after something was heard: grade what we have.
       if (lastInterim.length && reason !== 'not-allowed' && reason !== 'audio-capture') {
         settled = true;
@@ -620,6 +642,18 @@ export function startChineseSpeechRecognition(
 
     recognition.onend = () => {
       if (settled) return;
+      // If continuous 58s mode is active and user hasn't clicked Stop yet, auto-restart to survive breath pauses
+      if (continuousMode && !manualStopped && Date.now() - startedAt < maxMs - 1000) {
+        if (lastInterim.length) {
+          accumulatedSegments = [lastInterim[0]];
+        }
+        try {
+          recognition.start();
+          return;
+        } catch {
+          // Fall through if browser disallows immediate restart
+        }
+      }
       settled = true;
       if (lastInterim.length) onResult({ transcript: lastInterim[0], alternatives: lastInterim });
       else onErrorOrEnd('no-result');
@@ -627,10 +661,15 @@ export function startChineseSpeechRecognition(
 
     recognition.start();
     return () => {
+      manualStopped = true;
       try {
         recognition.stop();
       } catch {
         // ignore
+      }
+      if (!settled && lastInterim.length) {
+        settled = true;
+        onResult({ transcript: lastInterim[0], alternatives: lastInterim });
       }
     };
   } catch {
@@ -639,20 +678,35 @@ export function startChineseSpeechRecognition(
   }
 }
 
+export const MAX_RECORDING_SECONDS = 58;
+
 /**
- * Listen once and grade the learner's pronunciation. If nothing was heard
- * (mic blocked, no speech, unsupported browser, timeout) `onUnavailable` is
- * called instead — the target text is never graded as if it had been spoken.
+ * Listen continuously up to 58 seconds (or custom `timeoutMs`, default 58000ms in continuous mode)
+ * and grade the learner's pronunciation. When `continuousUntilStop` is enabled, mid-sentence
+ * silence / breath pauses automatically restart the underlying Web Speech session and accumulate
+ * transcripts until the learner clicks "Dừng" or the 58-second cap is reached.
  */
 export function practiceChinesePronunciationWithMic(options: {
   targetHanzi: string;
   targetPinyin?: string;
   timeoutMs?: number;
+  continuousUntilStop?: boolean;
+  onInterimTranscript?: (liveText: string, elapsedSeconds: number) => void;
   onResult: (evaluation: PronunciationEvaluationResult) => void;
   onUnavailable?: (reason: SpeechFailureReason) => void;
 }): () => void {
-  const { targetHanzi, targetPinyin = '', timeoutMs = 9000, onResult, onUnavailable } = options;
+  const {
+    targetHanzi,
+    targetPinyin = '',
+    continuousUntilStop = false,
+    timeoutMs = continuousUntilStop ? MAX_RECORDING_SECONDS * 1000 : 12000,
+    onInterimTranscript,
+    onResult,
+    onUnavailable,
+  } = options;
   let finished = false;
+  let accumulatedTranscript = '';
+  const startedAtMs = Date.now();
 
   const finishUnavailable = (reason: SpeechFailureReason) => {
     if (finished) return;
@@ -660,31 +714,44 @@ export function practiceChinesePronunciationWithMic(options: {
     onUnavailable?.(reason);
   };
 
+  const evaluateAndFinish = (candidates: string[]) => {
+    if (finished) return;
+    const valid = candidates.map((c) => c.trim()).filter(Boolean);
+    if (valid.length === 0) {
+      finishUnavailable('no-speech');
+      return;
+    }
+    let bestEval = evaluateChinesePronunciation(valid[0], targetHanzi, targetPinyin);
+    for (let i = 1; i < valid.length; i++) {
+      const candidateEval = evaluateChinesePronunciation(valid[i], targetHanzi, targetPinyin);
+      if (candidateEval.score > bestEval.score) {
+        bestEval = candidateEval;
+      }
+    }
+    finished = true;
+    playGentleChime(
+      bestEval.tier === 'excellent' ? 783.99 : bestEval.tier === 'good' ? 659.25 : 440,
+      0.2
+    );
+    onResult(bestEval);
+  };
+
   const stopRec = startChineseSpeechRecognition(
     ({ transcript, alternatives = [] }) => {
       if (finished) return;
-      const candidates = [transcript, ...alternatives].filter(Boolean);
-      if (candidates.length === 0) {
-        finishUnavailable('no-speech');
-        return;
-      }
-      let bestEval = evaluateChinesePronunciation(candidates[0], targetHanzi, targetPinyin);
-      for (let i = 1; i < candidates.length; i++) {
-        const candidateEval = evaluateChinesePronunciation(candidates[i], targetHanzi, targetPinyin);
-        if (candidateEval.score > bestEval.score) {
-          bestEval = candidateEval;
-        }
-      }
-      if (finished) return;
-      finished = true;
-      playGentleChime(
-        bestEval.tier === 'excellent' ? 783.99 : bestEval.tier === 'good' ? 659.25 : 440,
-        0.2
+      accumulatedTranscript = (accumulatedTranscript + ' ' + transcript).trim();
+      onInterimTranscript?.(
+        accumulatedTranscript,
+        Math.min(MAX_RECORDING_SECONDS, Math.round((Date.now() - startedAtMs) / 1000))
       );
-      onResult(bestEval);
+      evaluateAndFinish([accumulatedTranscript, transcript, ...alternatives]);
     },
     (reason) => {
-      finishUnavailable(reason || 'no-result');
+      if (accumulatedTranscript.trim()) {
+        evaluateAndFinish([accumulatedTranscript]);
+      } else {
+        finishUnavailable(reason || 'no-result');
+      }
     }
   );
 
@@ -692,19 +759,28 @@ export function practiceChinesePronunciationWithMic(options: {
     typeof window !== 'undefined'
       ? window.setTimeout(() => {
           if (!finished) {
-            // Stopping flushes what was heard so far (interim results); give it a moment.
             stopRec();
-            window.setTimeout(() => finishUnavailable('timeout'), 900);
+            window.setTimeout(() => {
+              if (accumulatedTranscript.trim()) {
+                evaluateAndFinish([accumulatedTranscript]);
+              } else {
+                finishUnavailable('timeout');
+              }
+            }, 900);
           }
-        }, timeoutMs)
+        }, Math.min(MAX_RECORDING_SECONDS * 1000, timeoutMs))
       : null;
 
   return () => {
-    finished = true;
     if (fallbackTimer !== null && typeof window !== 'undefined') {
       window.clearTimeout(fallbackTimer);
     }
     stopRec();
+    if (!finished && accumulatedTranscript.trim()) {
+      evaluateAndFinish([accumulatedTranscript]);
+    } else {
+      finished = true;
+    }
   };
 }
 

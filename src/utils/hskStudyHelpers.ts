@@ -1366,6 +1366,8 @@ export function evaluateSentenceBuilderOrder(
 
 export type DailyGoalTarget = 5 | 10 | 20;
 
+export const MAX_STREAK_FREEZE_CARDS = 2;
+
 export interface DailyStudyProgress {
   streakDays: number;
   lastActiveDate: string; // YYYY-MM-DD
@@ -1373,6 +1375,14 @@ export interface DailyStudyProgress {
   dailyGoal: DailyGoalTarget;
   reviewedWordIdsToday: string[];
   reviewedCountToday: number;
+  /** Number of Streak Freeze Cards currently held (0..2). */
+  freezeCards: number;
+  /** True if a Freeze Card was automatically consumed today to save a 1-day missed streak. */
+  freezeUsedToday?: boolean;
+  /** Dates (YYYY-MM-DD) when the learner was active (for the T2 -> CN weekly bar). */
+  activeDates?: string[];
+  /** Dates (YYYY-MM-DD) protected by a Streak Freeze Card. */
+  frozenDates?: string[];
 }
 
 export const STORAGE_KEY_DAILY_STUDY_PROGRESS = 'hanu_daily_study_progress_v1';
@@ -1390,15 +1400,21 @@ export function getYesterdayDateKey(date: Date = new Date()): string {
   return getLocalDateKey(copy);
 }
 
+export function getTwoDaysAgoDateKey(date: Date = new Date()): string {
+  const copy = new Date(date.getTime());
+  copy.setDate(copy.getDate() - 2);
+  return getLocalDateKey(copy);
+}
+
 export function getDailyStudyProgress(
   slides: VocabSlide[] = [],
   nowDate: Date = new Date()
 ): DailyStudyProgress {
   const todayKey = getLocalDateKey(nowDate);
   const yesterdayKey = getYesterdayDateKey(nowDate);
+  const twoDaysAgoKey = getTwoDaysAgoDateKey(nowDate);
   void slides; // kept for API compatibility
 
-  // A learner who hasn't reviewed anything yet has no streak and nothing done today.
   const fallback: DailyStudyProgress = {
     streakDays: 0,
     lastActiveDate: '',
@@ -1406,6 +1422,10 @@ export function getDailyStudyProgress(
     dailyGoal: 10,
     reviewedWordIdsToday: [],
     reviewedCountToday: 0,
+    freezeCards: 0, // Earned +1 every 7-day streak milestone (max 2/2)
+    freezeUsedToday: false,
+    activeDates: [],
+    frozenDates: [],
   };
 
   if (typeof window === 'undefined') return fallback;
@@ -1425,6 +1445,18 @@ export function getDailyStudyProgress(
     const storedToday = String(parsed.todayDate || '');
     const storedLastActive = String(parsed.lastActiveDate || '');
     const storedStreak = Math.max(0, Number(parsed.streakDays) || 0);
+    const storedFreezeCards =
+      typeof parsed.freezeCards === 'number'
+        ? Math.max(0, Math.min(MAX_STREAK_FREEZE_CARDS, parsed.freezeCards))
+        : 0;
+    const storedActiveDates = Array.isArray(parsed.activeDates)
+      ? parsed.activeDates.map(String).slice(-14)
+      : storedLastActive
+      ? [storedLastActive]
+      : [];
+    const storedFrozenDates = Array.isArray(parsed.frozenDates)
+      ? parsed.frozenDates.map(String).slice(-14)
+      : [];
 
     if (storedToday === todayKey) {
       const ids = Array.isArray(parsed.reviewedWordIdsToday)
@@ -1438,19 +1470,51 @@ export function getDailyStudyProgress(
         dailyGoal: validGoal,
         reviewedWordIdsToday: ids,
         reviewedCountToday: count,
+        freezeCards: storedFreezeCards,
+        freezeUsedToday: Boolean(parsed.freezeUsedToday),
+        activeDates: storedActiveDates,
+        frozenDates: storedFrozenDates,
       };
     }
 
-    // New day: the streak survives only if the learner actually reviewed words
-    // yesterday (just opening the app doesn't count).
-    const nextStreak = storedLastActive === yesterdayKey ? storedStreak : 0;
+    // New day rollover:
+    // 1. If active yesterday -> streak survives untouched.
+    // 2. If missed 1 day (last active was twoDaysAgoKey) AND has freezeCards > 0 ->
+    //    consume 1 Freeze Card to protect yesterday and preserve storedStreak!
+    // 3. Otherwise -> streak resets to 0.
+    let nextStreak = 0;
+    let nextFreezeCards = storedFreezeCards;
+    let freezeUsedToday = false;
+    let nextLastActive = storedLastActive;
+    const nextFrozenDates = [...storedFrozenDates];
+
+    if (storedLastActive === yesterdayKey) {
+      nextStreak = storedStreak;
+    } else if (
+      storedStreak > 0 &&
+      storedLastActive === twoDaysAgoKey &&
+      storedFreezeCards > 0
+    ) {
+      nextStreak = storedStreak;
+      nextFreezeCards = Math.max(0, storedFreezeCards - 1);
+      freezeUsedToday = true;
+      nextLastActive = yesterdayKey;
+      if (!nextFrozenDates.includes(yesterdayKey)) {
+        nextFrozenDates.push(yesterdayKey);
+      }
+    }
+
     const rolled: DailyStudyProgress = {
       streakDays: nextStreak,
-      lastActiveDate: storedLastActive,
+      lastActiveDate: nextLastActive,
       todayDate: todayKey,
       dailyGoal: validGoal,
       reviewedWordIdsToday: [],
       reviewedCountToday: 0,
+      freezeCards: nextFreezeCards,
+      freezeUsedToday,
+      activeDates: storedActiveDates,
+      frozenDates: nextFrozenDates,
     };
     localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(rolled));
     return rolled;
@@ -1470,8 +1534,14 @@ export function recordDailyWordReview(
   const cleanId = String(wordIdOrHanzi || '').trim();
 
   let nextStreak = current.streakDays;
+  let nextFreezeCards = current.freezeCards ?? 0;
+
   if (current.lastActiveDate !== todayKey) {
     nextStreak = current.lastActiveDate === yesterdayKey ? current.streakDays + 1 : 1;
+    // Award +1 Freeze Card (up to max 2) every time the learner hits a 7-day streak milestone!
+    if (nextStreak > 0 && nextStreak % 7 === 0) {
+      nextFreezeCards = Math.min(MAX_STREAK_FREEZE_CARDS, nextFreezeCards + 1);
+    }
   }
 
   const nextSet = new Set(current.reviewedWordIdsToday);
@@ -1485,6 +1555,9 @@ export function recordDailyWordReview(
     wasNewWordToday ? current.reviewedCountToday + 1 : current.reviewedCountToday
   );
 
+  const activeSet = new Set(current.activeDates || []);
+  activeSet.add(todayKey);
+
   const updated: DailyStudyProgress = {
     streakDays: Math.max(1, nextStreak),
     lastActiveDate: todayKey,
@@ -1492,6 +1565,10 @@ export function recordDailyWordReview(
     dailyGoal: current.dailyGoal,
     reviewedWordIdsToday: nextIds,
     reviewedCountToday: nextCount,
+    freezeCards: nextFreezeCards,
+    freezeUsedToday: current.freezeUsedToday,
+    activeDates: Array.from(activeSet).slice(-14),
+    frozenDates: current.frozenDates || [],
   };
 
   if (typeof window !== 'undefined') {

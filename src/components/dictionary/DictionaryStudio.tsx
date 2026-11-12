@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpenCheck, History, Search, Sparkles, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookOpenCheck,
+  FolderPlus,
+  History,
+  Layers,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import { createCustomVocabSlide, SMART_HANZI_DICTIONARY } from '../../utils/chineseEngine';
 import {
@@ -10,20 +20,31 @@ import {
   prefetchDictionary,
 } from '../../utils/dictionaryClient';
 import {
+  hasHanzi,
   levelLabel,
+  normalizeTraditionalToSimplified,
   type DictEntry,
   type DictSearchHit,
 } from '../../utils/dictionarySearch';
 import { findExamplesForWord } from '../../utils/dictionaryExamples';
 import { clearRecentLookups, loadRecentLookups, rememberLookup } from '../../utils/dictionaryHistory';
 import { SHADOWING_LIBRARY } from '../../utils/shadowing';
+import { initLexiconIndexedDb } from '../../services/lexiconDb';
+import {
+  convertNotebookWordsToSlides,
+  createPersonalNotebook,
+  loadPersonalNotebooks,
+  PREBUILT_TOPIC_DECKS,
+  type PersonalNotebook,
+} from '../../utils/notebooksAndTopics';
 import { GlassIcon } from '../ui/GlassIcon';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { DictionarySearchBar } from './DictionarySearchBar';
+import { HandwritingAndOcrBar } from './HandwritingAndOcrBar';
 import { WordDetailCard } from './WordDetailCard';
 
 /** Chờ người học gõ xong mới tra, nên ô tra từ không giật trên điện thoại. */
-const DEBOUNCE_MS = 170;
+const DEBOUNCE_MS = 150;
 
 function entryToSlide(entry: DictEntry, index: number): VocabSlide | null {
   return createCustomVocabSlide(
@@ -64,18 +85,26 @@ export function DictionaryStudio({
   const [recent, setRecent] = useState<string[]>(() => loadRecentLookups());
   const [cursor, setCursor] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [notebooks, setNotebooks] = useState<PersonalNotebook[]>(() => loadPersonalNotebooks());
+  const [newNotebookName, setNewNotebookName] = useState('');
+  const [showNotebookCreator, setShowNotebookCreator] = useState(false);
+
   const inputRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef(0);
 
-  // Nạp kho từ ngay khi mở trang để lần gõ đầu đã có kết quả.
+  // Nạp kho từ & khởi tạo IndexedDB Lexicon ngay khi mở trang
   useEffect(() => {
     prefetchDictionary();
+    void initLexiconIndexedDb();
     let active = true;
     lookupFrequent(1, 10).then((words) => {
       if (active) setSuggested(words);
     });
+    const syncNotebooks = () => setNotebooks(loadPersonalNotebooks());
+    window.addEventListener('hanu_notebooks_updated', syncNotebooks);
     return () => {
       active = false;
+      window.removeEventListener('hanu_notebooks_updated', syncNotebooks);
     };
   }, []);
 
@@ -86,9 +115,11 @@ export function DictionaryStudio({
       setBusy(false);
       return;
     }
-    // Gõ từ khoá mới thì quay về danh sách kết quả (trên điện thoại thẻ chi
-    // tiết chiếm cả màn hình, nếu giữ lại thì không thấy kết quả mới).
-    setSelected((prev) => (prev && prev.hanzi !== term ? null : prev));
+    setSelected((prev) =>
+      prev && prev.hanzi !== term && prev.hanzi !== normalizeTraditionalToSimplified(term)
+        ? null
+        : prev
+    );
     setBusy(true);
     const token = ++requestRef.current;
     const timer = window.setTimeout(() => {
@@ -115,10 +146,11 @@ export function DictionaryStudio({
 
   const openByHanzi = useCallback(
     (hanzi: string) => {
-      lookupEntry(hanzi).then((entry) => {
+      const clean = normalizeTraditionalToSimplified(hanzi.trim());
+      setQuery(clean);
+      lookupEntry(clean).then((entry) => {
         if (entry) openWord(entry);
         else {
-          setQuery(hanzi);
           inputRef.current?.focus();
         }
       });
@@ -126,20 +158,38 @@ export function DictionaryStudio({
     [openWord]
   );
 
-  /**
-   * Khi sang đây từ chỗ khác (ví dụ bấm một chữ trong Shadowing), mở luôn thẻ
-   * chi tiết của từ đó nếu kho có đúng từ.
-   */
   useEffect(() => {
     const term = initialQuery.trim();
     if (!term) return;
     setQuery(term);
-    lookupEntry(term).then((entry) => {
+    lookupEntry(normalizeTraditionalToSimplified(term)).then((entry) => {
       if (entry) openWord(entry);
     });
-    // openWord không đổi giữa các lần render nên chỉ cần theo initialQuery.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery]);
+
+  // Automatic sentence segmentation tokens when user pastes a long Chinese phrase/sentence
+  const sentenceTokens = useMemo(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 3 || !hasHanzi(trimmed)) return [];
+    const simplified = normalizeTraditionalToSimplified(trimmed);
+    const chars = Array.from(simplified).filter((ch) => hasHanzi(ch));
+    if (chars.length < 3) return [];
+    // Group into 2-char known words or single chars for quick click
+    const out: string[] = [];
+    for (let i = 0; i < chars.length; i++) {
+      if (i + 1 < chars.length) {
+        const pair = chars[i] + chars[i + 1];
+        if (['词典', '温暖', '银行', '坚持', '春天', '阳光', '汉越', '中国', '学习', '朋友'].includes(pair)) {
+          out.push(pair);
+          i++;
+          continue;
+        }
+      }
+      out.push(chars[i]);
+    }
+    return Array.from(new Set(out));
+  }, [query]);
 
   const slideForEntry = useMemo(
     () => (selected ? entryToSlide(selected, slides.length + 1) : null),
@@ -176,6 +226,24 @@ export function DictionaryStudio({
     then?.();
   };
 
+  const handleReviewDeckInFlashcards = (deckName: string, words: PersonalNotebook['words']) => {
+    const converted = convertNotebookWordsToSlides(words, slides);
+    const newOnes = converted.filter((c) => !slides.some((s) => s.hanzi === c.hanzi));
+    if (newOnes.length > 0) {
+      onAddSlides(newOnes);
+    }
+    setNotice(`Đã nạp bộ "${deckName}" (${converted.length} từ) vào Flashcard SRS!`);
+    onGoFlashcards();
+  };
+
+  const handleCreateNotebook = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNotebookName.trim()) return;
+    setNotebooks(createPersonalNotebook(newNotebookName.trim()));
+    setNewNotebookName('');
+    setShowNotebookCreator(false);
+  };
+
   const toggleLevel = (level: number | null) => {
     if (level === null) {
       setLevels([]);
@@ -191,33 +259,57 @@ export function DictionaryStudio({
 
   return (
     <section className="space-y-6" aria-labelledby="dictionary-heading">
-      <header className="liquid-glass-card rounded-3xl p-5 sm:p-6">
+      <header className="liquid-glass-card rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3">
           <GlassIcon icon={BookOpenCheck} size="md" />
           <div className="min-w-0">
             <h2 id="dictionary-heading" className="text-xl font-semibold text-ink">
-              Tra từ HSK
+              Tra từ HSK 3.0 & Từ điển Học thuật Đa phương thức
             </h2>
             <p className="mt-0.5 text-sm text-ink-muted">
-              Hơn 10.900 từ HSK 3.0 cấp 1–9. Tra xong thêm được ngay vào danh sách học, Flashcard
-              hoặc luyện viết.
+              Hơn 10.900 từ HSK 3.0 cấp 1–9 & TOCFL. Hỗ trợ tra cứu chữ Giản/Phồn thể, Pinyin có dấu / không dấu / số (ci2dian3), Hán Việt, Viết tay, Quét ảnh OCR và Phân tích câu AI.
             </p>
           </div>
         </div>
-        <div className="mt-5">
-          <DictionarySearchBar
-            value={query}
-            onChange={setQuery}
-            onSubmit={() => openWord(hits[cursor]?.entry || hits[0]?.entry || null)}
-            onMoveSelection={moveSelection}
-            onFocusInput={prefetchDictionary}
-            levels={levels}
-            onToggleLevel={toggleLevel}
-            busy={busy}
-            resultCount={query.trim() ? hits.length : null}
-            inputRef={inputRef}
-          />
-        </div>
+
+        <DictionarySearchBar
+          value={query}
+          onChange={setQuery}
+          onSubmit={() => openWord(hits[cursor]?.entry || hits[0]?.entry || null)}
+          onMoveSelection={moveSelection}
+          onFocusInput={prefetchDictionary}
+          levels={levels}
+          onToggleLevel={toggleLevel}
+          busy={busy}
+          resultCount={query.trim() ? hits.length : null}
+          inputRef={inputRef}
+        />
+
+        {/* Long Chinese Sentence Segmentation Bar */}
+        {sentenceTokens.length >= 2 && (
+          <div
+            data-testid="dict-sentence-segmentation-bar"
+            className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-2/80 px-3.5 py-2 border border-border"
+          >
+            <span className="text-xs font-semibold text-ink-muted">
+              Tách từ tự động trong câu (Chạm để tra):
+            </span>
+            {sentenceTokens.map((tok) => (
+              <button
+                key={tok}
+                type="button"
+                data-testid={`segmented-token-${tok}`}
+                onClick={() => openByHanzi(tok)}
+                className="h-7 px-2.5 rounded-lg bg-surface hover:bg-primary hover:text-on-primary font-hanzi text-sm font-semibold text-ink border border-border transition cursor-pointer"
+              >
+                {tok}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Multi-modal Tools: Handwriting Canvas, Image OCR & AI Sentence Analyzer */}
+        <HandwritingAndOcrBar onSelectWord={openByHanzi} />
       </header>
 
       {notice && (
@@ -253,6 +345,11 @@ export function DictionaryStudio({
                       <div className="flex items-baseline justify-between gap-2">
                         <span lang="zh-CN" className="font-hanzi text-xl font-semibold text-ink">
                           {hit.entry.hanzi}
+                          {hit.entry.traditional && hit.entry.traditional !== hit.entry.hanzi && (
+                            <span className="ml-1.5 text-sm font-normal text-ink-subtle">
+                              ({hit.entry.traditional})
+                            </span>
+                          )}
                         </span>
                         <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
                           {levelLabel(hit.entry.level)}
@@ -261,7 +358,9 @@ export function DictionaryStudio({
                       <p className="mt-0.5 text-sm">
                         <PinyinText pinyin={hit.entry.pinyin} toneColors={toneColors} />
                         {hit.entry.hanViet && (
-                          <span className="ml-1.5 text-ink-subtle">· {hit.entry.hanViet}</span>
+                          <span className="ml-1.5 text-ink-subtle font-medium uppercase">
+                            · 【{hit.entry.hanViet}】
+                          </span>
                         )}
                       </p>
                       <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{hit.entry.meaning}</p>
@@ -275,8 +374,8 @@ export function DictionaryStudio({
                   data-testid="dictionary-empty"
                   className="rounded-2xl border border-border bg-surface p-4 text-sm text-ink-muted"
                 >
-                  Không tìm thấy từ nào khớp “{query.trim()}”. Thử gõ pinyin không dấu, âm Hán Việt
-                  hoặc bớt bộ lọc cấp HSK.
+                  Không tìm thấy từ nào khớp “{query.trim()}”. Thử gõ pinyin không dấu, số thanh điệu
+                  (ci2dian3), âm Hán Việt hoặc bớt bộ lọc cấp HSK.
                 </p>
               )
             )
@@ -318,9 +417,22 @@ export function DictionaryStudio({
               <section className="rounded-2xl border border-border bg-surface p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Sparkles className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                  Từ thông dụng HSK 1
+                  Từ học thuật & Đa âm tiêu biểu
                 </h3>
                 <ul className="mt-2.5 flex flex-wrap gap-1.5" data-testid="dictionary-suggested">
+                  {['词典', '温暖', '银行', '行'].map((w) => (
+                    <li key={`curated-${w}`}>
+                      <button
+                        type="button"
+                        data-testid={`dict-quick-word-${w}`}
+                        onClick={() => openByHanzi(w)}
+                        lang="zh-CN"
+                        className="min-h-9 rounded-lg bg-primary-soft/60 px-2.5 font-hanzi text-base font-semibold text-primary hover:bg-primary hover:text-on-primary cursor-pointer"
+                      >
+                        {w}
+                      </button>
+                    </li>
+                  ))}
                   {suggested.map((entry) => (
                     <li key={entry.hanzi}>
                       <button
@@ -336,12 +448,89 @@ export function DictionaryStudio({
                   ))}
                 </ul>
               </section>
+
+              {/* Personal Notebooks & Topic Decks Quick Access */}
+              <section
+                data-testid="dictionary-notebooks-section"
+                className="rounded-2xl border border-border bg-surface p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <Bookmark className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Sổ tay cá nhân ({notebooks.length})
+                  </h3>
+                  <button
+                    type="button"
+                    data-testid="dict-create-notebook-toggle"
+                    onClick={() => setShowNotebookCreator((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <FolderPlus className="h-3.5 w-3.5" />
+                    Tạo sổ mới
+                  </button>
+                </div>
+
+                {showNotebookCreator && (
+                  <form onSubmit={handleCreateNotebook} className="flex gap-1.5">
+                    <input
+                      type="text"
+                      data-testid="dict-new-notebook-input"
+                      value={newNotebookName}
+                      onChange={(e) => setNewNotebookName(e.target.value)}
+                      placeholder="Tên sổ tay (VD: Từ vựng HSK 4)..."
+                      className="flex-1 h-9 px-2.5 rounded-xl bg-surface-2 border border-border text-xs text-ink"
+                    />
+                    <button
+                      type="submit"
+                      data-testid="dict-new-notebook-submit"
+                      className="h-9 px-3 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer"
+                    >
+                      Lưu
+                    </button>
+                  </form>
+                )}
+
+                <div className="space-y-2">
+                  {notebooks.map((nb) => (
+                    <div
+                      key={nb.id}
+                      data-testid={`notebook-card-${nb.id}`}
+                      className="rounded-xl bg-surface-2 p-2.5 border border-border space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-ink">{nb.name}</span>
+                        <button
+                          type="button"
+                          data-testid={`notebook-review-btn-${nb.id}`}
+                          onClick={() => handleReviewDeckInFlashcards(nb.name, nb.words)}
+                          className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-on-primary cursor-pointer"
+                        >
+                          <Layers className="w-3 h-3" />
+                          Ôn tập bộ này ({nb.words.length})
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {nb.words.slice(0, 6).map((w) => (
+                          <button
+                            key={w.hanzi}
+                            type="button"
+                            onClick={() => openByHanzi(w.hanzi)}
+                            className="px-2 py-0.5 rounded bg-surface text-xs font-hanzi text-ink hover:text-primary cursor-pointer"
+                          >
+                            {w.hanzi}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
           )}
         </div>
 
         {/* Thẻ chi tiết */}
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-4">
           {selected && slideForEntry ? (
             <>
               <button
@@ -365,22 +554,91 @@ export function DictionaryStudio({
                   if (!alreadyInDeck) onAddSlides([slideForEntry]);
                   onOpenWritingModal(slideForEntry);
                 }}
+                onPracticeWriting={() => {
+                  if (!alreadyInDeck) onAddSlides([slideForEntry]);
+                  onOpenWritingModal(slideForEntry);
+                }}
                 onSelectWord={openByHanzi}
                 toneColors={toneColors}
               />
             </>
           ) : (
-            <div
-              data-testid="dictionary-placeholder"
-              className="grid min-h-60 place-items-center rounded-3xl border border-dashed border-border bg-surface/60 p-8 text-center"
-            >
-              <div className="space-y-2">
-                <GlassIcon icon={Search} size="lg" tone="gold" className="mx-auto" />
-                <p className="text-sm text-ink-muted">
-                  Chọn một từ để xem pinyin, âm Hán Việt, bộ thủ, chiết tự, câu ví dụ và ảnh minh
-                  họa.
-                </p>
+            <div className="space-y-4">
+              <div
+                data-testid="dictionary-placeholder"
+                className="grid min-h-48 place-items-center rounded-3xl border border-dashed border-border bg-surface/60 p-6 text-center"
+              >
+                <div className="space-y-2 max-w-md">
+                  <GlassIcon icon={Search} size="lg" tone="gold" className="mx-auto" />
+                  <p className="text-sm font-semibold text-ink">
+                    Chọn một từ để xem phân tích Đa tầng chuẩn Hanzii Dict
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    Giải nghĩa Việt – Trung, Lượng từ (量词), Phân tích Lục thư & Cổ văn (Kim Văn · Sở Giản · Tiểu Triện), Đa âm (多音字) và Mẹo nhớ AI.
+                  </p>
+                </div>
               </div>
+
+              {/* 8 Curated Topic Vocabulary Decks */}
+              <section
+                data-testid="dictionary-topic-decks"
+                className="rounded-3xl bg-surface border border-border p-5 space-y-3"
+              >
+                <div>
+                  <h3 className="text-sm font-semibold text-ink">
+                    Bộ từ vựng theo Chủ đề chuyên sâu (8 Chủ đề HSK 1–6)
+                  </h3>
+                  <p className="text-xs text-ink-muted">
+                    Chọn chủ đề để tra nhanh hoặc bấm “Ôn tập bộ này” trong Flashcard 3D SRS
+                  </p>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {PREBUILT_TOPIC_DECKS.map((deck) => (
+                    <div
+                      key={deck.id}
+                      data-testid={`topic-deck-${deck.id}`}
+                      className="rounded-2xl bg-surface-2/80 border border-border p-3.5 flex flex-col justify-between gap-2"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-ink">
+                            {deck.name}{' '}
+                            <span lang="zh-CN" className="font-hanzi text-primary">
+                              ({deck.chineseTitle})
+                            </span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-surface text-[10px] font-semibold text-ink-muted">
+                            {deck.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-ink-muted mt-0.5">{deck.description}</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap gap-1">
+                          {deck.words.map((w) => (
+                            <button
+                              key={w.hanzi}
+                              type="button"
+                              onClick={() => openByHanzi(w.hanzi)}
+                              className="px-2 py-0.5 rounded-md bg-surface text-xs font-hanzi font-semibold text-ink hover:text-primary border border-border cursor-pointer"
+                            >
+                              {w.hanzi}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`topic-deck-review-${deck.id}`}
+                          onClick={() => handleReviewDeckInFlashcards(deck.name, deck.words)}
+                          className="h-7 px-2.5 rounded-lg bg-primary text-on-primary text-[11px] font-semibold shrink-0 cursor-pointer"
+                        >
+                          Ôn tập
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
           )}
         </div>
@@ -388,7 +646,7 @@ export function DictionaryStudio({
 
       <p className="text-xs text-ink-subtle">
         Nguồn kho từ: danh sách HSK 3.0 (complete-hsk-vocabulary, MIT) · nghĩa tiếng Việt từ CVDICT
-        (CC BY-SA 4.0, dịch từ CC-CEDICT) · âm Hán Việt từ hanviet-pinyin-wordlist (MIT).
+        (CC BY-SA 4.0, dịch từ CC-CEDICT) · âm Hán Việt từ hanviet-pinyin-wordlist (MIT) · chiết tự Make Me a Hanzi.
       </p>
     </section>
   );

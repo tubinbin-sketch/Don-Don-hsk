@@ -2445,3 +2445,29 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
     },
   };
 }
+
+/**
+ * Redacts sensitive tokens, API keys, and service account credentials before logging.
+ */
+export function sanitizeForLog(input: unknown): string {
+  const raw =
+    typeof input === 'string'
+      ? input
+      : input instanceof Error
+      ? `${input.name}: ${input.message}`
+      : (() => {
+          try {
+            return JSON.stringify(input ?? '');
+          } catch {
+            return String(input ?? '');
+          }
+        })();
+
+  return raw
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/\bAIza[0-9A-Za-z\-_]{20,60}\b/g, '[REDACTED_GEMINI_KEY]')
+    .replace(/\bsk-ant-[0-9A-Za-z\-_]{15,120}\b/g, '[REDACTED_ANTHROPIC_KEY]')
+    .replace(/"(idToken|password|private_key|client_secret)"\s*:\s*"[^"]*"/gi, '"$1":"[REDACTED]"')
+    .slice(0, 1200);
+}
+
