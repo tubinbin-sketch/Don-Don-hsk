@@ -461,7 +461,12 @@ class FirestoreRulesLocalVerifier {
       return { allowed: false };
     }
 
-    // 4. /users/{studentUid}/srs/{wordId}
+    // 4. /users/{studentUid}/srs (list) or /users/{studentUid}/srs/{wordId}
+    if (segments.length === 3 && segments[0] === 'users' && segments[2] === 'srs' && op === 'list') {
+      const studentUid = segments[1];
+      return { allowed: this.isValidId(studentUid) && this.isOwner(auth, studentUid) };
+    }
+
     if (segments.length === 4 && segments[0] === 'users' && segments[2] === 'srs') {
       const [, studentUid, , wordId] = segments;
       if (!this.isValidId(studentUid) || !this.isValidId(wordId)) {
@@ -495,6 +500,47 @@ class FirestoreRulesLocalVerifier {
       }
     }
 
+    // 4b. /users/{studentUid}/videoLibrary (list) or /users/{studentUid}/videoLibrary/{videoId}
+    if (segments.length === 3 && segments[0] === 'users' && segments[2] === 'videoLibrary' && op === 'list') {
+      const studentUid = segments[1];
+      return { allowed: this.isValidId(studentUid) && this.isOwner(auth, studentUid) };
+    }
+
+    if (segments.length === 4 && segments[0] === 'users' && segments[2] === 'videoLibrary') {
+      const [, studentUid, , videoId] = segments;
+      if (!this.isValidId(studentUid) || !this.isValidId(videoId)) {
+        return { allowed: false };
+      }
+      if (op === 'get' || op === 'list' || op === 'delete') {
+        return { allowed: this.isOwner(auth, studentUid) };
+      }
+      if (op === 'create' || op === 'update') {
+        const allowed =
+          this.isOwner(auth, studentUid) &&
+          hasOnlyKeys(requestData, [
+            'videoId',
+            'studentUid',
+            'title',
+            'titleVi',
+            'channelName',
+            'topic',
+            'hskLevel',
+            'isShort',
+            'status',
+            'lastCueIndex',
+            'dictationScore',
+            'shadowingBestScore',
+            'savedWordsCount',
+            'updatedAt',
+          ]) &&
+          requestData.studentUid === studentUid &&
+          this.isValidString(requestData.videoId, 1, 24) &&
+          this.isValidString(requestData.title, 1, 200);
+        if (allowed) this.seed(cleanPath, requestData);
+        return { allowed };
+      }
+    }
+
     return { allowed: false };
   }
 }
@@ -507,6 +553,8 @@ test('firestore.rules structural verification — enforces all security pillars 
   assert.ok(rulesSource.includes('allow list: if isSignedIn() && resource.data.teacherUid == request.auth.uid;'));
   assert.ok(rulesSource.includes("request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])"));
   assert.ok(rulesSource.includes('match /answerKeys/{assignmentId}'));
+  assert.ok(rulesSource.includes('match /videoLibrary/{videoId}'));
+  assert.ok(rulesSource.includes('match /videoLessons/{videoId}'));
   assert.ok(rulesSource.includes('match /aiUsage/{usageId}'));
   assert.ok(rulesSource.includes('match /rateLimits/{bucketId}'));
   assert.ok(rulesSource.includes('match /studentCodeLocks/{studentCode}'));

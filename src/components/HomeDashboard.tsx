@@ -300,7 +300,7 @@ export function HomeDashboard({
           data-testid="home-daily-goal-widget"
           className="liquid-glass-bar rounded-2xl px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2.5 sm:gap-4 w-full lg:w-auto"
         >
-          <div data-testid="home-daily-streak-badge" className="flex items-center gap-2 min-w-0" title="Chuỗi ngày học liên tiếp">
+          <div data-testid="home-daily-streak-badge" className="flex items-center gap-2 min-w-0" title="Chuỗi ngày học liên tiếp & Thẻ băng giữ chuỗi">
             <GlassIcon
               icon={Flame}
               tone={dailyProgress.streakDays > 0 ? 'gold' : 'ink'}
@@ -309,9 +309,22 @@ export function HomeDashboard({
             />
             <div className="leading-tight">
               <span className="block text-[11px] text-ink-muted whitespace-nowrap">Chuỗi ngày</span>
-              <span className="block text-sm font-semibold text-ink tabular-nums whitespace-nowrap">
-                {dailyProgress.streakDays > 0 ? `${dailyProgress.streakDays} ngày` : 'Chưa có'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="block text-sm font-semibold text-ink tabular-nums whitespace-nowrap">
+                  {dailyProgress.streakDays > 0 ? `${dailyProgress.streakDays} ngày` : 'Chưa có'}
+                </span>
+                <span
+                  data-testid="home-streak-freeze-badge"
+                  title={
+                    dailyProgress.freezeUsedToday
+                      ? 'Đã tự động dùng 1 Thẻ Băng để bảo vệ chuỗi ngày học hôm qua!'
+                      : `Thẻ băng giữ chuỗi: ${dailyProgress.freezeCards ?? 1}/2 (nhận +1 thẻ mỗi 7 ngày liên tiếp)`
+                  }
+                  className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 border border-sky-400/25 tabular-nums"
+                >
+                  ❄️ {dailyProgress.freezeCards ?? 1}/2
+                </span>
+              </div>
             </div>
           </div>
 

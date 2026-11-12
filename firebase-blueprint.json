@@ -178,6 +178,39 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "date", "count", "updatedAt"]
+    },
+    "UserVideoLibraryItem": {
+      "title": "UserVideoLibraryItem",
+      "description": "Student's personal YouTube Video & Shorts learning progress (My Videos & Practicing).",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleVi": { "type": "string", "maxLength": 200 },
+        "channelName": { "type": "string", "maxLength": 120 },
+        "topic": { "type": "string", "maxLength": 40 },
+        "hskLevel": { "type": "number" },
+        "isShort": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["my-videos", "practicing", "completed"] },
+        "lastCueIndex": { "type": "number" },
+        "dictationScore": { "type": "number" },
+        "shadowingBestScore": { "type": "number" },
+        "savedWordsCount": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["videoId", "studentUid", "title", "status", "updatedAt"]
+    },
+    "VideoLessonCache": {
+      "title": "VideoLessonCache",
+      "description": "Server-cached YouTube bilingual transcript, SponsorBlock segments, and HSK vocabulary.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "title": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["videoId", "title", "updatedAt"]
     }
   },
   "firestore": {
@@ -225,9 +258,18 @@
       "schema": { "$ref": "#/entities/UserSrsRecord" },
       "description": "Private student flashcard SRS and learned word progress."
     },
+    "/users/{studentUid}/videoLibrary/{videoId}": {
+      "schema": { "$ref": "#/entities/UserVideoLibraryItem" },
+      "description": "Private student YouTube video & Shorts learning progress (My Videos & Practicing)."
+    },
+    "/videoLessons/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoLessonCache" },
+      "description": "Server-cached YouTube bilingual transcripts and HSK word sets."
+    },
     "/aiUsage/{usageId}": {
       "schema": { "$ref": "#/entities/AiDailyUsage" },
       "description": "Server-only daily AI quota counters."
     }
   }
 }
+

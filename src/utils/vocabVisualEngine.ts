@@ -671,6 +671,20 @@ export function buildContextualImagePrompt(
  * Generates a school-safe, self-contained contextual HSK SVG illustration data URI
  * synchronized with the vocabulary word, meaning, and example sentence (0 external AI image dependency).
  */
+/**
+ * Chữ đưa vào SVG phải thoát ký tự XML. Nhãn chủ đề có dấu "&"
+ * ("Cảm xúc & Thời tiết") từng làm hỏng cả tấm hình: trình duyệt coi SVG là
+ * XML không hợp lệ nên không vẽ được gì.
+ */
+function escapeXmlText(text: string): string {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export function buildSafeContextualSvgDataUrl(
   hanzi = '',
   meaning = '',
@@ -708,11 +722,11 @@ export function buildSafeContextualSvgDataUrl(
     <circle cx="400" cy="250" r="240" fill="url(#glow)"/>
     <rect x="24" y="24" width="752" height="552" rx="18" fill="none" stroke="#DFC470" stroke-opacity="0.45" stroke-width="2"/>
     <rect x="48" y="44" width="320" height="44" rx="12" fill="#0F1D16" fill-opacity="0.78" stroke="#DFC470" stroke-width="1.2"/>
-    <text x="68" y="72" fill="#FDE68A" font-size="20" font-weight="700" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif">${categoryLabel}</text>
-    <text x="400" y="265" text-anchor="middle" fill="#FFFBEB" font-size="116" font-weight="700" font-family="Noto Sans SC, sans-serif">${cleanHanzi}</text>
-    <text x="400" y="345" text-anchor="middle" fill="#FDE68A" font-size="30" font-weight="600" font-family="Noto Sans SC, sans-serif">${exLine}</text>
+    <text x="68" y="72" fill="#FDE68A" font-size="20" font-weight="700" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif">${escapeXmlText(categoryLabel)}</text>
+    <text x="400" y="265" text-anchor="middle" fill="#FFFBEB" font-size="116" font-weight="700" font-family="Noto Sans SC, sans-serif">${escapeXmlText(cleanHanzi)}</text>
+    <text x="400" y="345" text-anchor="middle" fill="#FDE68A" font-size="30" font-weight="600" font-family="Noto Sans SC, sans-serif">${escapeXmlText(exLine)}</text>
     <rect x="80" y="470" width="640" height="68" rx="16" fill="#0F1D16" fill-opacity="0.82" stroke="#DFC470" stroke-opacity="0.5" stroke-width="1.5"/>
-    <text x="400" y="512" text-anchor="middle" fill="#E5E9D7" font-size="22" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">${subtitle}</text>
+    <text x="400" y="512" text-anchor="middle" fill="#E5E9D7" font-size="22" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">${escapeXmlText(subtitle)}</text>
   </svg>`;
 
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

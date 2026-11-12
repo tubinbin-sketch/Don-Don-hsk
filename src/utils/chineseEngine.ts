@@ -3367,7 +3367,7 @@ export interface BinBinHistoryTurn {
   text: string;
 }
 
-export async function askBinBinPandaAI(
+export async function askDonDonAssistant(
   actionType: BinBinActionType,
   userPrompt: string,
   contextSlide?: VocabSlide | null,

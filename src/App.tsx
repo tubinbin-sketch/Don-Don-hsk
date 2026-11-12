@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { usePageEnterAnimation } from './hooks/usePageEnterAnimation';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Routes,
@@ -17,6 +18,7 @@ import {
   AlertTriangle,
   AudioLines,
   BookOpen,
+  BookOpenCheck,
   Puzzle,
   Check,
   Cloud,
@@ -80,14 +82,17 @@ const PracticeStudio = React.lazy(() =>
 const ShadowingStudio = React.lazy(() =>
   import('./components/ShadowingStudio').then((m) => ({ default: m.ShadowingStudio }))
 );
+const DictionaryStudio = React.lazy(() =>
+  import('./components/dictionary/DictionaryStudio').then((m) => ({ default: m.DictionaryStudio }))
+);
 const ClassroomManager = React.lazy(() =>
   import('./components/ClassroomManager').then((m) => ({ default: m.ClassroomManager }))
 );
 const PrivacyPolicyPage = React.lazy(() =>
   import('./components/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage }))
 );
-const BinBinPandaAI = React.lazy(() =>
-  import('./components/BinBinPandaAI').then((m) => ({ default: m.BinBinPandaAI }))
+const DonDonAssistant = React.lazy(() =>
+  import('./components/DonDonAssistant').then((m) => ({ default: m.DonDonAssistant }))
 );
 import { speakChinese } from './utils/speech';
 import {
@@ -174,6 +179,7 @@ function AssignmentRouteWrapper({
 
 export default function App() {
   const location = useLocation();
+  const pageEnterRef = usePageEnterAnimation<HTMLDivElement>(location.pathname);
   const navigate = useNavigate();
 
   const [selectedStudentName, setSelectedStudentName] = useState<string>(() => {
@@ -372,11 +378,13 @@ export default function App() {
               const mapped = leaderboardRows.map((row, idx) => ({
                 id: row.uid || `lb-${idx + 1}`,
                 studentCode: row.studentCode || `HV-${String(idx + 1).padStart(3, '0')}`,
-                hskLevel: (row.hskLevel as any) || 'HSK 2',
+                hskLevel: (row.hskLevel as any) || '',
                 name: row.name,
-                vocabScore: '18/18 từ',
-                writingScore: '95% độ chuẩn nét',
-                quizScore: '10/10 câu đúng',
+                // Bảng xếp hạng trên Firestore chỉ có điểm, thời gian và chuỗi ngày;
+                // các cột chi tiết để trống thay vì điền số giả.
+                vocabScore: '',
+                writingScore: '',
+                quizScore: '',
                 totalPoints: row.score,
                 status: 'Đã chấm tự động' as const,
                 timeSeconds: row.timeSeconds,
@@ -803,6 +811,8 @@ export default function App() {
       ? 'lesson'
       : path === '/flashcard'
       ? 'flashcard'
+      : path.startsWith('/tu-dien')
+      ? 'dictionary'
       : path === '/bai-tap/leaderboard' || path === '/bai-tap/xep-hang'
       ? 'leaderboard'
       : path.startsWith('/bai-tap')
@@ -819,6 +829,7 @@ export default function App() {
 
   const PAGE_TITLES: Record<string, string> = {
     home: 'Tổng quan',
+    dictionary: 'Tra từ',
     lesson: 'Bài học',
     flashcard: 'Flashcard',
     homework: 'Bài tập',
@@ -895,6 +906,13 @@ export default function App() {
     testId: 'student-tab-flashcard',
     badge: dueReviewCount > 0 ? dueReviewCount : undefined,
   };
+  const navDictionary: NavItem = {
+    id: 'dictionary',
+    label: 'Tra từ',
+    icon: BookOpenCheck,
+    onSelect: () => goStudent('/tu-dien'),
+    testId: 'nav-dictionary',
+  };
   const navShadowing: NavItem = {
     id: 'shadowing',
     label: 'Shadowing',
@@ -949,14 +967,14 @@ export default function App() {
 
   const navSections: NavSection[] = [
     { id: 'main', label: '', items: [navHome] },
-    { id: 'learn', label: 'Học tập', items: [navLesson, navFlashcard, navShadowing, navPractice, navHomework, navLeaderboard] },
+    { id: 'learn', label: 'Học tập', items: [navDictionary, navLesson, navFlashcard, navShadowing, navPractice, navHomework, navLeaderboard] },
     { id: 'teach', label: 'Giảng dạy', items: [navBuilder, navClassroom] },
   ];
 
   const tabBarItems: NavItem[] =
     userProfile.role === 'teacher'
       ? [navHome, navBuilder, navClassroom, navLesson, navHomework]
-      : [navHome, navLesson, navFlashcard, navShadowing, navHomework];
+      : [navHome, navDictionary, navLesson, navFlashcard, navShadowing, navHomework];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1236,7 +1254,7 @@ export default function App() {
             isBinBinDockedOpen ? 'lg:pr-[384px]' : ''
           }`}
         >
-        <div key={location.pathname} className="stagger-spring-item">
+        <div ref={pageEnterRef}>
         <Routes>
           <Route
             path="/"
@@ -1375,13 +1393,37 @@ export default function App() {
             }
           />
 
+          {/* /tu-dien: Dictionary lookup → study flow */}
+          <Route
+            path="/tu-dien"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không thể tải trang Tra từ.">
+                <Suspense fallback={<PageSkeleton label="Đang tải kho từ…" />}>
+                  <DictionaryStudio
+                    initialQuery={new URLSearchParams(location.search).get('q') || ''}
+                    slides={slides}
+                    onAddSlides={handleAddSlides}
+                    onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
+                    onGoFlashcards={() => {
+                      setStudentTab('flashcard-srs');
+                      navigate('/flashcard');
+                    }}
+                  />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+
           {/* /shadowing: listen-and-repeat practice by HSK level */}
           <Route
             path="/shadowing"
             element={
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Shadowing.">
                 <Suspense fallback={<PageSkeleton label="Đang tải Shadowing…" />}>
-                  <ShadowingStudio slides={slides} />
+                  <ShadowingStudio
+                    slides={slides}
+                    onLookupWord={(word) => goStudent(`/tu-dien?q=${encodeURIComponent(word)}`)}
+                  />
                 </Suspense>
               </LazyErrorBoundary>
             }
@@ -1551,7 +1593,7 @@ export default function App() {
       {/* Trợ giảng 咚咚 — opened from the top bar */}
       <LazyErrorBoundary compact>
         <Suspense fallback={null}>
-          <BinBinPandaAI
+          <DonDonAssistant
             variant="floating"
             activeSlide={slides[activeSlideIndex] || slides[0]}
             onApplyToSlide={handleApplyBinBinSlidePayload}

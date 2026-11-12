@@ -25,7 +25,7 @@ import {
 import { appStore, useAppStoreSelector } from '../context/AppStoreContext';
 import { VocabSlide } from '../data/chineseData';
 import {
-  askBinBinPandaAI,
+  askDonDonAssistant,
   BinBinActionType,
   BinBinHistoryTurn,
   BinBinExampleItem,
@@ -54,10 +54,10 @@ function nextMessageId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${messageSeq}`;
 }
 
-export type PandaMood = 'idle' | 'happy' | 'thinking' | 'speaking' | 'cheering';
+export type AssistantMood = 'idle' | 'happy' | 'thinking' | 'speaking' | 'cheering';
 export type BinBinDisplayMode = 'compact' | 'docked';
 
-export interface BinBinPandaAIProps {
+export interface DonDonAssistantProps {
   /** 'floating' renders the bottom-right copilot widget; 'inline' embeds a trigger + copilot workspace */
   variant?: 'floating' | 'inline';
   /** Current vocabulary slide for contextual help */
@@ -69,7 +69,7 @@ export interface BinBinPandaAIProps {
     pinyinHint?: string;
   } | null;
   /** Optional external mood trigger (e.g., when student answers quiz right/wrong) */
-  externalMood?: PandaMood;
+  externalMood?: AssistantMood;
   /** Optional custom header title */
   title?: string;
   /** Callback to push a vocabulary word or example sentence directly into the Slide Deck */
@@ -106,8 +106,8 @@ interface ChatMessage {
  * Don Don (咚咚) — a little drum with a face. Same mood API as the old mascot:
  * idle · happy · cheering (sticks up) · thinking (looks up, "?") · speaking.
  */
-export const PandaMascotSVG: React.FC<{
-  mood: PandaMood;
+export const DonDonMascotSVG: React.FC<{
+  mood: AssistantMood;
   className?: string;
 }> = ({ mood, className = 'w-10 h-10' }) => {
   const uid = React.useId().replace(/:/g, '');
@@ -247,17 +247,7 @@ export const PandaMascotSVG: React.FC<{
   );
 };
 
-export const BinBinPandaMascotSVG: React.FC<{
-  size?: number;
-  mood?: PandaMood;
-  className?: string;
-}> = ({ size = 32, mood = 'happy', className = '' }) => (
-  <div style={{ width: size, height: size }} className={className}>
-    <PandaMascotSVG mood={mood} className="w-full h-full" />
-  </div>
-);
-
-export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
+export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   variant = 'floating',
   activeSlide,
   quizContext,
@@ -268,7 +258,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [displayMode, setDisplayMode] = useState<BinBinDisplayMode>('compact');
-  const [mood, setMood] = useState<PandaMood>('idle');
+  const [mood, setMood] = useState<AssistantMood>('idle');
   const [userInput, setUserInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
@@ -460,7 +450,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
             Math.max(0, messagesRef.current.findIndex((m) => m.id === replyId) - 1)
           )
         );
-      const enriched = await askBinBinPandaAI(
+      const enriched = await askDonDonAssistant(
         actionType,
         queryText,
         activeSlide,
@@ -800,7 +790,7 @@ export const BinBinPandaAI: React.FC<BinBinPandaAIProps> = ({
       <div className="px-3 py-2.5 bg-surface text-ink flex items-center justify-between gap-2 shrink-0 border-b border-border">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-primary-soft p-0.5 shrink-0">
-            <PandaMascotSVG mood={mood} className="w-full h-full" />
+            <DonDonMascotSVG mood={mood} className="w-full h-full" />
           </div>
           <div className="min-w-0">
             <div className="text-sm font-semibold text-ink whitespace-nowrap">
