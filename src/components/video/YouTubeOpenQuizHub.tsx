@@ -22,9 +22,12 @@ import {
   Shuffle,
   PenLine,
   ShieldCheck,
+  SkipBack,
   SkipForward,
+  Smartphone,
   Sparkles,
   Square,
+  Tv,
   Volume2,
   Wand2,
   Zap,
@@ -80,6 +83,7 @@ import {
   ThreeStageModeSelector,
   WaveformPitchCanvas,
 } from '../shadowing/ShadowingSubcomponents';
+import { PinyinText } from '../lesson/LessonWordHero';
 import { currentFirebaseUid, loadFirebase } from '../../firebaseClient';
 import type { UserVideoLibraryDoc } from '../../firebase';
 
@@ -174,6 +178,15 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [activeCueIdx, setActiveCueIdx] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
+  // Khung hình thích ứng: Theatre 16:9 cho video ngang, Shorts 9:16 cho video dọc.
+  const [frameMode, setFrameMode] = useState<'theatre' | 'shorts'>('theatre');
+  // Lớp hiển thị phụ đề bật/tắt nhanh: Hán · Pinyin · Việt · Che phụ đề (nghe chép).
+  const [showHanziLayer, setShowHanziLayer] = useState(true);
+  const [toneColorPinyin, setToneColorPinyin] = useState(true);
+  const [maskSubtitles, setMaskSubtitles] = useState(false);
+  // Bảng transcript dạng bottom-sheet trên điện thoại.
+  const [isTranscriptSheetOpen, setIsTranscriptSheetOpen] = useState(false);
+  const transcriptListRef = useRef<HTMLDivElement | null>(null);
   const [loopCurrentCue, setLoopCurrentCue] = useState(false);
   const [abRange, setAbRange] = useState<{ start: number | null; end: number | null }>({
     start: null,
@@ -786,6 +799,93 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const activeShortWords = useMemo(
     () => extractVideoWordSet(activeShortLesson.cues),
     [activeShortLesson]
+  );
+
+  /**
+   * Bảng transcript đồng bộ: tự cuộn theo câu đang phát, tô sáng câu hiện tại,
+   * chạm một câu là tua video tới đúng mốc thời gian của câu đó.
+   * Dùng lại cho cột phải (desktop) và bottom-sheet (điện thoại) nên nhận
+   * `prefix` để data-testid không bị trùng.
+   */
+  /** Lùi/tiến đúng một câu phụ đề và phát ngay câu đó. */
+  const goToCue = (nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(nextIdx, activeLesson.cues.length - 1));
+    if (clamped === activeCueIdx) return;
+    setActiveCueIdx(clamped);
+    setShadowScore(null);
+    setDictationInput('');
+    setDictationResult(null);
+    setRevealedHintCount(0);
+    playCueSegment(activeLesson.cues[clamped], learningMode === 'dictation');
+  };
+
+  // Transcript tự cuộn để câu đang phát luôn nằm giữa khung nhìn của bảng.
+  useEffect(() => {
+    const list = transcriptListRef.current;
+    if (!list) return;
+    const row = list.querySelector(`[data-testid="openquiz-cue-item-${activeCueIdx}"]`);
+    if (row instanceof HTMLElement) {
+      row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [activeCueIdx]);
+
+  const renderTranscriptPanel = (prefix: string) => (
+      <div
+        data-testid={`${prefix}-transcript-panel`}
+        ref={prefix === 'openquiz' ? transcriptListRef : undefined}
+        className="rounded-2xl liquid-glass-card border border-border p-3 space-y-2 max-h-[min(60vh,32rem)] overflow-y-auto"
+      >
+        <div className="sticky top-0 z-10 -mx-3 -mt-3 mb-1 bg-surface/95 px-4 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted backdrop-blur">
+          Phụ đề song ngữ đồng bộ ({activeLesson.cues.length} câu)
+        </div>
+                {activeLesson.cues.map((cue, idx) => {
+                  const active = idx === activeCueIdx;
+                  return (
+                    <button
+                      key={cue.id}
+                      type="button"
+                      data-testid={`${prefix}-cue-item-${idx}`}
+                      onClick={() => {
+                        setActiveCueIdx(idx);
+                        setShadowScore(null);
+                        setDictationInput('');
+                        setDictationResult(null);
+                        setRevealedHintCount(0);
+                        playCueSegment(cue, learningMode === 'dictation');
+                      }}
+                      className={`w-full rounded-xl p-2.5 text-left transition cursor-pointer flex items-start gap-2.5 ${
+                        active
+                          ? 'bg-primary-soft/55 border border-primary/40'
+                          : 'hover:bg-surface-2 border border-transparent'
+                      }`}
+                    >
+                      <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
+                        {formatMsTimestamp(cue.startMs)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div
+                          lang="zh-CN"
+                          className={`font-hanzi text-sm font-semibold text-ink ${
+                            maskSubtitles ? 'blur-[5px] select-none' : ''
+                          }`}
+                        >
+                          {scriptMode === 'traditional' ? toTraditionalHanzi(cue.text) : cue.text}
+                        </div>
+                        {pinyinFilter !== 'none' && cue.pinyin && (
+                          <PinyinText
+                            pinyin={cue.pinyin}
+                            toneColors={toneColorPinyin}
+                            className="block font-mono text-[11px]"
+                          />
+                        )}
+                        {showMeaning && cue.translationVi && (
+                          <div className="text-xs text-ink-subtle">{cue.translationVi}</div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
   );
 
   return (
@@ -1499,10 +1599,18 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
           {/* Main Split View: YouTube-NoCookie Player + Interactive Synchronized Subtitle & Mode Workspace */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Left 5 Cols: YouTube Embed Player + Speed / Loop / SponsorBlock Controls */}
-            <div className="lg:col-span-5 space-y-3">
+            {/* Cột trái: trình phát + câu đang học + các chế độ luyện */}
+            <div className="lg:col-span-8 space-y-3">
               <div className="rounded-2xl overflow-hidden border border-border bg-slate-950 shadow-md">
-                <div className="aspect-video w-full relative">
+                <div
+                  data-testid="openquiz-player-frame"
+                  data-frame-mode={frameMode}
+                  className={`relative w-full ${
+                    frameMode === 'shorts'
+                      ? 'mx-auto aspect-[9/16] max-h-[72dvh] max-w-[min(100%,26rem)]'
+                      : 'aspect-video'
+                  }`}
+                >
                   <iframe
                     ref={iframeRef}
                     data-testid="openquiz-youtube-iframe"
@@ -1539,6 +1647,115 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
                       Lưu vào My Videos
                     </button>
+                  </div>
+
+                  {/* Thanh điều khiển học thuật: khung hình · lùi/tiến câu · lớp phụ đề */}
+                  <div
+                    data-testid="openquiz-smart-controls"
+                    className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="openquiz-prev-cue-btn"
+                        aria-label="Lùi một câu"
+                        disabled={activeCueIdx <= 0}
+                        onClick={() => goToCue(activeCueIdx - 1)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-surface-2 px-2.5 font-semibold text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
+                        Câu trước
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="openquiz-next-cue-btn"
+                        aria-label="Tiến một câu"
+                        disabled={activeCueIdx >= activeLesson.cues.length - 1}
+                        onClick={() => goToCue(activeCueIdx + 1)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-surface-2 px-2.5 font-semibold text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        Câu sau
+                        <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label="Khung hình trình phát"
+                      className="inline-flex items-center gap-1 rounded-lg bg-surface-2 p-0.5"
+                    >
+                      {(
+                        [
+                          ['theatre', 'Ngang 16:9', Tv],
+                          ['shorts', 'Dọc 9:16', Smartphone],
+                        ] as const
+                      ).map(([value, label, Icon]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={frameMode === value}
+                          data-testid={`openquiz-frame-${value}`}
+                          onClick={() => setFrameMode(value)}
+                          className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2 font-semibold cursor-pointer ${
+                            frameMode === value ? 'bg-primary text-on-primary' : 'text-ink-muted'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label="Lớp phụ đề hiển thị"
+                      data-testid="openquiz-subtitle-layers"
+                      className="flex flex-wrap items-center gap-1"
+                    >
+                      {(
+                        [
+                          ['han', 'Hán', showHanziLayer, () => setShowHanziLayer((v) => !v)],
+                          [
+                            'pinyin',
+                            'Pinyin',
+                            pinyinFilter !== 'none',
+                            () => onChangePinyinFilter(pinyinFilter === 'none' ? 'all' : 'none'),
+                          ],
+                          ['viet', 'Việt', showMeaning, onToggleMeaning],
+                          [
+                            'mask',
+                            'Che phụ đề',
+                            maskSubtitles,
+                            () => setMaskSubtitles((v) => !v),
+                          ],
+                        ] as const
+                      ).map(([key, label, active, onToggle]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`openquiz-layer-${key}`}
+                          onClick={onToggle}
+                          className={`inline-flex min-h-9 items-center rounded-lg px-2.5 font-semibold cursor-pointer ${
+                            active ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        aria-pressed={toneColorPinyin}
+                        data-testid="openquiz-layer-tone-colors"
+                        onClick={() => setToneColorPinyin((v) => !v)}
+                        title="Tô màu pinyin theo thanh điệu"
+                        className={`inline-flex min-h-9 items-center rounded-lg px-2.5 font-semibold cursor-pointer ${
+                          toneColorPinyin ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted'
+                        }`}
+                      >
+                        Màu thanh
+                      </button>
+                    </div>
                   </div>
 
                   {/* Speed & Loop Controls */}
@@ -1634,72 +1851,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 </div>
               </div>
 
-              {/* Interactive Timestamped Subtitle List */}
-              <div className="rounded-2xl liquid-glass-card border border-border p-3 space-y-2 max-h-[340px] overflow-y-auto">
-                <div className="text-xs font-bold uppercase tracking-wider text-ink-muted px-1">
-                  Phụ đề song ngữ đồng bộ ({activeLesson.cues.length} câu)
-                </div>
-                {activeLesson.cues.map((cue, idx) => {
-                  const active = idx === activeCueIdx;
-                  return (
-                    <button
-                      key={cue.id}
-                      type="button"
-                      data-testid={`openquiz-cue-item-${idx}`}
-                      onClick={() => {
-                        setActiveCueIdx(idx);
-                        setShadowScore(null);
-                        setDictationInput('');
-                        setDictationResult(null);
-                        setRevealedHintCount(0);
-                        playCueSegment(cue, learningMode === 'dictation');
-                      }}
-                      className={`w-full rounded-xl p-2.5 text-left transition cursor-pointer flex items-start gap-2.5 ${
-                        active
-                          ? 'bg-primary-soft/55 border border-primary/40'
-                          : 'hover:bg-surface-2 border border-transparent'
-                      }`}
-                    >
-                      <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
-                        {formatMsTimestamp(cue.startMs)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div lang="zh-CN" className="font-hanzi text-sm font-semibold text-ink">
-                          {scriptMode === 'traditional' ? toTraditionalHanzi(cue.text) : cue.text}
-                        </div>
-                        {pinyinFilter !== 'none' && cue.pinyin && (
-                          <div className="text-[11px] font-mono text-ink-muted">{cue.pinyin}</div>
-                        )}
-                        {showMeaning && cue.translationVi && (
-                          <div className="text-xs text-ink-subtle">{cue.translationVi}</div>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right 7 Cols: Active Cue Workspace (Shadowing | Dictation | Word Set & AI Speaking) */}
-            <div className="lg:col-span-7 space-y-4">
-              {/* 1-Tap Inline Word Lookup Popover (auto-pauses video while open) */}
-              {lookupToken && (
-                <InlineWordLookupPopover
-                  word={lookupToken.token}
-                  sentenceContext={lookupToken.sentenceContext}
-                  slides={slides}
-                  onClose={() => {
-                    const resume = lookupToken.wasPlayingBeforeLookup;
-                    setLookupToken(null);
-                    if (resume) {
-                      sendYouTubePlayerCommand('playVideo');
-                      setIsVideoPlaying(true);
-                    }
-                  }}
-                  onOpenFullDictionary={onLookupWordInDictionary}
-                />
-              )}
-
               {/* Active Cue Interactive Banner (1-Tap Word Lookup on every word) */}
               <div className="rounded-3xl liquid-glass-card border border-border p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1738,9 +1889,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   lang="zh-CN"
                   data-testid="openquiz-active-cue-tokens"
                   className={`flex flex-wrap items-end gap-x-2.5 gap-y-2 py-2 transition-all ${
-                    learningMode === 'shadowing' &&
-                    stageMode === 'blind' &&
-                    !blindRevealed
+                    maskSubtitles ||
+                    (learningMode === 'shadowing' && stageMode === 'blind' && !blindRevealed)
                       ? 'blur-md select-none'
                       : ''
                   }`}
@@ -1779,24 +1929,54 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         title="Bấm để tra từ 1 chạm & tạm dừng video"
                       >
                         {showPy && (
-                          <span className="text-xs font-mono text-primary font-semibold mb-0.5">
-                            {tok.pinyin}
+                          <PinyinText
+                            pinyin={tok.pinyin}
+                            toneColors={toneColorPinyin}
+                            className="mb-0.5 font-mono text-xs font-semibold"
+                          />
+                        )}
+                        {showHanziLayer ? (
+                          <span
+                            style={{ fontSize: `${fontSizePx}px` }}
+                            className={`font-hanzi font-bold text-ink leading-snug ${getHskUnderlineClass(
+                              tok.hskLevel,
+                              underlineMode,
+                              defaultHskLevel
+                            )}`}
+                          >
+                            {dispHz}
+                          </span>
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            style={{ fontSize: `${fontSizePx}px` }}
+                            className="font-hanzi leading-snug text-ink-subtle/40"
+                          >
+                            {'▁'.repeat(Math.max(1, dispHz.length))}
                           </span>
                         )}
-                        <span
-                          style={{ fontSize: `${fontSizePx}px` }}
-                          className={`font-hanzi font-bold text-ink leading-snug ${getHskUnderlineClass(
-                            tok.hskLevel,
-                            underlineMode,
-                            defaultHskLevel
-                          )}`}
-                        >
-                          {dispHz}
-                        </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Mini-popover tra từ hiện ngay dưới câu phụ đề; đóng lại là video phát tiếp. */}
+                {lookupToken && (
+                  <InlineWordLookupPopover
+                    word={lookupToken.token}
+                    sentenceContext={lookupToken.sentenceContext}
+                    slides={slides}
+                    onClose={() => {
+                      const resume = lookupToken.wasPlayingBeforeLookup;
+                      setLookupToken(null);
+                      if (resume) {
+                        sendYouTubePlayerCommand('playVideo');
+                        setIsVideoPlaying(true);
+                      }
+                    }}
+                    onOpenFullDictionary={onLookupWordInDictionary}
+                  />
+                )}
 
                 {showMeaning && currentCue.translationVi && (
                   <p className="text-sm text-ink-muted border-t border-border/60 pt-2">
@@ -2236,6 +2416,48 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Cột phải (desktop): bảng transcript đồng bộ, tự cuộn theo câu đang phát */}
+            <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-[calc(var(--app-topbar-height)+1rem)]">
+              {renderTranscriptPanel('openquiz')}
+            </aside>
+
+            {/* Điện thoại: transcript dạng bottom-sheet kéo lên từ đáy màn hình */}
+            <button
+              type="button"
+              data-testid="openquiz-transcript-sheet-btn"
+              aria-expanded={isTranscriptSheetOpen}
+              onClick={() => setIsTranscriptSheetOpen(true)}
+              className="lg:hidden inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl liquid-glass-bar px-4 text-sm font-semibold text-ink cursor-pointer"
+            >
+              <Library className="h-4 w-4 text-primary" aria-hidden="true" />
+              Phụ đề đồng bộ ({activeLesson.cues.length} câu)
+              <ChevronUp className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            </button>
+            {isTranscriptSheetOpen && (
+              <div className="lg:hidden fixed inset-0 z-40" data-testid="openquiz-transcript-sheet">
+                <div
+                  className="absolute inset-0 bg-black/45"
+                  aria-hidden="true"
+                  onClick={() => setIsTranscriptSheetOpen(false)}
+                />
+                <div className="absolute inset-x-0 bottom-0 max-h-[78dvh] rounded-t-3xl bg-canvas p-3 pb-[var(--page-bottom-gap)] shadow-2xl animate-rise-in">
+                  <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                    <span className="text-sm font-semibold text-ink">Phụ đề đồng bộ</span>
+                    <button
+                      type="button"
+                      data-testid="openquiz-transcript-sheet-close"
+                      onClick={() => setIsTranscriptSheetOpen(false)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-surface-2 px-3 text-xs font-semibold text-ink cursor-pointer"
+                    >
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      Đóng
+                    </button>
+                  </div>
+                  {renderTranscriptPanel('openquiz-sheet')}
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}
