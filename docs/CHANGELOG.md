@@ -1,5 +1,45 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Sắp xếp lại bố cục Shadowing, Luyện tập và Tra từ (2026-11-13)
+
+### Đã làm
+- **Shadowing gọn lại, bài luyện lên trước.** Trước đây phải cuộn qua khoảng 1.000px điều khiển mới tới câu luyện trên điện thoại.
+  - Hàng tab rút gọn tên, cuộn ngang được trên điện thoại.
+  - Bỏ thanh dán link YouTube luôn hiện ở mọi chế độ; chức năng đó nằm trong tab **Video & Shorts**.
+  - Các tùy chỉnh hiển thị (pinyin, giản/phồn thể, cỡ chữ, gạch chân HSK…) gom vào nút **Tùy chỉnh hiển thị**, mặc định thu gọn, kèm tóm tắt trạng thái.
+  - Ba mức luyện từ ba thẻ lớn thành một hàng nút; chỉ giải thích mức đang chọn.
+  - Kết quả: trang dài 2.894px → 2.239px (điện thoại), 1.510px → 1.311px (máy tính); phần luyện nằm trong màn hình đầu.
+- **Luyện tập — Ghép câu: mỗi lần một câu.** Thêm thanh chuyển câu có đánh số, tô màu theo kết quả (đúng / cần sửa). Trang 4.281px → 1.347px trên điện thoại.
+- **Tra từ:** tiêu đề và mô tả đầu trang viết lại cho ngắn, bỏ thuật ngữ rườm rà.
+- **Việt hóa nhãn còn sót:** "(Pitch & Prosody)", "(Preserves Pitch)", "(Add Video)", "(Dictation)", "(Chorus)", "Blind Recall", "Chuẩn Todaii", và các tiêu đề viết hoa toàn phần ở Ghép câu.
+- **Bỏ emoji trong giao diện video** (🎙️ ✍️ 📚 🛡️ ⚡ 🤖 ✓), thay bằng icon lucide cho đồng bộ.
+
+### File đã đổi
+`src/components/ShadowingStudio.tsx`, `src/components/shadowing/ShadowingSubcomponents.tsx`, `src/components/video/YouTubeOpenQuizHub.tsx`, `src/components/arena/ArenaSentenceBuilderSection.tsx`, `src/components/dictionary/DictionaryStudio.tsx`.
+
+### Còn dang dở
+- `PracticeStudio` còn 4 emoji ✓ ✗ và `HomeDashboard` còn ❄️ (thẻ băng giữ chuỗi ngày).
+- Chưa giảm kính mờ trên thẻ nội dung, chưa gỡ CSS của các chủ đề cũ, chưa tự lưu trữ font.
+- Chưa chạy được `npm run lint/test/build` đầy đủ và Lighthouse (không cài được gói; GitHub Actions vẫn bị chặn vì thanh toán).
+
+## Giao diện và bố cục (2026-11-13)
+
+### Đã làm
+- **Một nhận diện, hai chế độ.** Mặc định là Sáng (nền giấy ấm `#FAF7F2`, cam trống `#B93C0B`), kèm Tối. Lần đầu mở theo cài đặt sáng/tối của máy. Mã của 5 chủ đề cũ trong localStorage được quy về Sáng hoặc Tối (`src/utils/themePreference.ts`), không xóa dữ liệu.
+- **Hết nháy khi tải trang.** `public/theme-init.js` đặt chủ đề trước lần vẽ đầu; là file riêng vì CSP chặn script nội tuyến.
+- **Thanh tab điện thoại 5 ô:** Tổng quan, Bài học, Flashcard, Tra từ, và "Thêm" (Shadowing, Luyện tập, Bài tập, Bảng xếp hạng).
+- **Tra từ từ mọi trang:** ô tra nhanh trên thanh trên cùng (điện thoại là nút kính lúp).
+- **Trang Tổng quan:** mục "Học gì tiếp theo" có đủ 6 lối vào (trước thiếu Tra từ, Luyện tập, Bảng xếp hạng); ô "Kho từ HSK" hiện đúng 10.969 từ và bấm được (trước ghi 90); thanh chuỗi ngày không còn bị cắt trên điện thoại.
+- **Tra từ:** thêm 26 câu giao tiếp thường ngày không có trong danh sách HSK (你好, 多少钱, 生日快乐…) — trước đây tra "你好" hay "ni hao" không ra gì; cụm chữ Hán không có trong kho thì trả về từng chữ.
+
+### File đã đổi
+`index.html`, `public/theme-init.js` (mới), `src/App.tsx`, `src/components/HomeDashboard.tsx`, `src/components/layout/AppShell.tsx`, `src/components/layout/HeaderQuickSearch.tsx` (mới), `src/utils/themePreference.ts` (mới), `src/data/dictionary/commonPhrases.ts` (mới), `src/data/dictionary/meta.ts` (mới), `src/utils/dictionarySearch.ts`, `src/utils/dictionaryClient.ts`, `src/workers/dictionaryWorker.ts`, test: `themePreference.test.ts` (mới), `dictionarySearch.test.ts`.
+
+### Còn dang dở
+- Khối CSS của 3 chủ đề cũ và các luật ghi đè lớp stone/gray vẫn còn trong `index.css` (chưa gỡ, chưa giảm `!important`, chưa giảm kính mờ trên thẻ nội dung).
+- Font vẫn tải từ Google Fonts (chưa tự lưu trữ được vì môi trường làm việc không tải được file font).
+- Chưa đo Lighthouse; `docs/DESIGN.md` chưa cập nhật.
+
 ## Đợt 1 — Dọn dẹp và sửa lỗi (2026-11-12)
 
 ### Đã làm

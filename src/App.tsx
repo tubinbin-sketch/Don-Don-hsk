@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { HeaderQuickSearch } from './components/layout/HeaderQuickSearch';
+import { DARK_THEME_ID, LIGHT_THEME_ID, resolveThemeId, systemPrefersDark } from './utils/themePreference';
 import { usePageEnterAnimation } from './hooks/usePageEnterAnimation';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -130,6 +132,11 @@ import {
 import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpers';
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
 
+// Chỉ còn hai chế độ để chọn; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
+const UI_MODE_THEMES = [LIGHT_THEME_ID, DARK_THEME_ID]
+  .map((id) => TEACHER_THEME_PRESETS.find((t) => t.id === id))
+  .filter((t): t is TeacherThemePreset => Boolean(t))
+  .map((t) => ({ ...t, name: t.id === LIGHT_THEME_ID ? 'Sáng' : 'Tối', subtitle: t.id === LIGHT_THEME_ID ? 'nền giấy ấm' : 'dịu mắt ban đêm' }));
 const STORAGE_KEY_UI_THEME = 'hanu_ui_theme';
 
 function prefersReducedMotion(): boolean {
@@ -230,21 +237,15 @@ export default function App() {
   const [activeSlideIndex, setActiveSlideIndex] = useState(10); // Default to 温暖 (wēn nuǎn)
   const [writingModalSlide, setWritingModalSlide] = useState<VocabSlide | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<TeacherThemePreset>(() => {
+    let stored: string | null = null;
     try {
-      const stored = localStorage.getItem(STORAGE_KEY_UI_THEME);
-      const legacyMap: Record<string, string> = {
-        'moon-night': 'warm-amber',
-        'halora-sage': 'daylight-pearl',
-        'classic-amber': 'bamboo-jade',
-        'warm-crimson': 'midnight-ios',
-        'minimal-ink': 'daylight-pearl',
-      };
-      const resolvedId = stored ? legacyMap[stored] || stored : 'classic';
-      const match = TEACHER_THEME_PRESETS.find((t) => t.id === resolvedId);
-      if (match) return match;
+      stored = localStorage.getItem(STORAGE_KEY_UI_THEME);
     } catch {
-      // storage unavailable: fall back to classic liquid glass theme
+      // storage unavailable: follow the system setting
     }
+    const resolvedId = resolveThemeId(stored, systemPrefersDark());
+    const match = TEACHER_THEME_PRESETS.find((t) => t.id === resolvedId);
+    if (match) return match;
     return TEACHER_THEME_PRESETS.find((t) => t.id === 'classic') || TEACHER_THEME_PRESETS[0];
   });
   const [classroomStudentCount, setClassroomStudentCount] = useState<number>(
@@ -449,12 +450,6 @@ export default function App() {
     userProfile.studentCode,
     selectedStudentName,
   ]);
-
-  const totalVocabBankCount = React.useMemo(() => {
-    const dictKeys = Object.keys(SMART_HANZI_DICTIONARY);
-    const uniqueSet = new Set([...dictKeys, ...slides.map((s) => s.hanzi)]);
-    return uniqueSet.size;
-  }, [slides]);
 
   // App bus (AppStoreContext): BinBin panel, sync status and data mode live there.
   const binbinDock = useAppStoreSelector((st) => ({
@@ -974,7 +969,10 @@ export default function App() {
   const tabBarItems: NavItem[] =
     userProfile.role === 'teacher'
       ? [navHome, navBuilder, navClassroom, navLesson, navHomework]
-      : [navHome, navDictionary, navLesson, navFlashcard, navShadowing, navHomework];
+      : [navHome, navLesson, navFlashcard, navDictionary];
+  // Thanh tab điện thoại giữ 5 ô: bốn trang chính và "Thêm" cho các trang còn lại.
+  const tabBarMoreItems: NavItem[] =
+    userProfile.role === 'teacher' ? [] : [navShadowing, navPractice, navHomework, navLeaderboard];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1064,10 +1062,17 @@ export default function App() {
               {pageTitle}
             </h1>
 
-            {/* Header iOS Liquid Glass 5-Theme Switcher */}
+            <HeaderQuickSearch
+              hidden={location.pathname.startsWith('/tu-dien')}
+              onSearch={(query) =>
+                goStudent(query ? `/tu-dien?q=${encodeURIComponent(query)}` : '/tu-dien')
+              }
+            />
+
+            {/* Chế độ Sáng / Tối */}
             <div className="hidden sm:flex items-center shrink-0">
               <ThemePicker
-                themes={TEACHER_THEME_PRESETS}
+                themes={UI_MODE_THEMES}
                 selectedId={selectedTheme.id}
                 onSelect={setSelectedTheme}
                 testId="header-theme-switcher"
@@ -1196,7 +1201,7 @@ export default function App() {
                         Giao diện · <span className="text-ink">{selectedTheme.name}</span>
                       </div>
                       <ThemePicker
-                        themes={TEACHER_THEME_PRESETS}
+                        themes={UI_MODE_THEMES}
                         selectedId={selectedTheme.id}
                         onSelect={setSelectedTheme}
                       />
@@ -1263,7 +1268,6 @@ export default function App() {
                 userProfile={userProfile}
                 slides={slides}
                 activeSlideIndex={activeSlideIndex}
-                totalVocabBankCount={totalVocabBankCount}
                 classroomStudentCount={classroomStudentCount}
                 onContinueLesson={() => goStudent('/hoc')}
                 onPracticeWriting={(slide) => setWritingModalSlide(slide)}
@@ -1271,6 +1275,8 @@ export default function App() {
                 onOpenHomework={() => goStudent('/bai-tap')}
                 onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
                 onOpenShadowing={() => goStudent('/shadowing')}
+                onOpenDictionary={() => goStudent('/tu-dien')}
+                onOpenPractice={() => goStudent('/luyen-tap')}
                 onOpenLessonBuilder={() => handleQuickSwitchRole('teacher', 'lesson-builder')}
                 onOpenClassroom={() => handleQuickSwitchRole('teacher', 'class-manager')}
                 onPickSlide={(index) => {
@@ -1588,7 +1594,7 @@ export default function App() {
         </main>
       </div>
 
-      <AppTabBar items={tabBarItems} activeId={activeNavId} />
+      <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={activeNavId} />
 
       {/* Trợ giảng 咚咚 — opened from the top bar */}
       <LazyErrorBoundary compact>

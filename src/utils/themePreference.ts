@@ -1,0 +1,38 @@
+/**
+ * Một nhận diện, hai chế độ: Sáng (nền giấy ấm + cam trống) và Tối.
+ *
+ * Các bản trước có 5 chủ đề. Mã chủ đề cũ còn nằm trong localStorage của người
+ * dùng, nên vẫn được nhận và quy về một trong hai chế độ thay vì bị bỏ qua.
+ * public/theme-init.js dùng cùng bảng này để đặt chủ đề trước lần vẽ đầu tiên.
+ */
+export const THEME_STORAGE_KEY = 'hanu_ui_theme';
+export const LIGHT_THEME_ID = 'daylight-pearl';
+export const DARK_THEME_ID = 'classic';
+
+const LEGACY_TO_MODE: Record<string, typeof LIGHT_THEME_ID | typeof DARK_THEME_ID> = {
+  'daylight-pearl': LIGHT_THEME_ID,
+  'halora-sage': LIGHT_THEME_ID,
+  'minimal-ink': LIGHT_THEME_ID,
+  classic: DARK_THEME_ID,
+  'warm-amber': DARK_THEME_ID,
+  'moon-night': DARK_THEME_ID,
+  'bamboo-jade': DARK_THEME_ID,
+  'classic-amber': DARK_THEME_ID,
+  'midnight-ios': DARK_THEME_ID,
+  'warm-crimson': DARK_THEME_ID,
+};
+
+/** Chủ đề đã lưu (kể cả mã cũ) thắng; chưa lưu thì theo cài đặt sáng/tối của máy. */
+export function resolveThemeId(stored: string | null | undefined, prefersDark: boolean): string {
+  const known = stored ? LEGACY_TO_MODE[stored] : undefined;
+  if (known) return known;
+  return prefersDark ? DARK_THEME_ID : LIGHT_THEME_ID;
+}
+
+export function systemPrefersDark(): boolean {
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    return false;
+  }
+}

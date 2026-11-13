@@ -264,10 +264,11 @@ export function DictionaryStudio({
           <GlassIcon icon={BookOpenCheck} size="md" />
           <div className="min-w-0">
             <h2 id="dictionary-heading" className="text-xl font-semibold text-ink">
-              Tra từ HSK 3.0 & Từ điển Học thuật Đa phương thức
+              Tra từ
             </h2>
             <p className="mt-0.5 text-sm text-ink-muted">
-              Hơn 10.900 từ HSK 3.0 cấp 1–9 & TOCFL. Hỗ trợ tra cứu chữ Giản/Phồn thể, Pinyin có dấu / không dấu / số (ci2dian3), Hán Việt, Viết tay, Quét ảnh OCR và Phân tích câu AI.
+              Hơn 10.900 từ HSK 1–9. Tra bằng chữ Hán, pinyin, âm Hán Việt hay nghĩa tiếng Việt —
+              rồi lưu thẳng vào bộ từ để học.
             </p>
           </div>
         </div>

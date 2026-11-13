@@ -385,6 +385,22 @@ export function searchDictionary(
     if (hit) hits.push(hit);
   }
 
+  // Cụm chữ Hán không có trong kho (ví dụ một câu dài): trả về từng chữ của nó,
+  // theo đúng thứ tự, để người học vẫn tra được nghĩa từng chữ.
+  if (hits.length === 0 && hasHanzi(raw)) {
+    const seen = new Set<string>();
+    const perChar: DictSearchHit[] = [];
+    for (const ch of Array.from(raw)) {
+      if (!hasHanzi(ch) || seen.has(ch)) continue;
+      seen.add(ch);
+      const entry = index.byHanzi.get(ch);
+      if (entry && (!levels || levels.has(entry.level))) {
+        perChar.push({ entry, score: 100, matchedOn: 'hanzi' });
+      }
+    }
+    return perChar.slice(0, limit);
+  }
+
   hits.sort((a, b) => {
     const byScore = b.score + commonnessBonus(b.entry) - (a.score + commonnessBonus(a.entry));
     if (byScore !== 0) return byScore;

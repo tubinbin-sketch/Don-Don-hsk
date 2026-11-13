@@ -1,3 +1,4 @@
+import { HSK_DICTIONARY_WORD_COUNT } from '../data/dictionary/meta';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AudioLines,
@@ -7,6 +8,9 @@ import {
   Flame,
   GraduationCap,
   Layers,
+  BookOpenCheck,
+  Puzzle,
+  Trophy,
   LogIn,
   Pencil,
   PenLine,
@@ -48,7 +52,6 @@ interface HomeDashboardProps {
   userProfile: UserProfile;
   slides: VocabSlide[];
   activeSlideIndex: number;
-  totalVocabBankCount: number;
   classroomStudentCount: number;
   onContinueLesson: () => void;
   onPracticeWriting: (slide: VocabSlide) => void;
@@ -56,6 +59,8 @@ interface HomeDashboardProps {
   onOpenHomework: () => void;
   onOpenLeaderboard: () => void;
   onOpenShadowing: () => void;
+  onOpenDictionary: () => void;
+  onOpenPractice: () => void;
   onOpenLessonBuilder: () => void;
   onOpenClassroom: () => void;
   onPickSlide: (index: number) => void;
@@ -118,7 +123,6 @@ export function HomeDashboard({
   userProfile,
   slides,
   activeSlideIndex,
-  totalVocabBankCount,
   classroomStudentCount,
   onContinueLesson,
   onPracticeWriting,
@@ -126,6 +130,8 @@ export function HomeDashboard({
   onOpenHomework,
   onOpenLeaderboard,
   onOpenShadowing,
+  onOpenDictionary,
+  onOpenPractice,
   onOpenLessonBuilder,
   onOpenClassroom,
   onPickSlide,
@@ -298,7 +304,7 @@ export function HomeDashboard({
 
         <div
           data-testid="home-daily-goal-widget"
-          className="liquid-glass-bar rounded-2xl px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2.5 sm:gap-4 w-full lg:w-auto"
+          className="liquid-glass-bar rounded-2xl px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 sm:gap-4 w-full lg:w-auto"
         >
           <div data-testid="home-daily-streak-badge" className="flex items-center gap-2 min-w-0" title="Chuỗi ngày học liên tiếp & Thẻ băng giữ chuỗi">
             <GlassIcon
@@ -562,8 +568,18 @@ export function HomeDashboard({
 
           <dl className="pt-4 border-t border-border grid grid-cols-2 divide-x divide-border text-sm">
             <div className="pr-3">
-              <dt className="text-ink-muted text-xs">Kho từ HSK</dt>
-              <dd className="font-semibold text-ink tabular-nums mt-0.5">{totalVocabBankCount}</dd>
+              <dt className="text-ink-muted text-xs">Kho từ HSK 1–9</dt>
+              <dd className="mt-0.5">
+                <button
+                  type="button"
+                  data-testid="home-dictionary-count-btn"
+                  onClick={onOpenDictionary}
+                  className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline cursor-pointer tabular-nums"
+                >
+                  <Search className="w-4 h-4" aria-hidden="true" />
+                  {HSK_DICTIONARY_WORD_COUNT.toLocaleString('vi-VN')} từ
+                </button>
+              </dd>
             </div>
             <div className="pl-3 min-w-0">
               {isSelfStudy ? (
@@ -604,10 +620,17 @@ export function HomeDashboard({
         style={{ '--stagger': 3 } as React.CSSProperties}
       >
         <h3 id="practice-heading" className="text-base font-semibold text-ink mb-3">
-          Luyện tập
+          Học gì tiếp theo
         </h3>
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
           {[
+            {
+              icon: BookOpenCheck,
+              title: 'Tra từ',
+              body: 'Tra chữ Hán, pinyin, Hán Việt rồi lưu vào bộ từ',
+              onClick: onOpenDictionary,
+              testId: 'home-dictionary-btn',
+            },
             {
               icon: Layers,
               title: 'Ôn flashcard',
@@ -618,18 +641,32 @@ export function HomeDashboard({
             {
               icon: AudioLines,
               title: 'Shadowing',
-              body: 'Nghe câu mẫu rồi đọc theo, chấm phát âm',
+              body: 'Nghe câu mẫu, bài thơ, video rồi đọc theo',
               onClick: onOpenShadowing,
               testId: 'home-shadowing-btn',
             },
             {
+              icon: Puzzle,
+              title: 'Luyện tập',
+              body: 'Ghép câu và trắc nghiệm nhanh, không tính điểm lớp',
+              onClick: onOpenPractice,
+              testId: 'home-practice-btn',
+            },
+            {
               icon: PenTool,
-              title: 'Bài tập được giao',
+              title: 'Bài tập',
               body: assignedCount > 0
                 ? `${assignedCount} câu · ${assignedTitle}`
-                : 'Chưa có bài nào từ giáo viên',
+                : 'Tự tạo đề luyện từ bộ từ của bạn',
               onClick: onOpenHomework,
               testId: 'home-homework-btn',
+            },
+            {
+              icon: Trophy,
+              title: 'Bảng xếp hạng',
+              body: 'Xem thứ hạng trong lớp',
+              onClick: onOpenLeaderboard,
+              testId: 'home-leaderboard-btn',
             },
           ].map(({ icon: Icon, title, body, onClick, testId }) => (
             <button
@@ -637,14 +674,14 @@ export function HomeDashboard({
               type="button"
               data-testid={testId}
               onClick={onClick}
-              className="group text-left flex items-center gap-3.5 rounded-2xl liquid-glass-card hover:-translate-y-0.5 active:scale-[0.98] p-4 transition cursor-pointer"
+              className="group text-left flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3.5 rounded-2xl liquid-glass-card hover:-translate-y-0.5 active:scale-[0.98] p-3.5 sm:p-4 transition cursor-pointer"
             >
               <GlassIcon icon={Icon} size="md" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-ink">{title}</span>
                 <span className="block text-xs text-ink-muted leading-snug mt-0.5">{body}</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-ink-subtle group-hover:text-ink transition-colors shrink-0" />
+              <ChevronRight className="hidden sm:block w-4 h-4 text-ink-subtle group-hover:text-ink transition-colors shrink-0" />
             </button>
           ))}
         </div>

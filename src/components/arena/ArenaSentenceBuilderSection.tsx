@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Drum,
   Volume2,
 } from 'lucide-react';
@@ -35,6 +37,8 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
   onCheckAllSentenceBuilder,
   onAskBinBinAboutQuestion,
 }) => {
+  const [current, setCurrent] = useState(0);
+
   return (
     <div
       data-testid="sentence-builder-arena"
@@ -42,12 +46,15 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
     >
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
         <div>
-          <div className="text-xs font-bold text-primary">
-            PHÒNG LUYỆN CẤU TRÚC CÂU &amp; TRẬT TỰ TỪ HSK 3.0 · <span lang="zh-CN">连词成句</span>
+          <div className="text-xs font-semibold text-primary">
+            Ghép câu · <span lang="zh-CN">连词成句</span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
-            Lắp Ghép Thẻ Từ Loại &amp; Chẩn Đoán Ngữ Pháp Hán Ngữ ({HSK3_SENTENCE_BUILDER_CHALLENGES.length} cấu trúc trọng tâm)
+            Sắp thẻ từ thành câu đúng ngữ pháp
           </h2>
+          <p className="text-xs text-ink-muted mt-0.5">
+            {HSK3_SENTENCE_BUILDER_CHALLENGES.length} cấu trúc trọng tâm · làm từng câu một
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -57,7 +64,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             onClick={onToggleShowTilePinyin}
             className="px-3 py-1.5 rounded-xl bg-canvas hover:bg-primary/10 border border-border text-xs font-bold text-ink cursor-pointer"
           >
-            {showTilePinyin ? 'Ẩn Pinyin & Từ loại' : 'Hiện Pinyin & Từ loại'}
+            {showTilePinyin ? 'Ẩn pinyin & từ loại' : 'Hiện pinyin & từ loại'}
           </button>
 
           <button
@@ -77,7 +84,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             }}
             className="px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-ink border border-border-strong text-xs font-bold cursor-pointer"
           >
-            Điền mẫu nhanh 5 câu
+            Điền mẫu cả {HSK3_SENTENCE_BUILDER_CHALLENGES.length} câu
           </button>
 
           <button
@@ -86,7 +93,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
             onClick={onCheckAllSentenceBuilder}
             className="px-4 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer"
           >
-            Kiểm tra &amp; Chấm cấu trúc câu
+            Chấm tất cả
           </button>
         </div>
       </div>
@@ -100,8 +107,62 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
         </div>
       )}
 
+      {/* Mỗi lần một câu: trước đây cả 5 câu đổ ra cùng lúc, trang dài hơn 4000px
+          trên điện thoại nên người học phải cuộn qua các câu chưa làm tới. */}
+      <nav className="flex items-center justify-between gap-2" aria-label="Chọn câu">
+        <button
+          type="button"
+          data-testid="sentence-builder-prev-btn"
+          disabled={current === 0}
+          onClick={() => setCurrent((i) => Math.max(0, i - 1))}
+          className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-default cursor-pointer"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          Câu trước
+        </button>
+        <ol className="flex flex-wrap items-center justify-center gap-1.5" aria-label="Các câu">
+          {HSK3_SENTENCE_BUILDER_CHALLENGES.map((challenge, i) => {
+            const evaluation = sentenceBuilderEvals[challenge.id];
+            const done = Boolean(evaluation);
+            return (
+              <li key={challenge.id}>
+                <button
+                  type="button"
+                  data-testid={`sentence-builder-step-${i}`}
+                  aria-current={i === current ? 'step' : undefined}
+                  aria-label={`Câu ${i + 1}${done ? (evaluation?.isCorrect ? ' — đã đúng' : ' — cần sửa') : ''}`}
+                  onClick={() => setCurrent(i)}
+                  className={`grid h-9 w-9 place-items-center rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                    i === current
+                      ? 'bg-primary text-on-primary'
+                      : done
+                      ? evaluation?.isCorrect
+                        ? 'bg-success-soft text-success'
+                        : 'bg-accent-soft text-accent'
+                      : 'bg-surface-2 text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button
+          type="button"
+          data-testid="sentence-builder-next-btn"
+          disabled={current >= HSK3_SENTENCE_BUILDER_CHALLENGES.length - 1}
+          onClick={() => setCurrent((i) => Math.min(HSK3_SENTENCE_BUILDER_CHALLENGES.length - 1, i + 1))}
+          className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-default cursor-pointer"
+        >
+          Câu sau
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </nav>
+
       <div className="space-y-4">
-        {HSK3_SENTENCE_BUILDER_CHALLENGES.map((challenge, idx) => {
+        {HSK3_SENTENCE_BUILDER_CHALLENGES.filter((_, i) => i === current).map((challenge) => {
+          const idx = current;
           const selectedIds = sentenceBuilderSelectedIds[challenge.id] || [];
           const tileLookup = new Map(challenge.tilesInCorrectOrder.map((t) => [t.id, t]));
           const selectedTiles = selectedIds.map((id) => tileLookup.get(id)).filter(Boolean);
@@ -157,7 +218,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
 
               <div className="p-3 rounded-xl bg-surface border border-border-strong flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div>
-                  <span className="font-bold text-gold uppercase mr-1.5">Nghĩa tiếng Việt:</span>
+                  <span className="font-bold text-gold mr-1.5">Nghĩa tiếng Việt:</span>
                   <strong className="text-ink">&ldquo;{challenge.vietnamesePrompt}&rdquo;</strong>
                 </div>
                 <span className="px-2.5 py-1 rounded-lg bg-canvas text-primary font-mono text-xs font-bold">

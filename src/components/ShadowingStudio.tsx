@@ -3,6 +3,7 @@ import {
   Activity,
   BookOpenCheck,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ear,
@@ -114,7 +115,6 @@ import {
   WaveformPitchCanvas,
 } from './shadowing/ShadowingSubcomponents';
 import {
-  type OpenQuizHubTab,
   YouTubeOpenQuizHub,
 } from './video/YouTubeOpenQuizHub';
 import { GlassIcon } from './ui/GlassIcon';
@@ -301,6 +301,9 @@ export const ShadowingStudio: React.FC<{
   );
   const [rolePlayTargetRole, setRolePlayTargetRole] = useState<'ALL' | 'B'>('ALL');
   const [showAiGenerator, setShowAiGenerator] = useState<boolean>(false);
+  // Các tùy chỉnh hiển thị (pinyin, giản/phồn thể, cỡ chữ…) mặc định thu gọn để
+  // phần luyện đọc nằm ngay trong màn hình đầu tiên.
+  const [showDisplaySettings, setShowDisplaySettings] = useState<boolean>(false);
 
   // Feature 6: 1-Tap Inline Lookup Popover state
   const [inlineLookupWord, setInlineLookupWord] = useState<TokenizedShadowWord | null>(null);
@@ -386,9 +389,6 @@ export const ShadowingStudio: React.FC<{
   const [progress, setProgress] = useState(() => loadShadowProgress());
   const [voices, setVoices] = useState<ChineseVoiceOption[]>(() => listChineseVoices());
   const [voiceName, setVoiceName] = useState<string | null>(() => getPreferredChineseVoiceName());
-  const [quickYtUrl, setQuickYtUrl] = useState('');
-  const [pendingYtUrl, setPendingYtUrl] = useState<string | null>(null);
-  const [initialVideoHubTab, setInitialVideoHubTab] = useState<OpenQuizHubTab>('explore');
   const recognitionSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
   const runIdRef = useRef(0);
@@ -965,7 +965,7 @@ export const ShadowingStudio: React.FC<{
       ? 'Đang phát giọng mẫu bản xứ… chú ý biến điệu & chỗ ngắt nhịp (/)'
       : phase === 'listening'
       ? stageMode === 'chorus'
-        ? 'Đọc đuổi đồng thanh (Chorus): đọc bám sát theo chữ Karaoke đang sáng!'
+        ? 'Đọc đuổi đồng thanh: đọc bám sát theo chữ Karaoke đang sáng!'
         : `Đang thu âm liên tục (tối đa ${MAX_RECORDING_SECONDS}s) — cứ nghỉ lấy hơi tự nhiên, bấm nút vuông để dừng & chấm`
       : phase === 'self'
       ? 'Nhại lại câu vừa nghe…'
@@ -1029,13 +1029,17 @@ export const ShadowingStudio: React.FC<{
     <div className="space-y-4" data-testid="shadowing-studio">
       {/* Top Content Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Kiểu bài luyện" className="flex flex-wrap gap-1.5">
+        <div
+          role="tablist"
+          aria-label="Kiểu bài luyện"
+          className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5 sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0"
+        >
           {(
             [
-              ['level', 'Câu theo cấp HSK', Mic],
-              ['todaii', 'Bản tin & Hội thoại (HSK 1–9)', Newspaper],
-              ['video', 'Video & Shorts YouTube (OpenQuiz)', Video],
-              ['passage', 'Bài đọc & Văn thơ', BookOpenCheck],
+              ['level', 'Câu theo cấp', Mic],
+              ['todaii', 'Bản tin & hội thoại', Newspaper],
+              ['video', 'Video & Shorts', Video],
+              ['passage', 'Bài đọc & văn thơ', BookOpenCheck],
             ] as const
           ).map(([value, label, Icon]) => (
             <button
@@ -1058,7 +1062,7 @@ export const ShadowingStudio: React.FC<{
                   if (firstVideo) setSelectedArticleId(firstVideo.id);
                 }
               }}
-              className={`inline-flex items-center gap-1.5 min-h-10 rounded-xl px-3.5 text-sm transition-colors cursor-pointer ${
+              className={`inline-flex shrink-0 items-center gap-1.5 min-h-10 rounded-xl px-3.5 text-sm whitespace-nowrap transition-colors cursor-pointer ${
                 mode === value
                   ? 'bg-primary text-on-primary font-semibold'
                   : 'liquid-glass-bar text-ink hover:text-primary font-medium'
@@ -1075,64 +1079,12 @@ export const ShadowingStudio: React.FC<{
           data-testid="shadowing-toggle-ai-studio-btn"
           aria-expanded={showAiGenerator}
           onClick={() => setShowAiGenerator((v) => !v)}
-          className="inline-flex items-center gap-1.5 min-h-10 rounded-xl px-3.5 text-sm font-semibold bg-primary-soft text-primary hover:opacity-90 transition-opacity cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-1.5 min-h-10 rounded-xl px-3.5 text-sm font-semibold bg-primary-soft text-primary hover:opacity-90 transition-opacity cursor-pointer"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
-          BinBin AI tạo bài đọc / Hội thoại
+          <span lang="zh-CN">咚咚</span> soạn bài
         </button>
       </div>
-
-      {/* Prominent "+ Add Video" Quick Bar on top of Shadowing & Video page when not yet in Video tab */}
-      {mode !== 'video' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            stopAll();
-            if (quickYtUrl.trim()) {
-              setPendingYtUrl(quickYtUrl.trim());
-            }
-            setInitialVideoHubTab('explore');
-            setMode('video');
-            setQuickYtUrl('');
-          }}
-          data-testid="shadowing-quick-add-video-bar"
-          className="rounded-2xl liquid-glass-bar p-2.5 sm:px-3.5 flex flex-wrap items-center justify-between gap-2 border border-border"
-        >
-          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-            <Video className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-            <span>Học qua Video YouTube, Shorts & Chép chính tả (OpenQuiz):</span>
-          </div>
-          <div className="flex flex-1 min-w-[240px] items-center gap-2">
-            <input
-              type="text"
-              value={quickYtUrl}
-              onChange={(e) => setQuickYtUrl(e.target.value)}
-              data-testid="shadowing-quick-add-video-input"
-              placeholder="Dán link YouTube / Shorts bất kỳ để tách phụ đề song ngữ..."
-              className="flex-1 min-h-9 rounded-xl border border-border bg-surface/90 px-3 text-xs text-ink placeholder:text-ink-subtle"
-            />
-            <button
-              type="submit"
-              data-testid="shadowing-quick-add-video-btn"
-              className="min-h-9 rounded-xl bg-primary px-3 text-xs font-semibold text-on-primary cursor-pointer shrink-0"
-            >
-              + Tạo bài học (Add Video)
-            </button>
-            <button
-              type="button"
-              data-testid="shadowing-quick-open-shorts-btn"
-              onClick={() => {
-                stopAll();
-                setInitialVideoHubTab('shorts');
-                setMode('video');
-              }}
-              className="min-h-9 rounded-xl bg-primary-soft text-primary px-3 text-xs font-semibold cursor-pointer shrink-0"
-            >
-              Luồng Shorts HSK
-            </button>
-          </div>
-        </form>
-      )}
 
       {/* BinBin AI Shadowing Generator Panel */}
       {showAiGenerator && (
@@ -1169,14 +1121,34 @@ export const ShadowingStudio: React.FC<{
           showMeaning={showMeaning}
           onToggleMeaning={() => setShowMeaning((v) => !v)}
           onLookupWordInDictionary={onLookupWord}
-          initialVideoUrlOrId={pendingYtUrl}
-          initialHubTab={initialVideoHubTab}
+          initialVideoUrlOrId={null}
+          initialHubTab="explore"
         />
       )}
 
       {mode !== 'video' && (
         <>
           {/* Feature 1: Adaptive Pinyin & HSK Highlighter Toolbar */}
+          <button
+            type="button"
+            data-testid="shadowing-display-settings-btn"
+            aria-expanded={showDisplaySettings}
+            onClick={() => setShowDisplaySettings((v) => !v)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl liquid-glass-bar px-3.5 text-sm font-medium text-ink hover:text-primary cursor-pointer"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
+            Tùy chỉnh hiển thị
+            <span className="text-xs text-ink-subtle">
+              {scriptMode === 'simplified' ? 'Giản thể' : 'Phồn thể'} ·{' '}
+              {pinyinFilter === 'all' ? 'hiện pinyin' : pinyinFilter === 'none' ? 'ẩn pinyin' : `pinyin từ HSK ${pinyinFilter}`}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 text-ink-subtle transition-transform ${showDisplaySettings ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {showDisplaySettings && (
           <AdaptiveShadowingToolbar
             pinyinFilter={pinyinFilter}
             onChangePinyinFilter={setPinyinFilter}
@@ -1191,6 +1163,7 @@ export const ShadowingStudio: React.FC<{
             showMeaning={showMeaning}
             onToggleMeaning={() => setShowMeaning((v) => !v)}
           />
+          )}
 
           {/* Feature 2: 3-Stage Progressive Shadowing Mode Selector */}
           <ThreeStageModeSelector
@@ -1935,7 +1908,7 @@ export const ShadowingStudio: React.FC<{
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <SlidersHorizontal className="h-4 w-4 text-ink-subtle" aria-hidden="true" />
-                    <span className="text-xs text-ink-subtle">Tốc độ (Preserves Pitch):</span>
+                    <span className="text-xs text-ink-subtle">Tốc độ đọc:</span>
                     <div role="radiogroup" aria-label="Tốc độ đọc mẫu" className="flex flex-wrap items-center gap-1">
                       {SHADOWING_SPEED_OPTIONS.map((sp) => (
                         <button
