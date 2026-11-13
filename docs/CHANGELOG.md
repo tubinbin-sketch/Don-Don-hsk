@@ -1,5 +1,49 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Chuẩn hóa HSK 1–6, đại tu Video & Shorts, Shadowing Single-Focus (2026-11-14)
+
+### Đã làm
+- **Chuẩn hóa toàn hệ thống về HSK 1–6.**
+  - Thêm `src/utils/hskLevels.ts`: `ACTIVE_HSK_LEVELS = [1..6]`, `clampToActiveHskLevel`, `dictionaryLevelLabel`, `normalizeStoredLevelLabel`.
+  - `hsk3Engine` chỉ còn hai bậc Sơ cấp (1–3) và Trung cấp (4–6); bậc Cao cấp (HSK 7–9) được gỡ khỏi tab, chip lọc, thống kê và bài tập ở mọi trang.
+  - **Chuyển đổi dữ liệu cũ, không xóa gì:** nhãn `HSK 7-9 / 7–9 / 7 / 8 / 9` quy về `HSK 6`; bậc `advanced` lưu trong `localStorage` quy về `intermediate`. Người đang kẹt ở HSK 7–9 không còn bị trắng trang hay kẹt bộ lọc.
+  - Từ điển vẫn tra được kho mở rộng, chỉ đổi nhãn `HSK 7–9` → **“Mở rộng / Nâng cao”** (chip ngắn: “Mở rộng”).
+  - Từ `融会贯通` xếp lại vào HSK 6.
+- **Đại tu trình phát Video & Shorts.**
+  - Hai chế độ khung hình: **Theatre 16:9** ↔ **Shorts dọc 9:16** (giới hạn `72dvh`).
+  - Thanh điều khiển học thuật: `Câu trước` / `Câu sau`, tốc độ 0.5–1.25×, Lặp câu, Lặp đoạn A–B, và cụm lớp phụ đề `[Hán] [Pinyin] [Việt] [Che phụ đề]` + `[Màu thanh]`.
+  - Phụ đề ruby: pinyin nằm trên từng cụm chữ Hán (tùy chọn màu thanh điệu), nghĩa tiếng Việt ở dòng dưới; tắt lớp Hán thì hiện ô trống để nghe chép.
+  - Mini-popover tra từ hiện ngay dưới câu phụ đề: chạm từ là tạm dừng video, đóng lại thì phát tiếp, trong popover có nút lưu vào Sổ tay & Flashcard SRS.
+  - Transcript đồng bộ: cột phải dính (sticky) trên desktop, **bottom-sheet** trên điện thoại, tự cuộn theo câu đang phát, tô sáng câu hiện tại, chạm để tua.
+- **Shadowing — bố cục “Single-Focus Studio”.**
+  - Thẻ luyện câu cao vừa đúng khoảng trống khung nhìn (hook chung `useSingleViewportHeight`); chỉ vùng nội dung cuộn, cụm `[Nghe mẫu] — [Thu âm lớn] — [Nghe lại & so sánh]` luôn ở đáy thẻ (vùng ngón tay cái). Từ `lg` thẻ dính khi cuộn trang.
+  - Chạm chữ đỏ/vàng phát ngay phát âm chuẩn của riêng chữ đó (0.7×).
+  - Khu thiết lập gấp gọn trên điện thoại; tốc độ / lặp câu / A–B / giọng đọc chuyển vào `<details>`.
+- **Bài học, Luyện viết, Flashcard.**
+  - 米字格: `touch-action: none` gắn thẳng lên khung SVG (cả bản inline lẫn modal) nên viết nét không cuộn trang; thêm nút **Hoàn tác 1 nét**.
+  - Tab Chiết tự · Ngữ pháp · Từ đi kèm giữ chiều cao bằng panel cao nhất đã xem (ResizeObserver), đổi tab không làm nhảy trang.
+  - Flashcard: phiên ôn khóa trong đúng 1 khung nhìn trên điện thoại, không còn thanh cuộn dọc; mặt thẻ co giãn theo `cqh`.
+- **Layout mobile & Bottom Navigation.** Biến `--bottom-nav-height` + `--page-bottom-gap` và lớp `.page-bottom-safe` cho khung `<main>`; kiểm chứng bằng script Playwright: không CTA nào (Chấm bài, Câu tiếp theo, Thu âm, Lật thẻ) bị thanh dưới che.
+- **Dọn nợ kỹ thuật.**
+  - Gỡ hoàn toàn CSS của 5 chủ đề cũ (`warm-amber`, `moon-night`, `bamboo-jade`, `midnight-ios`, `halora-sage`) và 3 preset chết trong `TEACHER_THEME_PRESETS`; `index.html` mặc định `data-theme="classic"` thay cho id cũ.
+  - **Sửa lỗi phát hiện khi dọn:** chủ đề **Ngọc bích** trước đây thiếu toàn bộ quy tắc sáng (米字格, glass-pill, popover, màu thanh điệu, mặt flashcard, màu chấm điểm) vì chúng chỉ gắn cho `daylight-pearl` + `halora-sage`.
+  - Giảm kính mờ trên thẻ nội dung: `.liquid-glass-card` 24px → 12px và nền đặc hơn, 米字格 14px → 8px, `.glass-pill` 10px → 6px, popover 24px → 12px; giữ nguyên kính 24px của thanh trên và thanh tab.
+  - Thay 4 emoji `✓ ✗` ở `PracticeStudio` bằng `CheckCircle2`/`XCircle` và `❄️` ở Tổng quan bằng `Snowflake`.
+
+### File đã đổi
+`src/utils/hskLevels.ts` (mới), `src/utils/hskLevels.test.ts` (mới), `src/hooks/useSingleViewportHeight.ts` (mới), `src/utils/hsk3Engine.ts`, `src/utils/storageService.ts`, `src/utils/dictionarySearch.ts`, `src/utils/chineseEngine.ts`, `src/data/chineseData.ts`, `src/data/readingLibrary.ts`, `src/index.css`, `index.html`, `src/App.tsx`, `src/components/HomeDashboard.tsx`, `src/components/ClassroomManager.tsx`, `src/components/PracticeStudio.tsx`, `src/components/FilterDisplayPopover.tsx`, `src/components/SlideDeckStudio.tsx`, `src/components/ShadowingStudio.tsx`, `src/components/StrokeWritingModal.tsx`, `src/components/shadowing/ShadowingSubcomponents.tsx`, `src/components/lesson/StrokeWritingStudio.tsx`, `src/components/lesson/WordInsightTabs.tsx`, `src/components/flashcard/FlashcardReviewStudio.tsx`, `src/components/video/YouTubeOpenQuizHub.tsx`, `src/components/dictionary/DictionarySearchBar.tsx`, `src/components/dictionary/DictionaryStudio.tsx`, test: `hsk3Engine.test.ts`, `dictionarySearch.test.ts`.
+
+### Kết quả kiểm tra thật
+- Unit test: **137/145 pass**. 8 ca hỏng là lỗi môi trường có từ trước (`ERR_MODULE_NOT_FOUND` vì không cài được `dotenv`, `express`… trong container), không liên quan thay đổi lần này.
+- Typecheck: so sánh đầu ra `tsc` trước/sau khi sửa — **không phát sinh lỗi kiểu mới**.
+- E2E trình duyệt (Playwright): **11/11 luồng pass**. Luồng thứ 12 (POST `/api/client-errors`) trả 501 vì máy chủ xem trước không chạy Express thật.
+- Đo bằng Playwright: Flashcard không sinh thanh cuộn dọc ở 375×667, 390×844, 412×915; thẻ Shadowing nằm trọn phía trên thanh điều hướng ở 375×667 và 390×844.
+
+### Còn dang dở
+- Chưa tự lưu trữ font (vẫn tải từ Google Fonts) vì môi trường làm việc không tải được file font.
+- Chưa chạy được `npm run lint / test / build` đầy đủ và Lighthouse: container không cài được gói (mạng bị chặn) và GitHub Actions vẫn đỏ vì vấn đề thanh toán của repo.
+- Mini-popover tra từ hiện ngay dưới câu phụ đề chứ chưa neo đúng vị trí từ được chạm.
+
 ## Chủ đề Ngọc bích, Tổng quan có việc hôm nay, bỏ dữ liệu mẫu (2026-11-13)
 
 ### Đã làm
