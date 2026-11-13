@@ -249,21 +249,21 @@ const STAGE_ITEMS: Array<{
 }> = [
   {
     mode: 'sequential',
-    title: '1. Nghe & Nhại Từng Câu',
-    subtitle: 'Listen → Repeat → Chấm điểm (≥80% tự qua câu)',
-    badge: 'Chuẩn Todaii',
+    title: 'Nghe & nhại từng câu',
+    subtitle: 'Nghe câu mẫu, đọc lại, chấm điểm. Đạt 80% là tự sang câu sau.',
+    badge: 'Cơ bản',
   },
   {
     mode: 'chorus',
-    title: '2. Đọc Đuổi Đồng Thanh',
-    subtitle: 'Karaoke âm tiết + Mở mic đọc đuổi song song (trễ 0.3s)',
-    badge: 'Chorus',
+    title: 'Đọc đuổi đồng thanh',
+    subtitle: 'Chữ chạy như karaoke, bạn đọc đuổi theo giọng mẫu, chậm hơn 0,3 giây.',
+    badge: 'Nâng cao',
   },
   {
     mode: 'blind',
-    title: '3. Shadowing Phản Xạ Mù',
-    subtitle: 'Làm mờ chữ Hán & Pinyin — nghe bằng tai rồi lật mở kết quả',
-    badge: 'Blind Recall',
+    title: 'Nghe chay, không nhìn chữ',
+    subtitle: 'Chữ Hán và pinyin bị che. Nghe rồi đọc, xong mới lật ra đối chiếu.',
+    badge: 'Khó nhất',
   },
 ];
 
@@ -276,36 +276,35 @@ export const ThreeStageModeSelector: React.FC<{
       role="radiogroup"
       aria-label="Ba chế độ luyện Shadowing chuyên sâu"
       data-testid="shadowing-3stage-selector"
-      className="grid grid-cols-1 md:grid-cols-3 gap-2.5"
+      className="rounded-2xl liquid-glass-bar p-1.5"
     >
-      {STAGE_ITEMS.map((item) => {
-        const active = stageMode === item.mode;
-        return (
-          <button
-            key={item.mode}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            data-testid={`shadowing-stage-${item.mode}`}
-            onClick={() => onChangeStageMode(item.mode)}
-            className={`rounded-2xl p-3.5 text-left transition-all cursor-pointer border ${
-              active
-                ? 'border-primary bg-primary-soft/50 shadow-sm'
-                : 'border-border bg-surface/65 hover:bg-surface-2'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-sm font-semibold ${active ? 'text-primary' : 'text-ink'}`}>
-                {item.title}
+      <div className="grid grid-cols-3 gap-1.5">
+        {STAGE_ITEMS.map((item, i) => {
+          const active = stageMode === item.mode;
+          return (
+            <button
+              key={item.mode}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              data-testid={`shadowing-stage-${item.mode}`}
+              onClick={() => onChangeStageMode(item.mode)}
+              className={`min-h-11 rounded-xl px-2 py-1.5 text-center transition-colors cursor-pointer ${
+                active ? 'bg-primary text-on-primary' : 'text-ink hover:bg-surface-2'
+              }`}
+            >
+              <span className="block text-[11px] font-medium opacity-80">
+                Mức {i + 1} · {item.badge}
               </span>
-              <span className="glass-pill px-2 py-0.5 text-[10px] font-semibold text-primary">
-                {item.badge}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-ink-muted leading-snug">{item.subtitle}</p>
-          </button>
-        );
-      })}
+              <span className="block text-xs sm:text-sm font-semibold leading-tight">{item.title}</span>
+            </button>
+          );
+        })}
+      </div>
+      {/* Chỉ giải thích mức đang chọn, thay vì ba đoạn mô tả cùng lúc. */}
+      <p className="px-2.5 pt-2 pb-1 text-xs text-ink-muted leading-snug">
+        {STAGE_ITEMS.find((item) => item.mode === stageMode)?.subtitle}
+      </p>
     </div>
   );
 });
@@ -414,7 +413,7 @@ export const WaveformPitchCanvas: React.FC<{
         <div className="flex items-center justify-between text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
             <Activity className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Sóng âm & Đường cong cao độ (Pitch & Prosody)
+            Sóng âm & cao độ giọng
           </span>
           <span
             data-testid="shadowing-58s-timer"
