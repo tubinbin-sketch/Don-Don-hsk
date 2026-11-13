@@ -1,8 +1,12 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
-import { levelLabel } from '../../utils/dictionarySearch';
+import { ACTIVE_HSK_LEVELS, dictionaryLevelShortLabel } from '../../utils/hskLevels';
 
-export const DICT_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+/**
+ * Chip lọc cấp chỉ còn HSK 1–6. Từ vượt cấp vẫn tra được khi gõ thẳng, nhưng
+ * không có chip riêng vì đó không phải cấp ứng dụng đang dạy.
+ */
+export const DICT_LEVELS = ACTIVE_HSK_LEVELS;
 
 /**
  * Ô tra từ: gõ được chữ Hán, pinyin (có dấu hay không), âm Hán Việt hoặc nghĩa
@@ -148,7 +152,7 @@ export function DictionarySearchBar({
                   : 'border border-border bg-surface text-ink hover:bg-surface-2'
               }`}
             >
-              {levelLabel(level)}
+              {dictionaryLevelShortLabel(level)}
             </button>
           );
         })}

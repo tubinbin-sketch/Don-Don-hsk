@@ -18,6 +18,7 @@ import {
   Printer,
   RotateCcw,
   Route,
+  Undo2,
 } from 'lucide-react';
 import type { StrokeData } from '../../data/chineseData';
 import { getCharacterInsight, STRUCTURE_LABELS } from '../../utils/lessonInsights';
@@ -149,6 +150,20 @@ export const StrokeWritingStudio = forwardRef<
     setLastCompletedStrokeIdx(null);
     setFeedback(null);
   }, []);
+
+  /** Hoàn tác đúng 1 nét vừa viết xong (không xóa cả bài như "Xóa viết lại"). */
+  const undoStroke = useCallback(() => {
+    if (mode === 'demo' || doneCount === 0) return;
+    const prevDone = doneCount - 1;
+    setDoneCount(prevDone);
+    setAccuracies((prev) => prev.slice(0, -1));
+    setCurrentStroke([]);
+    drawingRef.current = false;
+    setMissesOnStroke(0);
+    setHintIdx(null);
+    setLastCompletedStrokeIdx(null);
+    setFeedback({ tone: 'info', text: `Đã hoàn tác nét ${doneCount}. Viết lại nét ${doneCount}/${total}.` });
+  }, [mode, doneCount, total]);
 
   // New word or new character: back to the demo.
   useEffect(() => {
@@ -504,12 +519,13 @@ export const StrokeWritingStudio = forwardRef<
           key={shakeKey}
           className={`relative mx-auto aspect-square w-full max-w-[17rem] sm:max-w-[18rem] mizige-tile overflow-hidden select-none touch-none ${shakeKey ? 'stroke-shake' : ''}`}
         >
+          {/* touch-none = touch-action: none: viết nét trên điện thoại không cuộn trang. */}
           <svg
             ref={svgRef}
             viewBox="0 0 100 100"
             role="img"
             aria-label={`Ô 米字格 luyện viết chữ ${char.char}, ${total} nét`}
-            className={`h-full w-full ${isComplete ? 'cursor-default' : 'cursor-crosshair'}`}
+            className={`h-full w-full touch-none ${isComplete ? 'cursor-default' : 'cursor-crosshair'}`}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={finishStroke}
@@ -797,7 +813,18 @@ export const StrokeWritingStudio = forwardRef<
             })}
           </div>
         )}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <button
+            type="button"
+            data-testid="writing-undo-stroke-btn"
+            onClick={undoStroke}
+            disabled={mode === 'demo' || doneCount === 0}
+            title="Hoàn tác 1 nét vừa viết"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl liquid-glass-bar px-2 text-[13px] sm:text-sm font-medium text-ink hover:-translate-y-px transition-transform disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Undo2 className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            Hoàn tác nét
+          </button>
           <button
             type="button"
             data-testid="writing-clear-btn"

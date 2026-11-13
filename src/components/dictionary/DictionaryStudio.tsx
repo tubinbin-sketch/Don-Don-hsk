@@ -267,8 +267,8 @@ export function DictionaryStudio({
               Tra từ
             </h2>
             <p className="mt-0.5 text-sm text-ink-muted">
-              Hơn 10.900 từ HSK 1–9. Tra bằng chữ Hán, pinyin, âm Hán Việt hay nghĩa tiếng Việt —
-              rồi lưu thẳng vào bộ từ để học.
+              Hơn 10.900 từ HSK 1–6 và kho mở rộng. Tra bằng chữ Hán, pinyin, âm Hán Việt hay nghĩa
+              tiếng Việt — rồi lưu thẳng vào bộ từ để học.
             </p>
           </div>
         </div>

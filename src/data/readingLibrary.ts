@@ -3,7 +3,7 @@
  *
  *  - Sơ cấp (HSK 1–2): hội thoại đời sống, câu ngắn, đọc chậm.
  *  - Trung cấp (HSK 3–4): đoạn văn văn hóa, tin tức đời sống.
- *  - Cao cấp & Văn thơ (HSK 5–6, 7–9): Thơ Đường, Tống từ, thành ngữ và văn xuôi.
+ *  - Cao cấp & Văn thơ (HSK 5–6): Thơ Đường, Tống từ, thành ngữ và văn xuôi.
  *
  * Thơ Đường và Tống từ là tác phẩm cổ đã thuộc phạm vi công cộng; phần dịch
  * nghĩa và giải nghĩa ý thơ ở đây là bản dịch xuôi do nhóm Don Don HSK tự viết
@@ -35,7 +35,7 @@ export interface ReadingPassage {
   author?: string;
   tier: ReadingTier;
   genre: ReadingGenre;
-  /** Cấp HSK mà bài này phù hợp (1–6; 7 nghĩa là HSK 7–9). */
+  /** Cấp HSK mà bài này phù hợp (1–6). */
   levels: number[];
   lines: ReadingLine[];
   /** Giải nghĩa ý thơ / bối cảnh / điều cần chú ý khi đọc. */
@@ -45,7 +45,7 @@ export interface ReadingPassage {
 export const TIER_LABELS: Record<ReadingTier, { label: string; hint: string }> = {
   'so-cap': { label: 'Sơ cấp', hint: 'HSK 1–2 · hội thoại ngắn, đọc chậm' },
   'trung-cap': { label: 'Trung cấp', hint: 'HSK 3–4 · đoạn văn, tin tức đời sống' },
-  'cao-cap': { label: 'Cao cấp & Văn thơ', hint: 'HSK 5–9 · thơ Đường, Tống từ, thành ngữ' },
+  'cao-cap': { label: 'Cao cấp & Văn thơ', hint: 'HSK 5–6 · thơ Đường, Tống từ, thành ngữ' },
 };
 
 export const GENRE_LABELS: Record<ReadingGenre, string> = {
@@ -210,7 +210,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '李白 (Lý Bạch, 701–762)',
     tier: 'cao-cap',
     genre: 'tho-duong',
-    levels: [5, 7],
+    levels: [5],
     note: 'Bốn câu nổi tiếng nhất của thơ Đường. Nhà thơ ở xa quê, thấy ánh trăng sáng trên sàn tưởng là sương, ngẩng đầu nhìn trăng rồi cúi đầu nhớ quê. Đọc chậm, ngắt sau mỗi năm chữ, câu cuối hạ giọng.',
     lines: [
       { hanzi: '床前明月光，', pinyin: 'Chuáng qián míng yuè guāng,', meaning: 'Trước giường ánh trăng sáng,' },
@@ -226,7 +226,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '孟浩然 (Mạnh Hạo Nhiên, 689–740)',
     tier: 'cao-cap',
     genre: 'tho-duong',
-    levels: [5, 7],
+    levels: [5],
     note: 'Ngủ say trong đêm xuân, tỉnh ra đã sáng, khắp nơi tiếng chim. Nhớ đêm qua có mưa gió, mới tự hỏi hoa đã rụng bao nhiêu. Giọng nhẹ, như đang còn ngái ngủ.',
     lines: [
       { hanzi: '春眠不觉晓，', pinyin: 'Chūn mián bù jué xiǎo,', meaning: 'Giấc xuân say không biết trời đã sáng,' },
@@ -242,7 +242,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '王之涣 (Vương Chi Hoán, 688–742)',
     tier: 'cao-cap',
     genre: 'tho-duong',
-    levels: [5, 7],
+    levels: [5],
     note: 'Mặt trời lặn sau núi, Hoàng Hà chảy ra biển. Muốn nhìn xa ngàn dặm thì phải lên thêm một tầng lầu — hai câu sau thành câu nói quen dùng để khuyên người cố gắng thêm.',
     lines: [
       { hanzi: '白日依山尽，', pinyin: 'Bái rì yī shān jìn,', meaning: 'Mặt trời trắng tắt dần sau núi,' },
@@ -258,7 +258,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '李绅 (Lý Thân, 772–846)',
     tier: 'cao-cap',
     genre: 'tho-duong',
-    levels: [5, 7],
+    levels: [5],
     note: 'Giữa trưa nắng, người nông dân cuốc lúa, mồ hôi nhỏ xuống đất. Bài thơ nhắc người ăn cơm hãy nhớ từng hạt gạo đều là công khổ.',
     lines: [
       { hanzi: '锄禾日当午，', pinyin: 'Chú hé rì dāng wǔ,', meaning: 'Cuốc lúa giữa trưa nắng,' },
@@ -274,7 +274,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '杜甫 (Đỗ Phủ, 712–770)',
     tier: 'cao-cap',
     genre: 'tho-duong',
-    levels: [6, 7],
+    levels: [6],
     note: 'Bốn câu tả cảnh mùa xuân nhìn từ cửa nhà: chim hoàng anh trên liễu, đàn bạch lộ bay lên trời, tuyết núi Tây Lĩnh ngoài cửa sổ, thuyền Đông Ngô đậu trước cửa. Chú ý 一行 ở đây đọc “yì háng” (một hàng).',
     lines: [
       {
@@ -306,7 +306,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '李之仪 (Lý Chi Nghi, 1038–1117)',
     tier: 'cao-cap',
     genre: 'tong-tu',
-    levels: [6, 7],
+    levels: [6],
     note: 'Tống từ nói chuyện xa cách: hai người ở hai đầu một dòng sông, ngày ngày nhớ mà không gặp, nhưng vẫn cùng uống nước một dòng. Đọc đều, hơi kéo dài cuối câu như hát.',
     lines: [
       { hanzi: '我住长江头，', pinyin: 'Wǒ zhù Cháng Jiāng tóu,', meaning: 'Ta ở đầu Trường Giang,' },
@@ -326,7 +326,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     author: '苏轼 (Tô Thức, 1037–1101)',
     tier: 'cao-cap',
     genre: 'tong-tu',
-    levels: [6, 7],
+    levels: [6],
     note: 'Đoạn kết bài từ Trung thu nổi tiếng nhất: người có buồn vui tan hợp như trăng có khuyết có tròn; chỉ mong người bình an lâu dài, dù xa ngàn dặm vẫn cùng ngắm một vầng trăng.',
     lines: [
       { hanzi: '人有悲欢离合，', pinyin: 'Rén yǒu bēi huān lí hé,', meaning: 'Người có buồn vui, chia ly và gặp lại,' },
@@ -413,7 +413,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     titleVi: 'Buổi sớm mùa thu',
     tier: 'cao-cap',
     genre: 'van-xuoi',
-    levels: [6, 7],
+    levels: [6],
     note: 'Đoạn văn xuôi nhẹ do nhóm Don Don HSK viết, dùng để luyện ngắt câu dài và giữ hơi đều.',
     lines: [
       {

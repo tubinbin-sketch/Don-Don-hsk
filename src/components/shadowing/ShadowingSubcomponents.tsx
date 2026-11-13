@@ -51,10 +51,9 @@ const PINYIN_FILTER_OPTIONS: Array<{ value: PinyinDisplayFilter; label: string; 
   { value: 1, label: '≥ HSK1', title: 'Hiện Pinyin từ HSK 1 trở lên' },
   { value: 2, label: '≥ HSK2', title: 'Ẩn HSK 1, chỉ hiện Pinyin từ HSK 2 trở lên' },
   { value: 3, label: '≥ HSK3', title: 'Ẩn HSK 1–2 đã thuộc, chỉ hiện Pinyin từ HSK 3 trở lên' },
-  { value: 4, label: '≥ HSK4', title: 'Chỉ hiện Pinyin cho từ HSK 4–9' },
-  { value: 5, label: '≥ HSK5', title: 'Chỉ hiện Pinyin cho từ HSK 5–9' },
-  { value: 6, label: '≥ HSK6', title: 'Chỉ hiện Pinyin cho từ HSK 6–9' },
-  { value: 7, label: 'HSK7-9', title: 'Chỉ hiện Pinyin cho từ cao cấp HSK 7–9' },
+  { value: 4, label: '≥ HSK4', title: 'Chỉ hiện Pinyin cho từ HSK 4 trở lên' },
+  { value: 5, label: '≥ HSK5', title: 'Chỉ hiện Pinyin cho từ HSK 5 trở lên' },
+  { value: 6, label: '≥ HSK6', title: 'Chỉ hiện Pinyin cho từ HSK 6 trở lên' },
   { value: 'none', label: 'Ẩn', title: 'Ẩn toàn bộ Pinyin để rèn đọc mặt chữ Hán' },
 ];
 

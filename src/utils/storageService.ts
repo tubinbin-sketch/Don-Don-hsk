@@ -1,6 +1,7 @@
 import { INITIAL_VOCAB_SLIDES, VocabSlide } from '../data/chineseData';
 import { ClassStudentRecord, repairAndUpgradeSlide } from './chineseEngine';
 import { appStore } from '../context/AppStoreContext';
+import { normalizeStoredLevelLabel } from './hskLevels';
 
 export interface SystemBackupPayload {
   version: string;
@@ -47,21 +48,28 @@ export const STORAGE_KEYS = {
 } as const;
 
 export interface StoredHsk3FilterState {
-  stage: 'all' | 'elementary' | 'intermediate' | 'advanced';
-  level: 'all' | 'HSK 1' | 'HSK 2' | 'HSK 3' | 'HSK 4' | 'HSK 5' | 'HSK 6' | 'HSK 7-9';
+  stage: 'all' | 'elementary' | 'intermediate';
+  level: 'all' | 'HSK 1' | 'HSK 2' | 'HSK 3' | 'HSK 4' | 'HSK 5' | 'HSK 6';
 }
 
-const VALID_HSK_STAGES = new Set(['all', 'elementary', 'intermediate', 'advanced']);
-const VALID_HSK_LEVELS = new Set([
-  'all',
-  'HSK 1',
-  'HSK 2',
-  'HSK 3',
-  'HSK 4',
-  'HSK 5',
-  'HSK 6',
-  'HSK 7-9',
-]);
+const VALID_HSK_STAGES = new Set(['all', 'elementary', 'intermediate']);
+
+function migrateStoredHskStage(raw: unknown): StoredHsk3FilterState['stage'] {
+  if (typeof raw !== 'string') return 'all';
+  if (VALID_HSK_STAGES.has(raw)) return raw as StoredHsk3FilterState['stage'];
+  // Bậc "advanced" (HSK 7–9) đã bỏ: người dùng cũ được chuyển về Trung cấp (HSK 4–6).
+  return raw === 'advanced' ? 'intermediate' : 'all';
+}
+const VALID_HSK_LEVELS = new Set(['all', 'HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6']);
+
+function migrateStoredHskLevel(raw: unknown): StoredHsk3FilterState['level'] {
+  if (typeof raw !== 'string') return 'all';
+  if (VALID_HSK_LEVELS.has(raw)) return raw as StoredHsk3FilterState['level'];
+  const normalized = normalizeStoredLevelLabel(raw);
+  return normalized && VALID_HSK_LEVELS.has(normalized)
+    ? (normalized as StoredHsk3FilterState['level'])
+    : 'all';
+}
 
 export function getStoredHsk3FilterState(): StoredHsk3FilterState {
   if (typeof window === 'undefined') {
@@ -71,12 +79,11 @@ export function getStoredHsk3FilterState(): StoredHsk3FilterState {
     const rawStage = localStorage.getItem(STORAGE_KEYS.HSK3_STAGE_FILTER) || 'all';
     const rawLevel = localStorage.getItem(STORAGE_KEYS.HSK3_LEVEL_FILTER) || 'all';
     return {
-      stage: VALID_HSK_STAGES.has(rawStage)
-        ? (rawStage as StoredHsk3FilterState['stage'])
-        : 'all',
-      level: VALID_HSK_LEVELS.has(rawLevel)
-        ? (rawLevel as StoredHsk3FilterState['level'])
-        : 'all',
+      // Người dùng cũ có thể đang ở bậc "advanced" (HSK 7–9): chuyển về Trung cấp.
+      stage: migrateStoredHskStage(rawStage),
+      // Người dùng cũ có thể đang lưu "HSK 7-9": hạ về HSK 6 thay vì xoá về
+      // "all", để bộ lọc của họ không bị nhảy lung tung sau khi cập nhật.
+      level: migrateStoredHskLevel(rawLevel),
     };
   } catch {
     return { stage: 'all', level: 'all' };

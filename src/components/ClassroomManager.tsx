@@ -381,7 +381,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   const hasClass = Boolean(resolvedClassMeta.classId && resolvedClassMeta.className);
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-12">
+    <div className="space-y-6 lg:pb-6">
       {/* Class header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-border">
         <div className="min-w-0 space-y-1.5">

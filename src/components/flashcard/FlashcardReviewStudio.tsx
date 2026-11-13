@@ -247,6 +247,10 @@ export function FlashcardReviewStudio({
   const [speaking, setSpeaking] = useState<'word' | 'example' | null>(null);
   useEffect(() => subscribeSpeakingState((on) => !on && setSpeaking(null)), []);
 
+  // Khóa phiên trong một khung nhìn (chỉ dưới lg)
+  const sessionColumnRef = useRef<HTMLElement | null>(null);
+  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+
   // Drag & swipe state
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -649,9 +653,55 @@ export function FlashcardReviewStudio({
 
   const lastUndoItem = undoHistory.length > 0 ? undoHistory[undoHistory.length - 1] : null;
 
+  // Đang ôn thẻ: khóa cả phiên trong 1 khung nhìn trên điện thoại, không cuộn dọc.
+  const isSessionLocked = !finished && Boolean(current);
+
+  // Đo đúng khoảng trống còn lại (đã trừ thanh trên, thanh dưới và lề của trang)
+  // để phiên ôn vừa khít một khung nhìn, không sinh thanh cuộn dọc.
+  useEffect(() => {
+    if (!isSessionLocked) {
+      setLockedHeight(null);
+      return;
+    }
+    const measure = () => {
+      const node = sessionColumnRef.current;
+      if (!node) return;
+      if (window.innerWidth >= 1024) {
+        setLockedHeight(null);
+        return;
+      }
+      // Bỏ chiều cao đã gán để đo lại từ chiều cao CSS gốc (tránh tự khóa vào số cũ).
+      const previousInline = node.style.height;
+      node.style.height = '';
+      const topInDoc = node.getBoundingClientRect().top + window.scrollY;
+      const belowSection = Math.max(
+        0,
+        document.documentElement.scrollHeight - (topInDoc + node.offsetHeight)
+      );
+      node.style.height = previousInline;
+      const next = Math.floor(window.innerHeight - topInDoc - belowSection);
+      setLockedHeight(Number.isFinite(next) && next > 280 ? next : null);
+    };
+    const raf = window.requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, [isSessionLocked]);
+
   return (
     <div data-testid="student-srs-flashcard-workspace" className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-      <section className="xl:col-span-8 space-y-4" aria-label="Thẻ ôn tập">
+      <section
+        ref={sessionColumnRef}
+        data-testid="srs-session-column"
+        data-session-locked={isSessionLocked ? 'true' : 'false'}
+        style={isSessionLocked && lockedHeight ? { height: `${lockedHeight}px` } : undefined}
+        className={`xl:col-span-8 space-y-4 ${isSessionLocked ? 'single-viewport-session' : ''}`}
+        aria-label="Thẻ ôn tập"
+      >
         {/* Review mode filter */}
         <div
           role="radiogroup"
@@ -873,7 +923,7 @@ export function FlashcardReviewStudio({
                         opacity: stackGeom.opacity,
                         transform: topTransform,
                         filter: stackGeom.blurPx > 0 ? `blur(${stackGeom.blurPx}px)` : undefined,
-                        touchAction: isTop ? 'pan-y pinch-zoom' : 'none',
+                        touchAction: isTop && !isSessionLocked ? 'pan-y pinch-zoom' : 'none',
                       }}
                       className={`flashcard-stack-slot ${
                         isTop && flyBackFrom ? 'flashcard-fly-back' : ''
@@ -962,6 +1012,7 @@ export function FlashcardReviewStudio({
                               {/* Center Hanzi on MiZiGe (米字格) Backdrop */}
                               <div className="relative grid place-items-center">
                                 <div
+                                  data-card-glyph="true"
                                   className={`relative grid place-items-center rounded-[28px] px-5 py-5 ${
                                     cardIsShort
                                       ? 'min-w-[180px] sm:min-w-[220px] aspect-square max-h-[240px]'
@@ -980,7 +1031,7 @@ export function FlashcardReviewStudio({
                               </div>
 
                               {/* Bottom Hint / Swipe Prompt on Front Face */}
-                              <div className="min-h-12 space-y-1 text-center">
+                              <div data-card-hint="true" className="min-h-12 space-y-1 text-center">
                                 {isTop && hints.pinyin && (
                                   <PinyinText pinyin={slide.pinyin} toneColors className="text-lg font-semibold" />
                                 )}
@@ -1321,7 +1372,9 @@ export function FlashcardReviewStudio({
       {/* Mistake notebook */}
       <aside
         data-testid="student-mistake-notebook-panel"
-        className="xl:col-span-4 rounded-3xl liquid-glass-card p-5 space-y-4"
+        className={`xl:col-span-4 rounded-3xl liquid-glass-card p-5 space-y-4 ${
+          isSessionLocked ? 'hidden lg:block' : ''
+        }`}
         aria-labelledby="mistake-notebook-title"
       >
         <div className="flex items-start justify-between gap-2">

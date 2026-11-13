@@ -68,10 +68,8 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
       : hsk3StageFilter !== 'all'
       ? hsk3StageFilter === 'elementary'
         ? 'Sơ cấp 1-3'
-        : hsk3StageFilter === 'intermediate'
-        ? 'Trung cấp 4-6'
-        : 'Cao cấp 7-9'
-      : 'HSK 1–9';
+        : 'Trung cấp 4-6'
+      : 'HSK 1–6';
 
   return (
     <div ref={containerRef} className="relative shrink-0" data-testid="hsk3-filter-panel">
@@ -109,31 +107,26 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
             </label>
             <select
               id="popover-hsk-level-select"
-              aria-label="Chọn cấp độ HSK 1-9"
+              aria-label="Chọn cấp độ HSK 1-6"
               data-testid="hsk3-level-dropdown"
               value={hsk3LevelFilter}
               onChange={(e) => onSelectLevel(e.target.value as Hsk3LevelFilter)}
               className="w-full px-3 py-2 rounded-xl bg-surface border border-primary/25 text-sm font-bold text-ink focus:outline-none focus:border-primary cursor-pointer"
             >
-              <option value="all">Tất cả cấp HSK 1–9 ({totalSlidesCount} từ)</option>
+              <option value="all">Tất cả cấp HSK 1–6 ({totalSlidesCount} từ)</option>
               <option value="HSK 1">HSK 1 (Sơ cấp)</option>
               <option value="HSK 2">HSK 2 (Sơ cấp)</option>
               <option value="HSK 3">HSK 3 (Sơ cấp)</option>
               <option value="HSK 4">HSK 4 (Trung cấp)</option>
               <option value="HSK 5">HSK 5 (Trung cấp)</option>
               <option value="HSK 6">HSK 6 (Trung cấp)</option>
-              <option value="HSK 7-9">HSK 7–9 (Cao cấp)</option>
             </select>
 
-            <div className="grid grid-cols-3 gap-1.5 pt-1">
+            <div className="grid grid-cols-2 gap-1.5 pt-1">
               {HSK3_STAGES.filter((s) => s.id !== 'all').map((stage) => {
                 const isSelected = hsk3StageFilter === stage.id && hsk3LevelFilter === 'all';
                 const shortLabel =
-                  stage.id === 'elementary'
-                    ? 'Sơ cấp 1-3'
-                    : stage.id === 'intermediate'
-                    ? 'Trung cấp 4-6'
-                    : 'Cao cấp 7-9';
+                  stage.id === 'elementary' ? 'Sơ cấp 1-3' : 'Trung cấp 4-6';
                 return (
                   <button
                     key={stage.id}

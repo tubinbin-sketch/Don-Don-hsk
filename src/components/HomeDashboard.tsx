@@ -10,6 +10,7 @@ import {
   Layers,
   BookOpenCheck,
   Puzzle,
+  Snowflake,
   Trophy,
   LogIn,
   Pencil,
@@ -308,7 +309,7 @@ export function HomeDashboard({
   }, [slides, srsRecords, unlearnedSearchQuery, posCategories]);
 
   return (
-    <div className="space-y-6 pb-24 sm:pb-16 lg:pb-10" data-testid="home-dashboard">
+    <div className="space-y-6 lg:pb-4" data-testid="home-dashboard">
       {/* Greeting + one liquid-glass status bar (streak · today's goal) */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 animate-rise-in">
         <div className="min-w-0">
@@ -396,9 +397,10 @@ export function HomeDashboard({
                       ? 'Đã tự động dùng 1 Thẻ Băng để bảo vệ chuỗi ngày học hôm qua!'
                       : `Thẻ băng giữ chuỗi: ${dailyProgress.freezeCards ?? 1}/2 (nhận +1 thẻ mỗi 7 ngày liên tiếp)`
                   }
-                  className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 border border-sky-400/25 tabular-nums"
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 border border-sky-400/25 tabular-nums"
                 >
-                  ❄️ {dailyProgress.freezeCards ?? 1}/2
+                  <Snowflake className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {dailyProgress.freezeCards ?? 1}/2
                 </span>
               </div>
             </div>
@@ -638,7 +640,7 @@ export function HomeDashboard({
 
           <dl className="pt-4 border-t border-border grid grid-cols-2 divide-x divide-border text-sm">
             <div className="pr-3">
-              <dt className="text-ink-muted text-xs">Kho từ HSK 1–9</dt>
+              <dt className="text-ink-muted text-xs">Kho từ HSK 1–6 &amp; mở rộng</dt>
               <dd className="mt-0.5">
                 <button
                   type="button"

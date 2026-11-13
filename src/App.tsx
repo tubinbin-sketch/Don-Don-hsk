@@ -1266,7 +1266,7 @@ export default function App() {
           ref={studioSectionRef}
           id="studio"
           tabIndex={-1}
-          className={`relative flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-32 lg:pb-16 focus:outline-none ${
+          className={`relative flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 page-bottom-safe lg:pb-16 focus:outline-none ${
             isBinBinDockedOpen ? 'lg:pr-[384px]' : ''
           }`}
         >

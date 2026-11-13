@@ -2156,7 +2156,8 @@ export const ShadowingStudio: React.FC<{
             <ol
               ref={listRef}
               data-testid="shadowing-interactive-transcript"
-              className="max-h-[24rem] lg:max-h-[32rem] overflow-y-auto p-1.5 space-y-0.5"
+              /* Chừa chỗ cuối danh sách để câu cuối không nằm dưới thanh điều hướng. */
+              className="max-h-[24rem] lg:max-h-[32rem] overflow-y-auto p-1.5 pb-[var(--page-bottom-gap)] lg:pb-1.5 space-y-0.5"
             >
               {sentences.map((s, i) => {
                 const best = progress[s.id]?.best || 0;
