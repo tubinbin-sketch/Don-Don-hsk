@@ -1,5 +1,27 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Sắp xếp lại bố cục Shadowing, Luyện tập và Tra từ (2026-11-13)
+
+### Đã làm
+- **Shadowing gọn lại, bài luyện lên trước.** Trước đây phải cuộn qua khoảng 1.000px điều khiển mới tới câu luyện trên điện thoại.
+  - Hàng tab rút gọn tên, cuộn ngang được trên điện thoại.
+  - Bỏ thanh dán link YouTube luôn hiện ở mọi chế độ; chức năng đó nằm trong tab **Video & Shorts**.
+  - Các tùy chỉnh hiển thị (pinyin, giản/phồn thể, cỡ chữ, gạch chân HSK…) gom vào nút **Tùy chỉnh hiển thị**, mặc định thu gọn, kèm tóm tắt trạng thái.
+  - Ba mức luyện từ ba thẻ lớn thành một hàng nút; chỉ giải thích mức đang chọn.
+  - Kết quả: trang dài 2.894px → 2.239px (điện thoại), 1.510px → 1.311px (máy tính); phần luyện nằm trong màn hình đầu.
+- **Luyện tập — Ghép câu: mỗi lần một câu.** Thêm thanh chuyển câu có đánh số, tô màu theo kết quả (đúng / cần sửa). Trang 4.281px → 1.347px trên điện thoại.
+- **Tra từ:** tiêu đề và mô tả đầu trang viết lại cho ngắn, bỏ thuật ngữ rườm rà.
+- **Việt hóa nhãn còn sót:** "(Pitch & Prosody)", "(Preserves Pitch)", "(Add Video)", "(Dictation)", "(Chorus)", "Blind Recall", "Chuẩn Todaii", và các tiêu đề viết hoa toàn phần ở Ghép câu.
+- **Bỏ emoji trong giao diện video** (🎙️ ✍️ 📚 🛡️ ⚡ 🤖 ✓), thay bằng icon lucide cho đồng bộ.
+
+### File đã đổi
+`src/components/ShadowingStudio.tsx`, `src/components/shadowing/ShadowingSubcomponents.tsx`, `src/components/video/YouTubeOpenQuizHub.tsx`, `src/components/arena/ArenaSentenceBuilderSection.tsx`, `src/components/dictionary/DictionaryStudio.tsx`.
+
+### Còn dang dở
+- `PracticeStudio` còn 4 emoji ✓ ✗ và `HomeDashboard` còn ❄️ (thẻ băng giữ chuỗi ngày).
+- Chưa giảm kính mờ trên thẻ nội dung, chưa gỡ CSS của các chủ đề cũ, chưa tự lưu trữ font.
+- Chưa chạy được `npm run lint/test/build` đầy đủ và Lighthouse (không cài được gói; GitHub Actions vẫn bị chặn vì thanh toán).
+
 ## Giao diện và bố cục (2026-11-13)
 
 ### Đã làm

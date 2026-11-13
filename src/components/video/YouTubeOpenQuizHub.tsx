@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Bot,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -9,6 +11,7 @@ import {
   Flame,
   HelpCircle,
   Keyboard,
+  Library,
   Link2,
   Mic,
   Pause,
@@ -17,11 +20,14 @@ import {
   Repeat,
   RotateCcw,
   Shuffle,
+  PenLine,
+  ShieldCheck,
   SkipForward,
   Sparkles,
   Square,
   Volume2,
   Wand2,
+  Zap,
 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import {
@@ -882,7 +888,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary px-4 text-xs sm:text-sm font-semibold text-on-primary hover:opacity-95 disabled:opacity-60 transition cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            {addVideoLoading ? 'Đang tách phụ đề...' : '+ Tạo bài học (Add Video)'}
+            {addVideoLoading ? 'Đang tách phụ đề...' : '+ Tạo bài học từ video'}
           </button>
 
           <button
@@ -1150,7 +1156,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase text-primary">
-                      🎙️ Nhại câu nhanh trên Short (Instant Shadowing)
+                      <Mic className="h-4 w-4 text-primary" aria-hidden="true" /> Nhại nhanh câu trong Short
                     </span>
                     <button
                       type="button"
@@ -1189,7 +1195,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   className="rounded-2xl liquid-glass-bar p-4 space-y-3 border border-primary/30"
                 >
                   <div className="text-xs font-bold uppercase text-primary">
-                    ✍️ Chép chính tả câu đang phát (Quick Dictation)
+                    <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Chép chính tả câu đang phát
                   </div>
                   <p className="text-xs text-ink-muted">
                     Nghĩa: <strong>{activeShortCue.translationVi}</strong>
@@ -1247,7 +1253,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               <div className="rounded-2xl liquid-glass-bar p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                    📚 Từ vựng HSK trong Short ({activeShortWords.length} từ)
+                    <Library className="h-4 w-4 text-primary" aria-hidden="true" /> Từ vựng HSK trong Short ({activeShortWords.length} từ)
                   </span>
                   <button
                     type="button"
@@ -1303,7 +1309,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           {(hubTab === 'practicing' ? practicingList : myVideosList).length === 0 ? (
             <p className="text-xs text-ink-muted py-4">
               Chưa có video nào trong danh sách này. Hãy chọn một video bên dưới hoặc dán link
-              YouTube vào ô <strong>+ Tạo bài học (Add Video)</strong>.
+              YouTube vào ô <strong>+ Tạo bài học từ video</strong>.
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1451,7 +1457,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 ],
                 [
                   'dictation',
-                  '2. Nghe Chép Chính Tả (Dictation)',
+                  '2. Nghe chép chính tả',
                   'Tự dừng cuối câu · Chấm từng chữ Hán · Phím tắt Tab / Gợi ý',
                   Keyboard,
                 ],
@@ -1603,7 +1609,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   {activeLesson.skipSegments.length > 0 && (
                     <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1.5 text-[11px] text-emerald-800 dark:text-emerald-300">
                       <span>
-                        🛡️ SponsorBlock: Đã lọc {activeLesson.skipSegments.length} đoạn quảng cáo /
+                        <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" /> Lọc quảng cáo: Đã lọc {activeLesson.skipSegments.length} đoạn quảng cáo /
                         intro
                       </span>
                       <button
@@ -1805,7 +1811,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         key={rIdx}
                         className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 border border-amber-500/35 px-2.5 py-1 text-xs font-medium text-amber-800 dark:text-amber-300"
                       >
-                        ⚡ Biến điệu <strong>{rule.phrase}</strong>: {rule.originalPinyin} →{' '}
+                        <Zap className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Biến điệu <strong>{rule.phrase}</strong>: {rule.originalPinyin} →{' '}
                         <strong>{rule.spokenPinyin}</strong>
                       </span>
                     ))}
@@ -1859,7 +1865,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                           <>
                             <Mic className="h-4 w-4" aria-hidden="true" />
                             {stageMode === 'chorus'
-                              ? 'Đọc đuổi đồng thanh (Chorus)'
+                              ? 'Đọc đuổi đồng thanh'
                               : 'Thu âm nhại câu này (tối đa 58s)'}
                           </>
                         )}
@@ -1913,7 +1919,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                        ✍️ Luyện Nghe Chép Chính Tả (Dictation Mode)
+                        <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Luyện nghe chép chính tả
                       </span>
                       <p className="text-xs text-ink-muted mt-0.5">
                         Hệ thống tự phát câu ({formatMsTimestamp(currentCue.startMs)} →{' '}
@@ -2053,7 +2059,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                          📚 Bộ Từ Vựng Trong Video (Video Word Set · {currentVideoWordSet.length}{' '}
+                          <Library className="h-4 w-4 text-primary" aria-hidden="true" /> Bộ từ vựng trong video ({currentVideoWordSet.length}{' '}
                           từ)
                         </span>
                         <p className="text-xs text-ink-muted">
@@ -2099,7 +2105,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <div className="rounded-2xl bg-surface/90 border border-primary/30 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold uppercase text-primary">
-                        🤖 BinBin AI Post-Video Call · Câu hỏi phản xạ sau khi xem
+                        <Bot className="h-4 w-4 text-primary" aria-hidden="true" /> <span lang="zh-CN">咚咚</span> hỏi lại sau khi xem · Câu hỏi phản xạ sau khi xem
                       </span>
                       {activePrompts.length > 1 && (
                         <div className="flex items-center gap-1">
@@ -2161,7 +2167,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                                 : 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-300'
                             }`}
                           >
-                            {used ? '✓ ' : '+ '}
+                            {used ? <Check className="inline h-3.5 w-3.5" aria-hidden="true" /> : '+ '}
                             {tw}
                           </button>
                         );
