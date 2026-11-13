@@ -1,5 +1,25 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Chủ đề Ngọc bích, Tổng quan có việc hôm nay, bỏ dữ liệu mẫu (2026-11-13)
+
+### Đã làm
+- **Chủ đề thứ ba: Ngọc bích** (nền trắng `#F6FBF8`, xanh lục ngọc bích `#0E7A66`), bên cạnh Sáng và Tối. Bộ chọn chủ đề trên thanh trên cùng giờ có ba lựa chọn; `public/theme-init.js` và 10 luật CSS vốn dành riêng cho chủ đề tối đều được cập nhật để chủ đề mới hiển thị đúng.
+- **Tổng quan có thẻ "Hôm nay cần làm"**, đặt ngay trên "Học gì tiếp theo": gom bài tập được giao, từ đến hạn ôn và từ hay quên, mỗi mục kèm số lượng và bấm là đi thẳng tới nơi. Chưa có việc gì thì nói rõ "Chưa có việc nào cần làm hôm nay" kèm hai lối đi gợi ý.
+- **Bỏ dữ liệu dựng sẵn trông như của người dùng:**
+  - Hai "Sổ tay cá nhân" mẫu (chứa 词典, 温暖, 银行, 坚持) — nay người mới thấy danh sách trống kèm hướng dẫn tạo sổ.
+  - Các "mẹo nhớ cộng đồng" mẫu kèm tên người ("Minh Thư · HSK 5", "Quốc Bảo · HSK 4") và lượt bình chọn bịa (62, 48, 39) — nay để trống cho tới khi có người thật gửi.
+  - Bốn từ gắn cứng 词典 / 温暖 / 银行 / 行 ở ô gợi ý Tra từ, và 温暖 trong placeholder ô tìm.
+- **Viết lại chữ ở Tra từ:** ô trống bên phải nói "Chưa chọn từ nào" thay cho "phân tích Đa tầng chuẩn Hanzii Dict" (tên sản phẩm khác).
+- Tên file sao lưu đổi từ `HANU_HSK3_Full_Backup_` sang `DonDonHSK_SaoLuu_`.
+
+### File đã đổi
+`src/index.css`, `src/data/chineseData.ts`, `src/utils/themePreference.ts`, `public/theme-init.js`, `src/App.tsx`, `src/components/HomeDashboard.tsx`, `src/utils/notebooksAndTopics.ts`, `src/components/dictionary/DictionaryStudio.tsx`, `src/components/dictionary/DictionarySearchBar.tsx`, `src/components/dictionary/WordDetailCard.tsx`, `src/utils/storageService.ts`, test: `notebooksAndTopics.test.ts` (mới), `themePreference.test.ts`.
+
+### Còn dang dở
+- Chưa giảm kính mờ trên thẻ nội dung, chưa gỡ CSS của các chủ đề cũ, chưa tự lưu trữ font.
+- `PracticeStudio` còn 4 emoji ✓ ✗, `HomeDashboard` còn ❄️.
+- Chưa chạy được `npm run lint/test/build` đầy đủ và Lighthouse (không cài được gói; GitHub Actions vẫn bị chặn vì thanh toán).
+
 ## Sắp xếp lại bố cục Shadowing, Luyện tập và Tra từ (2026-11-13)
 
 ### Đã làm

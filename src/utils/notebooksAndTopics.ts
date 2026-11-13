@@ -50,74 +50,11 @@ export interface MnemonicEntry {
 const STORAGE_KEY_NOTEBOOKS = 'hanu_personal_notebooks_v1';
 const STORAGE_KEY_MNEMONICS = 'hanu_community_mnemonics_v1';
 
-const DEFAULT_NOTEBOOKS: PersonalNotebook[] = [
-  {
-    id: 'nb-mistake-focus',
-    name: 'Từ hay nhầm & Đa âm',
-    description: 'Các từ đa âm (多音字) và cặp từ đồng nghĩa dễ nhầm trong đề thi HSK',
-    iconKey: 'target',
-    createdAt: '2026-04-01',
-    words: [
-      {
-        hanzi: '词典',
-        pinyin: 'cídiǎn',
-        hanViet: 'từ điển',
-        meaning: 'từ điển (sách tra cứu từ vựng)',
-        hskLevel: 'HSK 2',
-        partOfSpeech: 'Danh từ',
-        exampleHanzi: '这是一本很好的汉越词典。',
-        examplePinyin: 'Zhè shì yì běn hěn hǎo de Hànyuè cídiǎn.',
-        exampleMeaning: 'Đây là một cuốn từ điển Hán - Việt rất hay.',
-        addedAt: '2026-04-01',
-      },
-      {
-        hanzi: '温暖',
-        pinyin: 'wēnnuǎn',
-        hanViet: 'ôn noãn',
-        meaning: 'ấm áp, đầm ấm',
-        hskLevel: 'HSK 3',
-        partOfSpeech: 'Tính từ',
-        exampleHanzi: '春天的阳光非常温暖。',
-        examplePinyin: 'Chūntiān de yángguāng fēicháng wēnnuǎn.',
-        exampleMeaning: 'Ánh nắng mùa xuân vô cùng ấm áp.',
-        addedAt: '2026-04-01',
-      },
-      {
-        hanzi: '银行',
-        pinyin: 'yínháng',
-        hanViet: 'ngân hàng',
-        meaning: 'ngân hàng (chữ 行 đọc là háng)',
-        hskLevel: 'HSK 2',
-        partOfSpeech: 'Danh từ',
-        exampleHanzi: '我下午要去银行换一点儿人民币。',
-        examplePinyin: 'Wǒ xiàwǔ yào qù yínháng huàn yìdiǎnr Rénmínbì.',
-        exampleMeaning: 'Chiều nay tôi phải ra ngân hàng đổi một ít Nhân dân tệ.',
-        addedAt: '2026-04-01',
-      },
-    ],
-  },
-  {
-    id: 'nb-classifiers',
-    name: 'Lượng từ HSK 1–4',
-    description: 'Tổng hợp các danh từ đi kèm lượng từ đặc trưng (本, 部, 家, 条, 件...)',
-    iconKey: 'layers',
-    createdAt: '2026-04-02',
-    words: [
-      {
-        hanzi: '坚持',
-        pinyin: 'jiānchí',
-        hanViet: 'kiên trì',
-        meaning: 'kiên trì, bền bỉ',
-        hskLevel: 'HSK 4',
-        partOfSpeech: 'Động từ',
-        exampleHanzi: '无论多么困难，我们都要坚持下去。',
-        examplePinyin: 'Wúlùn duōme kùnnan, wǒmen dōu yào jiānchí xiàqù.',
-        exampleMeaning: 'Dù khó khăn đến đâu, chúng ta đều phải kiên trì đến cùng.',
-        addedAt: '2026-04-02',
-      },
-    ],
-  },
-];
+/**
+ * Người mới chưa có sổ tay nào: trả về danh sách rỗng để giao diện hiện trạng
+ * thái trống, thay vì dựng sẵn sổ mẫu trông như do người dùng tự tạo.
+ */
+const DEFAULT_NOTEBOOKS: PersonalNotebook[] = [];
 
 export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
   {
@@ -319,44 +256,11 @@ export function convertNotebookWordsToSlides(
 // COMMUNITY & AI MNEMONICS (MẸO NHỚ CỘNG ĐỒNG & AI)
 // ============================================================================
 
-const DEFAULT_MNEMONICS: Record<string, MnemonicEntry[]> = {
-  词典: [
-    {
-      id: 'mn-cidian-1',
-      hanzi: '词典',
-      authorName: 'Cộng đồng HANU HSK',
-      isAiGenerated: false,
-      content:
-        'Chữ 词 (Từ) = Bộ Ngôn (讠- lời nói) + Tư (司 - cai quản); chữ 典 (Điển) = Sách thẻ tre (册) đặt trên giá đỡ (八). Cuốn sách chuẩn mực quản lý lời nói chính là TỪ ĐIỂN (词典)!',
-      upvotes: 48,
-      createdAt: '2026-04-01',
-    },
-  ],
-  温暖: [
-    {
-      id: 'mn-wennuan-1',
-      hanzi: '温暖',
-      authorName: 'Minh Thư · HSK 5',
-      isAiGenerated: false,
-      content:
-        'Chữ 温 (Ôn) có dòng nước ấm (氵) dưới ánh mặt trời (日) đựng trong đĩa (皿); chữ 暖 (Noãn) có nắng mặt trời (日) và bàn tay bè bạn nắm lấy nhau → Ấm áp cả thời tiết lẫn tấm lòng!',
-      upvotes: 62,
-      createdAt: '2026-04-01',
-    },
-  ],
-  银行: [
-    {
-      id: 'mn-yinhang-1',
-      hanzi: '银行',
-      authorName: 'Quốc Bảo · HSK 4',
-      isAiGenerated: false,
-      content:
-        '银 (Ngân) = Kim loại (钅) cứng bền (艮) tức là Bạc; 行 (Hàng) = Dãy phố buôn bán. Nơi giao dịch vàng bạc trên phố chính là NGÂN HÀNG (yínháng - chú ý đọc là háng chứ không phải xíng)!',
-      upvotes: 39,
-      createdAt: '2026-04-01',
-    },
-  ],
-};
+/**
+ * Mẹo nhớ do người học đóng góp. Bản trước dựng sẵn vài bài kèm tên người và
+ * số lượt bình chọn không có thật; nay để trống cho tới khi có người thật gửi.
+ */
+const DEFAULT_MNEMONICS: Record<string, MnemonicEntry[]> = {};
 
 function loadMnemonicStore(): Record<string, MnemonicEntry[]> {
   if (typeof window === 'undefined') return DEFAULT_MNEMONICS;

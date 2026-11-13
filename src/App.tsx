@@ -4,7 +4,14 @@
  */
 
 import { HeaderQuickSearch } from './components/layout/HeaderQuickSearch';
-import { DARK_THEME_ID, LIGHT_THEME_ID, resolveThemeId, systemPrefersDark } from './utils/themePreference';
+import {
+  DARK_THEME_ID,
+  JADE_THEME_ID,
+  LIGHT_THEME_ID,
+  SELECTABLE_THEME_IDS,
+  resolveThemeId,
+  systemPrefersDark,
+} from './utils/themePreference';
 import { usePageEnterAnimation } from './hooks/usePageEnterAnimation';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -133,10 +140,14 @@ import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpe
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
 
 // Chỉ còn hai chế độ để chọn; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
-const UI_MODE_THEMES = [LIGHT_THEME_ID, DARK_THEME_ID]
-  .map((id) => TEACHER_THEME_PRESETS.find((t) => t.id === id))
+const UI_MODE_LABELS: Record<string, { name: string; subtitle: string }> = {
+  [LIGHT_THEME_ID]: { name: 'Sáng', subtitle: 'nền giấy ấm' },
+  [JADE_THEME_ID]: { name: 'Ngọc bích', subtitle: 'nền trắng, xanh lục' },
+  [DARK_THEME_ID]: { name: 'Tối', subtitle: 'dịu mắt ban đêm' },
+};
+const UI_MODE_THEMES = SELECTABLE_THEME_IDS.map((id) => TEACHER_THEME_PRESETS.find((t) => t.id === id))
   .filter((t): t is TeacherThemePreset => Boolean(t))
-  .map((t) => ({ ...t, name: t.id === LIGHT_THEME_ID ? 'Sáng' : 'Tối', subtitle: t.id === LIGHT_THEME_ID ? 'nền giấy ấm' : 'dịu mắt ban đêm' }));
+  .map((t) => ({ ...t, ...UI_MODE_LABELS[t.id] }));
 const STORAGE_KEY_UI_THEME = 'hanu_ui_theme';
 
 function prefersReducedMotion(): boolean {

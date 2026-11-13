@@ -928,6 +928,15 @@ export function WordDetailCard({
             </div>
 
             <div className="space-y-2" data-testid="dict-mnemonics-list">
+              {mnemonics.length === 0 && (
+                <p
+                  className="rounded-2xl border border-dashed border-border bg-surface-2/50 p-3.5 text-xs text-ink-muted leading-relaxed"
+                  data-testid="dict-mnemonics-empty"
+                >
+                  Chưa có mẹo nhớ nào cho chữ này. Bạn có thể nhờ <span lang="zh-CN">咚咚</span> gợi
+                  ý một mẹo, hoặc tự viết mẹo của mình để nhớ lâu hơn.
+                </p>
+              )}
               {mnemonics.map((mn) => (
                 <div
                   key={mn.id}

@@ -399,7 +399,7 @@ export function exportFullSystemBackupToFile(
   const link = document.createElement('a');
   const datePart = new Date().toISOString().slice(0, 10);
   link.href = url;
-  link.setAttribute('download', `HANU_HSK3_Full_Backup_${datePart}.json`);
+  link.setAttribute('download', `DonDonHSK_SaoLuu_${datePart}.json`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

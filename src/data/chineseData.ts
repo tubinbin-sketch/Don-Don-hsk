@@ -1910,6 +1910,17 @@ export const INITIAL_CLASS_SESSIONS: ClassSession[] = [
 
 export const TEACHER_THEME_PRESETS: TeacherThemePreset[] = [
   {
+    id: 'jade-pearl',
+    name: 'Ngọc bích',
+    subtitle: 'Nền trắng · Xanh lục ngọc bích',
+    bgCanvas: '#F6FBF8',
+    bgSurface: '#FFFFFF',
+    inkPrimary: '#0C1A14',
+    inkSecondary: '#32463D',
+    accentColor: '#0E7A66',
+    bannerTone: '#15803D',
+  },
+  {
     id: 'classic',
     name: 'Cổ điển',
     subtitle: 'Đỏ son · Vàng kim · Kính lỏng cổ điển',
