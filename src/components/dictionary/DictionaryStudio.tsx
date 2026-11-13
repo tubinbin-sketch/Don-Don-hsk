@@ -418,22 +418,9 @@ export function DictionaryStudio({
               <section className="rounded-2xl border border-border bg-surface p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Sparkles className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                  Từ học thuật & Đa âm tiêu biểu
+                  Gợi ý tra thử
                 </h3>
                 <ul className="mt-2.5 flex flex-wrap gap-1.5" data-testid="dictionary-suggested">
-                  {['词典', '温暖', '银行', '行'].map((w) => (
-                    <li key={`curated-${w}`}>
-                      <button
-                        type="button"
-                        data-testid={`dict-quick-word-${w}`}
-                        onClick={() => openByHanzi(w)}
-                        lang="zh-CN"
-                        className="min-h-9 rounded-lg bg-primary-soft/60 px-2.5 font-hanzi text-base font-semibold text-primary hover:bg-primary hover:text-on-primary cursor-pointer"
-                      >
-                        {w}
-                      </button>
-                    </li>
-                  ))}
                   {suggested.map((entry) => (
                     <li key={entry.hanzi}>
                       <button
@@ -489,6 +476,13 @@ export function DictionaryStudio({
                       Lưu
                     </button>
                   </form>
+                )}
+
+                {notebooks.length === 0 && !showNotebookCreator && (
+                  <p className="text-xs text-ink-muted leading-relaxed" data-testid="dictionary-notebooks-empty">
+                    Chưa có sổ tay nào. Tra một từ rồi bấm “Lưu vào sổ tay”, hoặc tạo sổ mới để tự
+                    gom nhóm từ theo chủ đề của bạn.
+                  </p>
                 )}
 
                 <div className="space-y-2">
@@ -572,10 +566,11 @@ export function DictionaryStudio({
                 <div className="space-y-2 max-w-md">
                   <GlassIcon icon={Search} size="lg" tone="gold" className="mx-auto" />
                   <p className="text-sm font-semibold text-ink">
-                    Chọn một từ để xem phân tích Đa tầng chuẩn Hanzii Dict
+                    Chưa chọn từ nào
                   </p>
                   <p className="text-xs text-ink-muted">
-                    Giải nghĩa Việt – Trung, Lượng từ (量词), Phân tích Lục thư & Cổ văn (Kim Văn · Sở Giản · Tiểu Triện), Đa âm (多音字) và Mẹo nhớ AI.
+                    Gõ vào ô tìm phía trên hoặc chọn một từ gợi ý để xem nghĩa, âm Hán Việt, bộ thủ,
+                    chiết tự, câu ví dụ và mẹo nhớ.
                   </p>
                 </div>
               </div>

@@ -21,7 +21,9 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
+import { isDueRecord, isHardRecord } from './flashcard/FlashcardReviewStudio';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
@@ -185,6 +187,74 @@ export function HomeDashboard({
   }, [slides, userProfile.studentCode, userProfile.name]);
 
   const current = slides[activeSlideIndex] || slides[0];
+  /**
+   * Việc cần làm hôm nay: gom từ đến hạn ôn, từ hay quên và bài tập được giao
+   * vào một chỗ, để trang Tổng quan trả lời được câu "giờ học gì" ngay.
+   */
+  const todayTasks = useMemo(() => {
+    const now = Date.now();
+    const due = slides.filter((slide) => isDueRecord(srsRecords[slide.id], now)).length;
+    const hard = slides.filter((slide) => isHardRecord(srsRecords[slide.id])).length;
+    const neverStudied = slides.filter((slide) => !srsRecords[slide.id] && !slide.learned).length;
+    const list: Array<{
+      id: string;
+      icon: LucideIcon;
+      label: string;
+      hint: string;
+      count: number;
+      onClick: () => void;
+    }> = [];
+    if (assignedCount > 0) {
+      list.push({
+        id: 'homework',
+        icon: PenTool,
+        label: 'Bài tập được giao',
+        hint: assignedTitle,
+        count: assignedCount,
+        onClick: onOpenHomework,
+      });
+    }
+    if (due > 0) {
+      list.push({
+        id: 'due',
+        icon: Layers,
+        label: 'Từ đến hạn ôn',
+        hint: 'Ôn đúng hạn để nhớ lâu',
+        count: due,
+        onClick: onOpenFlashcard,
+      });
+    }
+    if (hard > 0) {
+      list.push({
+        id: 'hard',
+        icon: Flame,
+        label: 'Từ hay quên',
+        hint: 'Những từ bạn từng chấm Quên hoặc Khó',
+        count: hard,
+        onClick: onOpenFlashcard,
+      });
+    }
+    if (list.length === 0 && neverStudied > 0) {
+      list.push({
+        id: 'new',
+        icon: BookOpen,
+        label: 'Từ mới chưa học',
+        hint: 'Bắt đầu từ bài học hôm nay',
+        count: neverStudied,
+        onClick: onContinueLesson,
+      });
+    }
+    return list;
+  }, [
+    slides,
+    srsRecords,
+    assignedCount,
+    assignedTitle,
+    onOpenHomework,
+    onOpenFlashcard,
+    onContinueLesson,
+  ]);
+
   const learnedCount = slides.filter((s) => s.learned).length;
   const total = slides.length || 1;
   const percent = Math.round((learnedCount / total) * 100);
@@ -614,6 +684,81 @@ export function HomeDashboard({
       </div>
 
       {/* Quick actions */}
+      {/* Việc hôm nay — đặt trên "Học gì tiếp theo" vì đây là câu trả lời trực tiếp
+          cho "giờ mình học gì". Chưa có việc nào thì nói rõ là chưa có. */}
+      <section
+        aria-labelledby="today-heading"
+        data-testid="home-today-tasks"
+        className="liquid-glass-card rounded-3xl p-4 sm:p-5"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="today-heading" className="text-base font-semibold text-ink">
+            Hôm nay cần làm
+          </h3>
+          <span className="text-xs text-ink-muted tabular-nums">
+            Mục tiêu: {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
+          </span>
+        </div>
+
+        {todayTasks.length === 0 ? (
+          <div
+            data-testid="home-today-empty"
+            className="mt-3 rounded-2xl border border-dashed border-border bg-surface/60 p-4 text-center"
+          >
+            <p className="text-sm font-medium text-ink">Chưa có việc nào cần làm hôm nay.</p>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Giáo viên chưa giao bài và chưa có từ nào tới hạn ôn. Bạn có thể tra một từ mới hoặc
+              luyện phát âm cho vui tay.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                data-testid="home-today-empty-dictionary-btn"
+                onClick={onOpenDictionary}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+                Tra một từ mới
+              </button>
+              <button
+                type="button"
+                data-testid="home-today-empty-shadowing-btn"
+                onClick={onOpenShadowing}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
+              >
+                <AudioLines className="h-4 w-4" aria-hidden="true" />
+                Luyện phát âm
+              </button>
+            </div>
+          </div>
+        ) : (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {todayTasks.map((task) => {
+              const Icon = task.icon;
+              return (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    data-testid={`home-today-${task.id}-btn`}
+                    onClick={task.onClick}
+                    className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left hover:bg-surface-2 cursor-pointer"
+                  >
+                    <GlassIcon icon={Icon} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">{task.label}</span>
+                      <span className="block truncate text-xs text-ink-muted">{task.hint}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-sm font-semibold text-primary tabular-nums">
+                      {task.count}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <section
         aria-labelledby="practice-heading"
         className="animate-rise-in"

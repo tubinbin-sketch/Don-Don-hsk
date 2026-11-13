@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DARK_THEME_ID, LIGHT_THEME_ID, resolveThemeId } from './themePreference';
+import { DARK_THEME_ID, JADE_THEME_ID, LIGHT_THEME_ID, SELECTABLE_THEME_IDS, resolveThemeId } from './themePreference';
 
 test('chưa lưu gì thì theo cài đặt sáng/tối của máy', () => {
   assert.equal(resolveThemeId(null, false), LIGHT_THEME_ID);
@@ -19,6 +19,25 @@ test('mã chủ đề cũ của người dùng được quy về Sáng hoặc T�
   }
 });
 
+test('chủ đề Ngọc bích được giữ nguyên, không bị quy về Sáng', () => {
+  assert.equal(resolveThemeId(JADE_THEME_ID, false), JADE_THEME_ID);
+  assert.equal(resolveThemeId(JADE_THEME_ID, true), JADE_THEME_ID);
+  assert.deepEqual([...SELECTABLE_THEME_IDS], [LIGHT_THEME_ID, JADE_THEME_ID, DARK_THEME_ID]);
+});
+
+test('mỗi chủ đề chọn được đều có bảng token riêng trong index.css', () => {
+  const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  for (const id of SELECTABLE_THEME_IDS) {
+    assert.ok(css.includes(`[data-theme="${id}"]`), `thiếu token cho ${id}`);
+  }
+  // Các luật dành riêng cho chủ đề tối phải loại trừ mọi chủ đề nền sáng.
+  const darkOnly = css.match(/html:not\(\[data-theme="daylight-pearl"\][^\n{]*/g) || [];
+  assert.ok(darkOnly.length > 0);
+  for (const rule of darkOnly) {
+    assert.ok(rule.includes('jade-pearl'), `luật chủ đề tối chưa loại trừ Ngọc bích: ${rule}`);
+  }
+});
+
 test('public/theme-init.js dùng cùng bảng quy đổi và được nạp trước khi vẽ', () => {
   const root = process.cwd();
   const init = fs.readFileSync(path.resolve(root, 'public/theme-init.js'), 'utf8');
@@ -32,7 +51,7 @@ test('public/theme-init.js dùng cùng bảng quy đổi và được nạp trư
     );
     return applied;
   };
-  for (const id of [null, 'classic', 'bamboo-jade', 'halora-sage', 'daylight-pearl', 'unknown']) {
+  for (const id of [null, 'classic', 'bamboo-jade', 'halora-sage', 'daylight-pearl', 'jade-pearl', 'unknown']) {
     for (const dark of [true, false]) {
       assert.equal(sandbox(id, dark), resolveThemeId(id, dark), `${id}/${dark}`);
     }

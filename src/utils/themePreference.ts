@@ -8,8 +8,13 @@
 export const THEME_STORAGE_KEY = 'hanu_ui_theme';
 export const LIGHT_THEME_ID = 'daylight-pearl';
 export const DARK_THEME_ID = 'classic';
+export const JADE_THEME_ID = 'jade-pearl';
 
-const LEGACY_TO_MODE: Record<string, typeof LIGHT_THEME_ID | typeof DARK_THEME_ID> = {
+/** Ba chủ đề người học chọn được. */
+export const SELECTABLE_THEME_IDS = [LIGHT_THEME_ID, JADE_THEME_ID, DARK_THEME_ID] as const;
+
+const LEGACY_TO_MODE: Record<string, string> = {
+  'jade-pearl': JADE_THEME_ID,
   'daylight-pearl': LIGHT_THEME_ID,
   'halora-sage': LIGHT_THEME_ID,
   'minimal-ink': LIGHT_THEME_ID,

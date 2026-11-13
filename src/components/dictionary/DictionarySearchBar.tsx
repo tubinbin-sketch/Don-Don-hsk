@@ -89,7 +89,7 @@ export function DictionarySearchBar({
           spellCheck={false}
           aria-label="Tra từ tiếng Trung"
           aria-describedby={hintId}
-          placeholder="温暖 · wen nuan · ôn noãn · ấm áp"
+          placeholder="Gõ chữ Hán, pinyin, âm Hán Việt hay nghĩa tiếng Việt"
           className="w-full min-h-14 rounded-2xl border border-border bg-surface pl-12 pr-11 text-lg text-ink placeholder:text-ink-subtle/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
         {value && (
