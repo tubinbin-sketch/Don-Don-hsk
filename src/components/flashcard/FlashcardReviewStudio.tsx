@@ -44,6 +44,7 @@ import { GlassIcon } from '../ui/GlassIcon';
 import { EqualizerBars, MiZiGeBackdrop } from '../ui/MiZiGe';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { PronunciationResultBanner, usePronunciationPractice } from '../PronunciationPracticeWidget';
+import { useSingleViewportHeight } from '../../hooks/useSingleViewportHeight';
 
 export type ReviewFilter = 'due' | 'hard' | 'new' | 'random';
 type Grade = FlashcardGrade;
@@ -246,10 +247,6 @@ export function FlashcardReviewStudio({
   });
   const [speaking, setSpeaking] = useState<'word' | 'example' | null>(null);
   useEffect(() => subscribeSpeakingState((on) => !on && setSpeaking(null)), []);
-
-  // Khóa phiên trong một khung nhìn (chỉ dưới lg)
-  const sessionColumnRef = useRef<HTMLElement | null>(null);
-  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
 
   // Drag & swipe state
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -656,41 +653,9 @@ export function FlashcardReviewStudio({
   // Đang ôn thẻ: khóa cả phiên trong 1 khung nhìn trên điện thoại, không cuộn dọc.
   const isSessionLocked = !finished && Boolean(current);
 
-  // Đo đúng khoảng trống còn lại (đã trừ thanh trên, thanh dưới và lề của trang)
-  // để phiên ôn vừa khít một khung nhìn, không sinh thanh cuộn dọc.
-  useEffect(() => {
-    if (!isSessionLocked) {
-      setLockedHeight(null);
-      return;
-    }
-    const measure = () => {
-      const node = sessionColumnRef.current;
-      if (!node) return;
-      if (window.innerWidth >= 1024) {
-        setLockedHeight(null);
-        return;
-      }
-      // Bỏ chiều cao đã gán để đo lại từ chiều cao CSS gốc (tránh tự khóa vào số cũ).
-      const previousInline = node.style.height;
-      node.style.height = '';
-      const topInDoc = node.getBoundingClientRect().top + window.scrollY;
-      const belowSection = Math.max(
-        0,
-        document.documentElement.scrollHeight - (topInDoc + node.offsetHeight)
-      );
-      node.style.height = previousInline;
-      const next = Math.floor(window.innerHeight - topInDoc - belowSection);
-      setLockedHeight(Number.isFinite(next) && next > 280 ? next : null);
-    };
-    const raf = window.requestAnimationFrame(measure);
-    window.addEventListener('resize', measure);
-    window.addEventListener('orientationchange', measure);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('orientationchange', measure);
-    };
-  }, [isSessionLocked]);
+  // Khóa phiên ôn vừa đúng khoảng trống còn lại của khung nhìn (chỉ dưới lg).
+  const { ref: sessionColumnRef, height: lockedHeight } =
+    useSingleViewportHeight<HTMLElement>(isSessionLocked, 'page-tail');
 
   return (
     <div data-testid="student-srs-flashcard-workspace" className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">

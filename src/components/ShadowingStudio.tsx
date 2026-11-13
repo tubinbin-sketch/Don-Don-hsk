@@ -118,8 +118,21 @@ import {
   YouTubeOpenQuizHub,
 } from './video/YouTubeOpenQuizHub';
 import { GlassIcon } from './ui/GlassIcon';
+import { useSingleViewportHeight } from '../hooks/useSingleViewportHeight';
 
 type StudioTabMode = 'level' | 'todaii' | 'video' | 'passage';
+
+/** Nhãn ngắn hiện trên thanh gấp gọn "Thiết lập bài luyện" ở điện thoại. */
+const MODE_SHORT_LABELS: Record<StudioTabMode, string> = {
+  level: 'Câu theo cấp',
+  todaii: 'Bản tin & hội thoại',
+  video: 'Video & Shorts',
+  passage: 'Bài đọc & văn thơ',
+};
+
+function modeShortLabel(mode: StudioTabMode): string {
+  return MODE_SHORT_LABELS[mode];
+}
 type Phase = 'idle' | 'playing' | 'listening' | 'pause' | 'self';
 
 const HANZI_RE = /[㐀-鿿]/;
@@ -290,6 +303,8 @@ export const ShadowingStudio: React.FC<{
 
   // Feature 5: Content Hub (Level / Todaii Graded Articles / Video Shadowing / Classical Passages)
   const [mode, setMode] = useState<StudioTabMode>('level');
+  // Trên điện thoại, khu thiết lập gấp gọn để thẻ luyện câu là tiêu điểm duy nhất.
+  const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [tier, setTier] = useState<ReadingTier>(() => tierForLevel(loadShadowLevel() || 1));
   const [passageId, setPassageId] = useState<string | null>(null);
   const [todaiiArticles, setTodaiiArticles] = useState<GradedShadowArticle[]>(
@@ -1025,6 +1040,13 @@ export const ShadowingStudio: React.FC<{
 
   const isBlindMasked = stageMode === 'blind' && !blindRevealed && !result;
 
+  // Single-Focus Studio: thẻ luyện câu cao vừa đúng khoảng trống còn lại của khung
+  // nhìn trên điện thoại, nên cụm điều khiển ở đáy thẻ không bị thanh dưới che.
+  const { ref: focusCardRef, height: focusCardHeight } = useSingleViewportHeight<HTMLElement>(
+    Boolean(current),
+    'page-padding'
+  );
+
   return (
     <div className="space-y-4" data-testid="shadowing-studio">
       {/* Top Content Mode Tabs */}
@@ -1128,306 +1150,336 @@ export const ShadowingStudio: React.FC<{
 
       {mode !== 'video' && (
         <>
-          {/* Feature 1: Adaptive Pinyin & HSK Highlighter Toolbar */}
+          {/* Thiết lập bài luyện: trên điện thoại gấp gọn lại để thẻ luyện câu là tiêu điểm. */}
           <button
             type="button"
-            data-testid="shadowing-display-settings-btn"
-            aria-expanded={showDisplaySettings}
-            onClick={() => setShowDisplaySettings((v) => !v)}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl liquid-glass-bar px-3.5 text-sm font-medium text-ink hover:text-primary cursor-pointer"
+            data-testid="shadowing-setup-toggle"
+            aria-expanded={isSetupOpen}
+            aria-controls="shadowing-setup-panel"
+            onClick={() => setIsSetupOpen((v) => !v)}
+            className="lg:hidden flex w-full min-h-11 items-center justify-between gap-2 rounded-2xl liquid-glass-bar px-4 text-sm font-medium text-ink cursor-pointer"
           >
-            <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
-            Tùy chỉnh hiển thị
-            <span className="text-xs text-ink-subtle">
-              {scriptMode === 'simplified' ? 'Giản thể' : 'Phồn thể'} ·{' '}
-              {pinyinFilter === 'all' ? 'hiện pinyin' : pinyinFilter === 'none' ? 'ẩn pinyin' : `pinyin từ HSK ${pinyinFilter}`}
+            <span className="min-w-0 truncate">
+              Thiết lập bài luyện · {modeShortLabel(mode)}
+              {mode === 'level' ? ` · HSK ${level}` : ''}
             </span>
             <ChevronDown
-              className={`h-4 w-4 text-ink-subtle transition-transform ${showDisplaySettings ? 'rotate-180' : ''}`}
+              className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${isSetupOpen ? 'rotate-180' : ''}`}
               aria-hidden="true"
             />
           </button>
+          <div
+            id="shadowing-setup-panel"
+            data-testid="shadowing-setup-panel"
+            className={`space-y-4 lg:block ${isSetupOpen ? 'block' : 'hidden'}`}
+          >
+            {/* Feature 1: Adaptive Pinyin & HSK Highlighter Toolbar */}
+            <button
+              type="button"
+              data-testid="shadowing-display-settings-btn"
+              aria-expanded={showDisplaySettings}
+              onClick={() => setShowDisplaySettings((v) => !v)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl liquid-glass-bar px-3.5 text-sm font-medium text-ink hover:text-primary cursor-pointer"
+            >
+              <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
+              Tùy chỉnh hiển thị
+              <span className="text-xs text-ink-subtle">
+                {scriptMode === 'simplified' ? 'Giản thể' : 'Phồn thể'} ·{' '}
+                {pinyinFilter === 'all' ? 'hiện pinyin' : pinyinFilter === 'none' ? 'ẩn pinyin' : `pinyin từ HSK ${pinyinFilter}`}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-ink-subtle transition-transform ${showDisplaySettings ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
 
-          {showDisplaySettings && (
-          <AdaptiveShadowingToolbar
-            pinyinFilter={pinyinFilter}
-            onChangePinyinFilter={setPinyinFilter}
-            underlineMode={underlineMode}
-            onChangeUnderlineMode={setUnderlineMode}
-            scriptMode={scriptMode}
-            onChangeScriptMode={setScriptMode}
-            fontSizePx={fontSizePx}
-            onChangeFontSizePx={setFontSizePx}
-            showSandhiNotes={showSandhiNotes}
-            onToggleSandhiNotes={() => setShowSandhiNotes((v) => !v)}
-            showMeaning={showMeaning}
-            onToggleMeaning={() => setShowMeaning((v) => !v)}
-          />
-          )}
+            {showDisplaySettings && (
+            <AdaptiveShadowingToolbar
+              pinyinFilter={pinyinFilter}
+              onChangePinyinFilter={setPinyinFilter}
+              underlineMode={underlineMode}
+              onChangeUnderlineMode={setUnderlineMode}
+              scriptMode={scriptMode}
+              onChangeScriptMode={setScriptMode}
+              fontSizePx={fontSizePx}
+              onChangeFontSizePx={setFontSizePx}
+              showSandhiNotes={showSandhiNotes}
+              onToggleSandhiNotes={() => setShowSandhiNotes((v) => !v)}
+              showMeaning={showMeaning}
+              onToggleMeaning={() => setShowMeaning((v) => !v)}
+            />
+            )}
 
-          {/* Feature 2: 3-Stage Progressive Shadowing Mode Selector */}
-          <ThreeStageModeSelector
-            stageMode={stageMode}
-            onChangeStageMode={(next) => {
-              stopAll();
-              setStageMode(next);
-              setBlindRevealed(false);
-            }}
-          />
+            {/* Feature 2: 3-Stage Progressive Shadowing Mode Selector */}
+            <ThreeStageModeSelector
+              stageMode={stageMode}
+              onChangeStageMode={(next) => {
+                stopAll();
+                setStageMode(next);
+                setBlindRevealed(false);
+              }}
+            />
 
-          {/* Feature 5A: Todaii Graded News & Dialogues Picker */}
-          {mode === 'todaii' && (
-        <div className="space-y-3" data-testid="shadowing-todaii-hub">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div role="group" aria-label="Bộ lọc chủ đề" className="flex flex-wrap gap-1.5">
-              {(Object.keys(SHADOWING_TOPIC_LABELS) as ShadowingTopicCategory[]).map((topicKey) => {
-                const active = selectedTopic === topicKey;
-                return (
+            {/* Feature 5A: Todaii Graded News & Dialogues Picker */}
+            {mode === 'todaii' && (
+          <div className="space-y-3" data-testid="shadowing-todaii-hub">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div role="group" aria-label="Bộ lọc chủ đề" className="flex flex-wrap gap-1.5">
+                {(Object.keys(SHADOWING_TOPIC_LABELS) as ShadowingTopicCategory[]).map((topicKey) => {
+                  const active = selectedTopic === topicKey;
+                  return (
+                    <button
+                      key={topicKey}
+                      type="button"
+                      data-testid={`shadowing-topic-${topicKey}`}
+                      aria-pressed={active}
+                      onClick={() => setSelectedTopic(topicKey)}
+                      className={`min-h-8 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-primary text-on-primary'
+                          : 'liquid-glass-bar text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {SHADOWING_TOPIC_LABELS[topicKey]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeTodaiiArticle?.format === 'dialogue' && (
+                <div className="inline-flex items-center gap-1.5 rounded-xl bg-surface/80 border border-border p-1 text-xs">
+                  <Users className="h-3.5 w-3.5 text-primary ml-1.5" aria-hidden="true" />
+                  <span className="text-ink-muted">Phân vai:</span>
                   <button
-                    key={topicKey}
                     type="button"
-                    data-testid={`shadowing-topic-${topicKey}`}
-                    aria-pressed={active}
-                    onClick={() => setSelectedTopic(topicKey)}
-                    className={`min-h-8 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-primary text-on-primary'
-                        : 'liquid-glass-bar text-ink-muted hover:text-ink'
+                    data-testid="shadowing-roleplay-all"
+                    aria-pressed={rolePlayTargetRole === 'ALL'}
+                    onClick={() => setRolePlayTargetRole('ALL')}
+                    className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
+                      rolePlayTargetRole === 'ALL' ? 'bg-primary text-on-primary' : 'text-ink-muted'
                     }`}
                   >
-                    {SHADOWING_TOPIC_LABELS[topicKey]}
+                    Đọc cả A & B
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    data-testid="shadowing-roleplay-b"
+                    aria-pressed={rolePlayTargetRole === 'B'}
+                    onClick={() => setRolePlayTargetRole('B')}
+                    className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
+                      rolePlayTargetRole === 'B' ? 'bg-primary text-on-primary' : 'text-ink-muted'
+                    }`}
+                  >
+                    Máy vai A · Tôi vai B
+                  </button>
+                </div>
+              )}
             </div>
 
-            {activeTodaiiArticle?.format === 'dialogue' && (
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-surface/80 border border-border p-1 text-xs">
-                <Users className="h-3.5 w-3.5 text-primary ml-1.5" aria-hidden="true" />
-                <span className="text-ink-muted">Phân vai:</span>
-                <button
-                  type="button"
-                  data-testid="shadowing-roleplay-all"
-                  aria-pressed={rolePlayTargetRole === 'ALL'}
-                  onClick={() => setRolePlayTargetRole('ALL')}
-                  className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
-                    rolePlayTargetRole === 'ALL' ? 'bg-primary text-on-primary' : 'text-ink-muted'
-                  }`}
-                >
-                  Đọc cả A & B
-                </button>
-                <button
-                  type="button"
-                  data-testid="shadowing-roleplay-b"
-                  aria-pressed={rolePlayTargetRole === 'B'}
-                  onClick={() => setRolePlayTargetRole('B')}
-                  className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
-                    rolePlayTargetRole === 'B' ? 'bg-primary text-on-primary' : 'text-ink-muted'
-                  }`}
-                >
-                  Máy vai A · Tôi vai B
-                </button>
+            <ul className="flex gap-2.5 overflow-x-auto pb-1.5">
+              {filteredTodaiiArticles.map((art) => {
+                const active = activeTodaiiArticle?.id === art.id;
+                const cov = computePassageHskCoverage(art.lines, level, slides);
+                return (
+                  <li key={art.id} className="w-72 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={`shadowing-article-${art.id}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        stopAll();
+                        setSelectedArticleId(art.id);
+                        setIndex(0);
+                        resetTake();
+                      }}
+                      className={`w-full h-full rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                        active
+                          ? 'border-primary bg-primary-soft/45 shadow-sm'
+                          : 'border-border bg-surface/75 hover:bg-surface-2'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${getHskBadgeClass(
+                            art.hskLevel
+                          )}`}
+                        >
+                          HSK {art.hskLevel} · {SHADOWING_TOPIC_LABELS[art.topic]}
+                        </span>
+                        <span className="text-[11px] font-semibold text-primary">
+                          {cov.coveragePercent}% ≤ HSK {level}
+                        </span>
+                      </div>
+                      <div lang="zh-CN" className="mt-1.5 font-hanzi text-sm font-bold text-ink truncate">
+                        {scriptMode === 'traditional' ? toTraditionalHanzi(art.title) : art.title}
+                      </div>
+                      <div className="text-xs font-medium text-ink-muted truncate">{art.titleVi}</div>
+                      <p className="mt-0.5 text-[11px] text-ink-subtle line-clamp-1">{art.summaryVi}</p>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {activeTodaiiArticle && (
+              <div
+                data-testid="shadowing-todaii-summary"
+                className="rounded-2xl liquid-glass-bar p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <div>
+                  <strong className="text-ink">{activeTodaiiArticle.titleVi}</strong>:{' '}
+                  <span className="text-ink-muted">{activeTodaiiArticle.grammarNote}</span>
+                </div>
+                {activeArticleCoverage && (
+                  <span className="glass-pill px-2.5 py-1 font-semibold text-primary">
+                    Độ phủ từ vựng cấp HSK {level} của bạn: {activeArticleCoverage.coveragePercent}%
+                  </span>
+                )}
               </div>
             )}
           </div>
+        )}
 
-          <ul className="flex gap-2.5 overflow-x-auto pb-1.5">
-            {filteredTodaiiArticles.map((art) => {
-              const active = activeTodaiiArticle?.id === art.id;
-              const cov = computePassageHskCoverage(art.lines, level, slides);
-              return (
-                <li key={art.id} className="w-72 shrink-0">
+        {/* Classical Reading & Tang Poetry Picker */}
+        {mode === 'passage' && (
+          <div className="space-y-3" data-testid="shadowing-passage-picker">
+            <div role="radiogroup" aria-label="Tầng nội dung" className="flex flex-wrap gap-1.5">
+              {(Object.keys(TIER_LABELS) as ReadingTier[]).map((value) => {
+                const active = tier === value;
+                return (
                   <button
+                    key={value}
                     type="button"
-                    data-testid={`shadowing-article-${art.id}`}
-                    aria-pressed={active}
+                    role="radio"
+                    aria-checked={active}
+                    data-testid={`shadowing-tier-${value}`}
                     onClick={() => {
-                      stopAll();
-                      setSelectedArticleId(art.id);
+                      setTier(value);
+                      setPassageId(passagesForTier(value)[0]?.id || null);
                       setIndex(0);
-                      resetTake();
+                      setResult(null);
+                      setSelectedSyl(null);
                     }}
-                    className={`w-full h-full rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                    className={`min-h-10 rounded-xl px-3 text-sm transition-colors cursor-pointer ${
                       active
-                        ? 'border-primary bg-primary-soft/45 shadow-sm'
-                        : 'border-border bg-surface/75 hover:bg-surface-2'
+                        ? 'bg-primary text-on-primary font-semibold'
+                        : 'liquid-glass-bar text-ink hover:text-primary font-medium'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${getHskBadgeClass(
-                          art.hskLevel
-                        )}`}
-                      >
-                        HSK {art.hskLevel} · {SHADOWING_TOPIC_LABELS[art.topic]}
-                      </span>
-                      <span className="text-[11px] font-semibold text-primary">
-                        {cov.coveragePercent}% ≤ HSK {level}
-                      </span>
-                    </div>
-                    <div lang="zh-CN" className="mt-1.5 font-hanzi text-sm font-bold text-ink truncate">
-                      {scriptMode === 'traditional' ? toTraditionalHanzi(art.title) : art.title}
-                    </div>
-                    <div className="text-xs font-medium text-ink-muted truncate">{art.titleVi}</div>
-                    <p className="mt-0.5 text-[11px] text-ink-subtle line-clamp-1">{art.summaryVi}</p>
+                    {TIER_LABELS[value].label}
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {activeTodaiiArticle && (
-            <div
-              data-testid="shadowing-todaii-summary"
-              className="rounded-2xl liquid-glass-bar p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-            >
-              <div>
-                <strong className="text-ink">{activeTodaiiArticle.titleVi}</strong>:{' '}
-                <span className="text-ink-muted">{activeTodaiiArticle.grammarNote}</span>
-              </div>
-              {activeArticleCoverage && (
-                <span className="glass-pill px-2.5 py-1 font-semibold text-primary">
-                  Độ phủ từ vựng cấp HSK {level} của bạn: {activeArticleCoverage.coveragePercent}%
-                </span>
-              )}
+                );
+              })}
+              <span className="self-center text-xs text-ink-subtle">{TIER_LABELS[tier].hint}</span>
             </div>
-          )}
-        </div>
-      )}
 
-      {/* Classical Reading & Tang Poetry Picker */}
-      {mode === 'passage' && (
-        <div className="space-y-3" data-testid="shadowing-passage-picker">
-          <div role="radiogroup" aria-label="Tầng nội dung" className="flex flex-wrap gap-1.5">
-            {(Object.keys(TIER_LABELS) as ReadingTier[]).map((value) => {
-              const active = tier === value;
+            <ul className="flex gap-2 overflow-x-auto pb-1">
+              {tierPassages.map((item) => {
+                const active = item.id === passageId;
+                return (
+                  <li key={item.id} className="shrink-0">
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`shadowing-passage-${item.id}`}
+                      onClick={() => {
+                        setPassageId(item.id);
+                        setIndex(0);
+                        setResult(null);
+                        setSelectedSyl(null);
+                        setRate(
+                          item.genre === 'tho-duong' || item.genre === 'tong-tu'
+                            ? 0.75
+                            : nearestSpeed(LEVEL_PRESETS[level].rate)
+                        );
+                      }}
+                      className={`w-44 rounded-2xl border p-3 text-left transition-colors cursor-pointer ${
+                        active ? 'border-primary bg-primary-soft/40' : 'border-border bg-surface hover:bg-surface-2'
+                      }`}
+                    >
+                      <span className="block text-[11px] font-medium text-ink-subtle">
+                        {GENRE_LABELS[item.genre]} · {item.lines.length} câu
+                      </span>
+                      <span lang="zh-CN" className="mt-0.5 block font-hanzi text-base font-semibold text-ink">
+                        {scriptMode === 'traditional' ? toTraditionalHanzi(item.title) : item.title}
+                      </span>
+                      <span className="block text-xs text-ink-muted">{item.titleVi}</span>
+                      {item.author && <span className="mt-0.5 block text-[11px] text-ink-subtle">{item.author}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {passage && (
+              <div className="rounded-2xl liquid-glass-bar p-4" data-testid="shadowing-passage-note">
+                <h2 className="text-sm font-semibold text-ink">
+                  <span lang="zh-CN" className="font-hanzi">
+                    {passage.title}
+                  </span>{' '}
+                  — {passage.titleVi}
+                  {passage.author && <span className="font-normal text-ink-muted"> · {passage.author}</span>}
+                </h2>
+                <p className="mt-1 text-sm text-ink-muted">{passage.note}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Level picker (when in Sentence-by-Level mode) */}
+        <div
+          className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
+            mode !== 'level' ? 'hidden' : ''
+          }`}
+        >
+          <div role="radiogroup" aria-label="Cấp độ HSK" className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
+            {HSK_LEVELS.map((lv) => {
+              const active = lv === level;
               return (
                 <button
-                  key={value}
+                  key={lv}
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  data-testid={`shadowing-tier-${value}`}
-                  onClick={() => {
-                    setTier(value);
-                    setPassageId(passagesForTier(value)[0]?.id || null);
-                    setIndex(0);
-                    setResult(null);
-                    setSelectedSyl(null);
-                  }}
-                  className={`min-h-10 rounded-xl px-3 text-sm transition-colors cursor-pointer ${
+                  data-testid={`shadowing-level-${lv}`}
+                  onClick={() => changeLevel(lv)}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 rounded-xl text-sm transition-colors cursor-pointer ${
                     active
                       ? 'bg-primary text-on-primary font-semibold'
                       : 'liquid-glass-bar text-ink hover:text-primary font-medium'
                   }`}
                 >
-                  {TIER_LABELS[value].label}
+                  HSK {lv}
+                  <span className={`text-xs tabular-nums ${active ? 'opacity-80' : 'text-ink-subtle'}`}>
+                    {countByLevel[lv] || 0}
+                  </span>
                 </button>
               );
             })}
-            <span className="self-center text-xs text-ink-subtle">{TIER_LABELS[tier].hint}</span>
+          </div>
+          <p className="text-sm text-ink-muted tabular-nums">
+            Đã luyện <strong className="text-ink">{practicedCount}</strong>/{sentences.length} câu
+            {averageBest !== null && (
+              <>
+                {' '}
+                · điểm TB <strong className="text-ink">{averageBest}</strong>
+              </>
+            )}
+          </p>
+        </div>
           </div>
 
-          <ul className="flex gap-2 overflow-x-auto pb-1">
-            {tierPassages.map((item) => {
-              const active = item.id === passageId;
-              return (
-                <li key={item.id} className="shrink-0">
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    data-testid={`shadowing-passage-${item.id}`}
-                    onClick={() => {
-                      setPassageId(item.id);
-                      setIndex(0);
-                      setResult(null);
-                      setSelectedSyl(null);
-                      setRate(
-                        item.genre === 'tho-duong' || item.genre === 'tong-tu'
-                          ? 0.75
-                          : nearestSpeed(LEVEL_PRESETS[level].rate)
-                      );
-                    }}
-                    className={`w-44 rounded-2xl border p-3 text-left transition-colors cursor-pointer ${
-                      active ? 'border-primary bg-primary-soft/40' : 'border-border bg-surface hover:bg-surface-2'
-                    }`}
-                  >
-                    <span className="block text-[11px] font-medium text-ink-subtle">
-                      {GENRE_LABELS[item.genre]} · {item.lines.length} câu
-                    </span>
-                    <span lang="zh-CN" className="mt-0.5 block font-hanzi text-base font-semibold text-ink">
-                      {scriptMode === 'traditional' ? toTraditionalHanzi(item.title) : item.title}
-                    </span>
-                    <span className="block text-xs text-ink-muted">{item.titleVi}</span>
-                    {item.author && <span className="mt-0.5 block text-[11px] text-ink-subtle">{item.author}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {passage && (
-            <div className="rounded-2xl liquid-glass-bar p-4" data-testid="shadowing-passage-note">
-              <h2 className="text-sm font-semibold text-ink">
-                <span lang="zh-CN" className="font-hanzi">
-                  {passage.title}
-                </span>{' '}
-                — {passage.titleVi}
-                {passage.author && <span className="font-normal text-ink-muted"> · {passage.author}</span>}
-              </h2>
-              <p className="mt-1 text-sm text-ink-muted">{passage.note}</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Level picker (when in Sentence-by-Level mode) */}
-      <div
-        className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
-          mode !== 'level' ? 'hidden' : ''
-        }`}
-      >
-        <div role="radiogroup" aria-label="Cấp độ HSK" className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
-          {HSK_LEVELS.map((lv) => {
-            const active = lv === level;
-            return (
-              <button
-                key={lv}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                data-testid={`shadowing-level-${lv}`}
-                onClick={() => changeLevel(lv)}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 rounded-xl text-sm transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-primary text-on-primary font-semibold'
-                    : 'liquid-glass-bar text-ink hover:text-primary font-medium'
-                }`}
-              >
-                HSK {lv}
-                <span className={`text-xs tabular-nums ${active ? 'opacity-80' : 'text-ink-subtle'}`}>
-                  {countByLevel[lv] || 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-sm text-ink-muted tabular-nums">
-          Đã luyện <strong className="text-ink">{practicedCount}</strong>/{sentences.length} câu
-          {averageBest !== null && (
-            <>
-              {' '}
-              · điểm TB <strong className="text-ink">{averageBest}</strong>
-            </>
-          )}
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] gap-5 items-start">
         {/* Practice card */}
+        {/* Single-Focus Studio: thẻ không bao giờ cao quá một khung nhìn, chỉ vùng
+            nội dung bên trong cuộn, cụm điều khiển luôn nằm ở đáy thẻ. */}
         <section
+          ref={focusCardRef}
           aria-label="Câu đang luyện"
-          className="rounded-3xl liquid-glass-card p-5 sm:p-7 space-y-5 min-w-0"
+          data-testid="shadowing-focus-studio"
+          style={focusCardHeight ? { height: `${focusCardHeight}px` } : undefined}
+          className="flex flex-col min-h-0 max-h-[calc(100dvh-var(--app-topbar-height)-var(--page-bottom-gap))] lg:sticky lg:top-[calc(var(--app-topbar-height)+1rem)] lg:self-start rounded-3xl liquid-glass-card p-5 sm:p-7 space-y-5 min-w-0"
         >
           {current ? (
             <>
@@ -1469,6 +1521,11 @@ export const ShadowingStudio: React.FC<{
                 </span>
               </div>
 
+              {/* Vùng nội dung: phần duy nhất cuộn trong thẻ Single-Focus Studio */}
+              <div
+                data-testid="shadowing-focus-area"
+                className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-5"
+              >
               {/* Karaoke sentence with Adaptive Pinyin, HSK Underline, Tone Sandhi & 1-Tap Lookup */}
               <div className="text-center space-y-3 py-1 min-h-[9.5rem] flex flex-col justify-center">
                 {showHanzi ? (
@@ -1550,10 +1607,18 @@ export const ShadowingStudio: React.FC<{
                                 data-testid={`shadowing-syl-${t.hanziIndex}`}
                                 data-status={syl.status}
                                 aria-pressed={selectedSyl === t.hanziIndex}
-                                aria-label={`${t.char} ${t.pinyin}: ${syl.score} điểm, ${REASON_LABELS[syl.reason]}`}
+                                aria-label={`${t.char} ${t.pinyin}: ${syl.score} điểm, ${REASON_LABELS[syl.reason]}${
+                                  syl.status === 'good' ? '' : ' — chạm để nghe phát âm chuẩn'
+                                }`}
                                 onClick={() => {
                                   setSelectedSyl(t.hanziIndex);
-                                  handleCharacterOrWordClick(t.hanziIndex, t.char, t.wordObj);
+                                  if (syl.status === 'good') {
+                                    handleCharacterOrWordClick(t.hanziIndex, t.char, t.wordObj);
+                                    return;
+                                  }
+                                  // Chữ đỏ/vàng: nghe ngay phát âm chuẩn của riêng chữ đó.
+                                  stopAll();
+                                  void speakChineseAsync(displayChar, Math.min(rate, 0.7));
                                 }}
                                 className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer ${cls}`}
                               >
@@ -1666,60 +1731,6 @@ export const ShadowingStudio: React.FC<{
                   Đang nhận diện trực tiếp: <span lang="zh-CN">{liveInterimText}</span>
                 </p>
               )}
-
-              {/* Model · Mic · My Recording */}
-              <div className="flex items-center justify-center gap-4 sm:gap-8">
-                <div className="flex flex-col items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="shadowing-play-btn"
-                    onClick={playModel}
-                    disabled={autoMode}
-                    aria-pressed={phase === 'playing' && !autoMode}
-                    className={`grid h-14 w-14 place-items-center rounded-full cursor-pointer disabled:opacity-50 ${
-                      phase === 'playing' ? 'audio-wave' : ''
-                    }`}
-                    aria-label="Nghe giọng mẫu"
-                  >
-                    <GlassIcon
-                      icon={Volume2}
-                      tone={phase === 'playing' ? 'solid' : 'primary'}
-                      size="lg"
-                      className="!h-14 !w-14 !rounded-full"
-                    />
-                  </button>
-                  <span className="text-xs font-medium text-ink-muted">Giọng mẫu</span>
-                </div>
-
-                <MicButton
-                  store={levelStore}
-                  phase={phase}
-                  disabled={autoMode || (selfMode && !recognitionSupported && phase !== 'idle')}
-                  onClick={shadowOnce}
-                />
-
-                <div className="flex flex-col items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="shadowing-playback-btn"
-                    onClick={playingMine ? () => mineAudioRef.current?.pause() : playMine}
-                    disabled={!recordingUrl}
-                    aria-pressed={playingMine}
-                    className={`grid h-14 w-14 place-items-center rounded-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-                      playingMine ? 'audio-wave' : ''
-                    }`}
-                    aria-label="Nghe lại giọng của tôi"
-                  >
-                    <GlassIcon
-                      icon={Headphones}
-                      tone={playingMine ? 'solid' : 'gold'}
-                      size="lg"
-                      className="!h-14 !w-14 !rounded-full"
-                    />
-                  </button>
-                  <span className="text-xs font-medium text-ink-muted">Giọng tôi</span>
-                </div>
-              </div>
 
               {/* Status, 3-Metric Result & Guidance */}
               <div
@@ -1903,6 +1914,76 @@ export const ShadowingStudio: React.FC<{
                 </div>
               )}
 
+              </div>
+
+              {/* Cụm điều khiển chính luôn ở đáy thẻ (vùng ngón tay cái) */}
+              <div
+                data-testid="shadowing-control-deck"
+                className="flex items-center justify-center gap-4 sm:gap-8 border-t border-border pt-4"
+              >
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="shadowing-play-btn"
+                    onClick={playModel}
+                    disabled={autoMode}
+                    aria-pressed={phase === 'playing' && !autoMode}
+                    className={`grid h-14 w-14 place-items-center rounded-full cursor-pointer disabled:opacity-50 ${
+                      phase === 'playing' ? 'audio-wave' : ''
+                    }`}
+                    aria-label="Nghe giọng mẫu"
+                  >
+                    <GlassIcon
+                      icon={Volume2}
+                      tone={phase === 'playing' ? 'solid' : 'primary'}
+                      size="lg"
+                      className="!h-14 !w-14 !rounded-full"
+                    />
+                  </button>
+                  <span className="whitespace-nowrap text-[11px] font-medium text-ink-muted">
+                    Nghe mẫu
+                  </span>
+                </div>
+
+                <MicButton
+                  store={levelStore}
+                  phase={phase}
+                  disabled={autoMode || (selfMode && !recognitionSupported && phase !== 'idle')}
+                  onClick={shadowOnce}
+                />
+
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="shadowing-playback-btn"
+                    onClick={playingMine ? () => mineAudioRef.current?.pause() : playMine}
+                    disabled={!recordingUrl}
+                    aria-pressed={playingMine}
+                    className={`grid h-14 w-14 place-items-center rounded-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+                      playingMine ? 'audio-wave' : ''
+                    }`}
+                    aria-label="Nghe lại giọng của tôi"
+                  >
+                    <GlassIcon
+                      icon={Headphones}
+                      tone={playingMine ? 'solid' : 'gold'}
+                      size="lg"
+                      className="!h-14 !w-14 !rounded-full"
+                    />
+                  </button>
+                  <span className="whitespace-nowrap text-[11px] font-medium text-ink-muted">
+                    Nghe lại &amp; so sánh
+                  </span>
+                </div>
+              </div>
+
+              {/* Tùy chọn nâng cao gấp gọn để thẻ không bị dài */}
+              <details className="rounded-2xl liquid-glass-bar" data-testid="shadowing-advanced-options">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium text-ink">
+                  <SlidersHorizontal className="h-4 w-4 text-ink-subtle" aria-hidden="true" />
+                  Tùy chọn luyện tập: tốc độ, lặp câu, đoạn A–B, giọng đọc
+                </summary>
+                <div className="space-y-3 px-4 pb-4">
               {/* Feature 3: Speed Control (0.5x - 1.25x preservesPitch), Loop Sentence & A-B Repeat */}
               <div className="flex flex-col gap-3 pt-4 border-t border-border">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2116,6 +2197,8 @@ export const ShadowingStudio: React.FC<{
                   </button>
                 )}
               </div>
+                </div>
+              </details>
             </>
           ) : (
             <p className="text-sm text-ink-muted text-center py-10">
