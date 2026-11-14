@@ -34,6 +34,15 @@ test('CSP trong public/_headers khớp với máy chủ', () => {
   assert.ok(headers.includes(`Content-Security-Policy: ${CONTENT_SECURITY_POLICY}`));
 });
 
+test('CSP trong vercel.json khớp với máy chủ', () => {
+  const config = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8')) as {
+    headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+  };
+  const all = config.headers.find((rule) => rule.source === '/(.*)');
+  const csp = all?.headers.find((header) => header.key === 'Content-Security-Policy');
+  assert.equal(csp?.value, CONTENT_SECURITY_POLICY);
+});
+
 test('index.html không có script nội tuyến (sẽ bị CSP chặn)', () => {
   const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
   const inline = html.match(/<script(?![^>]*\bsrc=)[^>]*>/g) || [];

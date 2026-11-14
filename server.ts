@@ -17,6 +17,7 @@ export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
 export * from './server/middleware/authAndRateLimitMiddleware';
 export * from './server/routes/hanziAndAiRoutes';
+export * from './server/vercelRequestPath';
 
 import { CONTENT_SECURITY_POLICY } from './server/securityHeaders';
 const __filename = fileURLToPath(import.meta.url);
@@ -54,6 +55,35 @@ registerClassroomRoutes(app);
 
 // 4. Gemini AI vocabulary enrichment, suggestions, and BinBin pedagogical assistant routes
 registerAiRoutes(app);
+
+/**
+ * Last-resort error handler: malformed JSON or an unexpected throw returns a
+ * short JSON error instead of an HTML stack trace. Registered after every
+ * route, both by startServer() and by the Vercel function (api/index.js).
+ */
+export function registerFinalErrorHandler(target: express.Express): void {
+  target.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const status =
+      (err as { type?: string })?.type === 'entity.parse.failed'
+        ? 400
+        : (err as { type?: string })?.type === 'entity.too.large'
+        ? 413
+        : 500;
+    if (status === 500) console.error('[server] unhandled error on', req.method, req.path, err);
+    res.status(status).json({
+      error:
+        status === 400
+          ? 'Dữ liệu gửi lên không hợp lệ.'
+          : status === 413
+          ? 'Dữ liệu gửi lên quá lớn.'
+          : 'Máy chủ gặp lỗi, vui lòng thử lại.',
+    });
+  });
+}
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
@@ -100,29 +130,7 @@ async function startServer() {
     });
   }
 
-  // Last-resort error handler: malformed JSON or an unexpected throw returns a
-  // short JSON error instead of an HTML stack trace.
-  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
-    if (res.headersSent) {
-      next(err);
-      return;
-    }
-    const status =
-      (err as { type?: string })?.type === 'entity.parse.failed'
-        ? 400
-        : (err as { type?: string })?.type === 'entity.too.large'
-        ? 413
-        : 500;
-    if (status === 500) console.error('[server] unhandled error on', req.method, req.path, err);
-    res.status(status).json({
-      error:
-        status === 400
-          ? 'Dữ liệu gửi lên không hợp lệ.'
-          : status === 413
-          ? 'Dữ liệu gửi lên quá lớn.'
-          : 'Máy chủ gặp lỗi, vui lòng thử lại.',
-    });
-  });
+  registerFinalErrorHandler(app);
 
   const port = Number(process.env.PORT) || 3000;
   const server = app.listen(port, '0.0.0.0', () => {
