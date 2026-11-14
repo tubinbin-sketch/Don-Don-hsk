@@ -1,7 +1,7 @@
 import { VocabSlide } from '../data/chineseData';
 import { ClassStudentRecord } from './chineseEngine';
 
-export type Hsk3StageId = 'all' | 'elementary' | 'intermediate' | 'advanced';
+export type Hsk3StageId = 'all' | 'elementary' | 'intermediate';
 
 export type Hsk3LevelFilter =
   | 'all'
@@ -10,8 +10,7 @@ export type Hsk3LevelFilter =
   | 'HSK 3'
   | 'HSK 4'
   | 'HSK 5'
-  | 'HSK 6'
-  | 'HSK 7-9';
+  | 'HSK 6';
 
 export interface Hsk3StageDefinition {
   id: Hsk3StageId;
@@ -25,11 +24,11 @@ export interface Hsk3StageDefinition {
 export const HSK3_STAGES: Hsk3StageDefinition[] = [
   {
     id: 'all',
-    titleVi: 'Tất cả (三等九级)',
+    titleVi: 'Tất cả (HSK 1–6)',
     titleZh: '全部等级',
-    badgeLabel: 'HSK 1–9',
-    levels: ['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6', 'HSK 7-9', 'HSK 7–9'],
-    description: 'Toàn bộ từ vựng và điểm ngữ pháp theo chuẩn HSK 3.0 (3 Bậc - 9 Cấp)',
+    badgeLabel: 'HSK 1–6',
+    levels: ['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'],
+    description: 'Toàn bộ từ vựng và điểm ngữ pháp từ HSK 1 đến HSK 6 theo chuẩn HSK 3.0',
   },
   {
     id: 'elementary',
@@ -47,19 +46,11 @@ export const HSK3_STAGES: Hsk3StageDefinition[] = [
     levels: ['HSK 4', 'HSK 5', 'HSK 6'],
     description: 'Diễn đạt thành đoạn văn, nghị luận xã hội & phân biệt từ đồng nghĩa chuyên sâu',
   },
-  {
-    id: 'advanced',
-    titleVi: 'Cao cấp (高等)',
-    titleZh: '高等 · HSK 7–9',
-    badgeLabel: 'HSK 7–9',
-    levels: ['HSK 7-9', 'HSK 7–9', 'HSK 7', 'HSK 8', 'HSK 9'],
-    description: 'Hán ngữ học thuật, thành ngữ tứ tự (成语) & biên phiên dịch chuyên nghiệp',
-  },
 ];
 
 export interface Hsk3VocabStandardMeta {
   hanzi: string;
-  stageId: 'elementary' | 'intermediate' | 'advanced';
+  stageId: 'elementary' | 'intermediate';
   stageLabel: string;
   hskLevelNormalized: string;
   charCategory: 'handwriting' | 'recognition';
@@ -270,14 +261,14 @@ const CURATED_HSK3_META: Record<
   },
   融会贯通: {
     charCategory: 'recognition',
-    charCategoryDetail: 'Thành ngữ Cao cấp HSK 7–9: Trọng tâm nhận diện đọc hiểu (认读字) và diễn đạt học thuật.',
+    charCategoryDetail: 'Thành ngữ nâng cao (HSK 6): Trọng tâm nhận diện đọc hiểu (认读字) và diễn đạt học thuật.',
     grammarTitle: 'Cấu trúc thành ngữ tứ tự làm vị ngữ hoặc bổ ngữ kết quả',
     grammarFormula: '把 + 知识 / 语法 + 融会贯通  |  学得 + 融会贯通',
     grammarExampleHanzi: '学习 语言 要 把 词汇 和 语法 融会贯通。',
     grammarExamplePinyin: 'Xuéxí yǔyán yào bǎ cíhuì hé yǔfǎ rónghuì-guàntōng.',
     grammarExampleMeaning: 'Học ngôn ngữ cần phải dung hợp và thấu suốt từ vựng với ngữ pháp.',
     synonymDistinction:
-      'Phân biệt thành ngữ HSK 7–9: 融会贯通 (hiểu sâu sắc và kết nối toàn diện kiến thức) vs 举一反三 (học một biết mười, suy luận linh hoạt).',
+      'Phân biệt thành ngữ nâng cao: 融会贯通 (hiểu sâu sắc và kết nối toàn diện kiến thức) vs 举一反三 (học một biết mười, suy luận linh hoạt).',
   },
   明天: {
     charCategory: 'handwriting',
@@ -327,8 +318,10 @@ const CURATED_HSK3_META: Record<
 
 export function normalizeHskLevelLabel(rawLevel: string): string {
   const clean = (rawLevel || 'HSK 3').trim().toUpperCase();
+  // Hệ thống chuẩn hóa về HSK 1–6: dữ liệu cũ ghi HSK 7/8/9 được hạ về HSK 6
+  // thay vì bị loại bỏ, để không làm trống danh sách của người dùng cũ.
   if (clean.includes('7') || clean.includes('8') || clean.includes('9')) {
-    return 'HSK 7–9';
+    return 'HSK 6';
   }
   const match = clean.match(/HSK\s*([1-6])/);
   if (match) {
@@ -338,7 +331,7 @@ export function normalizeHskLevelLabel(rawLevel: string): string {
 }
 
 export function getHsk3StageForLevel(rawLevel: string): {
-  stageId: 'elementary' | 'intermediate' | 'advanced';
+  stageId: 'elementary' | 'intermediate';
   stageLabel: string;
 } {
   const normalized = normalizeHskLevelLabel(rawLevel);
@@ -348,7 +341,7 @@ export function getHsk3StageForLevel(rawLevel: string): {
   if (normalized === 'HSK 4' || normalized === 'HSK 5' || normalized === 'HSK 6') {
     return { stageId: 'intermediate', stageLabel: 'Trung cấp (中等 · HSK 4–6)' };
   }
-  return { stageId: 'advanced', stageLabel: 'Cao cấp (高等 · HSK 7–9)' };
+  return { stageId: 'intermediate', stageLabel: 'Trung cấp (中等 · HSK 4–6)' };
 }
 
 export function hasCuratedHsk3Meta(hanzi: string): boolean {
@@ -435,9 +428,6 @@ export function filterSlidesByHsk3(
     }
 
     if (levelFilter !== 'all') {
-      if (levelFilter === 'HSK 7-9') {
-        return normLevel === 'HSK 7–9';
-      }
       return normLevel === levelFilter;
     }
 

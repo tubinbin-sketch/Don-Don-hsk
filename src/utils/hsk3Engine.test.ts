@@ -13,23 +13,24 @@ import {
   getHsk3VocabStandard,
 } from './hsk3Engine';
 
-test('HSK 3.0 3-Stage 9-Level mapping and filtering works across Sơ cấp, Trung cấp, Cao cấp', () => {
-  assert.equal(HSK3_STAGES.length, 4);
+test('Hệ thống chuẩn hóa HSK 1–6: chỉ còn Sơ cấp và Trung cấp, dữ liệu HSK 7–9 cũ hạ về HSK 6', () => {
+  // 'all' + 'elementary' + 'intermediate' — bậc Cao cấp (HSK 7–9) đã được gỡ bỏ.
+  assert.equal(HSK3_STAGES.length, 3);
+  assert.ok(!HSK3_STAGES.some((stage) => stage.badgeLabel.includes('7')));
   assert.equal(getHsk3StageForLevel('HSK 1').stageId, 'elementary');
   assert.equal(getHsk3StageForLevel('HSK 3').stageId, 'elementary');
   assert.equal(getHsk3StageForLevel('HSK 4').stageId, 'intermediate');
   assert.equal(getHsk3StageForLevel('HSK 6').stageId, 'intermediate');
-  assert.equal(getHsk3StageForLevel('HSK 7–9').stageId, 'advanced');
+  // Nhãn cũ "HSK 7–9" được quy về HSK 6 (Trung cấp) thay vì biến mất khỏi danh sách.
+  assert.equal(getHsk3StageForLevel('HSK 7–9').stageId, 'intermediate');
 
   const elementarySlides = filterSlidesByHsk3(INITIAL_VOCAB_SLIDES, 'elementary');
   const intermediateSlides = filterSlidesByHsk3(INITIAL_VOCAB_SLIDES, 'intermediate');
-  const advancedSlides = filterSlidesByHsk3(INITIAL_VOCAB_SLIDES, 'advanced');
 
   assert.equal(elementarySlides.length > 0, true);
   assert.equal(intermediateSlides.length > 0, true);
-  assert.equal(advancedSlides.length > 0, true);
   assert.equal(
-    elementarySlides.length + intermediateSlides.length + advancedSlides.length,
+    elementarySlides.length + intermediateSlides.length,
     INITIAL_VOCAB_SLIDES.length
   );
 });

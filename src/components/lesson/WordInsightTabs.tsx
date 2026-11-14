@@ -504,9 +504,29 @@ export function WordInsightTabs({
 }) {
   const insight = useMemo(() => getWordInsight(slide), [slide]);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const panelContentRef = useRef<HTMLDivElement | null>(null);
+  // Giữ chiều cao khung bằng panel cao nhất đã xem của từ này, để đổi tab
+  // Chiết tự · Ngữ pháp · Từ đi kèm không làm nhảy chiều cao trang.
+  const [reservedPanelHeight, setReservedPanelHeight] = useState(0);
   const activeIndex = TABS.findIndex((t) => t.id === activeTab);
   const panelId = `word-insight-panel-${activeTab}`;
   const chars = characters.length > 0 ? characters : slide.characters;
+
+  // Từ mới thì đo lại từ đầu: nội dung mỗi từ dài ngắn khác nhau.
+  useEffect(() => {
+    setReservedPanelHeight(0);
+  }, [slide.id]);
+
+  useEffect(() => {
+    const node = panelContentRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const height = entries[0]?.contentRect.height ?? 0;
+      if (height > 0) setReservedPanelHeight((prev) => (height > prev ? height : prev));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [activeTab, slide.id]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     let next = activeIndex;
@@ -568,23 +588,26 @@ export function WordInsightTabs({
         role="tabpanel"
         id={panelId}
         aria-labelledby={`word-insight-tab-${activeTab}`}
-        key={`${slide.id}-${activeTab}`}
-        className="stagger-spring-item"
+        data-testid="word-insight-panel-frame"
+        className="transition-[min-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        style={reservedPanelHeight ? { minHeight: `${Math.ceil(reservedPanelHeight)}px` } : undefined}
       >
-        {activeTab === 'radical' ? (
-          <RadicalPanel slide={slide} characters={chars} mnemonic={insight.mnemonic} />
-        ) : activeTab === 'grammar' ? (
-          <GrammarPanel slide={slide} insight={insight} speechRate={speechRate} toneColors={toneColors} />
-        ) : (
-          <CollocationsPanel
-            slide={slide}
-            insight={insight}
-            speechRate={speechRate}
-            findSlideIndex={findSlideIndex}
-            onJumpToSlide={onJumpToSlide}
-            onAddWord={onAddWord}
-          />
-        )}
+        <div ref={panelContentRef} key={`${slide.id}-${activeTab}`} className="stagger-spring-item">
+          {activeTab === 'radical' ? (
+            <RadicalPanel slide={slide} characters={chars} mnemonic={insight.mnemonic} />
+          ) : activeTab === 'grammar' ? (
+            <GrammarPanel slide={slide} insight={insight} speechRate={speechRate} toneColors={toneColors} />
+          ) : (
+            <CollocationsPanel
+              slide={slide}
+              insight={insight}
+              speechRate={speechRate}
+              findSlideIndex={findSlideIndex}
+              onJumpToSlide={onJumpToSlide}
+              onAddWord={onAddWord}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

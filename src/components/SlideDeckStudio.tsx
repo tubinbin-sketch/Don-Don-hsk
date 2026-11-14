@@ -159,6 +159,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides)
   );
+  // Ở chế độ Flashcard, trên điện thoại ẩn thanh tìm từ và dải từ vựng của trang
+  // Bài học để cả phiên ôn thẻ nằm gọn trong đúng một khung nhìn (từ lg vẫn hiện).
+  const isPhoneFlashcardSession = roleMode === 'student' && studentStudyMode === 'flashcard';
   const [showPinyin, setShowPinyin] = useState(true);
   const [showMeaning, setShowMeaning] = useState(true);
   const [showVietnamese, setShowVietnamese] = useState(true);
@@ -1381,7 +1384,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               ================================================================= */}
           <div
             data-testid="teacher-ai-vocab-search-section"
-            className="w-full max-w-full box-border rounded-2xl liquid-glass-bar px-3 py-2"
+            className={`w-full max-w-full box-border rounded-2xl liquid-glass-bar px-3 py-2 ${
+              isPhoneFlashcardSession ? 'hidden lg:block' : ''
+            }`}
           >
             <div className="w-full max-w-full box-border flex flex-wrap items-center justify-between gap-1.5">
               {/* Single Unified Toolbar Row: Learned Badge / Search + Filter + Action Buttons */}
@@ -1774,7 +1779,11 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           {/* =================================================================
               TIER 3: HORIZONTAL SCROLLABLE VOCABULARY STRIP + PAGE SWITCHER
               ================================================================= */}
-          <div className="w-full max-w-full box-border flex items-center gap-1.5 min-w-0">
+          <div
+            className={`w-full max-w-full box-border items-center gap-1.5 min-w-0 ${
+              isPhoneFlashcardSession ? 'hidden lg:flex' : 'flex'
+            }`}
+          >
             <div className="inline-flex items-center h-9 rounded-xl bg-surface border border-border px-0.5 shrink-0">
               <button
                 type="button"

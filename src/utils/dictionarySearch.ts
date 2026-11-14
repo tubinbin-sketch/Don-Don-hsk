@@ -25,7 +25,7 @@ export interface DictEntry {
   /** Pinyin có dấu thanh, các âm tiết cách nhau bằng khoảng trắng. */
   pinyin: string;
   hanViet: string;
-  /** 1–6, hoặc 7 cho HSK 7–9. */
+  /** 1–6 là cấp đang dạy; 7 là từ mở rộng ngoài chương trình. */
   level: number;
   meaning: string;
   /** Mã từ loại, xem POS_LABELS. */
@@ -50,6 +50,8 @@ export interface DictionaryPayload {
   sources?: Record<string, string>;
   license?: string;
 }
+
+import { dictionaryLevelLabel } from './hskLevels';
 
 const HANZI_RE = /[㐀-鿿豈-﫿]/;
 
@@ -121,7 +123,7 @@ export function normalizePinyinQuery(text: string): string {
 }
 
 export function levelLabel(level: number): string {
-  return level >= 7 ? 'HSK 7-9' : `HSK ${level}`;
+  return dictionaryLevelLabel(level);
 }
 
 export const POS_LABELS: Record<string, string> = {

@@ -105,7 +105,8 @@ test('gợi ý từ thông dụng theo cấp, bỏ từ một chữ', () => {
 
 test('nhãn cấp và từ loại bằng tiếng Việt', () => {
   assert.equal(levelLabel(3), 'HSK 3');
-  assert.equal(levelLabel(7), 'HSK 7-9');
+  // Từ trên HSK 6 là từ mở rộng, không gọi là HSK 7-9 nữa.
+  assert.equal(levelLabel(7), 'Mở rộng / Nâng cao');
   assert.deepEqual(posLabels(['n', 'v']), ['danh từ', 'động từ']);
   assert.deepEqual(posLabels(['a', 'an']), ['tính từ', 'tính từ làm danh từ']);
 });

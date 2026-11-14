@@ -100,109 +100,8 @@ html[data-theme="classic"] {
   --theme-glass-border: var(--token-border);
 }
 
-/* ---------- 2. "warm-amber": Nâu Hổ Phách ấm (Tăng độ trong suốt kính mờ & tương phản chữ) ---------- */
-html[data-theme="warm-amber"],
-html[data-theme="moon-night"] {
-  color-scheme: dark;
-  --token-canvas: #120E0A;
-  --token-surface: rgba(34, 26, 20, 0.72);
-  --token-surface-2: rgba(48, 37, 29, 0.80);
-  --token-ink: #FFFDFB;
-  --token-ink-muted: #EADFD2;
-  --token-ink-subtle: #C2B2A1;
-  --token-border: rgba(255, 236, 214, 0.16);
-  --token-border-strong: rgba(251, 140, 78, 0.36);
-
-  --token-primary: #FB8C4E;
-  --token-primary-hover: #FDA474;
-  --token-primary-soft: rgba(251, 140, 78, 0.22);
-  --token-on-primary: #1A0F07;
-
-  --token-inverse: #2C221A;
-  --token-inverse-hover: #3B2E24;
-
-  --token-accent: #F4729B;
-  --token-accent-soft: rgba(244, 114, 155, 0.18);
-  --token-gold: #F6C15C;
-  --token-highlight: #F5A524;
-  --token-on-highlight: #1F1915;
-
-  --token-success: #4EE09B;
-  --token-success-soft: rgba(78, 224, 155, 0.16);
-  --token-warning: #FBBF24;
-  --token-danger: #F87168;
-  --token-focus: #F6C15C;
-}
-
-/* ---------- 3. "bamboo-jade": Xanh Trúc Ngọc Bích (Xanh rêu trầm kính lỏng, ngọc lục bảo) ---------- */
-html[data-theme="bamboo-jade"] {
-  color-scheme: dark;
-  --token-canvas: #091410;
-  --token-surface: rgba(16, 36, 29, 0.74);
-  --token-surface-2: rgba(24, 52, 42, 0.82);
-  --token-ink: #F2FDF9;
-  --token-ink-muted: #CBE8DC;
-  --token-ink-subtle: #94BFAEE6;
-  --token-border: rgba(52, 211, 153, 0.18);
-  --token-border-strong: rgba(52, 211, 153, 0.36);
-
-  --token-primary: #10B981;
-  --token-primary-hover: #34D399;
-  --token-primary-soft: rgba(16, 185, 129, 0.22);
-  --token-on-primary: #041E15;
-
-  --token-inverse: #132A22;
-  --token-inverse-hover: #1B3B30;
-
-  --token-accent: #FB7185;
-  --token-accent-soft: rgba(251, 113, 133, 0.18);
-  --token-gold: #FACC15;
-  --token-highlight: #34D399;
-  --token-on-highlight: #051B14;
-
-  --token-success: #4ADE80;
-  --token-success-soft: rgba(74, 222, 128, 0.18);
-  --token-warning: #FBBF24;
-  --token-danger: #F87171;
-  --token-focus: #34D399;
-}
-
-/* ---------- 4. "midnight-ios": Đêm Tinh Vân (Chuẩn iOS Dark Mode, viền kính sáng mảnh 1px border-white/15) ---------- */
-html[data-theme="midnight-ios"] {
-  color-scheme: dark;
-  --token-canvas: #070B14;
-  --token-surface: rgba(17, 25, 40, 0.72);
-  --token-surface-2: rgba(30, 41, 59, 0.78);
-  --token-ink: #F8FAFC;
-  --token-ink-muted: #CBD5E1;
-  --token-ink-subtle: #94A3B8;
-  --token-border: rgba(255, 255, 255, 0.15);
-  --token-border-strong: rgba(56, 189, 248, 0.38);
-
-  --token-primary: #38BDF8;
-  --token-primary-hover: #7DD3FC;
-  --token-primary-soft: rgba(56, 189, 248, 0.20);
-  --token-on-primary: #061320;
-
-  --token-inverse: #1E293B;
-  --token-inverse-hover: #334155;
-
-  --token-accent: #F472B6;
-  --token-accent-soft: rgba(244, 114, 182, 0.18);
-  --token-gold: #FBBF24;
-  --token-highlight: #38BDF8;
-  --token-on-highlight: #07131F;
-
-  --token-success: #34D399;
-  --token-success-soft: rgba(52, 211, 153, 0.18);
-  --token-warning: #FBBF24;
-  --token-danger: #F87171;
-  --token-focus: #38BDF8;
-}
-
-/* ---------- 5. "daylight-pearl": Sáng Ngọc Trai (Trắng kem dịu mắt, chữ đen mực tàu, tối ưu máy chiếu) ---------- */
-html[data-theme="daylight-pearl"],
-html[data-theme="halora-sage"] {
+/* ---------- 2. "daylight-pearl": Sáng Ngọc Trai (Trắng kem dịu mắt, chữ đen mực tàu, tối ưu máy chiếu) ---------- */
+html[data-theme="daylight-pearl"] {
   color-scheme: light;
   --token-canvas: #FAF7F2;
   --token-surface: rgba(255, 255, 255, 0.88);
@@ -268,20 +167,20 @@ html[data-theme="jade-pearl"] {
 }
 
 /* Dark theme adaptation for legacy Tailwind utility callouts */
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.bg-stone-50, .bg-stone-100, .bg-gray-50, .bg-gray-100, .bg-slate-50) {
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.bg-stone-50, .bg-stone-100, .bg-gray-50, .bg-gray-100, .bg-slate-50) {
   background-color: var(--token-surface-2);
 }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.bg-emerald-50, .bg-green-50) { background-color: var(--token-success-soft); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.bg-amber-50, .bg-yellow-50, .bg-orange-50) { background-color: rgba(245, 185, 66, 0.14); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.bg-red-50, .bg-rose-50) { background-color: var(--token-accent-soft); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.text-stone-500, .text-stone-600, .text-stone-700, .text-gray-500, .text-gray-600, .text-gray-700) {
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.bg-emerald-50, .bg-green-50) { background-color: var(--token-success-soft); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.bg-amber-50, .bg-yellow-50, .bg-orange-50) { background-color: rgba(245, 185, 66, 0.14); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.bg-red-50, .bg-rose-50) { background-color: var(--token-accent-soft); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.text-stone-500, .text-stone-600, .text-stone-700, .text-gray-500, .text-gray-600, .text-gray-700) {
   color: var(--token-ink-muted);
 }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.text-stone-800, .text-stone-900, .text-gray-800, .text-gray-900, .text-amber-950) { color: var(--token-ink); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--token-success); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--token-gold); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300) { border-color: var(--token-border); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([data-theme="jade-pearl"]) :is(input, select, textarea) {
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.text-stone-800, .text-stone-900, .text-gray-800, .text-gray-900, .text-amber-950) { color: var(--token-ink); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--token-success); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--token-gold); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300) { border-color: var(--token-border); }
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(input, select, textarea) {
   background-color: var(--token-surface-2);
   border-color: var(--token-border-strong);
   color: var(--token-ink);
@@ -299,9 +198,10 @@ html:not([data-theme="daylight-pearl"]):not([data-theme="halora-sage"]):not([dat
 }
 
 .liquid-glass-card {
-  background: var(--token-surface);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  /* Thẻ nội dung: nền đặc hơn và kính mờ nhẹ hơn thanh điều hướng để chữ sắc nét. */
+  background: color-mix(in oklab, var(--token-surface) 70%, var(--token-canvas));
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid var(--token-border);
   box-shadow:
     0 16px 40px -12px rgb(0 0 0 / 0.28),
@@ -434,6 +334,104 @@ textarea:focus-visible,
   width: 1.125rem;
   height: 1.125rem;
   flex-shrink: 0;
+}
+
+/*
+ * Chiều cao thanh điều hướng dưới (chỉ có trên điện thoại). Mọi trang cộng
+ * biến này vào padding-bottom để nút "Chấm bài", "Câu tiếp theo", "Thu âm",
+ * "Lật thẻ"… không bao giờ nằm dưới thanh điều hướng.
+ */
+:root {
+  --bottom-nav-height: 56px;
+  --page-bottom-gap: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 24px);
+  /* Thanh trên dạng sticky: h-14 trên mobile, h-16 từ lg. */
+  --app-topbar-height: 56px;
+  --page-top-gap: 20px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-top-gap: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    /* Màn hình lớn dùng thanh bên, không có thanh dưới. */
+    --bottom-nav-height: 0px;
+    --app-topbar-height: 64px;
+  }
+}
+
+/* Chừa chỗ cho thanh điều hướng dưới ở mọi trang. */
+.page-bottom-safe {
+  padding-bottom: var(--page-bottom-gap);
+}
+
+/* ---------- Phiên học gói trong đúng một khung nhìn (không cuộn dọc) ---------- */
+.single-viewport-session {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (max-width: 1023.98px) {
+  .single-viewport-session {
+    height: calc(
+      100dvh - var(--app-topbar-height) - var(--page-top-gap) - var(--page-bottom-gap)
+    );
+    overflow: hidden;
+  }
+  /* Sân khấu thẻ chiếm hết chỗ trống còn lại thay vì cố định 23.5rem. */
+  .single-viewport-session .flashcard-deck-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .single-viewport-session .flashcard-deck-stage > div {
+    height: 100%;
+  }
+  .single-viewport-session .flashcard-stack-slot,
+  .single-viewport-session .flashcard-3d {
+    height: 100%;
+  }
+  .single-viewport-session .flashcard-3d-inner {
+    min-height: 0;
+    height: 100%;
+  }
+  /* Cụm nút chấm điểm nằm trong vùng ngón tay, 4 nút trên một hàng. */
+  .single-viewport-session [data-testid='srs-grade-row'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .single-viewport-session .srs-grade-btn {
+    min-height: 3.25rem;
+  }
+
+  /* Mặt thẻ co giãn theo chiều cao thật của sân khấu (đơn vị cqh) để chữ Hán,
+     pinyin và dòng gợi ý luôn nằm gọn trong thẻ, không tràn ra ngoài. */
+  .single-viewport-session .flashcard-3d-inner {
+    container-type: size;
+  }
+  .single-viewport-session .flashcard-face {
+    overflow: hidden;
+    gap: clamp(0.25rem, 3cqh, 1rem);
+    padding: clamp(2.25rem, 13cqh, 3.25rem) 1rem clamp(0.5rem, 4cqh, 1.5rem);
+  }
+  .single-viewport-session .flashcard-face .font-hanzi {
+    font-size: clamp(2.25rem, 30cqh, 7.75rem);
+  }
+  .single-viewport-session .flashcard-face [data-card-glyph='true'] {
+    aspect-ratio: auto;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+  }
+  .single-viewport-session .flashcard-face [data-card-hint='true'] {
+    min-height: 0;
+    font-size: clamp(0.65rem, 2.6cqh, 0.875rem);
+    line-height: 1.3;
+  }
 }
 
 .app-tabbar-link {
@@ -859,7 +857,7 @@ html[data-theme="classic"] :is(
   --tone-5: #A8A29E;
 }
 html[data-theme="daylight-pearl"],
-html[data-theme="halora-sage"] {
+html[data-theme="jade-pearl"] {
   --tone-1: #C62828;
   --tone-2: #1B7A3A;
   --tone-3: #1D5FBF;
@@ -890,13 +888,13 @@ html[data-theme="halora-sage"] {
       rgb(255 255 255 / 0) 65%
     ),
     linear-gradient(160deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 55%),
-    color-mix(in oklab, var(--token-surface-2) 82%, transparent);
+    color-mix(in oklab, var(--token-surface-2) 94%, transparent);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.18),
     inset 0 1px 0 0 rgb(255 255 255 / 0.22),
     0 10px 24px -14px rgb(0 0 0 / 0.55);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
   transform: perspective(640px) rotateX(var(--rx)) rotateY(var(--ry));
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -982,10 +980,10 @@ button.mizige-tile:active {
   border-radius: 999px;
   background:
     linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%),
-    color-mix(in oklab, var(--token-surface-2) 78%, transparent);
+    color-mix(in oklab, var(--token-surface-2) 92%, transparent);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.16);
-  backdrop-filter: blur(10px) saturate(150%);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(6px) saturate(130%);
+  -webkit-backdrop-filter: blur(6px) saturate(130%);
 }
 .glass-pill[data-tone="primary"] {
   background:
@@ -1254,17 +1252,17 @@ button.mizige-tile:active {
   }
 }
 html[data-theme="daylight-pearl"] .mizige-tile,
-html[data-theme="halora-sage"] .mizige-tile {
+html[data-theme="jade-pearl"] .mizige-tile {
   background: linear-gradient(160deg, #FFFFFF, color-mix(in oklab, var(--token-surface-2) 70%, #FFFFFF));
   box-shadow: inset 0 0 0 1px var(--token-border-strong), 0 10px 24px -16px rgb(60 40 20 / 0.35);
 }
 html[data-theme="daylight-pearl"] .glass-pill,
-html[data-theme="halora-sage"] .glass-pill {
+html[data-theme="jade-pearl"] .glass-pill {
   background: color-mix(in oklab, var(--token-surface-2) 85%, #FFFFFF);
   box-shadow: inset 0 0 0 1px var(--token-border);
 }
 html[data-theme="daylight-pearl"] .glass-pill[data-tone="primary"],
-html[data-theme="halora-sage"] .glass-pill[data-tone="primary"] {
+html[data-theme="jade-pearl"] .glass-pill[data-tone="primary"] {
   background: var(--token-primary-soft);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--token-primary) 35%, transparent);
 }
@@ -1273,27 +1271,27 @@ html[data-theme="halora-sage"] .glass-pill[data-tone="primary"] {
 .glass-popover {
   background:
     linear-gradient(160deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 50%),
-    color-mix(in oklab, var(--token-canvas) 88%, var(--token-primary) 4%);
+    color-mix(in oklab, var(--token-canvas) 96%, var(--token-primary) 4%);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.18),
     0 24px 48px -16px rgb(0 0 0 / 0.65);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
 .glass-popover-arrow {
   background: color-mix(in oklab, var(--token-canvas) 88%, var(--token-primary) 4%);
   box-shadow: inset 1px 1px 0 0 rgb(255 255 255 / 0.18);
 }
 html[data-theme="daylight-pearl"] :is(.glass-popover, .glass-popover-arrow),
-html[data-theme="halora-sage"] :is(.glass-popover, .glass-popover-arrow) {
+html[data-theme="jade-pearl"] :is(.glass-popover, .glass-popover-arrow) {
   background: #FFFFFF;
 }
 html[data-theme="daylight-pearl"] .glass-popover,
-html[data-theme="halora-sage"] .glass-popover {
+html[data-theme="jade-pearl"] .glass-popover {
   box-shadow: inset 0 0 0 1px var(--token-border-strong), 0 24px 48px -20px rgb(60 40 20 / 0.35);
 }
 html[data-theme="daylight-pearl"] .glass-popover-arrow,
-html[data-theme="halora-sage"] .glass-popover-arrow {
+html[data-theme="jade-pearl"] .glass-popover-arrow {
   box-shadow: inset 1px 1px 0 0 var(--token-border-strong);
 }
 /* Keep the 米字格 diagonals inside the tile's rounded corners */
@@ -1309,7 +1307,7 @@ html[data-theme="halora-sage"] .glass-popover-arrow {
   --grade-mastered: #34D36E; /* xanh lục bảo */
 }
 html[data-theme="daylight-pearl"],
-html[data-theme="halora-sage"] {
+html[data-theme="jade-pearl"] {
   --grade-forgot: #C93C2E;
   --grade-hard: #A35F00;
   --grade-good: #0D7F78;
@@ -1456,7 +1454,7 @@ html[data-theme="halora-sage"] {
   transition: box-shadow 180ms ease, border-color 180ms ease;
 }
 html[data-theme="daylight-pearl"] .flashcard-face,
-html[data-theme="halora-sage"] .flashcard-face {
+html[data-theme="jade-pearl"] .flashcard-face {
   background:
     linear-gradient(165deg, #FFFFFF, color-mix(in oklab, var(--token-surface) 96%, #FFFFFF));
   box-shadow:
@@ -1718,7 +1716,7 @@ button.karaoke-token[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px curren
 }
 .mic-ring-pulse { background: transparent; box-shadow: 0 0 0 2px color-mix(in oklab, var(--token-accent) 60%, transparent); animation: micPulse 1.6s ease-out infinite; }
 html[data-theme="daylight-pearl"] .karaoke-warn,
-html[data-theme="halora-sage"] .karaoke-warn { color: #9A5B00; }
+html[data-theme="jade-pearl"] .karaoke-warn { color: #9A5B00; }
 @media (prefers-reduced-motion: reduce) {
   .mic-ring-pulse { animation: none; opacity: 0.3; }
   .karaoke-now { transform: none; }

@@ -44,6 +44,7 @@ import { GlassIcon } from '../ui/GlassIcon';
 import { EqualizerBars, MiZiGeBackdrop } from '../ui/MiZiGe';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { PronunciationResultBanner, usePronunciationPractice } from '../PronunciationPracticeWidget';
+import { useSingleViewportHeight } from '../../hooks/useSingleViewportHeight';
 
 export type ReviewFilter = 'due' | 'hard' | 'new' | 'random';
 type Grade = FlashcardGrade;
@@ -649,9 +650,23 @@ export function FlashcardReviewStudio({
 
   const lastUndoItem = undoHistory.length > 0 ? undoHistory[undoHistory.length - 1] : null;
 
+  // Đang ôn thẻ: khóa cả phiên trong 1 khung nhìn trên điện thoại, không cuộn dọc.
+  const isSessionLocked = !finished && Boolean(current);
+
+  // Khóa phiên ôn vừa đúng khoảng trống còn lại của khung nhìn (chỉ dưới lg).
+  const { ref: sessionColumnRef, height: lockedHeight } =
+    useSingleViewportHeight<HTMLElement>(isSessionLocked, 'page-tail');
+
   return (
     <div data-testid="student-srs-flashcard-workspace" className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-      <section className="xl:col-span-8 space-y-4" aria-label="Thẻ ôn tập">
+      <section
+        ref={sessionColumnRef}
+        data-testid="srs-session-column"
+        data-session-locked={isSessionLocked ? 'true' : 'false'}
+        style={isSessionLocked && lockedHeight ? { height: `${lockedHeight}px` } : undefined}
+        className={`xl:col-span-8 space-y-4 ${isSessionLocked ? 'single-viewport-session' : ''}`}
+        aria-label="Thẻ ôn tập"
+      >
         {/* Review mode filter */}
         <div
           role="radiogroup"
@@ -873,7 +888,7 @@ export function FlashcardReviewStudio({
                         opacity: stackGeom.opacity,
                         transform: topTransform,
                         filter: stackGeom.blurPx > 0 ? `blur(${stackGeom.blurPx}px)` : undefined,
-                        touchAction: isTop ? 'pan-y pinch-zoom' : 'none',
+                        touchAction: isTop && !isSessionLocked ? 'pan-y pinch-zoom' : 'none',
                       }}
                       className={`flashcard-stack-slot ${
                         isTop && flyBackFrom ? 'flashcard-fly-back' : ''
@@ -962,6 +977,7 @@ export function FlashcardReviewStudio({
                               {/* Center Hanzi on MiZiGe (米字格) Backdrop */}
                               <div className="relative grid place-items-center">
                                 <div
+                                  data-card-glyph="true"
                                   className={`relative grid place-items-center rounded-[28px] px-5 py-5 ${
                                     cardIsShort
                                       ? 'min-w-[180px] sm:min-w-[220px] aspect-square max-h-[240px]'
@@ -980,7 +996,7 @@ export function FlashcardReviewStudio({
                               </div>
 
                               {/* Bottom Hint / Swipe Prompt on Front Face */}
-                              <div className="min-h-12 space-y-1 text-center">
+                              <div data-card-hint="true" className="min-h-12 space-y-1 text-center">
                                 {isTop && hints.pinyin && (
                                   <PinyinText pinyin={slide.pinyin} toneColors className="text-lg font-semibold" />
                                 )}
@@ -1321,7 +1337,9 @@ export function FlashcardReviewStudio({
       {/* Mistake notebook */}
       <aside
         data-testid="student-mistake-notebook-panel"
-        className="xl:col-span-4 rounded-3xl liquid-glass-card p-5 space-y-4"
+        className={`xl:col-span-4 rounded-3xl liquid-glass-card p-5 space-y-4 ${
+          isSessionLocked ? 'hidden lg:block' : ''
+        }`}
         aria-labelledby="mistake-notebook-title"
       >
         <div className="flex items-start justify-between gap-2">

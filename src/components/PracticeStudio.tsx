@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Sparkles,
   Volume2,
+  XCircle,
 } from 'lucide-react';
 import type { VocabSlide } from '../data/chineseData';
 import { appStore } from '../context/AppStoreContext';
@@ -512,9 +513,20 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                   </div>
 
                   {chosen && (
-                    <p className={`text-xs font-medium ${isCorrect ? 'text-emerald-400' : 'text-amber-400'}`}>
-                      {isCorrect ? '✓ Chính xác! ' : `✗ Đáp án đúng là “${q.correctWord}”. `}
-                      {q.grammarNote}
+                    <p
+                      className={`flex items-start gap-1.5 text-xs font-medium ${
+                        isCorrect ? 'text-emerald-400' : 'text-amber-400'
+                      }`}
+                    >
+                      {isCorrect ? (
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isCorrect ? 'Chính xác! ' : `Đáp án đúng là “${q.correctWord}”. `}
+                        {q.grammarNote}
+                      </span>
                     </p>
                   )}
                 </div>
@@ -756,13 +768,20 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
               {biDirChecked !== null && (
                 <p
                   data-testid="bidir-feedback"
-                  className={`text-xs font-semibold ${
+                  className={`flex items-start gap-1.5 text-xs font-semibold ${
                     biDirChecked ? 'text-emerald-400' : 'text-amber-400'
                   }`}
                 >
-                  {biDirChecked
-                    ? `✓ Chính xác! Bạn đã gõ đúng chữ “${activeBlindSlide.hanzi}” (${activeBlindSlide.pinyin}).`
-                    : `✗ Chưa khớp. Đáp án chuẩn là “${activeBlindSlide.hanzi}” (${activeBlindSlide.pinyin}).`}
+                  {biDirChecked ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {biDirChecked
+                      ? `Chính xác! Bạn đã gõ đúng chữ “${activeBlindSlide.hanzi}” (${activeBlindSlide.pinyin}).`
+                      : `Chưa khớp. Đáp án chuẩn là “${activeBlindSlide.hanzi}” (${activeBlindSlide.pinyin}).`}
+                  </span>
                 </p>
               )}
             </div>
