@@ -757,7 +757,11 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 <div
                   key={q.id}
                   data-testid={`cloze-card-${q.id}`}
-                  className="rounded-2xl bg-surface-2/60 border border-border p-4 space-y-2.5"
+                  /* Chấm xong: thẻ nảy nhẹ khi đúng, rung nhẹ khi sai — phản hồi
+                     thấy được ngay, không phải đi tìm dòng chữ kết quả. */
+                  className={`rounded-2xl bg-surface-2/60 border border-border p-4 space-y-2.5 ${
+                    chosen ? (isCorrect ? 'answer-correct' : 'answer-wrong') : ''
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -770,7 +774,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     <button
                       type="button"
                       onClick={() => speakChinese(q.sentenceWithBlank.replace('____', q.correctWord))}
-                      className="h-9 px-2.5 rounded-xl bg-surface border border-border text-xs font-semibold text-ink hover:text-primary inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      className="tap-feedback h-9 px-2.5 rounded-xl bg-surface border border-border text-xs font-semibold text-ink hover:text-primary inline-flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <Volume2 className="w-3.5 h-3.5 text-primary" />
                       Nghe

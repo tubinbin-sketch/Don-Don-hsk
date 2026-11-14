@@ -34,6 +34,8 @@ import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
 import { PandaMascot, WelcomeBannerArt } from './brand/PandaMascot';
+import { pickDashboardMood } from './brand/pandaMood';
+import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
 import {
   DAILY_QUESTS_EVENT,
@@ -386,6 +388,24 @@ export function HomeDashboard({
     return counts;
   }, [slides, srsRecords, unlearnedSearchQuery, posCategories]);
 
+  // Linh vật phản ứng theo tiến độ thật trong ngày, không phải ngẫu nhiên.
+  const pandaMood = pickDashboardMood({
+    reviewedToday: dailyProgress.reviewedCountToday,
+    dailyGoal: dailyProgress.dailyGoal,
+    questsDone: completedQuestsCount,
+    questsTotal: questItems.length,
+    streakDays: dailyProgress.streakDays,
+  });
+
+  const achievementStats = {
+    streakDays: Math.max(dailyProgress.streakDays, dailyQuests.streakDays),
+    learnedWords: learnedCount,
+    reviewedToday: dailyProgress.reviewedCountToday,
+    dailyGoal: dailyProgress.dailyGoal,
+    questsDone: completedQuestsCount,
+    questsTotal: questItems.length,
+  };
+
   /**
    * Bốn thẻ thống kê trên đầu trang. Mọi số đều lấy từ tiến độ thật của người
    * học — không có mục nào dựng số mẫu.
@@ -500,7 +520,11 @@ export function HomeDashboard({
               Học tiếng Trung mỗi ngày, tiến bộ từng ngày.
             </p>
           </div>
-          <PandaMascot className="h-24 w-24 shrink-0 drop-shadow-sm sm:h-36 sm:w-36" />
+          <PandaMascot
+            mood={pandaMood}
+            animated
+            className="h-24 w-24 shrink-0 drop-shadow-sm sm:h-36 sm:w-36"
+          />
         </div>
       </section>
 
@@ -511,7 +535,7 @@ export function HomeDashboard({
             key={testId}
             data-testid={testId}
             title={hint}
-            className="flex items-center gap-3 rounded-2xl bg-surface border border-border p-3.5 shadow-(--ds-shadow-card)"
+            className="lift-on-hover flex items-center gap-3 rounded-2xl bg-surface border border-border p-3.5 shadow-(--ds-shadow-card)"
           >
             <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tint}`}>
               <StatIcon className="h-5 w-5" aria-hidden="true" />
@@ -1047,12 +1071,19 @@ export function HomeDashboard({
       />
 
       {/* Quick actions */}
-      <StudyCalendar
-        activeDates={dailyProgress.activeDates}
-        frozenDates={dailyProgress.frozenDates}
-        todayKey={dailyProgress.todayDate}
-        className="animate-rise-in lg:max-w-xl"
-      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <StudyCalendar
+          activeDates={dailyProgress.activeDates}
+          frozenDates={dailyProgress.frozenDates}
+          todayKey={dailyProgress.todayDate}
+          className="animate-rise-in"
+        />
+        <AchievementShelf
+          stats={achievementStats}
+          currentHskLabel={current?.hskLevel}
+          className="animate-rise-in"
+        />
+      </div>
 
       {/* Việc hôm nay — đặt trên "Học gì tiếp theo" vì đây là câu trả lời trực tiếp
           cho "giờ mình học gì". Chưa có việc nào thì nói rõ là chưa có. */}
@@ -1190,7 +1221,7 @@ export function HomeDashboard({
               type="button"
               data-testid={testId}
               onClick={onClick}
-              className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left shadow-(--ds-shadow-card) transition hover:-translate-y-0.5 hover:border-border-strong active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              className="group lift-on-hover tap-feedback flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left shadow-(--ds-shadow-card) hover:border-border-strong"
             >
               <span
                 className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${TOOL_TINTS[index % TOOL_TINTS.length]}`}

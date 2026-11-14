@@ -1861,3 +1861,176 @@ input[type='search']::-webkit-search-decoration {
   -webkit-appearance: none;
   appearance: none;
 }
+
+/* ============================================================================
+   MICRO-INTERACTION — phản hồi cho từng thao tác học tập.
+
+   Nguyên tắc: chỉ animate `transform` và `opacity` (chạy trên compositor, không
+   gây reflow); mọi animation đều hữu hạn trừ hai ngoại lệ có chủ đích được ghi
+   chú bên dưới; và toàn bộ khối này tắt sạch khi người dùng bật "giảm chuyển
+   động" trong hệ điều hành.
+   ============================================================================ */
+
+/* ---- Linh vật: nhún nhẹ theo tâm trạng ---- */
+.panda-anim[data-mood='studying'],
+.panda-anim[data-mood='happy'] {
+  animation: panda-breathe 3.2s var(--ds-ease-in-out) infinite;
+}
+.panda-anim[data-mood='cheering'],
+.panda-anim[data-mood='winning'] {
+  animation: panda-bounce 900ms var(--ds-ease-out) 3;
+}
+.panda-anim[data-mood='thinking'] {
+  animation: panda-tilt 2.4s var(--ds-ease-in-out) infinite;
+}
+/* Nghỉ ngơi đã có bong bóng ngủ trôi lên; không nhún thở nữa để mỗi linh vật
+   chỉ giữ tối đa một animation chạy liên tục. */
+.panda-anim[data-mood='resting'] {
+  animation: none;
+}
+
+@keyframes panda-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2%) scale(1.015); }
+}
+@keyframes panda-bounce {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-9%); }
+  55% { transform: translateY(0); }
+  70% { transform: translateY(-4%); }
+}
+@keyframes panda-tilt {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+
+/* Confetti rơi một lượt rồi dừng — không lặp vô hạn. */
+.panda-confetti { animation: confetti-fall 1.4s var(--ds-ease-out) 2; transform-origin: center; }
+@keyframes confetti-fall {
+  0% { opacity: 0; transform: translateY(-8px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(14px); }
+}
+
+.panda-think { animation: think-pop 2.4s var(--ds-ease-out) infinite; transform-origin: 168px 38px; }
+@keyframes think-pop {
+  0%, 60%, 100% { opacity: 0.35; transform: scale(0.9); }
+  30% { opacity: 1; transform: scale(1); }
+}
+
+.panda-sleep { animation: sleep-drift 3.4s linear infinite; }
+@keyframes sleep-drift {
+  0% { opacity: 0; transform: translate(0, 4px); }
+  40% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(6px, -10px); }
+}
+
+/* ---- Nút: lún xuống khi nhấn, nảy lại khi thả ---- */
+.tap-feedback {
+  transition: transform var(--ds-duration-fast) var(--ds-ease-out),
+    box-shadow var(--ds-duration-fast) var(--ds-ease-out);
+}
+.tap-feedback:active:not(:disabled) { transform: scale(0.96); }
+
+/* ---- Thẻ: nhấc lên khi di chuột, chỉ trên thiết bị có con trỏ thật ---- */
+@media (hover: hover) and (pointer: fine) {
+  .lift-on-hover {
+    transition: transform var(--ds-duration-base) var(--ds-ease-out),
+      box-shadow var(--ds-duration-base) var(--ds-ease-out);
+  }
+  .lift-on-hover:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ds-shadow-raised);
+  }
+}
+
+/* ---- Thanh tiến độ: chạy mượt tới giá trị mới ---- */
+.progress-smooth {
+  transition: width var(--ds-duration-slow) var(--ds-ease-out);
+}
+
+/* ---- Skeleton: vệt sáng quét qua trong lúc chờ dữ liệu ---- */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--token-surface-2);
+}
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--token-surface) 70%, transparent),
+    transparent
+  );
+  /* Lặp vô hạn là đúng ở đây: nó chỉ tồn tại khi còn đang tải. */
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+@keyframes skeleton-sweep {
+  100% { transform: translateX(100%); }
+}
+
+/* ---- Hiệu ứng mừng khi mở khoá thành tích ---- */
+.celebrate-pop { animation: celebrate-pop 620ms var(--ds-ease-out) 1; }
+@keyframes celebrate-pop {
+  0% { transform: scale(0.82); opacity: 0; }
+  55% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Vòng sáng lan ra một lần khi vừa đạt mốc. */
+.celebrate-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--token-primary);
+  animation: celebrate-ring 900ms var(--ds-ease-out) 1 forwards;
+}
+@keyframes celebrate-ring {
+  0% { opacity: 0.85; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+/* ---- Dấu đúng/sai khi chấm bài ---- */
+.answer-correct { animation: answer-correct 520ms var(--ds-ease-out) 1; }
+@keyframes answer-correct {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.answer-wrong { animation: answer-wrong 420ms var(--ds-ease-in-out) 1; }
+@keyframes answer-wrong {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  60% { transform: translateX(5px); }
+}
+
+/* ---- Tắt sạch khi người dùng yêu cầu giảm chuyển động ----
+   Kể cả khi component truyền prop `animated`, lớp này vẫn thắng. */
+@media (prefers-reduced-motion: reduce) {
+  .panda-anim,
+  .panda-anim[data-mood],
+  .panda-confetti,
+  .panda-think,
+  .panda-sleep,
+  .skeleton-shimmer::after,
+  .celebrate-pop,
+  .celebrate-ring::before,
+  .answer-correct,
+  .answer-wrong {
+    animation: none !important;
+  }
+  .tap-feedback,
+  .lift-on-hover,
+  .progress-smooth {
+    transition: none !important;
+  }
+  .tap-feedback:active:not(:disabled),
+  .lift-on-hover:hover {
+    transform: none !important;
+  }
+}

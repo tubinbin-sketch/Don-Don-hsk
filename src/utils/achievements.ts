@@ -1,0 +1,196 @@
+/**
+ * Huy hiệu thành tích — tính hoàn toàn từ hoạt động thật của người học.
+ *
+ * Quy tắc bất di bất dịch: **không thưởng khống**. Mỗi huy hiệu chỉ mở khoá khi
+ * con số thật vượt mốc, và huy hiệu chưa đạt vẫn hiện ra kèm tiến độ hiện tại
+ * để người học biết còn bao xa — chứ không giấu đi rồi bật lên bất ngờ.
+ */
+
+export type AchievementId =
+  | 'first-steps'
+  | 'streak-3'
+  | 'streak-7'
+  | 'streak-30'
+  | 'words-50'
+  | 'words-200'
+  | 'words-500'
+  | 'daily-goal'
+  | 'all-quests';
+
+export interface AchievementStats {
+  /** Số ngày học liên tiếp. */
+  streakDays: number;
+  /** Số từ đã đánh dấu thuộc. */
+  learnedWords: number;
+  /** Số từ đã ôn hôm nay. */
+  reviewedToday: number;
+  /** Mục tiêu từ mỗi ngày. */
+  dailyGoal: number;
+  /** Số nhiệm vụ hằng ngày đã hoàn thành. */
+  questsDone: number;
+  /** Tổng số nhiệm vụ hằng ngày. */
+  questsTotal: number;
+}
+
+export interface Achievement {
+  id: AchievementId;
+  title: string;
+  /** Nói rõ điều kiện, để người học không phải đoán. */
+  requirement: string;
+  unlocked: boolean;
+  /** Giá trị hiện tại trên mốc cần đạt, dùng cho thanh tiến độ. */
+  progress: number;
+  target: number;
+  /** Tông màu pastel của huy hiệu. */
+  tone: 'violet' | 'amber' | 'green' | 'blue' | 'rose';
+}
+
+interface Rule {
+  id: AchievementId;
+  title: string;
+  requirement: string;
+  target: number;
+  tone: Achievement['tone'];
+  value: (s: AchievementStats) => number;
+}
+
+const RULES: Rule[] = [
+  {
+    id: 'first-steps',
+    title: 'Bước đầu tiên',
+    requirement: 'Thuộc từ đầu tiên',
+    target: 1,
+    tone: 'green',
+    value: (s) => s.learnedWords,
+  },
+  {
+    id: 'daily-goal',
+    title: 'Trọn mục tiêu ngày',
+    requirement: 'Ôn đủ số từ mục tiêu trong một ngày',
+    target: 1,
+    tone: 'blue',
+    value: (s) => (s.dailyGoal > 0 && s.reviewedToday >= s.dailyGoal ? 1 : 0),
+  },
+  {
+    id: 'all-quests',
+    title: 'Xong hết nhiệm vụ',
+    requirement: 'Hoàn thành cả ba nhiệm vụ hằng ngày',
+    target: 1,
+    tone: 'violet',
+    value: (s) => (s.questsTotal > 0 && s.questsDone >= s.questsTotal ? 1 : 0),
+  },
+  {
+    id: 'streak-3',
+    title: 'Chuỗi 3 ngày',
+    requirement: 'Học 3 ngày liên tiếp',
+    target: 3,
+    tone: 'amber',
+    value: (s) => s.streakDays,
+  },
+  {
+    id: 'streak-7',
+    title: 'Chuỗi 7 ngày',
+    requirement: 'Học 7 ngày liên tiếp',
+    target: 7,
+    tone: 'amber',
+    value: (s) => s.streakDays,
+  },
+  {
+    id: 'streak-30',
+    title: 'Chuỗi 30 ngày',
+    requirement: 'Học 30 ngày liên tiếp',
+    target: 30,
+    tone: 'rose',
+    value: (s) => s.streakDays,
+  },
+  {
+    id: 'words-50',
+    title: '50 từ',
+    requirement: 'Thuộc 50 từ',
+    target: 50,
+    tone: 'green',
+    value: (s) => s.learnedWords,
+  },
+  {
+    id: 'words-200',
+    title: '200 từ',
+    requirement: 'Thuộc 200 từ',
+    target: 200,
+    tone: 'blue',
+    value: (s) => s.learnedWords,
+  },
+  {
+    id: 'words-500',
+    title: '500 từ',
+    requirement: 'Thuộc 500 từ',
+    target: 500,
+    tone: 'violet',
+    value: (s) => s.learnedWords,
+  },
+];
+
+/** Tính toàn bộ huy hiệu từ số liệu thật. Huy hiệu đã mở khoá xếp lên trước. */
+export function computeAchievements(stats: AchievementStats): Achievement[] {
+  const list = RULES.map((rule) => {
+    const raw = Math.max(0, rule.value(stats));
+    const progress = Math.min(raw, rule.target);
+    return {
+      id: rule.id,
+      title: rule.title,
+      requirement: rule.requirement,
+      unlocked: raw >= rule.target,
+      progress,
+      target: rule.target,
+      tone: rule.tone,
+    };
+  });
+  return [...list].sort((a, b) => {
+    if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
+    // Cùng trạng thái thì cái nào gần đạt hơn đứng trước.
+    return b.progress / b.target - a.progress / a.target;
+  });
+}
+
+/**
+ * Những huy hiệu vừa mở khoá so với lần xem trước — để ăn mừng đúng một lần.
+ * Trả về mảng rỗng khi không có gì mới, nên nơi gọi không cần tự so sánh.
+ */
+export function newlyUnlocked(
+  current: Achievement[],
+  previouslyUnlockedIds: readonly string[]
+): Achievement[] {
+  const seen = new Set(previouslyUnlockedIds);
+  return current.filter((a) => a.unlocked && !seen.has(a.id));
+}
+
+/** Khoá localStorage lưu danh sách huy hiệu đã ăn mừng. */
+export const ACHIEVEMENTS_SEEN_KEY = 'dondon_achievements_seen';
+
+export function loadSeenAchievements(): string[] {
+  try {
+    const raw = localStorage.getItem(ACHIEVEMENTS_SEEN_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSeenAchievements(ids: readonly string[]): void {
+  try {
+    localStorage.setItem(ACHIEVEMENTS_SEEN_KEY, JSON.stringify([...new Set(ids)]));
+  } catch {
+    // Chế độ riêng tư chặn localStorage: bỏ qua, chỉ mất hiệu ứng ăn mừng.
+  }
+}
+
+/** Sáu cấp HSK cho dải lộ trình học. */
+export const HSK_JOURNEY_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+
+/** Rút số cấp HSK từ nhãn như "HSK 3"; không đọc được thì trả về 1. */
+export function hskLevelNumber(label: string | undefined | null): number {
+  const match = /(\d)/.exec(label ?? '');
+  const n = match ? Number(match[1]) : NaN;
+  return Number.isFinite(n) && n >= 1 && n <= 6 ? n : 1;
+}

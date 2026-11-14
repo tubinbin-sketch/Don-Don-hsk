@@ -46,6 +46,8 @@ import {
 } from '../utils/speech';
 import { contextSuggestionsFor, splitReplyIntoSegments } from '../utils/binbinContext';
 import { GlassIcon } from './ui/GlassIcon';
+import { PandaMascot } from './brand/PandaMascot';
+import { pickAssistantMood } from './brand/pandaMood';
 
 /** Unique message ids: two actions in the same millisecond must not share a React key. */
 let messageSeq = 0;
@@ -1438,6 +1440,14 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             data-testid="binbin-typing-indicator"
             className="inline-flex items-center gap-2 ml-1 px-3 py-2 rounded-2xl rounded-tl-md bg-surface border border-border text-xs text-ink-muted animate-pop-in"
           >
+            {/* Linh vật nghiêng đầu suy nghĩ trong lúc chờ — trạng thái thấy được,
+                không chỉ ba dấu chấm. */}
+            <PandaMascot
+              mood={pickAssistantMood(true, false)}
+              animated
+              title=""
+              className="h-7 w-7 shrink-0"
+            />
             <span className="typing-dots" aria-hidden="true">
               <span />
               <span />
