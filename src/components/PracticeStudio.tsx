@@ -50,6 +50,7 @@ import { ArenaSentenceBuilderSection } from './arena/ArenaSentenceBuilderSection
 import { ArenaSpeedTestSection } from './arena/ArenaSpeedTestSection';
 import { SPEED_TEST_10_QUESTIONS } from './arena/arenaDataAndHelpers';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
+import { Tabs } from './ui';
 
 type PracticeTab =
   | 'ghep-cau'
@@ -656,33 +657,16 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
 
   return (
     <div className="space-y-5">
-      <div
-        role="tablist"
-        aria-label="Kiểu luyện tập"
-        className="flex items-end gap-1 border-b border-border overflow-x-auto no-scrollbar"
-      >
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = t.id === activeTab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`practice-tab-${t.id}`}
-              onClick={() => navigate(t.id === 'ghep-cau' ? '/luyen-tap' : `/luyen-tap/${t.id}`)}
-              className={`inline-flex items-center gap-2 h-11 px-3 sm:px-4 -mb-px border-b-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                active
-                  ? 'border-primary text-primary font-semibold'
-                  : 'border-transparent text-ink-muted hover:text-ink font-medium'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {t.label}
-            </button>
-          );
-        })}
+      <div className="-mx-1 px-1">
+        <Tabs
+          items={TABS}
+          activeId={activeTab}
+          onChange={(id) => navigate(id === 'ghep-cau' ? '/luyen-tap' : `/luyen-tap/${id}`)}
+          label="Kiểu luyện tập"
+          variant="underline"
+          idPrefix="practice"
+          testIdPrefix="practice-tab"
+        />
       </div>
 
       {activeTab === 'ghep-cau' && (

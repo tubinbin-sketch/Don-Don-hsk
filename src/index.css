@@ -54,6 +54,67 @@
   --color-warning: var(--token-warning);
   --color-danger: var(--token-danger);
   --color-focus: var(--token-focus);
+
+  /* ---- Nhịp khoảng cách: dùng bội số 4px, đặt tên theo vai trò ---- */
+  --spacing-gutter: 1rem;       /* lề trái/phải của trang trên điện thoại */
+  --spacing-stack: 1rem;        /* khoảng cách dọc giữa các khối trong thẻ */
+  --spacing-section: 1.5rem;    /* khoảng cách dọc giữa các khối lớn */
+
+  /* ---- Điểm ngắt: khớp với các cỡ máy phải kiểm tra ---- */
+  --breakpoint-xs: 23.4375rem;  /* 375px — điện thoại nhỏ */
+  --breakpoint-sm: 40rem;       /* 640px */
+  --breakpoint-md: 48rem;       /* 768px — máy tính bảng dọc */
+  --breakpoint-lg: 64rem;       /* 1024px — mốc đổi sang sidebar */
+  --breakpoint-xl: 80rem;       /* 1280px */
+  --breakpoint-2xl: 90rem;      /* 1440px */
+}
+
+/* ============================================================================
+   Design token ngoài màu sắc: độ cao, lớp xếp chồng, chuyển động, vùng chạm.
+   Mọi component dùng chung đọc từ đây, không tự chế số.
+   ============================================================================ */
+:root {
+  /* ---- Thang độ cao Soft UI: phẳng → nổi → nổi cao → lớp phủ ---- */
+  --ds-shadow-flat: 0 1px 2px rgb(16 24 40 / 0.06);
+  --ds-shadow-card: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
+  --ds-shadow-raised: 0 4px 12px -4px rgb(16 24 40 / 0.10), 0 2px 4px -2px rgb(16 24 40 / 0.05);
+  --ds-shadow-overlay: 0 20px 40px -12px rgb(16 24 40 / 0.22), 0 6px 12px -6px rgb(16 24 40 / 0.10);
+
+  /* ---- Lớp xếp chồng: một thang duy nhất, hết cảnh đoán số ---- */
+  --ds-z-base: 0;
+  --ds-z-sticky: 10;
+  --ds-z-nav: 30;
+  --ds-z-sheet: 40;
+  --ds-z-modal: 50;
+  --ds-z-toast: 60;
+  --ds-z-tooltip: 70;
+
+  /* ---- Chuyển động: ngắn, cùng một đường cong ---- */
+  --ds-duration-fast: 120ms;
+  --ds-duration-base: 180ms;
+  --ds-duration-slow: 280ms;
+  --ds-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- Vùng chạm tối thiểu (WCAG 2.5.5 khuyến nghị 44px) ---- */
+  --ds-tap-target: 2.75rem;
+  --ds-tap-target-sm: 2.25rem;
+}
+
+/* Chủ đề tối cần bóng đậm hơn mới thấy được trên nền sẫm. */
+html[data-theme="classic"] {
+  --ds-shadow-flat: 0 1px 2px rgb(0 0 0 / 0.30);
+  --ds-shadow-card: 0 1px 3px rgb(0 0 0 / 0.38), 0 1px 2px rgb(0 0 0 / 0.24);
+  --ds-shadow-raised: 0 4px 12px -4px rgb(0 0 0 / 0.46), 0 2px 4px -2px rgb(0 0 0 / 0.28);
+  --ds-shadow-overlay: 0 20px 40px -12px rgb(0 0 0 / 0.62), 0 6px 12px -6px rgb(0 0 0 / 0.40);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-duration-fast: 1ms;
+    --ds-duration-base: 1ms;
+    --ds-duration-slow: 1ms;
+  }
 }
 
 /* ---------- 1. "classic": Đỏ son / Vàng kim / Kính lỏng cổ điển (Default) ---------- */
@@ -61,8 +122,9 @@
 html[data-theme="classic"] {
   color-scheme: dark;
   --token-canvas: #160E0F;
-  --token-surface: rgba(38, 22, 24, 0.76);
-  --token-surface-2: rgba(54, 31, 34, 0.82);
+  /* Soft UI: bề mặt đặc, không còn trong suốt — chữ sắc nét, nhẹ máy. */
+  --token-surface: #221517;
+  --token-surface-2: #2E1B1E;
   --token-ink: #FDF8F2;
   --token-ink-muted: #E6D5C6;
   --token-ink-subtle: #BFA898;
@@ -104,8 +166,8 @@ html[data-theme="classic"] {
 html[data-theme="daylight-pearl"] {
   color-scheme: light;
   --token-canvas: #FAF7F2;
-  --token-surface: rgba(255, 255, 255, 0.88);
-  --token-surface-2: rgba(244, 238, 230, 0.92);
+  --token-surface: #FFFFFF;
+  --token-surface-2: #F4EFE7;
   --token-ink: #14110F;
   --token-ink-muted: #3F362F;
   --token-ink-subtle: #655950;
@@ -137,7 +199,7 @@ html[data-theme="daylight-pearl"] {
 html[data-theme="jade-pearl"] {
   color-scheme: light;
   --token-canvas: #F6FBF8;
-  --token-surface: rgba(255, 255, 255, 0.92);
+  --token-surface: #FFFFFF;
   --token-surface-2: #EAF4EF;
   --token-ink: #0C1A14;
   --token-ink-muted: #32463D;
@@ -186,26 +248,20 @@ html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]) :is(input
   color: var(--token-ink);
 }
 
-/* ---------- iOS Liquid Glass Surfaces, Edge Mask & Active Pill Glow ---------- */
+/* ---------- Soft UI: panel phẳng (nền đặc + viền mảnh + bóng mềm) ----------
+   Tên class giữ nguyên để 103 chỗ đang dùng không phải sửa; chỉ ngôn ngữ thị
+   giác đổi từ kính mờ sang phẳng. Không còn backdrop-filter nên chữ sắc nét
+   và trang nhẹ hơn hẳn trên điện thoại. */
 .liquid-glass-bar {
   background: var(--token-surface);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--token-border);
-  box-shadow:
-    0 8px 28px -6px rgb(0 0 0 / 0.22),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.12);
+  box-shadow: var(--ds-shadow-raised);
 }
 
 .liquid-glass-card {
-  /* Thẻ nội dung: nền đặc hơn và kính mờ nhẹ hơn thanh điều hướng để chữ sắc nét. */
-  background: color-mix(in oklab, var(--token-surface) 70%, var(--token-canvas));
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--token-surface);
   border: 1px solid var(--token-border);
-  box-shadow:
-    0 16px 40px -12px rgb(0 0 0 / 0.28),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.14);
+  box-shadow: var(--ds-shadow-card);
 }
 
 .vocab-strip-mask {
@@ -506,15 +562,9 @@ textarea:focus-visible,
   flex-shrink: 0;
   border-radius: 12px;
   color: var(--glass-tint);
-  background:
-    linear-gradient(160deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 60%),
-    color-mix(in oklab, var(--glass-tint) 16%, transparent);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.18),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.22),
-    0 4px 12px -6px color-mix(in oklab, var(--glass-tint) 55%, transparent);
-  backdrop-filter: blur(10px) saturate(160%);
-  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  background: color-mix(in oklab, var(--glass-tint) 14%, var(--token-surface));
+  border: 1px solid color-mix(in oklab, var(--glass-tint) 28%, transparent);
+  box-shadow: var(--ds-shadow-flat);
 }
 .glass-icon[data-tone="gold"] { --glass-tint: var(--token-gold); }
 .glass-icon[data-tone="success"] { --glass-tint: var(--token-success); }
@@ -887,14 +937,9 @@ html[data-theme="jade-pearl"] {
       rgb(255 255 255 / 0.24),
       rgb(255 255 255 / 0) 65%
     ),
-    linear-gradient(160deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 55%),
-    color-mix(in oklab, var(--token-surface-2) 94%, transparent);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.18),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.22),
-    0 10px 24px -14px rgb(0 0 0 / 0.55);
-  backdrop-filter: blur(8px) saturate(130%);
-  -webkit-backdrop-filter: blur(8px) saturate(130%);
+    var(--token-surface-2);
+  border: 1px solid var(--token-border);
+  box-shadow: var(--ds-shadow-flat);
   transform: perspective(640px) rotateX(var(--rx)) rotateY(var(--ry));
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -978,12 +1023,8 @@ button.mizige-tile:active {
   align-items: center;
   gap: 0.375rem;
   border-radius: 999px;
-  background:
-    linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%),
-    color-mix(in oklab, var(--token-surface-2) 92%, transparent);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.16);
-  backdrop-filter: blur(6px) saturate(130%);
-  -webkit-backdrop-filter: blur(6px) saturate(130%);
+  background: var(--token-surface-2);
+  border: 1px solid var(--token-border);
 }
 .glass-pill[data-tone="primary"] {
   background:
@@ -1269,14 +1310,9 @@ html[data-theme="jade-pearl"] .glass-pill[data-tone="primary"] {
 
 /* Floating pop-up over content: glass, but opaque enough to read on */
 .glass-popover {
-  background:
-    linear-gradient(160deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 50%),
-    color-mix(in oklab, var(--token-canvas) 96%, var(--token-primary) 4%);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.18),
-    0 24px 48px -16px rgb(0 0 0 / 0.65);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: var(--token-surface);
+  border: 1px solid var(--token-border-strong);
+  box-shadow: var(--ds-shadow-overlay);
 }
 .glass-popover-arrow {
   background: color-mix(in oklab, var(--token-canvas) 88%, var(--token-primary) 4%);
@@ -1506,9 +1542,9 @@ html[data-theme="jade-pearl"] .flashcard-face {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  transition: opacity 90ms linear, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity var(--ds-duration-fast) linear,
+    transform var(--ds-duration-base) var(--ds-ease-out);
 }
 .flashcard-stamp-badge[data-tone="emerald"] {
   top: 1.15rem;
@@ -1633,14 +1669,9 @@ html[data-theme="jade-pearl"] .flashcard-face {
   gap: 0.125rem;
   border-radius: 1.25rem;
   color: var(--g);
-  background:
-    linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%),
-    color-mix(in oklab, var(--g) 16%, var(--token-surface));
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--g) 40%, rgb(255 255 255 / 0.18)),
-    0 10px 24px -16px var(--g);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  background: color-mix(in oklab, var(--g) 12%, var(--token-surface));
+  border: 1px solid color-mix(in oklab, var(--g) 36%, transparent);
+  box-shadow: var(--ds-shadow-flat);
   cursor: pointer;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 180ms ease;
 }

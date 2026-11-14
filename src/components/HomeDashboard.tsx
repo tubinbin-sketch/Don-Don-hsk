@@ -45,6 +45,7 @@ import {
 import { Dialog } from './ui/Dialog';
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import { countAssignmentQuestions, getStoredAssignment } from '../utils/assignmentParser';
+import { Button, IconButton } from './ui';
 import {
   countDueReviewWords,
   DailyGoalTarget,
@@ -542,25 +543,20 @@ export function HomeDashboard({
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              icon={Layers}
               data-testid="home-due-review-banner-cta"
               onClick={onOpenFlashcard}
-              className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-xl bg-primary text-on-primary text-xs sm:text-sm font-semibold hover:bg-primary-hover active:scale-[0.98] transition cursor-pointer"
             >
-              <Layers className="w-4 h-4" aria-hidden="true" />
               Ôn Flashcard ngay
-            </button>
-            <button
-              type="button"
+            </Button>
+            <IconButton
+              label="Ẩn thông báo nhắc ôn tập"
+              icon={X}
               data-testid="home-due-review-banner-dismiss"
               onClick={() => setDismissedDueBanner(true)}
-              aria-label="Đóng thông báo nhắc ôn tập"
-              title="Ẩn thông báo"
-              className="w-9 h-9 rounded-xl grid place-items-center text-ink-muted hover:text-ink hover:bg-surface-2 transition cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+            />
           </div>
         </div>
       )}
@@ -663,34 +659,40 @@ export function HomeDashboard({
             </div>
 
             <div className="pt-4 border-t border-border grid grid-cols-3 gap-2.5">
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="lg"
+                icon={BookOpen}
+                block
                 data-testid="home-continue-btn"
                 onClick={onContinueLesson}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-12 px-2 sm:px-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold shadow-sm hover:-translate-y-px active:translate-y-0 active:scale-[0.97] transition cursor-pointer"
+                className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
               >
-                <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Học tiếp
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                icon={PenLine}
+                block
                 data-testid="home-practice-writing-btn"
                 onClick={() => onPracticeWriting(current)}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-12 px-2 sm:px-3 rounded-xl liquid-glass-bar text-ink text-sm font-semibold hover:text-primary hover:-translate-y-px active:translate-y-0 active:scale-[0.97] transition cursor-pointer"
+                className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
               >
-                <PenLine className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Luyện viết
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                icon={Volume2}
+                block
                 data-testid="home-pronounce-btn"
                 onClick={() => speakChinese(current.hanzi)}
                 aria-label={`Phát âm ${current.hanzi}`}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-12 px-2 sm:px-3 rounded-xl liquid-glass-bar text-ink text-sm font-semibold hover:text-primary hover:-translate-y-px active:translate-y-0 active:scale-[0.97] transition cursor-pointer"
+                className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
               >
-                <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Phát âm
-              </button>
+              </Button>
             </div>
           </section>
         )}
