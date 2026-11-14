@@ -1810,6 +1810,87 @@ export async function fetchUserVideoLibraryFirestore(
   }
 }
 
+export interface UserDailyQuestDoc {
+  dateKey: string;
+  studentUid: string;
+  streakDays: number;
+  lastActiveDateKey: string;
+  totalXp: number;
+  xpEarnedToday: number;
+  flashcardCount: number;
+  writingCount: number;
+  shadowingCount: number;
+  completedQuestIds: string[];
+  updatedAt: string;
+}
+
+export async function saveDailyQuestsToFirestore(
+  questState: Omit<UserDailyQuestDoc, 'studentUid'>,
+  explicitUid?: string
+): Promise<void> {
+  const studentUid = explicitUid || auth?.currentUser?.uid || '';
+  if (!db || !studentUid || !questState?.dateKey) return;
+  const dateKey = String(questState.dateKey).slice(0, 16);
+  const path = `users/${studentUid}/dailyQuests/${dateKey}`;
+  try {
+    await setDoc(
+      doc(db, 'users', studentUid, 'dailyQuests', dateKey),
+      {
+        dateKey,
+        studentUid: String(studentUid).slice(0, 128),
+        streakDays: Math.min(3650, Math.max(0, Number(questState.streakDays) || 0)),
+        lastActiveDateKey: String(questState.lastActiveDateKey || dateKey).slice(0, 16),
+        totalXp: Math.min(1000000, Math.max(0, Number(questState.totalXp) || 0)),
+        xpEarnedToday: Math.min(50000, Math.max(0, Number(questState.xpEarnedToday) || 0)),
+        flashcardCount: Math.min(5000, Math.max(0, Number(questState.flashcardCount) || 0)),
+        writingCount: Math.min(5000, Math.max(0, Number(questState.writingCount) || 0)),
+        shadowingCount: Math.min(5000, Math.max(0, Number(questState.shadowingCount) || 0)),
+        completedQuestIds: Array.isArray(questState.completedQuestIds)
+          ? questState.completedQuestIds.slice(0, 10).map((id) => String(id).slice(0, 32))
+          : [],
+        updatedAt: new Date().toISOString().slice(0, 40),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchDailyQuestsFromFirestore(
+  dateKey: string,
+  explicitUid?: string
+): Promise<UserDailyQuestDoc | null> {
+  const studentUid = explicitUid || auth?.currentUser?.uid || '';
+  if (!db || !studentUid || !dateKey) return null;
+  const cleanDateKey = String(dateKey).slice(0, 16);
+  const path = `users/${studentUid}/dailyQuests/${cleanDateKey}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', studentUid, 'dailyQuests', cleanDateKey));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as Record<string, any>;
+    return {
+      dateKey: String(raw.dateKey || cleanDateKey),
+      studentUid: String(raw.studentUid || studentUid),
+      streakDays: Number(raw.streakDays || 0),
+      lastActiveDateKey: String(raw.lastActiveDateKey || ''),
+      totalXp: Number(raw.totalXp || 0),
+      xpEarnedToday: Number(raw.xpEarnedToday || 0),
+      flashcardCount: Number(raw.flashcardCount || 0),
+      writingCount: Number(raw.writingCount || 0),
+      shadowingCount: Number(raw.shadowingCount || 0),
+      completedQuestIds: Array.isArray(raw.completedQuestIds)
+        ? raw.completedQuestIds.map((x: unknown) => String(x))
+        : [],
+      updatedAt: String(raw.updatedAt || new Date().toISOString()),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+    return null;
+  }
+}
+
 export { onAuthStateChanged, type User };
+
 
 

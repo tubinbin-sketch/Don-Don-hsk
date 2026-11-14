@@ -38,6 +38,8 @@ import {
   recordDailyWordReview,
   saveStoredSrsRecords,
 } from '../../utils/hskStudyHelpers';
+import { recordDailyQuestProgress } from '../../utils/storageService';
+import { executeOptimizedGeminiCall, fetchWithGeminiRetryBackoff } from '../../utils/geminiClientOptimizer';
 import { getContextualPinyin, speakWordWithContext } from '../../utils/polyphonicTts';
 import {
   cancelChineseSpeech,
@@ -437,12 +439,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     try {
       let loadedLesson: VideoLessonPayload | null = CURATED_OPENQUIZ_LESSONS[extractedId] || null;
       if (!loadedLesson) {
-        const res = await fetch(
-          `/api/youtube/lesson?urlOrId=${encodeURIComponent(extractedId)}`
+        loadedLesson = await executeOptimizedGeminiCall<VideoLessonPayload | null>(
+          `yt_lesson:${extractedId}`,
+          async () => {
+            const res = await fetchWithGeminiRetryBackoff(
+              `/api/youtube/lesson?urlOrId=${encodeURIComponent(extractedId)}`
+            );
+            if (!res.ok) return null;
+            return (await res.json()) as VideoLessonPayload;
+          }
         );
-        if (res.ok) {
-          loadedLesson = (await res.json()) as VideoLessonPayload;
-        }
       }
 
       if (!loadedLesson) {
@@ -616,6 +622,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           expectedDurationMs: expectedDur,
         });
         setShadowScore(result);
+        recordDailyQuestProgress('shadowing', 1);
         persistVideoProgress(activeLesson, {
           status: 'practicing',
           lastCueIndex: activeCueIdx,
@@ -642,6 +649,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           expectedDurationMs: expectedDur,
         });
         setShadowScore(result);
+        recordDailyQuestProgress('shadowing', 1);
         persistVideoProgress(activeLesson, {
           status: 'practicing',
           lastCueIndex: activeCueIdx,
@@ -708,21 +716,30 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     if (!answerText) return;
     setAiSpeakingLoading(true);
     try {
-      const res = await fetch('/api/youtube/ai-speaking-eval', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionZh: currentAiPrompt.questionZh,
-          userAnswerZh: answerText,
-          targetWords: currentAiPrompt.targetWords,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAiSpeakingEvalResult(data);
+      const cacheKey = `yt_speaking_eval:${currentAiPrompt.questionZh}:${answerText}`;
+      const evalData = await executeOptimizedGeminiCall<any>(
+        cacheKey,
+        async () => {
+          const res = await fetchWithGeminiRetryBackoff('/api/youtube/ai-speaking-eval', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              questionZh: currentAiPrompt.questionZh,
+              userAnswerZh: answerText,
+              targetWords: currentAiPrompt.targetWords,
+            }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        },
+        { debounceMs: 800 }
+      );
+      if (evalData) {
+        setAiSpeakingEvalResult(evalData);
+        recordDailyQuestProgress('shadowing', 1);
         persistVideoProgress(activeLesson, {
           status: 'completed',
-          shadowingBestScore: data.grammarScore || 90,
+          shadowingBestScore: evalData.grammarScore || 90,
         });
         return;
       }
@@ -731,6 +748,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     } finally {
       setAiSpeakingLoading(false);
     }
+    recordDailyQuestProgress('shadowing', 1);
 
     const usedWords = currentAiPrompt.targetWords.filter((w) => answerText.includes(w));
     const missingWords = currentAiPrompt.targetWords.filter((w) => !answerText.includes(w));

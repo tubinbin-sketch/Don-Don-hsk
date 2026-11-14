@@ -351,7 +351,71 @@ async function runE2EFlows() {
       (prev) => document.querySelector('[data-testid="active-slide-hanzi"]')?.textContent?.trim() !== prev,
       lessonWord
     );
-    console.log(`   ✓ Bài học: popup chữ, 3 tab, chế độ viết và phím tắt M / → hoạt động (${lessonWord}).`);
+    // Single-Viewport 3-Tab Switcher (Chiết tự | Luyện viết 米字格 | Câu ví dụ)
+    await page.getByTestId('lesson-single-viewport-tabs').waitFor({ state: 'visible' });
+    await page.getByTestId('viewport-tab-cau-vi-du').click();
+    await page.getByTestId('scene-example-card').waitFor({ state: 'visible' });
+    await page.getByTestId('viewport-tab-luyen-viet').click();
+    await page.getByTestId('viewport-panel-luyen-viet').waitFor({ state: 'visible' });
+    await page.getByTestId('viewport-tab-chiet-tu').click();
+
+    // Floating Action Button (FAB) "Trợ giảng 咚咚" + Ctrl+K Slide-over Drawer
+    const fabBtn = page.getByTestId('binbin-floating-toggle');
+    await fabBtn.waitFor({ state: 'visible' });
+    await page.keyboard.press('Control+k');
+    await page.locator('[data-testid="binbin-floating-widget"][data-display-mode="docked"]').waitFor({ state: 'visible' });
+    await page.getByTestId('binbin-close-btn').click();
+    await fabBtn.waitFor({ state: 'visible' });
+
+    // [In phiếu] Print-ready A4 Worksheet (Current Word vs All 27 Words + Stroke progression + 8 fading MiZiGe boxes)
+    await page.getByTestId('open-print-worksheet-btn').click();
+    await page.getByTestId('worksheet-a4-modal').waitFor({ state: 'visible' });
+    await page.getByTestId('worksheet-scope-current').click();
+    await page.getByTestId('worksheet-scope-all').click();
+    await page.getByTestId('close-worksheet-modal-btn').click();
+    console.log(`   ✓ Bài học: 3 tab gọn 1 màn hình, FAB Trợ giảng 咚咚 (Ctrl+K), Phiếu in A4 8 ô 米字格 mờ dần hoạt động (${lessonWord}).`);
+
+    // HomeDashboard: Daily Streak & 3 Daily Quests Card + HskMasteryHeatmap (HSK 1 - HSK 6)
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('home-daily-quests-card').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('daily-quest-flashcard_10').waitFor({ state: 'visible' });
+    await page.getByTestId('daily-quest-writing_3').waitFor({ state: 'visible' });
+    await page.getByTestId('daily-quest-shadowing_2').waitFor({ state: 'visible' });
+    await page.getByTestId('home-daily-quests-xp').waitFor({ state: 'visible' });
+    console.log('   ✓ Trang chủ: Thẻ "Chuỗi ngày học 🔥" & 3 Nhiệm vụ hàng ngày (Daily Quests + XP) hiển thị đầy đủ.');
+
+    // HskMasteryHeatmap: 6-level Overview + Character Grid Heatmap + 1-Tap Liquid Glass Popover
+    await page.getByTestId('hsk-mastery-heatmap').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('hsk-mastery-6level-overview').waitFor({ state: 'visible' });
+    for (let lvl = 1; lvl <= 6; lvl++) {
+      await page.getByTestId(`hsk-overview-card-${lvl}`).waitFor({ state: 'visible' });
+      await page.getByTestId(`hsk-stacked-bar-${lvl}`).waitFor({ state: 'visible' });
+      await page.getByTestId(`heatmap-level-tab-${lvl}`).waitFor({ state: 'visible' });
+    }
+    await page.getByTestId('heatmap-level-tab-3').click();
+    await page.getByTestId('heatmap-tiles-grid').waitFor({ state: 'visible' });
+    const firstTile = page.locator('[data-testid="heatmap-tiles-grid"] button').first();
+    await firstTile.waitFor({ state: 'visible' });
+    await firstTile.click();
+    await page.getByTestId('heatmap-word-popover').waitFor({ state: 'visible' });
+    await page.getByTestId('heatmap-popover-write-btn').waitFor({ state: 'visible' });
+    await page.getByTestId('heatmap-popover-flashcard-btn').waitFor({ state: 'visible' });
+    await page.getByTestId('heatmap-legend').waitFor({ state: 'visible' });
+    console.log('   ✓ Bản đồ HSK 1–6 Mastery Heatmap: Thanh tiến độ 6 cấp, lưới chữ Hán 40x40px & Popover 1-Chạm hoạt động mượt.');
+
+    // PracticeStudio: Luyện thi HSKK & Phản xạ 60s (3 phần thi chuẩn HSKK + Chấm điểm 3 tiêu chí)
+    await page.goto(`${BASE_URL}/luyen-tap/luyen-thi-hskk`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('practice-hskk-section').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('hskk-part-2-btn').click();
+    await page.getByTestId('hskk-part2-panel').waitFor({ state: 'visible' });
+    await page.getByTestId('hskk-part-3-btn').click();
+    await page.getByTestId('hskk-countdown-timer').waitFor({ state: 'visible' });
+    await page.getByTestId('hskk-submit-eval-btn').click();
+    await page.getByTestId('hskk-scorecard').waitFor({ state: 'visible' });
+    await page.getByTestId('hskk-metric-fluency').waitFor({ state: 'visible' });
+    await page.getByTestId('hskk-metric-tone-sandhi').waitFor({ state: 'visible' });
+    await page.getByTestId('hskk-metric-hsk3-vocab').waitFor({ state: 'visible' });
+    console.log('   ✓ Phòng luyện HSKK & Phản xạ 60s: 3 phần thi, đồng hồ 45s & chấm điểm 3 tiêu chí hoạt động mượt.');
 
     // =========================================================================
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime

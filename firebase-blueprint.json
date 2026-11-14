@@ -211,6 +211,25 @@
         "updatedAt": { "type": "string", "maxLength": 40 }
       },
       "required": ["videoId", "title", "updatedAt"]
+    },
+    "UserDailyQuestProgress": {
+      "title": "UserDailyQuestProgress",
+      "description": "Student daily streak, XP, and daily quest progress synced per dateKey.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "streakDays": { "type": "number", "minimum": 0, "maximum": 3650 },
+        "lastActiveDateKey": { "type": "string", "maxLength": 16 },
+        "totalXp": { "type": "number", "minimum": 0, "maximum": 1000000 },
+        "xpEarnedToday": { "type": "number", "minimum": 0, "maximum": 50000 },
+        "flashcardCount": { "type": "number", "minimum": 0, "maximum": 5000 },
+        "writingCount": { "type": "number", "minimum": 0, "maximum": 5000 },
+        "shadowingCount": { "type": "number", "minimum": 0, "maximum": 5000 },
+        "completedQuestIds": { "type": "array", "maxItems": 10 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["dateKey", "studentUid", "streakDays", "totalXp", "xpEarnedToday", "flashcardCount", "writingCount", "shadowingCount", "updatedAt"]
     }
   },
   "firestore": {
@@ -262,6 +281,10 @@
       "schema": { "$ref": "#/entities/UserVideoLibraryItem" },
       "description": "Private student YouTube video & Shorts learning progress (My Videos & Practicing)."
     },
+    "/users/{studentUid}/dailyQuests/{dateKey}": {
+      "schema": { "$ref": "#/entities/UserDailyQuestProgress" },
+      "description": "Private student daily streak, XP, and daily quest progress."
+    },
     "/videoLessons/{videoId}": {
       "schema": { "$ref": "#/entities/VideoLessonCache" },
       "description": "Server-cached YouTube bilingual transcripts and HSK word sets."
@@ -272,4 +295,5 @@
     }
   }
 }
+
 

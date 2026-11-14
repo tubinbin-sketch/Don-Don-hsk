@@ -7,6 +7,15 @@ import {
   StrokeData,
   VocabSlide,
 } from '../data/chineseData';
+import {
+  debounceLookup,
+  dedupeInFlightRequest,
+  DEFAULT_LOOKUP_DEBOUNCE_MS,
+  fetchWithGeminiRetryBackoff,
+  getCachedAiResponse,
+  normalizeCacheKey,
+  setCachedAiResponse,
+} from './geminiClientOptimizer';
 
 let firebaseTokenGetter: ((forceRefresh?: boolean) => Promise<string | null>) | null = null;
 let firebaseAppCheckGetter: (() => Promise<string | null>) | null = null;
@@ -1540,58 +1549,79 @@ export async function enrichVocabSlideWithAI(
   slide: VocabSlide,
   options?: { onAIError?: (message: string) => void }
 ): Promise<VocabSlide> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
-  try {
-    const authHeaders = await getAuthBearerHeaders();
-    if (!hasAiCredentials(authHeaders)) {
-      clearTimeout(timeoutId);
-      return hydrateSlideStrokesFromCDN(slide);
-    }
-    const response = await fetch('/api/hanzi/enrich', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders },
-      signal: controller.signal,
-      body: JSON.stringify({ hanzi: slide.hanzi }),
-    });
-    clearTimeout(timeoutId);
-    if (!response.ok) {
-      options?.onAIError?.(`Không thể làm giàu từ “${slide.hanzi}” bằng AI (Mã lỗi ${response.status}). Hệ thống tạm hiển thị từ điển nội bộ.`);
-      return hydrateSlideStrokesFromCDN(slide);
-    }
-    const aiData = await response.json();
-    if (!aiData || aiData.fallback || !aiData.pinyin) {
-      options?.onAIError?.(`AI phản hồi không đầy đủ cho từ “${slide.hanzi}”. Hệ thống tạm hiển thị từ điển nội bộ.`);
-      return hydrateSlideStrokesFromCDN(slide);
-    }
-
-    const updatedSlide: VocabSlide = {
+  const cacheKey = normalizeCacheKey('enrich', slide.hanzi);
+  const cachedSlide = await getCachedAiResponse<VocabSlide>(cacheKey);
+  if (cachedSlide && cachedSlide.hanzi === slide.hanzi && cachedSlide.pinyin) {
+    return hydrateSlideStrokesFromCDN({
       ...slide,
-      pinyin: aiData.pinyin || slide.pinyin,
-      hanViet: aiData.hanViet || slide.hanViet,
-      meaning: aiData.meaning || slide.meaning,
-      partOfSpeech: aiData.partOfSpeech || slide.partOfSpeech,
-      hskLevel: aiData.hskLevel || slide.hskLevel,
-      usageNote: aiData.usageNote || slide.usageNote,
-      exampleHanzi: aiData.exampleHanzi || slide.exampleHanzi,
-      examplePinyin: aiData.examplePinyin || slide.examplePinyin,
-      exampleMeaning: aiData.exampleMeaning || slide.exampleMeaning,
-      illustrationKey:
-        aiData.illustrationKey ||
-        inferIllustrationCategory(slide.hanzi, aiData.meaning || slide.meaning),
-      characters: slide.characters.map((ch, idx) => ({
-        ...ch,
-        pinyin: aiData.characterDetails?.[idx]?.pinyin || ch.pinyin,
-        radical: aiData.characterDetails?.[idx]?.radical || ch.radical,
-      })),
-    };
-
-    return hydrateSlideStrokesFromCDN(updatedSlide);
-  } catch {
-    clearTimeout(timeoutId);
-    options?.onAIError?.(`Kết nối AI cho từ “${slide.hanzi}” bị gián đoạn hoặc quá thời gian chờ. Bạn có thể bấm Thử lại.`);
-    return hydrateSlideStrokesFromCDN(slide);
+      ...cachedSlide,
+      id: slide.id,
+      index: slide.index,
+      learned: slide.learned,
+    });
   }
+
+  return dedupeInFlightRequest(cacheKey, async () => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
+    try {
+      const authHeaders = await getAuthBearerHeaders();
+      if (!hasAiCredentials(authHeaders)) {
+        clearTimeout(timeoutId);
+        return hydrateSlideStrokesFromCDN(slide);
+      }
+      const response = await fetchWithGeminiRetryBackoff('/api/hanzi/enrich', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        signal: controller.signal,
+        body: JSON.stringify({ hanzi: slide.hanzi }),
+      });
+      clearTimeout(timeoutId);
+      if (!response.ok) {
+        options?.onAIError?.(
+          `Không thể làm giàu từ “${slide.hanzi}” bằng AI (Mã lỗi ${response.status}). Hệ thống tạm hiển thị từ điển nội bộ.`
+        );
+        return hydrateSlideStrokesFromCDN(slide);
+      }
+      const aiData = await response.json();
+      if (!aiData || aiData.fallback || !aiData.pinyin) {
+        options?.onAIError?.(
+          `AI phản hồi không đầy đủ cho từ “${slide.hanzi}”. Hệ thống tạm hiển thị từ điển nội bộ.`
+        );
+        return hydrateSlideStrokesFromCDN(slide);
+      }
+
+      const updatedSlide: VocabSlide = {
+        ...slide,
+        pinyin: aiData.pinyin || slide.pinyin,
+        hanViet: aiData.hanViet || slide.hanViet,
+        meaning: aiData.meaning || slide.meaning,
+        partOfSpeech: aiData.partOfSpeech || slide.partOfSpeech,
+        hskLevel: aiData.hskLevel || slide.hskLevel,
+        usageNote: aiData.usageNote || slide.usageNote,
+        exampleHanzi: aiData.exampleHanzi || slide.exampleHanzi,
+        examplePinyin: aiData.examplePinyin || slide.examplePinyin,
+        exampleMeaning: aiData.exampleMeaning || slide.exampleMeaning,
+        illustrationKey:
+          aiData.illustrationKey ||
+          inferIllustrationCategory(slide.hanzi, aiData.meaning || slide.meaning),
+        characters: slide.characters.map((ch, idx) => ({
+          ...ch,
+          pinyin: aiData.characterDetails?.[idx]?.pinyin || ch.pinyin,
+          radical: aiData.characterDetails?.[idx]?.radical || ch.radical,
+        })),
+      };
+
+      await setCachedAiResponse(cacheKey, updatedSlide);
+      return hydrateSlideStrokesFromCDN(updatedSlide);
+    } catch {
+      clearTimeout(timeoutId);
+      options?.onAIError?.(
+        `Kết nối AI cho từ “${slide.hanzi}” bị gián đoạn hoặc quá thời gian chờ. Bạn có thể bấm Thử lại.`
+      );
+      return hydrateSlideStrokesFromCDN(slide);
+    }
+  });
 }
 
 export function evaluateSentenceOrder(
@@ -3391,115 +3421,131 @@ export async function askDonDonAssistant(
     return fallbackReply;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
+  const cacheKey = normalizeCacheKey('binbin-chat', {
+    actionType,
+    prompt: userPrompt.trim(),
+    slideHanzi: contextSlide?.hanzi || '',
+    quizPrompt: contextQuiz?.prompt || '',
+  });
 
-  try {
-    const authHeaders = await getAuthBearerHeaders();
-    if (!hasAiCredentials(authHeaders)) {
-      clearTimeout(timeoutId);
-      return fallbackReply;
-    }
-    const res = await fetch('/api/binbin/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders },
-      signal: controller.signal,
-      body: JSON.stringify({
-        actionType,
-        prompt: userPrompt,
-        contextSlide: contextSlide
-          ? {
-              hanzi: contextSlide.hanzi,
-              pinyin: contextSlide.pinyin,
-              hanViet: contextSlide.hanViet,
-              meaning: contextSlide.meaning,
-              usageNote: contextSlide.usageNote,
-              exampleHanzi: contextSlide.exampleHanzi,
-              examplePinyin: contextSlide.examplePinyin,
-              exampleMeaning: contextSlide.exampleMeaning,
-            }
-          : null,
-        contextQuiz: contextQuiz || null,
-        history: history.slice(-6).map((t) => ({ role: t.role, text: t.text.slice(0, 800) })),
-      }),
-    });
-    clearTimeout(timeoutId);
-
-    if (!res.ok) {
-      return {
-        ...fallbackReply,
-        usedOfflineFallback: true,
-        fallbackNotice: OFFLINE_FALLBACK_NOTICE,
-      };
-    }
-    const data = await res.json();
-    if (!data || data.fallback || !data.replyText) {
-      return {
-        ...fallbackReply,
-        usedOfflineFallback: true,
-        fallbackNotice: OFFLINE_FALLBACK_NOTICE,
-      };
-    }
-
-    const aiCollocations =
-      Array.isArray(data.collocations) && data.collocations.length > 0
-        ? data.collocations
-        : fallbackReply.collocations;
-    const aiExamples =
-      Array.isArray(data.examples) && data.examples.length > 0
-        ? data.examples
-        : fallbackReply.examples;
-    const aiSynonym =
-      data.synonymDistinction && Array.isArray(data.synonymDistinction.items)
-        ? data.synonymDistinction
-        : fallbackReply.synonymDistinction;
-
-    const customTarget = data.targetWord?.hanzi
-      ? {
-          hanzi: String(data.targetWord.hanzi),
-          pinyin: String(data.targetWord.pinyin || fallbackReply.slidePayload?.pinyin || ''),
-          hanViet: String(data.targetWord.hanViet || fallbackReply.slidePayload?.hanViet || ''),
-          meaning: String(data.targetWord.meaning || fallbackReply.slidePayload?.meaning || ''),
-          partOfSpeech: String(
-            data.targetWord.partOfSpeech || fallbackReply.slidePayload?.partOfSpeech || 'TỪ VỰNG HSK'
-          ),
-          hskLevel: String(data.targetWord.hskLevel || fallbackReply.slidePayload?.hskLevel || 'HSK 3'),
-          usageNote: String(data.essenceAndContext || fallbackReply.slidePayload?.usageNote || ''),
-          exampleHanzi: String(
-            aiExamples?.[0]?.hanzi || data.chinesePhrase || fallbackReply.chinesePhrase
-          ),
-          examplePinyin: String(
-            aiExamples?.[0]?.pinyin || data.pinyinPhrase || fallbackReply.pinyinPhrase
-          ),
-          exampleMeaning: String(
-            aiExamples?.[0]?.meaning || data.vietnamesePhrase || fallbackReply.vietnamesePhrase
-          ),
-        }
-      : fallbackReply.slidePayload;
-
-    return {
-      replyText: data.replyText,
-      chinesePhrase: data.chinesePhrase || fallbackReply.chinesePhrase,
-      pinyinPhrase: data.pinyinPhrase || fallbackReply.pinyinPhrase,
-      vietnamesePhrase: data.vietnamesePhrase || fallbackReply.vietnamesePhrase,
-      wordCard: fallbackReply.wordCard,
-      essenceAndContext: data.essenceAndContext || fallbackReply.essenceAndContext,
-      collocations: aiCollocations,
-      synonymDistinction: aiSynonym,
-      examples: aiExamples,
-      sentenceCorrection: fallbackReply.sentenceCorrection,
-      teacherExercise: fallbackReply.teacherExercise,
-      slidePayload: customTarget,
-      usedOfflineFallback: false,
-    };
-  } catch {
-    clearTimeout(timeoutId);
-    return {
-      ...fallbackReply,
-      usedOfflineFallback: true,
-      fallbackNotice: OFFLINE_FALLBACK_NOTICE,
-    };
+  const cachedReply = await getCachedAiResponse<BinBinReply>(cacheKey);
+  if (cachedReply && !cachedReply.usedOfflineFallback) {
+    return cachedReply;
   }
+
+  return dedupeInFlightRequest(cacheKey, async () => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
+
+    try {
+      const authHeaders = await getAuthBearerHeaders();
+      if (!hasAiCredentials(authHeaders)) {
+        clearTimeout(timeoutId);
+        return fallbackReply;
+      }
+      const res = await fetchWithGeminiRetryBackoff('/api/binbin/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        signal: controller.signal,
+        body: JSON.stringify({
+          actionType,
+          prompt: userPrompt,
+          contextSlide: contextSlide
+            ? {
+                hanzi: contextSlide.hanzi,
+                pinyin: contextSlide.pinyin,
+                hanViet: contextSlide.hanViet,
+                meaning: contextSlide.meaning,
+                usageNote: contextSlide.usageNote,
+                exampleHanzi: contextSlide.exampleHanzi,
+                examplePinyin: contextSlide.examplePinyin,
+                exampleMeaning: contextSlide.exampleMeaning,
+              }
+            : null,
+          contextQuiz: contextQuiz || null,
+          history: history.slice(-6).map((t) => ({ role: t.role, text: t.text.slice(0, 800) })),
+        }),
+      });
+      clearTimeout(timeoutId);
+
+      if (!res.ok) {
+        return {
+          ...fallbackReply,
+          usedOfflineFallback: true,
+          fallbackNotice: OFFLINE_FALLBACK_NOTICE,
+        };
+      }
+      const data = await res.json();
+      if (!data || data.fallback || !data.replyText) {
+        return {
+          ...fallbackReply,
+          usedOfflineFallback: true,
+          fallbackNotice: OFFLINE_FALLBACK_NOTICE,
+        };
+      }
+
+      const aiCollocations =
+        Array.isArray(data.collocations) && data.collocations.length > 0
+          ? data.collocations
+          : fallbackReply.collocations;
+      const aiExamples =
+        Array.isArray(data.examples) && data.examples.length > 0
+          ? data.examples
+          : fallbackReply.examples;
+      const aiSynonym =
+        data.synonymDistinction && Array.isArray(data.synonymDistinction.items)
+          ? data.synonymDistinction
+          : fallbackReply.synonymDistinction;
+
+      const customTarget = data.targetWord?.hanzi
+        ? {
+            hanzi: String(data.targetWord.hanzi),
+            pinyin: String(data.targetWord.pinyin || fallbackReply.slidePayload?.pinyin || ''),
+            hanViet: String(data.targetWord.hanViet || fallbackReply.slidePayload?.hanViet || ''),
+            meaning: String(data.targetWord.meaning || fallbackReply.slidePayload?.meaning || ''),
+            partOfSpeech: String(
+              data.targetWord.partOfSpeech || fallbackReply.slidePayload?.partOfSpeech || 'TỪ VỰNG HSK'
+            ),
+            hskLevel: String(data.targetWord.hskLevel || fallbackReply.slidePayload?.hskLevel || 'HSK 3'),
+            usageNote: String(data.essenceAndContext || fallbackReply.slidePayload?.usageNote || ''),
+            exampleHanzi: String(
+              aiExamples?.[0]?.hanzi || data.chinesePhrase || fallbackReply.chinesePhrase
+            ),
+            examplePinyin: String(
+              aiExamples?.[0]?.pinyin || data.pinyinPhrase || fallbackReply.pinyinPhrase
+            ),
+            exampleMeaning: String(
+              aiExamples?.[0]?.meaning || data.vietnamesePhrase || fallbackReply.vietnamesePhrase
+            ),
+          }
+        : fallbackReply.slidePayload;
+
+      const finalReply: BinBinReply = {
+        replyText: data.replyText,
+        chinesePhrase: data.chinesePhrase || fallbackReply.chinesePhrase,
+        pinyinPhrase: data.pinyinPhrase || fallbackReply.pinyinPhrase,
+        vietnamesePhrase: data.vietnamesePhrase || fallbackReply.vietnamesePhrase,
+        wordCard: fallbackReply.wordCard,
+        essenceAndContext: data.essenceAndContext || fallbackReply.essenceAndContext,
+        collocations: aiCollocations,
+        synonymDistinction: aiSynonym,
+        examples: aiExamples,
+        sentenceCorrection: fallbackReply.sentenceCorrection,
+        teacherExercise: fallbackReply.teacherExercise,
+        slidePayload: customTarget,
+        usedOfflineFallback: false,
+      };
+      await setCachedAiResponse(cacheKey, finalReply, 24 * 60 * 60 * 1000);
+      return finalReply;
+    } catch {
+      clearTimeout(timeoutId);
+      return {
+        ...fallbackReply,
+        usedOfflineFallback: true,
+        fallbackNotice: OFFLINE_FALLBACK_NOTICE,
+      };
+    }
+  });
 }
 
 export interface VocabSuggestionItem {
@@ -3734,7 +3780,7 @@ export async function fetchAIVocabSuggestions(
   query: string,
   topic: 'all' | 'family' | 'school' | 'daily' | 'nature' = 'all',
   limit = 8,
-  options?: { onAIError?: (message: string) => void }
+  options?: { onAIError?: (message: string) => void; debounceMs?: number }
 ): Promise<VocabSuggestionItem[]> {
   const localMatches = searchInstantVocabSuggestions(query, { topic, limit });
   const trimmed = query.trim();
@@ -3742,66 +3788,99 @@ export async function fetchAIVocabSuggestions(
     return localMatches;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
-
-  try {
-    const authHeaders = await getAuthBearerHeaders();
-    if (!hasAiCredentials(authHeaders)) {
-      clearTimeout(timeoutId);
-      return localMatches;
-    }
-    const res = await fetch('/api/hanzi/suggest', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders },
-      signal: controller.signal,
-      body: JSON.stringify({ query: trimmed, topic, limit: 6 }),
-    });
-    clearTimeout(timeoutId);
-    if (!res.ok) {
-      options?.onAIError?.(`Không thể tải gợi ý AI cho “${trimmed}” (Mã lỗi ${res.status}). Đang hiển thị kết quả nội bộ.`);
-      return localMatches;
-    }
-    const data = await res.json();
-    if (!data || data.fallback || !Array.isArray(data.suggestions)) {
-      options?.onAIError?.(`Dịch vụ gợi ý AI cho “${trimmed}” tạm gián đoạn. Đang hiển thị từ điển nội bộ.`);
-      return localMatches;
-    }
-
-    const seen = new Set(localMatches.map((m) => m.hanzi));
-    const aiItems: VocabSuggestionItem[] = [];
-
-    for (const raw of data.suggestions) {
-      const hanzi = String(raw?.hanzi || '').trim();
-      if (!hanzi || seen.has(hanzi)) continue;
-      seen.add(hanzi);
-      const meaning = String(raw?.meaning || '').trim() || synthesizeHolisticMeaning(hanzi, '');
-      const pinyinVal = String(raw?.pinyin || hanzi).trim();
-      const synthEx = synthesizeContextualExample(hanzi, pinyinVal, meaning);
-      aiItems.push({
-        hanzi,
-        pinyin: pinyinVal,
-        hanViet: String(raw?.hanViet || hanzi).trim(),
-        meaning,
-        partOfSpeech: String(raw?.partOfSpeech || 'TỪ VỰNG HSK').trim(),
-        hskLevel: String(raw?.hskLevel || 'HSK 2–4').trim(),
-        exampleHanzi:
-          String(raw?.exampleHanzi || '').trim() || synthEx.exampleHanzi,
-        examplePinyin: String(raw?.examplePinyin || '').trim() || synthEx.examplePinyin,
-        exampleMeaning:
-          String(raw?.exampleMeaning || '').trim() || synthEx.exampleMeaning,
-        usageNote: String(raw?.usageNote || '').trim(),
-        topicTag: inferSuggestionTopic(hanzi, meaning),
-        source: 'ai',
-      });
-    }
-
-    return [...localMatches, ...aiItems].slice(0, limit);
-  } catch {
-    clearTimeout(timeoutId);
-    options?.onAIError?.(`Kết nối gợi ý AI cho “${trimmed}” quá thời gian chờ. Bạn có thể bấm Thử lại.`);
-    return localMatches;
+  const cacheKey = normalizeCacheKey('suggest', { query: trimmed, topic, limit });
+  const cachedItems = await getCachedAiResponse<VocabSuggestionItem[]>(cacheKey);
+  if (cachedItems && cachedItems.length > 0) {
+    return cachedItems.slice(0, limit);
   }
+
+  const runLookup = () =>
+    dedupeInFlightRequest(cacheKey, async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
+
+      try {
+        const authHeaders = await getAuthBearerHeaders();
+        if (!hasAiCredentials(authHeaders)) {
+          clearTimeout(timeoutId);
+          return localMatches;
+        }
+        const res = await fetchWithGeminiRetryBackoff('/api/hanzi/suggest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          signal: controller.signal,
+          body: JSON.stringify({ query: trimmed, topic, limit: 6 }),
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) {
+          options?.onAIError?.(
+            `Không thể tải gợi ý AI cho “${trimmed}” (Mã lỗi ${res.status}). Đang hiển thị kết quả nội bộ.`
+          );
+          return localMatches;
+        }
+        const data = await res.json();
+        if (!data || data.fallback || !Array.isArray(data.suggestions)) {
+          options?.onAIError?.(
+            `Dịch vụ gợi ý AI cho “${trimmed}” tạm gián đoạn. Đang hiển thị từ điển nội bộ.`
+          );
+          return localMatches;
+        }
+
+        const seen = new Set(localMatches.map((m) => m.hanzi));
+        const aiItems: VocabSuggestionItem[] = [];
+
+        for (const raw of data.suggestions) {
+          const hanzi = String(raw?.hanzi || '').trim();
+          if (!hanzi || seen.has(hanzi)) continue;
+          seen.add(hanzi);
+          const meaning = String(raw?.meaning || '').trim() || synthesizeHolisticMeaning(hanzi, '');
+          const pinyinVal = String(raw?.pinyin || hanzi).trim();
+          const synthEx = synthesizeContextualExample(hanzi, pinyinVal, meaning);
+          aiItems.push({
+            hanzi,
+            pinyin: pinyinVal,
+            hanViet: String(raw?.hanViet || hanzi).trim(),
+            meaning,
+            partOfSpeech: String(raw?.partOfSpeech || 'TỪ VỰNG HSK').trim(),
+            hskLevel: String(raw?.hskLevel || 'HSK 2–4').trim(),
+            exampleHanzi:
+              String(raw?.exampleHanzi || '').trim() || synthEx.exampleHanzi,
+            examplePinyin: String(raw?.examplePinyin || '').trim() || synthEx.examplePinyin,
+            exampleMeaning:
+              String(raw?.exampleMeaning || '').trim() || synthEx.exampleMeaning,
+            usageNote: String(raw?.usageNote || '').trim(),
+            topicTag: inferSuggestionTopic(hanzi, meaning),
+            source: 'ai',
+          });
+        }
+
+        const merged = [...localMatches, ...aiItems].slice(0, limit);
+        if (aiItems.length > 0) {
+          await setCachedAiResponse(cacheKey, merged);
+        }
+        return merged;
+      } catch {
+        clearTimeout(timeoutId);
+        options?.onAIError?.(
+          `Kết nối gợi ý AI cho “${trimmed}” quá thời gian chờ. Bạn có thể bấm Thử lại.`
+        );
+        return localMatches;
+      }
+    });
+
+  if (options?.debounceMs !== undefined ? options.debounceMs > 0 : false) {
+    try {
+      return await debounceLookup(
+        'vocab-suggest-lookup',
+        runLookup,
+        options?.debounceMs ?? DEFAULT_LOOKUP_DEBOUNCE_MS
+      );
+    } catch {
+      return localMatches;
+    }
+  }
+
+  return runLookup();
 }
 
 export type StudentStatusFilter = 'all' | 'completed' | 'needs_support';

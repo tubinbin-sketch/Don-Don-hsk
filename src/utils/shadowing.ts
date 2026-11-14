@@ -7,6 +7,7 @@
 import type { VocabSlide } from '../data/chineseData';
 import type { UploadedAssignmentPackage } from './assignmentParser';
 import type { SmartDictEntry } from './chineseEngine';
+import { recordDailyQuestProgress } from './storageService';
 
 export type HskLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export const HSK_LEVELS: HskLevel[] = [1, 2, 3, 4, 5, 6];
@@ -303,6 +304,7 @@ export function recordShadowAttempt(
     },
   };
   writeJson(PROGRESS_KEY, next);
+  recordDailyQuestProgress('shadowing', 1);
   return next;
 }
 

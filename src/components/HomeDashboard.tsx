@@ -2,6 +2,7 @@ import { HSK_DICTIONARY_WORD_COUNT } from '../data/dictionary/meta';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AudioLines,
+  BellRing,
   BookOpen,
   Check,
   ChevronRight,
@@ -28,11 +29,24 @@ import { isDueRecord, isHardRecord } from './flashcard/FlashcardReviewStudio';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
-import { DEFAULT_SELF_STUDY_NAME } from '../utils/storageService';
+import {
+  DAILY_QUESTS_EVENT,
+  DailyQuestState,
+  DEFAULT_SELF_STUDY_NAME,
+  getDailyQuestItems,
+  getLocalDayKey,
+  loadDailyQuests,
+  mergeRemoteDailyQuests,
+} from '../utils/storageService';
+import {
+  fetchDailyQuestsFromFirestore,
+  saveDailyQuestsToFirestore,
+} from '../firebase';
 import { Dialog } from './ui/Dialog';
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import { countAssignmentQuestions, getStoredAssignment } from '../utils/assignmentParser';
 import {
+  countDueReviewWords,
   DailyGoalTarget,
   DailyStudyProgress,
   extractUnlearnedPosCategories,
@@ -44,6 +58,7 @@ import {
   setDailyStudyGoal,
   SrsWordRecord,
 } from '../utils/hskStudyHelpers';
+import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import {
   PronunciationPracticeButton,
   PronunciationResultBanner,
@@ -55,6 +70,7 @@ interface HomeDashboardProps {
   userProfile: UserProfile;
   slides: VocabSlide[];
   activeSlideIndex: number;
+  dueReviewCount?: number;
   classroomStudentCount: number;
   onContinueLesson: () => void;
   onPracticeWriting: (slide: VocabSlide) => void;
@@ -126,6 +142,7 @@ export function HomeDashboard({
   userProfile,
   slides,
   activeSlideIndex,
+  dueReviewCount,
   classroomStudentCount,
   onContinueLesson,
   onPracticeWriting,
@@ -186,6 +203,41 @@ export function HomeDashboard({
       window.removeEventListener('hanu_daily_progress_updated', syncDaily);
     };
   }, [slides, userProfile.studentCode, userProfile.name]);
+
+  const [dailyQuests, setDailyQuests] = useState<DailyQuestState>(() => loadDailyQuests());
+  const questItems = useMemo(() => getDailyQuestItems(dailyQuests), [dailyQuests]);
+  const completedQuestsCount = useMemo(
+    () => questItems.filter((q) => q.completed).length,
+    [questItems]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const todayKey = getLocalDayKey();
+    void fetchDailyQuestsFromFirestore(todayKey).then((remote) => {
+      if (!active || !remote) return;
+      const merged = mergeRemoteDailyQuests({
+        ...remote,
+        completedQuestIds: remote.completedQuestIds as any,
+      });
+      setDailyQuests(merged);
+    });
+
+    const handleQuestUpdate = (evt: Event) => {
+      const custom = evt as CustomEvent<{ state?: DailyQuestState; type?: string }>;
+      const latest = custom.detail?.state || loadDailyQuests();
+      setDailyQuests(latest);
+      if (custom.detail?.type !== 'sync') {
+        void saveDailyQuestsToFirestore(latest);
+      }
+    };
+
+    window.addEventListener(DAILY_QUESTS_EVENT, handleQuestUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener(DAILY_QUESTS_EVENT, handleQuestUpdate);
+    };
+  }, [userProfile.studentCode]);
 
   const current = slides[activeSlideIndex] || slides[0];
   /**
@@ -261,6 +313,15 @@ export function HomeDashboard({
   const percent = Math.round((learnedCount / total) * 100);
   const remainingCount = Math.max(0, slides.length - learnedCount);
   const isTeacher = userProfile.role === 'teacher';
+
+  const [dismissedDueBanner, setDismissedDueBanner] = useState(false);
+  const effectiveDueReviewCount = useMemo(
+    () =>
+      typeof dueReviewCount === 'number'
+        ? dueReviewCount
+        : countDueReviewWords(slides, srsRecords),
+    [dueReviewCount, slides, srsRecords]
+  );
 
   const posCategories = useMemo(() => extractUnlearnedPosCategories(slides), [slides]);
 
@@ -452,6 +513,57 @@ export function HomeDashboard({
           </div>
         </div>
       </div>
+
+      {/* Due Review Reminder Banner / Toast when dueReviewCount > 20 */}
+      {effectiveDueReviewCount > 20 && !dismissedDueBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="home-due-review-banner"
+          className="liquid-glass-card rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-rise-in"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <GlassIcon icon={BellRing} tone="gold" filled size="md" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">
+                Bạn đang có{' '}
+                <span
+                  data-testid="home-due-review-banner-count"
+                  className="text-primary font-bold tabular-nums"
+                >
+                  {effectiveDueReviewCount} từ
+                </span>{' '}
+                đến hạn cần ôn tập!
+              </p>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Số từ cần ôn đã vượt mốc 20 từ — hãy thực hiện ngay một phiên Flashcard để tránh quên từ.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <button
+              type="button"
+              data-testid="home-due-review-banner-cta"
+              onClick={onOpenFlashcard}
+              className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-xl bg-primary text-on-primary text-xs sm:text-sm font-semibold hover:bg-primary-hover active:scale-[0.98] transition cursor-pointer"
+            >
+              <Layers className="w-4 h-4" aria-hidden="true" />
+              Ôn Flashcard ngay
+            </button>
+            <button
+              type="button"
+              data-testid="home-due-review-banner-dismiss"
+              onClick={() => setDismissedDueBanner(true)}
+              aria-label="Đóng thông báo nhắc ôn tập"
+              title="Ẩn thông báo"
+              className="w-9 h-9 rounded-xl grid place-items-center text-ink-muted hover:text-ink hover:bg-surface-2 transition cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Continue lesson — single card surface, no nested card wrappers */}
@@ -684,6 +796,161 @@ export function HomeDashboard({
           </dl>
         </section>
       </div>
+
+      {/* Daily Streak & 3 Daily Quests Card (Synced with localStorage + Firestore) */}
+      <section
+        aria-labelledby="daily-quests-heading"
+        data-testid="home-daily-quests-card"
+        className="liquid-glass-card rounded-3xl p-4 sm:p-6 border border-primary/15 shadow-sm animate-rise-in"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/70">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500/20 via-orange-500/15 to-rose-500/20 border border-amber-500/30 flex items-center justify-center shrink-0 shadow-inner">
+              <Flame className="w-6 h-6 text-amber-500" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3
+                  id="daily-quests-heading"
+                  className="text-base sm:text-lg font-bold text-ink tracking-tight"
+                >
+                  Chuỗi ngày học 🔥
+                </h3>
+                <span
+                  data-testid="home-daily-streak-days"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold tabular-nums"
+                >
+                  {Math.max(dailyProgress.streakDays, dailyQuests.streakDays)} ngày liên tiếp
+                </span>
+              </div>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Hoàn thành 3 nhiệm vụ hàng ngày để giữ lửa chuỗi Streak và nhận thưởng XP
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            <div
+              data-testid="home-daily-quests-xp"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/25 text-primary text-xs font-bold tabular-nums"
+            >
+              <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>+{dailyQuests.xpEarnedToday} XP hôm nay</span>
+              <span className="text-ink-subtle">·</span>
+              <span>Tổng {dailyQuests.totalXp} XP</span>
+            </div>
+            <span className="inline-flex items-center px-2.5 py-1.5 rounded-xl bg-surface-2 border border-border text-xs font-semibold text-ink tabular-nums">
+              {completedQuestsCount}/3 hoàn thành
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {questItems.map((quest, idx) => {
+            const pct = Math.min(100, Math.round((quest.current / quest.target) * 100));
+            const handleQuestAction = () => {
+              if (quest.id === 'flashcard_10') onOpenFlashcard();
+              else if (quest.id === 'writing_3') {
+                if (current) onPracticeWriting(current);
+                else onContinueLesson();
+              } else {
+                onOpenShadowing();
+              }
+            };
+            return (
+              <div
+                key={quest.id}
+                data-testid={`daily-quest-${quest.id}`}
+                onClick={handleQuestAction}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleQuestAction();
+                  }
+                }}
+                className={`group relative rounded-2xl border p-3.5 transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+                  quest.completed
+                    ? 'bg-emerald-500/10 border-emerald-500/35 hover:bg-emerald-500/15'
+                    : 'bg-surface/90 border-border hover:border-primary/40 hover:bg-surface-2/60'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div
+                      data-testid={`daily-quest-check-${quest.id}`}
+                      className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold transition ${
+                        quest.completed
+                          ? 'bg-emerald-500 text-white shadow-sm'
+                          : 'bg-surface-2 border border-border text-ink-muted group-hover:border-primary/40'
+                      }`}
+                    >
+                      {quest.completed ? (
+                        <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
+                      ) : (
+                        idx + 1
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-xs sm:text-sm font-semibold leading-snug ${
+                          quest.completed
+                            ? 'text-emerald-800 dark:text-emerald-200 line-through decoration-emerald-500/60'
+                            : 'text-ink'
+                        }`}
+                      >
+                        {quest.title}
+                      </p>
+                      <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-1">
+                        {quest.subtitle}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                      quest.completed
+                        ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    +{quest.xpReward} XP
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-medium tabular-nums">
+                    <span className={quest.completed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-ink-muted'}>
+                      {quest.completed ? 'Đã hoàn thành ✓' : 'Tiến độ'}
+                    </span>
+                    <span className="font-bold text-ink">
+                      {quest.current}/{quest.target}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        quest.completed ? 'bg-emerald-500' : 'bg-primary'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* HSK 1-6 Vocabulary Mastery Heatmap */}
+      <HskMasteryHeatmap
+        slides={slides}
+        studentId={userProfile.studentCode || userProfile.name}
+        srsRecords={srsRecords}
+        onPracticeWriting={onPracticeWriting}
+        onOpenFlashcard={onOpenFlashcard}
+        onPickSlide={onPickSlide}
+      />
 
       {/* Quick actions */}
       {/* Việc hôm nay — đặt trên "Học gì tiếp theo" vì đây là câu trả lời trực tiếp

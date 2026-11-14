@@ -398,6 +398,48 @@ service cloud.firestore {
           isValidString(request.resource.data.updatedAt, 1, 40);
         allow delete: if isValidId(studentUid) && isValidId(videoId) && isOwner(studentUid);
       }
+
+      match /dailyQuests/{dateKey} {
+        allow get: if isValidId(studentUid) && isValidId(dateKey) && isOwner(studentUid);
+        allow list: if isValidId(studentUid) && isOwner(studentUid);
+        allow create, update: if isValidId(studentUid) &&
+          isValidId(dateKey) &&
+          isOwner(studentUid) &&
+          request.resource.data.keys().hasOnly([
+            'dateKey',
+            'studentUid',
+            'streakDays',
+            'lastActiveDateKey',
+            'totalXp',
+            'xpEarnedToday',
+            'flashcardCount',
+            'writingCount',
+            'shadowingCount',
+            'completedQuestIds',
+            'updatedAt'
+          ]) &&
+          request.resource.data.studentUid == studentUid &&
+          request.resource.data.dateKey == dateKey &&
+          isValidString(request.resource.data.dateKey, 1, 16) &&
+          isValidString(request.resource.data.lastActiveDateKey, 0, 16) &&
+          request.resource.data.streakDays is number &&
+          request.resource.data.streakDays >= 0 &&
+          request.resource.data.streakDays <= 3650 &&
+          request.resource.data.totalXp is number &&
+          request.resource.data.totalXp >= 0 &&
+          request.resource.data.xpEarnedToday is number &&
+          request.resource.data.xpEarnedToday >= 0 &&
+          request.resource.data.flashcardCount is number &&
+          request.resource.data.flashcardCount >= 0 &&
+          request.resource.data.writingCount is number &&
+          request.resource.data.writingCount >= 0 &&
+          request.resource.data.shadowingCount is number &&
+          request.resource.data.shadowingCount >= 0 &&
+          request.resource.data.completedQuestIds is list &&
+          request.resource.data.completedQuestIds.size() <= 10 &&
+          isValidString(request.resource.data.updatedAt, 1, 40);
+        allow delete: if isValidId(studentUid) && isValidId(dateKey) && isOwner(studentUid);
+      }
     }
 
     // ===============================================================

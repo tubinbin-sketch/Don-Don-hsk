@@ -166,3 +166,12 @@ export async function lookupFrequent(level: number, limit = 12): Promise<DictEnt
     return frequentWords(index, level, limit);
   }
 }
+
+/**
+ * Trả về toàn bộ danh sách từ vựng HSK 1–6 từ kho từ điển đã được cache trên bộ nhớ.
+ */
+export async function loadHsk1To6DictionaryEntries(): Promise<DictEntry[]> {
+  const index = await getLocalIndex();
+  return index.entries.filter((entry) => entry.level >= 1 && entry.level <= 6);
+}
+

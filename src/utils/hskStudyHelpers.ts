@@ -6,6 +6,7 @@ import {
   UploadedAssignmentPackage,
 } from './assignmentParser';
 import { getHsk3VocabStandard } from './hsk3Engine';
+import { recordDailyQuestProgress } from './storageService';
 
 export interface ToneSandhiAnalysis {
   hasSandhi: boolean;
@@ -1575,6 +1576,7 @@ export function recordDailyWordReview(
     try {
       localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('hanu_daily_progress_updated', { detail: updated }));
+      recordDailyQuestProgress('flashcard', 1, nowDate.getTime());
     } catch {
       // ignore storage errors
     }

@@ -575,5 +575,315 @@ export function recordCharWritingPractice(
   } catch {
     // storage unavailable: progress only lives for this view
   }
+  recordDailyQuestProgress('writing', 1, now);
   return { wordCompleted, justCompleted: wordCompleted && !wasCompleted };
 }
+
+// ---------------------------------------------------------------------------
+// Daily Streak & Daily Quests System (LocalStorage + Firestore Sync)
+// ---------------------------------------------------------------------------
+export const DAILY_QUESTS_KEY = 'hanu_daily_quests_v1';
+export const DAILY_QUESTS_EVENT = 'hanu_daily_quests_updated';
+
+export type DailyQuestId = 'flashcard_10' | 'writing_3' | 'shadowing_2';
+
+export interface DailyQuestItem {
+  id: DailyQuestId;
+  title: string;
+  subtitle: string;
+  current: number;
+  target: number;
+  xpReward: number;
+  completed: boolean;
+}
+
+export interface DailyQuestState {
+  dateKey: string;
+  streakDays: number;
+  lastActiveDateKey: string;
+  totalXp: number;
+  xpEarnedToday: number;
+  flashcardCount: number;
+  writingCount: number;
+  shadowingCount: number;
+  completedQuestIds: DailyQuestId[];
+  updatedAt: string;
+}
+
+export function getLocalDayKey(now = Date.now()): string {
+  const d = new Date(now);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getYesterdayDayKey(now = Date.now()): string {
+  const d = new Date(now);
+  d.setDate(d.getDate() - 1);
+  return getLocalDayKey(d.getTime());
+}
+
+const QUEST_DEFINITIONS: Array<{
+  id: DailyQuestId;
+  title: string;
+  subtitle: string;
+  target: number;
+  xpReward: number;
+  field: 'flashcardCount' | 'writingCount' | 'shadowingCount';
+}> = [
+  {
+    id: 'flashcard_10',
+    title: 'Ôn 10 thẻ Flashcard SRS',
+    subtitle: 'Lật thẻ 3D hoặc vuốt chấm điểm SRS',
+    target: 10,
+    xpReward: 30,
+    field: 'flashcardCount',
+  },
+  {
+    id: 'writing_3',
+    title: 'Tập viết 3 chữ Hán trong ô 米字格',
+    subtitle: 'Hoàn thành nét chữ Hán chuẩn thứ tự',
+    target: 3,
+    xpReward: 40,
+    field: 'writingCount',
+  },
+  {
+    id: 'shadowing_2',
+    title: 'Luyện nói Shadowing 2 câu trong Video Hub',
+    subtitle: 'Đọc đuổi theo video hoặc câu mẫu',
+    target: 2,
+    xpReward: 50,
+    field: 'shadowingCount',
+  },
+];
+
+function createDefaultDailyQuestState(todayKey: string): DailyQuestState {
+  return {
+    dateKey: todayKey,
+    streakDays: 0,
+    lastActiveDateKey: '',
+    totalXp: 0,
+    xpEarnedToday: 0,
+    flashcardCount: 0,
+    writingCount: 0,
+    shadowingCount: 0,
+    completedQuestIds: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function loadDailyQuests(now = Date.now()): DailyQuestState {
+  const todayKey = getLocalDayKey(now);
+  const yesterdayKey = getYesterdayDayKey(now);
+  try {
+    const raw = localStorage.getItem(DAILY_QUESTS_KEY);
+    if (!raw) return createDefaultDailyQuestState(todayKey);
+    const parsed = JSON.parse(raw) as Partial<DailyQuestState>;
+    if (!parsed || typeof parsed !== 'object') {
+      return createDefaultDailyQuestState(todayKey);
+    }
+
+    const totalXp = Math.max(0, Number(parsed.totalXp) || 0);
+    const lastActiveDateKey = typeof parsed.lastActiveDateKey === 'string' ? parsed.lastActiveDateKey : '';
+    let streakDays = Math.max(0, Number(parsed.streakDays) || 0);
+
+    if (lastActiveDateKey && lastActiveDateKey !== todayKey && lastActiveDateKey !== yesterdayKey) {
+      streakDays = 0;
+    }
+
+    if (parsed.dateKey !== todayKey) {
+      const rolled: DailyQuestState = {
+        dateKey: todayKey,
+        streakDays,
+        lastActiveDateKey,
+        totalXp,
+        xpEarnedToday: 0,
+        flashcardCount: 0,
+        writingCount: 0,
+        shadowingCount: 0,
+        completedQuestIds: [],
+        updatedAt: new Date(now).toISOString(),
+      };
+      localStorage.setItem(DAILY_QUESTS_KEY, JSON.stringify(rolled));
+      return rolled;
+    }
+
+    return {
+      dateKey: todayKey,
+      streakDays,
+      lastActiveDateKey,
+      totalXp,
+      xpEarnedToday: Math.max(0, Number(parsed.xpEarnedToday) || 0),
+      flashcardCount: Math.max(0, Number(parsed.flashcardCount) || 0),
+      writingCount: Math.max(0, Number(parsed.writingCount) || 0),
+      shadowingCount: Math.max(0, Number(parsed.shadowingCount) || 0),
+      completedQuestIds: Array.isArray(parsed.completedQuestIds)
+        ? (parsed.completedQuestIds.filter((id): id is DailyQuestId =>
+            id === 'flashcard_10' || id === 'writing_3' || id === 'shadowing_2'
+          ))
+        : [],
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(now).toISOString(),
+    };
+  } catch {
+    return createDefaultDailyQuestState(todayKey);
+  }
+}
+
+export function getDailyQuestItems(state = loadDailyQuests()): DailyQuestItem[] {
+  return QUEST_DEFINITIONS.map((def) => {
+    const rawVal = state[def.field] || 0;
+    const current = Math.min(def.target, Math.max(0, rawVal));
+    const completed = state.completedQuestIds.includes(def.id) || rawVal >= def.target;
+    return {
+      id: def.id,
+      title: def.title,
+      subtitle: def.subtitle,
+      current,
+      target: def.target,
+      xpReward: def.xpReward,
+      completed,
+    };
+  });
+}
+
+export function recordDailyQuestProgress(
+  type: 'flashcard' | 'writing' | 'shadowing',
+  amount = 1,
+  now = Date.now()
+): { state: DailyQuestState; newlyCompleted: DailyQuestItem[] } {
+  const current = loadDailyQuests(now);
+  const todayKey = getLocalDayKey(now);
+  const yesterdayKey = getYesterdayDayKey(now);
+  const delta = Math.max(1, Math.round(amount));
+
+  const next: DailyQuestState = {
+    ...current,
+    dateKey: todayKey,
+    flashcardCount: current.flashcardCount + (type === 'flashcard' ? delta : 0),
+    writingCount: current.writingCount + (type === 'writing' ? delta : 0),
+    shadowingCount: current.shadowingCount + (type === 'shadowing' ? delta : 0),
+    completedQuestIds: [...current.completedQuestIds],
+    updatedAt: new Date(now).toISOString(),
+  };
+
+  if (next.lastActiveDateKey !== todayKey) {
+    next.streakDays =
+      next.lastActiveDateKey === yesterdayKey ? Math.max(1, next.streakDays + 1) : Math.max(1, next.streakDays || 1);
+    next.lastActiveDateKey = todayKey;
+  } else if (next.streakDays === 0) {
+    next.streakDays = 1;
+  }
+
+  // Base activity XP (+5 XP per action) + Quest completion bonus XP
+  let addedXp = 5 * delta;
+  const newlyCompleted: DailyQuestItem[] = [];
+
+  for (const def of QUEST_DEFINITIONS) {
+    const val = next[def.field];
+    if (val >= def.target && !next.completedQuestIds.includes(def.id)) {
+      next.completedQuestIds.push(def.id);
+      addedXp += def.xpReward;
+      newlyCompleted.push({
+        id: def.id,
+        title: def.title,
+        subtitle: def.subtitle,
+        current: def.target,
+        target: def.target,
+        xpReward: def.xpReward,
+        completed: true,
+      });
+    }
+  }
+
+  next.xpEarnedToday += addedXp;
+  next.totalXp += addedXp;
+
+  try {
+    localStorage.setItem(DAILY_QUESTS_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(DAILY_QUESTS_EVENT, {
+          detail: { state: next, newlyCompleted, type },
+        })
+      );
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  return { state: next, newlyCompleted };
+}
+
+export function mergeRemoteDailyQuests(
+  remote: Partial<DailyQuestState> | null | undefined,
+  now = Date.now()
+): DailyQuestState {
+  const local = loadDailyQuests(now);
+  if (!remote || typeof remote !== 'object') return local;
+  const todayKey = getLocalDayKey(now);
+  const isSameDay = remote.dateKey === todayKey;
+
+  const flashcardCount = isSameDay
+    ? Math.max(local.flashcardCount, Number(remote.flashcardCount) || 0)
+    : local.flashcardCount;
+  const writingCount = isSameDay
+    ? Math.max(local.writingCount, Number(remote.writingCount) || 0)
+    : local.writingCount;
+  const shadowingCount = isSameDay
+    ? Math.max(local.shadowingCount, Number(remote.shadowingCount) || 0)
+    : local.shadowingCount;
+
+  const completedSet = new Set<DailyQuestId>(local.completedQuestIds);
+  if (isSameDay && Array.isArray(remote.completedQuestIds)) {
+    for (const id of remote.completedQuestIds) {
+      if (id === 'flashcard_10' || id === 'writing_3' || id === 'shadowing_2') {
+        completedSet.add(id);
+      }
+    }
+  }
+  for (const def of QUEST_DEFINITIONS) {
+    const countVal =
+      def.field === 'flashcardCount'
+        ? flashcardCount
+        : def.field === 'writingCount'
+        ? writingCount
+        : shadowingCount;
+    if (countVal >= def.target) {
+      completedSet.add(def.id);
+    }
+  }
+
+  const merged: DailyQuestState = {
+    dateKey: todayKey,
+    streakDays: Math.max(local.streakDays, Number(remote.streakDays) || 0),
+    lastActiveDateKey:
+      (remote.lastActiveDateKey && remote.lastActiveDateKey > local.lastActiveDateKey
+        ? remote.lastActiveDateKey
+        : local.lastActiveDateKey) || (flashcardCount + writingCount + shadowingCount > 0 ? todayKey : ''),
+    totalXp: Math.max(local.totalXp, Number(remote.totalXp) || 0),
+    xpEarnedToday: isSameDay
+      ? Math.max(local.xpEarnedToday, Number(remote.xpEarnedToday) || 0)
+      : local.xpEarnedToday,
+    flashcardCount,
+    writingCount,
+    shadowingCount,
+    completedQuestIds: Array.from(completedSet),
+    updatedAt: new Date(now).toISOString(),
+  };
+
+  try {
+    localStorage.setItem(DAILY_QUESTS_KEY, JSON.stringify(merged));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(DAILY_QUESTS_EVENT, {
+          detail: { state: merged, newlyCompleted: [], type: 'sync' },
+        })
+      );
+    }
+  } catch {
+    // ignore
+  }
+  return merged;
+}
+

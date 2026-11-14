@@ -257,7 +257,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   hideFloatingTrigger = false,
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [displayMode, setDisplayMode] = useState<BinBinDisplayMode>('compact');
+  const [displayMode, setDisplayMode] = useState<BinBinDisplayMode>('docked');
   const [mood, setMood] = useState<AssistantMood>('idle');
   const [userInput, setUserInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -287,16 +287,28 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     }
   }, [isOpen, displayMode, variant]);
 
+  // Global Ctrl+K / Cmd+K shortcut to toggle Slide-over Drawer + Escape to close
   useEffect(() => {
-    if (!isOpen) return;
+    if (variant !== 'floating') return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsOpen((prev) => {
+          const next = !prev;
+          if (next) {
+            window.setTimeout(() => chatInputRef.current?.focus(), 80);
+          }
+          return next;
+        });
+        return;
+      }
+      if (isOpen && e.key === 'Escape') {
         setIsOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, variant]);
 
   const buildInitialMessage = (slide?: VocabSlide | null): ChatMessage => {
     const initialReply = generateBinBinSmartReply(
@@ -748,32 +760,46 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
 
     return (
       <div
-        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 lg:bottom-5 lg:right-5 z-40 flex items-center justify-center opacity-90 hover:opacity-100 transition-opacity duration-200"
+        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 lg:bottom-5 lg:right-5 z-40 flex items-center justify-center"
         data-testid="binbin-floating-widget"
       >
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
-          title="Hỏi Trợ giảng Don Don · 咚咚"
-          aria-label="Mở Trợ giảng Don Don · 咚咚"
+          onClick={() => {
+            setDisplayMode('docked');
+            setIsOpen(true);
+            window.setTimeout(() => chatInputRef.current?.focus(), 80);
+          }}
+          title="Hỏi Trợ giảng Don Don · 咚咚 (Ctrl+K / Cmd+K)"
+          aria-label="Mở Trợ giảng Don Don · 咚咚 (Ctrl+K)"
           data-testid="binbin-floating-toggle"
-          className="group relative w-11 h-11 rounded-full glass-icon !grid hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
-          data-tone="solid"
+          className="group relative inline-flex items-center gap-2.5 pl-2.5 pr-3.5 py-2 rounded-2xl liquid-glass-card border border-primary/35 bg-surface/90 text-ink shadow-xl hover:shadow-2xl hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer"
         >
-          <Drum className="w-5 h-5" aria-hidden="true" />
-          <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-success border border-surface" />
+          <span className="relative w-8 h-8 rounded-xl bg-primary text-on-primary inline-flex items-center justify-center shadow-sm">
+            <Drum className="w-4 h-4" aria-hidden="true" />
+            <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-surface" />
+          </span>
+          <span className="hidden sm:flex flex-col items-start leading-tight">
+            <span className="text-xs font-bold text-ink">Trợ giảng 咚咚</span>
+            <span className="text-[10px] text-ink-muted font-medium">
+              {activeSlide?.hanzi ? `Từ: ${activeSlide.hanzi}` : 'Hỏi nhanh AI'}
+            </span>
+          </span>
+          <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-2 border border-border text-[10px] font-mono font-semibold text-ink-muted">
+            Ctrl+K
+          </kbd>
         </button>
       </div>
     );
   }
 
-  // Determine container layout classes based on displayMode ('docked' 360px right sidebar vs 'compact' popover)
+  // Determine container layout classes based on displayMode ('docked' Liquid Glass Slide-over Drawer vs 'compact' popover)
   const containerClassName =
     displayMode === 'docked'
-      ? // Docked: full height on desktop; on phones it stops above the bottom tab bar.
-        'fixed top-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:bottom-0 z-50 w-full sm:w-[380px] flex flex-col glass-popover border-l border-border'
+      ? // Slide-over Drawer kiểu Liquid Glass: full height on desktop; on phones it stops above the bottom tab bar.
+        'fixed top-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:bottom-0 z-40 w-full sm:w-[390px] flex flex-col liquid-glass-card glass-popover border-l border-border/80 shadow-2xl animate-rise-in'
       : // Floating drawer: sits above the bottom tab bar on phones, never over it.
-        'fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-2 left-2 sm:left-auto sm:right-3 lg:bottom-5 lg:right-5 z-50 sm:w-[400px] h-[min(560px,calc(100dvh-148px))] lg:h-[min(600px,calc(100dvh-96px))] rounded-3xl flex flex-col overflow-hidden glass-popover animate-pop-in';
+        'fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-2 left-2 sm:left-auto sm:right-3 lg:bottom-5 lg:right-5 z-40 sm:w-[400px] h-[min(560px,calc(100dvh-148px))] lg:h-[min(600px,calc(100dvh-96px))] rounded-3xl flex flex-col overflow-hidden glass-popover animate-pop-in';
 
   return (
     <div
@@ -781,20 +807,37 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         variant === 'inline' ? 'binbin-inline-card' : 'binbin-floating-widget'
       }
       data-display-mode={displayMode}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setIsOpen(false);
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          setIsOpen(false);
+          return;
+        }
+        e.stopPropagation();
+      }}
       className={containerClassName}
     >
       {/* =====================================================================
           1. COMPACT HEADER (Dock Right / Floating Mode Switcher + Clear + Close)
           ===================================================================== */}
-      <div className="px-3 py-2.5 bg-surface text-ink flex items-center justify-between gap-2 shrink-0 border-b border-border">
+      <div className="px-3 py-2.5 bg-surface/90 backdrop-blur-md text-ink flex items-center justify-between gap-2 shrink-0 border-b border-border">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-primary-soft p-0.5 shrink-0">
             <DonDonMascotSVG mood={mood} className="w-full h-full" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-ink whitespace-nowrap">
-              {title || 'Trợ giảng 咚咚'}
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-semibold text-ink whitespace-nowrap">
+                {title || 'Trợ giảng 咚咚'}
+              </span>
+              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-2 border border-border text-[10px] font-mono text-ink-muted">
+                Ctrl+K
+              </kbd>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-ink-muted truncate">
               <span>{isSpeakingTts ? 'Đang phát âm…' : 'Đang xem từ'}</span>

@@ -34,6 +34,11 @@ import {
   recognizeHandwrittenStrokes,
 } from '../components/dictionary/HandwritingAndOcrBar';
 import { evaluateWritingLocally } from '../components/PracticeStudio';
+import {
+  classifyWordMasteryLevel,
+  MASTERY_LEVEL_CONFIG,
+  parseHskNumber,
+} from '../components/HskMasteryHeatmap';
 import { sanitizeForLog } from '../../server/services/storeAndGradingService';
 
 test('Phân hệ 1: ETL CC-CEDICT parser, numbered Pinyin converter & multi-layer LexiconEntry', () => {
@@ -196,18 +201,20 @@ test('Phân hệ 5 & 6: Personal Notebooks, 8 Topic Decks, Mnemonics, Streak Fre
     assert.equal(loadPersonalNotebooks().some((n) => n.id === created.id), true);
 
     // Mnemonics & upvotes
-    const mnemonics = getMnemonicsForWord('词典');
-    assert.ok(mnemonics.length >= 1);
-    const firstMn = mnemonics[0];
-    const initialVotes = firstMn.upvotes;
-    const upvotedList = toggleUpvoteMnemonic('词典', firstMn.id);
-    assert.equal(upvotedList.find((m) => m.id === firstMn.id)?.upvotes, initialVotes + 1);
     const addedList = addMnemonicForWord({
       hanzi: '词典',
       content: 'Mẹo nhớ mới cho chữ Từ Điển',
       isAiGenerated: false,
     });
     assert.ok(addedList.some((m) => m.content === 'Mẹo nhớ mới cho chữ Từ Điển'));
+    const mnemonics = getMnemonicsForWord('词典');
+    assert.ok(mnemonics.length >= 1);
+    const firstMn = mnemonics[0];
+    const initialVotes = firstMn.upvotes;
+    const unvotedList = toggleUpvoteMnemonic('词典', firstMn.id);
+    assert.equal(unvotedList.find((m) => m.id === firstMn.id)?.upvotes, initialVotes - 1);
+    const revotedList = toggleUpvoteMnemonic('词典', firstMn.id);
+    assert.equal(revotedList.find((m) => m.id === firstMn.id)?.upvotes, initialVotes);
 
     // Streak Freeze Card & daily progress (7-day streak earns +1 Freeze Card, missing 1 day consumes it and keeps streak alive)
     const day = (d: number) => new Date(2026, 10, d, 9, 0, 0);
@@ -238,3 +245,73 @@ test('Phân hệ 5 & 6: Personal Notebooks, 8 Topic Decks, Mnemonics, Streak Fre
     g.localStorage = prevStorage;
   }
 });
+
+test('Phân hệ 7: HskMasteryHeatmap 5-level SRS Mastery classification & Overdue detection', () => {
+  const now = 1_700_000_000_000;
+
+  // Level 0: Unseen
+  const lvl0 = classifyWordMasteryLevel({ learned: false, srsRecord: null }, now);
+  assert.equal(lvl0.masteryLevel, 0);
+  assert.equal(lvl0.isOverdue, false);
+  assert.ok(MASTERY_LEVEL_CONFIG[0].tileClass.includes('bg-slate-800/40'));
+
+  // Level 1: Learning (repetitions = 1)
+  const lvl1 = classifyWordMasteryLevel(
+    {
+      learned: false,
+      srsRecord: { repetitions: 1, intervalDays: 1, nextReviewTimestamp: now + 86_400_000 },
+    },
+    now
+  );
+  assert.equal(lvl1.masteryLevel, 1);
+  assert.equal(lvl1.isOverdue, false);
+  assert.ok(MASTERY_LEVEL_CONFIG[1].tileClass.includes('bg-teal-900/60'));
+
+  // Level 2: Young SRS (interval < 7 days, repetitions > 1) + Overdue
+  const lvl2 = classifyWordMasteryLevel(
+    {
+      learned: false,
+      srsRecord: { repetitions: 3, intervalDays: 4, nextReviewTimestamp: now - 1000 },
+    },
+    now
+  );
+  assert.equal(lvl2.masteryLevel, 2);
+  assert.equal(lvl2.isOverdue, true);
+  assert.ok(MASTERY_LEVEL_CONFIG[2].tileClass.includes('bg-emerald-600/70'));
+
+  // Level 3: Mature SRS (interval >= 7 days)
+  const lvl3 = classifyWordMasteryLevel(
+    {
+      learned: false,
+      srsRecord: { repetitions: 4, intervalDays: 12, nextReviewTimestamp: now + 86_400_000 },
+    },
+    now
+  );
+  assert.equal(lvl3.masteryLevel, 3);
+  assert.equal(lvl3.isOverdue, false);
+  assert.ok(MASTERY_LEVEL_CONFIG[3].tileClass.includes('bg-emerald-400'));
+
+  // Level 4: Mastered (interval >= 21 days or marked learned)
+  const lvl4ByInterval = classifyWordMasteryLevel(
+    {
+      learned: false,
+      srsRecord: { repetitions: 6, intervalDays: 25, nextReviewTimestamp: now + 86_400_000 },
+    },
+    now
+  );
+  assert.equal(lvl4ByInterval.masteryLevel, 4);
+
+  const lvl4ByLearned = classifyWordMasteryLevel(
+    {
+      learned: true,
+      srsRecord: null,
+    },
+    now
+  );
+  assert.equal(lvl4ByLearned.masteryLevel, 4);
+  assert.ok(MASTERY_LEVEL_CONFIG[4].tileClass.includes('bg-amber-400'));
+
+  assert.equal(parseHskNumber('HSK 5'), 5);
+  assert.equal(parseHskNumber(6), 6);
+});
+

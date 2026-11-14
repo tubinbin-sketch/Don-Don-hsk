@@ -168,6 +168,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
   const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
   const [col1ActiveTab, setCol1ActiveTab] = useState<'radical' | 'grammar' | 'collocations'>('radical');
+  const [viewportModuleTab, setViewportModuleTab] = useState<'chiet-tu' | 'luyen-viet' | 'cau-vi-du'>('chiet-tu');
   const [showToneSandhiInfo, setShowToneSandhiInfo] = useState(false);
   const [isCol1AccordionOpen, setIsCol1AccordionOpen] = useState(true);
   const [col3ActiveTab, setCol3ActiveTab] = useState<'example' | 'dialogue'>('example');
@@ -2060,44 +2061,152 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   testId="lesson-pronunciation-result"
                 />
 
-                <div>
-                  <WordInsightTabs
-                    slide={currentSlide}
-                    characters={hydratedChars}
-                    activeTab={col1ActiveTab}
-                    onTabChange={setCol1ActiveTab}
-                    speechRate={speechRate}
-                    toneColors={toneColors}
-                    findSlideIndex={findSlideIndexByHanzi}
-                    onJumpToSlide={(idx) => {
-                      handleSelectSlide(idx);
-                      setToastMessage(`Đã chuyển tới từ “${slides[idx]?.hanzi}” trong bài.`);
-                    }}
-                    onAddWord={(hanzi) => generateOrSelectHanzi(hanzi)}
-                  />
+                <div className="space-y-2.5">
+                  {/* Single-Viewport 3-Tab Switcher: Chiết tự | Luyện viết 米字格 | Câu ví dụ */}
+                  <div
+                    role="tablist"
+                    aria-label="Chế độ xem gọn 1 màn hình: Chiết tự · Luyện viết 米字格 · Câu ví dụ"
+                    data-testid="lesson-single-viewport-tabs"
+                    className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2/90 border border-border p-1"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={viewportModuleTab === 'chiet-tu'}
+                      data-testid="viewport-tab-chiet-tu"
+                      onClick={() => setViewportModuleTab('chiet-tu')}
+                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                        viewportModuleTab === 'chiet-tu'
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'text-ink-muted hover:text-ink hover:bg-surface/60'
+                      }`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                      <span>1. Chiết tự</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={viewportModuleTab === 'luyen-viet'}
+                      data-testid="viewport-tab-luyen-viet"
+                      onClick={() => {
+                        setViewportModuleTab('luyen-viet');
+                        window.setTimeout(() => writingStudioRef.current?.openAndPlay(), 20);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                        viewportModuleTab === 'luyen-viet'
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'text-ink-muted hover:text-ink hover:bg-surface/60'
+                      }`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                      <span>2. Luyện viết 米字格</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={viewportModuleTab === 'cau-vi-du'}
+                      data-testid="viewport-tab-cau-vi-du"
+                      onClick={() => setViewportModuleTab('cau-vi-du')}
+                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                        viewportModuleTab === 'cau-vi-du'
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'text-ink-muted hover:text-ink hover:bg-surface/60'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>3. Câu ví dụ</span>
+                    </button>
+                  </div>
+
+                  {/* Tab 1 Content: Chiết tự, Ngữ pháp & Từ đi kèm */}
+                  <div className={viewportModuleTab === 'chiet-tu' ? 'block' : 'hidden'}>
+                    <WordInsightTabs
+                      slide={currentSlide}
+                      characters={hydratedChars}
+                      activeTab={col1ActiveTab}
+                      onTabChange={setCol1ActiveTab}
+                      speechRate={speechRate}
+                      toneColors={toneColors}
+                      findSlideIndex={findSlideIndexByHanzi}
+                      onJumpToSlide={(idx) => {
+                        handleSelectSlide(idx);
+                        setToastMessage(`Đã chuyển tới từ “${slides[idx]?.hanzi}” trong bài.`);
+                      }}
+                      onAddWord={(hanzi) => generateOrSelectHanzi(hanzi)}
+                    />
+                  </div>
+
+                  {/* Tab 2 Content (Quick Stroke Breakdown & Focus on 米字格 Studio) */}
+                  {viewportModuleTab === 'luyen-viet' && (
+                    <div
+                      data-testid="viewport-panel-luyen-viet"
+                      className="rounded-2xl liquid-glass-bar p-3.5 space-y-2.5 animate-rise-in"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-semibold text-primary">
+                          Thứ tự nét &amp; Ô luyện viết 米字格 ({hydratedChars.length} chữ Hán)
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsWorksheetModalOpen(true)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>In phiếu A4</span>
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {hydratedChars.map((ch, idx) => (
+                          <button
+                            key={`${ch.char}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setActiveCharIdx(idx);
+                              writingStudioRef.current?.openAndPlay();
+                            }}
+                            className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border transition cursor-pointer ${
+                              safeActiveCharIdx === idx
+                                ? 'bg-primary-soft border-primary text-primary font-semibold'
+                                : 'bg-surface border-border text-ink hover:bg-surface-2'
+                            }`}
+                          >
+                            <span className="font-hanzi text-2xl leading-none">{ch.char}</span>
+                            <span className="text-left text-xs">
+                              <span className="block font-semibold">{ch.pinyin}</span>
+                              <span className="text-ink-muted">{ch.strokeCount} nét · {ch.radical}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        Sử dụng bảng vẽ <strong>米字格</strong> bên cạnh để xem nét mẫu, tô theo nét mờ hoặc viết nhớ không gợi ý.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Tone Sandhi Badge */}
                   {currentToneSandhi.hasSandhi && (
-                    <div data-testid="tone-sandhi-box" className="mt-3">
+                    <div data-testid="tone-sandhi-box" className="mt-2">
                       <button
                         type="button"
                         data-testid="tone-sandhi-info-toggle"
                         onClick={() => setShowToneSandhiInfo((v) => !v)}
                         title={currentToneSandhi.explanationVi}
-                        className="w-full px-3 py-2 rounded-xl bg-surface-2 hover:bg-primary-soft flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer"
+                        className="w-full px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-primary-soft flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer"
                       >
-                        <span className="text-sm font-medium text-ink">
+                        <span className="text-xs sm:text-sm font-medium text-ink">
                           Biến điệu: {currentToneSandhi.ruleTitle.replace(/^Biến điệu\s*/i, '')}
                         </span>
                         <span className="inline-flex items-center gap-1 shrink-0">
-                          <span className="px-1.5 py-0.5 rounded-md bg-surface text-primary text-sm">
+                          <span className="px-1.5 py-0.5 rounded-md bg-surface text-primary text-xs sm:text-sm">
                             {currentToneSandhi.spokenPinyin.replace(/\s*\(.*?\)\s*/g, '')}
                           </span>
                           <Info className="w-4 h-4 text-ink-muted" />
                         </span>
                       </button>
                       {showToneSandhiInfo && (
-                        <p className="mt-1.5 px-3 text-sm text-ink-muted leading-relaxed">
+                        <p className="mt-1 px-3 text-xs text-ink-muted leading-relaxed">
                           {currentToneSandhi.explanationVi}
                         </p>
                       )}
@@ -2107,7 +2216,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   {/* Keyboard shortcuts (desktop) */}
                   <div
                     data-testid="lesson-keyboard-shortcuts-hint"
-                    className="mt-3 hidden sm:flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/70 pt-2.5 text-xs text-ink-muted"
+                    className="mt-2 hidden sm:flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 pt-2 text-xs text-ink-muted"
                   >
                     <span className="inline-flex items-center gap-1 text-ink-subtle">
                       <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2119,7 +2228,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         [['Space'], 'Phát âm'],
                         [['W'], 'Luyện viết'],
                         [['M'], 'Đánh dấu thuộc'],
-                        [['1', '2', '3'], 'Đánh giá nhớ'],
+                        [['Ctrl+K'], 'Trợ giảng 咚咚'],
                       ] as [string[], string][]
                     ).map(([keys, label]) => (
                       <span key={label} className="inline-flex items-center gap-1">
@@ -2133,58 +2242,46 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     ))}
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* Writing practice: demo · tracing · memory test */}
-            <StrokeWritingStudio
-              ref={writingStudioRef}
-              word={currentSlide.hanzi}
-              characters={hydratedChars}
-              activeIndex={activeCharIdx}
-              onActiveIndexChange={setActiveCharIdx}
-              strokeSpeedMs={strokeSpeedMs}
-              speechRate={speechRate}
-              onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
-              onWordPracticed={(w) => setToastMessage(`Đã luyện viết xong “${w}” — đã lưu vào tiến độ học.`)}
-            />
+                {/* Tab 3 Content: Câu ví dụ & Hội thoại thực tế nằm gọn ngay trong cùng 1 màn hình (Single Viewport) */}
+                <div
+                  className={
+                    viewportModuleTab === 'cau-vi-du'
+                      ? 'grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)] gap-3 items-stretch pt-1 animate-rise-in'
+                      : 'hidden'
+                  }
+                  data-testid="scene-and-example-column"
+                >
+                  {/* Visual Illustration Card */}
+                  <div
+                    className="order-2 aspect-[400/220] md:aspect-auto md:min-h-[160px] w-full rounded-2xl overflow-hidden border border-border bg-[#18221D]"
+                    data-testid="inline-slide-illustration"
+                  >
+                    <SlideIllustration
+                      illustrationKey={currentSlide.illustrationKey}
+                      hanzi={currentSlide.hanzi}
+                      pinyin={currentSlide.pinyin}
+                      meaning={currentSlide.meaning}
+                      exampleHanzi={currentSlide.exampleHanzi}
+                      exampleMeaning={currentSlide.exampleMeaning}
+                      imageUrl={currentSlide.imageUrl}
+                      onUpdateImageUrl={(newUrl) => {
+                        if (onUpdateSlide) {
+                          onUpdateSlide({
+                            ...currentSlide,
+                            imageUrl: newUrl,
+                          });
+                        }
+                        setToastMessage(`Đã cập nhật ảnh minh họa riêng cho từ "${currentSlide.hanzi}"!`);
+                      }}
+                    />
+                  </div>
 
-            {/* Second row: example sentence & dialogue, with the illustration beside it */}
-            <div
-              style={{ '--stagger-idx': 2 } as React.CSSProperties}
-              className="stagger-spring-item lg:col-span-12 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-4 items-stretch"
-              data-testid="scene-and-example-column"
-            >
-              {/* Visual Illustration Card */}
-              <div
-                className="order-2 aspect-[400/220] md:aspect-auto md:min-h-[220px] w-full rounded-3xl overflow-hidden border border-border bg-[#18221D]"
-                data-testid="inline-slide-illustration"
-              >
-                <SlideIllustration
-                  illustrationKey={currentSlide.illustrationKey}
-                  hanzi={currentSlide.hanzi}
-                  pinyin={currentSlide.pinyin}
-                  meaning={currentSlide.meaning}
-                  exampleHanzi={currentSlide.exampleHanzi}
-                  exampleMeaning={currentSlide.exampleMeaning}
-                  imageUrl={currentSlide.imageUrl}
-                  onUpdateImageUrl={(newUrl) => {
-                    if (onUpdateSlide) {
-                      onUpdateSlide({
-                        ...currentSlide,
-                        imageUrl: newUrl,
-                      });
-                    }
-                    setToastMessage(`Đã cập nhật ảnh minh họa riêng cho từ "${currentSlide.hanzi}"!`);
-                  }}
-                />
-              </div>
-
-              {/* THẺ VÍ DỤ NGỮ CẢNH & HỘI THOẠI BÀI KHÓA THỰC TẾ (情境对话 & 课文) */}
-              <div
-                className="order-1 rounded-3xl bg-surface border border-border p-5 flex flex-col gap-4"
-                data-testid="scene-example-card"
-              >
+                  {/* THẺ VÍ DỤ NGỮ CẢNH & HỘI THOẠI BÀI KHÓA THỰC TẾ (情境对话 & 课文) */}
+                  <div
+                    className="order-1 rounded-2xl bg-surface border border-border p-4 flex flex-col gap-3 max-h-[260px] overflow-y-auto"
+                    data-testid="scene-example-card"
+                  >
                 {/* Tabs: example sentence / dialogue */}
                 <div role="tablist" aria-label="Ví dụ" className="flex items-end gap-1 border-b border-border">
                   <button
@@ -2504,8 +2601,23 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     </div>
                   </div>
                 )}
+                  </div>
+                </div>
               </div>
             </div>
+
+            {/* Writing practice: demo · tracing · memory test (Always docked in right column on desktop, or visible when tab 2 is selected on mobile) */}
+            <StrokeWritingStudio
+              ref={writingStudioRef}
+              word={currentSlide.hanzi}
+              characters={hydratedChars}
+              activeIndex={activeCharIdx}
+              onActiveIndexChange={setActiveCharIdx}
+              strokeSpeedMs={strokeSpeedMs}
+              speechRate={speechRate}
+              onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
+              onWordPracticed={(w) => setToastMessage(`Đã luyện viết xong “${w}” — đã lưu vào tiến độ học.`)}
+            />
           </div>
           )}
 
@@ -2589,6 +2701,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 isOpen={isWorksheetModalOpen}
                 onClose={() => setIsWorksheetModalOpen(false)}
                 slides={slides}
+                activeSlide={currentSlide}
               />
             </Suspense>
           </LazyErrorBoundary>

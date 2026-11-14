@@ -589,8 +589,12 @@ export function WordInsightTabs({
         id={panelId}
         aria-labelledby={`word-insight-tab-${activeTab}`}
         data-testid="word-insight-panel-frame"
-        className="transition-[min-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-        style={reservedPanelHeight ? { minHeight: `${Math.ceil(reservedPanelHeight)}px` } : undefined}
+        className="max-h-[250px] overflow-y-auto pr-1 transition-[min-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        style={
+          reservedPanelHeight
+            ? { minHeight: `${Math.min(240, Math.ceil(reservedPanelHeight))}px` }
+            : undefined
+        }
       >
         <div ref={panelContentRef} key={`${slide.id}-${activeTab}`} className="stagger-spring-item">
           {activeTab === 'radical' ? (

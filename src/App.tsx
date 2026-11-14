@@ -1279,6 +1279,7 @@ export default function App() {
                 userProfile={userProfile}
                 slides={slides}
                 activeSlideIndex={activeSlideIndex}
+                dueReviewCount={dueReviewCount}
                 classroomStudentCount={classroomStudentCount}
                 onContinueLesson={() => goStudent('/hoc')}
                 onPracticeWriting={(slide) => setWritingModalSlide(slide)}
@@ -1607,14 +1608,13 @@ export default function App() {
 
       <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={activeNavId} />
 
-      {/* Trợ giảng 咚咚 — opened from the top bar */}
+      {/* Trợ giảng 咚咚 — Floating Action Button (bottom-right) + Ctrl+K Slide-over Drawer */}
       <LazyErrorBoundary compact>
         <Suspense fallback={null}>
           <DonDonAssistant
             variant="floating"
             activeSlide={slides[activeSlideIndex] || slides[0]}
             onApplyToSlide={handleApplyBinBinSlidePayload}
-            hideFloatingTrigger
           />
         </Suspense>
       </LazyErrorBoundary>
