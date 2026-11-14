@@ -45,6 +45,8 @@ import { EqualizerBars, MiZiGeBackdrop } from '../ui/MiZiGe';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { PronunciationResultBanner, usePronunciationPractice } from '../PronunciationPracticeWidget';
 import { useSingleViewportHeight } from '../../hooks/useSingleViewportHeight';
+import { PandaMascot } from '../brand/PandaMascot';
+import { pickFlashcardMood, type PandaMood } from '../brand/pandaMood';
 
 export type ReviewFilter = 'due' | 'hard' | 'new' | 'random';
 type Grade = FlashcardGrade;
@@ -428,6 +430,12 @@ export function FlashcardReviewStudio({
       pronunciation.clearResult();
       setFlipped(false);
       setFlipAnim(null);
+      // Linh vật phản hồi ngay mức nhớ vừa chấm: nhớ thì cổ vũ, quên thì động viên.
+      setGradeMood(
+        pickFlashcardMood(
+          g === 'mastered' ? 'easy' : g === 'good' ? 'good' : g === 'hard' ? 'hard' : 'again'
+        )
+      );
       setSession((s) => {
         const shouldRequeue = g === 'forgot' && !s.requeued.includes(current.id);
         return {
@@ -653,12 +661,32 @@ export function FlashcardReviewStudio({
   // Đang ôn thẻ: khóa cả phiên trong 1 khung nhìn trên điện thoại, không cuộn dọc.
   const isSessionLocked = !finished && Boolean(current);
 
+  // Tâm trạng linh vật sau mỗi lần chấm thẻ; tự tắt để không treo animation.
+  const [gradeMood, setGradeMood] = useState<PandaMood | null>(null);
+  useEffect(() => {
+    if (!gradeMood) return;
+    const timer = window.setTimeout(() => setGradeMood(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [gradeMood]);
+
   // Khóa phiên ôn vừa đúng khoảng trống còn lại của khung nhìn (chỉ dưới lg).
   const { ref: sessionColumnRef, height: lockedHeight } =
     useSingleViewportHeight<HTMLElement>(isSessionLocked, 'page-tail');
 
   return (
-    <div data-testid="student-srs-flashcard-workspace" className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <div
+      data-testid="student-srs-flashcard-workspace"
+      className="relative grid grid-cols-1 xl:grid-cols-12 gap-4 items-start"
+    >
+      {/* Linh vật nhảy ra cổ vũ ngay sau khi tự chấm thẻ, rồi tự biến mất. */}
+      {gradeMood && (
+        <span
+          data-testid="flashcard-panda-feedback"
+          className="pointer-events-none absolute -top-1 right-2 z-10 animate-pop-in"
+        >
+          <PandaMascot mood={gradeMood} animated className="h-16 w-16 sm:h-20 sm:w-20" />
+        </span>
+      )}
       <section
         ref={sessionColumnRef}
         data-testid="srs-session-column"

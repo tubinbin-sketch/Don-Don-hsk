@@ -1,5 +1,30 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Làm Đôn Đôn sống động: tâm trạng linh vật, micro-interaction, gamification (2026-11-15)
+
+### Đã làm
+- **Hệ thống 6 tâm trạng linh vật** (`pandaMood.ts` + `PandaMascot.tsx`): studying · happy · thinking · cheering · winning · resting. Một SVG duy nhất đổi mắt, miệng, tay, đạo cụ — đổi tâm trạng tốn **0 byte** tải thêm. Chọn tâm trạng là hàm thuần từ tiến độ thật; linh vật không giả vờ phấn khích khi người học chưa làm gì.
+- **Gắn theo ngữ cảnh**: Tổng quan theo tiến độ ngày, trợ giảng AI suy nghĩ khi đang xử lý, Flashcard phản hồi theo mức nhớ vừa chấm.
+- **Bộ micro-interaction CSS thuần**, không thêm thư viện: `.tap-feedback`, `.lift-on-hover`, `.progress-smooth`, `.skeleton-shimmer`, `.celebrate-pop`/`.celebrate-ring`, `.answer-correct`/`.answer-wrong`, `.panda-anim`. Chỉ animate `transform` và `opacity`.
+- **9 huy hiệu thành tích** (`achievements.ts`) tính từ số liệu thật: từ đã thuộc, chuỗi ngày, mục tiêu ngày, nhiệm vụ hằng ngày. Không thưởng khống — tài khoản mới là 0/9, huy hiệu chưa đạt vẫn hiện kèm tiến độ. Ăn mừng chỉ chạy một lần cho mỗi huy hiệu.
+- **Dải Lộ trình HSK 1–6** đánh dấu cấp đang học.
+
+### Hiệu năng & trợ năng (đo bằng `document.getAnimations()`)
+- Chế độ thường: **3** animation chạy vô hạn (2 có từ trước, 1 của linh vật).
+- `prefers-reduced-motion: reduce`: **0** animation vô hạn, 0 transition.
+- Mỗi linh vật giữ tối đa một animation liên tục; `resting` bỏ nhịp thở vì đã có bong bóng ngủ.
+
+### File đã đổi
+`src/components/brand/{pandaMood.ts,PandaMascot.tsx}` + test, `src/utils/achievements.ts` + test, `src/components/home/AchievementShelf.tsx` (mới), `src/components/HomeDashboard.tsx`, `src/components/DonDonAssistant.tsx`, `src/components/flashcard/FlashcardReviewStudio.tsx`, `src/components/PracticeStudio.tsx`, `src/components/ui/tokens.ts`, `src/index.css`.
+
+### Kết quả kiểm tra thật
+Unit test **170/178** (8 ca hỏng là lỗi môi trường có sẵn); typecheck **không lỗi kiểu mới**; e2e **14/14 luồng**; **0 lỗi tràn ngang** trên 7 tuyến × 8 cỡ × 3 chủ đề. Kiểm 4 kịch bản tiến độ thật: tâm trạng và số huy hiệu đổi đúng theo dữ liệu.
+
+### Còn dang dở
+- Chưa đo thời lượng học nên vẫn không có số "phút học hôm nay".
+- Khối "Khóa học HSK" trong mockup chưa làm vì chưa có dữ liệu thật.
+- Chưa chạy được `npm run lint / build` tại chỗ (container không cài được gói); bản dựng production do Vercel xác nhận trên PR.
+
 ## Nhận diện mới: tím violet + linh vật gấu trúc (2026-11-15)
 
 ### Đã làm

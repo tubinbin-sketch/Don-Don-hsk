@@ -249,3 +249,69 @@ Bo góc nâng lên cho ngôn ngữ thẻ mới: control 10–12px, thẻ 16px, t
 | Typecheck | Không phát sinh lỗi kiểu mới |
 | E2E trình duyệt | **14/14 luồng pass** |
 | Không tràn ngang | **0 lỗi** trên 7 tuyến × 8 cỡ × 3 chủ đề = 168 phép đo |
+
+---
+
+## 9. Giai đoạn D — Làm Đôn Đôn sống động (2026-11-15)
+
+### 9.1 Hệ thống tâm trạng linh vật
+
+`src/components/brand/pandaMood.ts` (logic thuần, test được) + `PandaMascot.tsx` (phần vẽ).
+
+Sáu tâm trạng: **studying · happy · thinking · cheering · winning · resting**. Một SVG duy nhất đổi mắt, miệng, tay và đạo cụ theo tâm trạng — **đổi tâm trạng tốn 0 byte tải thêm**, không ảnh bitmap, không sprite sheet, không request mạng.
+
+Chọn tâm trạng là hàm thuần từ tiến độ thật, có thứ tự ưu tiên rõ ràng:
+
+| Tình huống | Tâm trạng |
+|---|---|
+| Xong cả mục tiêu từ **lẫn** nhiệm vụ ngày | `winning` |
+| Xong một trong hai | `cheering` |
+| Đã ôn từ hoặc xong nhiệm vụ nào đó hôm nay | `studying` |
+| Đang giữ chuỗi nhưng chưa học hôm nay | `happy` |
+| Chưa có hoạt động nào | `resting` |
+
+Linh vật **không giả vờ phấn khích** khi người học chưa làm gì — đây là lý do `resting` tồn tại.
+
+Ngữ cảnh khác: trợ giảng AI → `thinking` khi đang xử lý; Flashcard → theo mức nhớ vừa tự chấm (`Quên` → động viên, `Thuộc lòng` → ăn mừng).
+
+### 9.2 Micro-interaction
+
+Tất cả bằng CSS thuần, **không thêm thư viện nào**. Chỉ animate `transform` và `opacity` (chạy trên compositor, không gây reflow).
+
+| Lớp | Dùng ở đâu |
+|---|---|
+| `.tap-feedback` | Nút lún xuống khi nhấn |
+| `.lift-on-hover` | Thẻ nhấc lên, chỉ trên thiết bị có con trỏ thật (`hover: hover`) |
+| `.progress-smooth` | Thanh tiến độ chạy mượt tới giá trị mới |
+| `.skeleton-shimmer` | Vệt sáng quét khi chờ dữ liệu |
+| `.celebrate-pop` / `.celebrate-ring` | Mở khoá huy hiệu |
+| `.answer-correct` / `.answer-wrong` | Thẻ nảy khi đúng, rung khi sai |
+| `.panda-anim` | Nhún thở, nảy mừng, nghiêng đầu nghĩ, bong bóng ngủ |
+
+### 9.3 Gamification từ dữ liệu thật
+
+`src/utils/achievements.ts` — 9 huy hiệu, mỗi cái gắn với một con số thật: từ đã thuộc, chuỗi ngày, mục tiêu ngày, nhiệm vụ hằng ngày. **Không thưởng khống**: tài khoản mới mở ra là 0/9, và huy hiệu chưa đạt vẫn hiện kèm thanh tiến độ để người học biết còn bao xa.
+
+Hiệu ứng ăn mừng chỉ chạy **một lần cho mỗi huy hiệu**, ghi vào `localStorage` — mở lại trang không reo lại.
+
+Dải **Lộ trình HSK 1–6** đánh dấu cấp đang học từ nhãn HSK của từ hiện tại.
+
+### 9.4 Hiệu năng và trợ năng — đo được
+
+| Phép đo | Kết quả |
+|---|---|
+| Animation chạy vô hạn, chế độ thường | **3** (2 có từ trước: nhịp thở nút trợ giảng, chấm trạng thái đồng bộ; 1 của linh vật) |
+| Animation chạy vô hạn, `prefers-reduced-motion: reduce` | **0** |
+| Thư viện animation thêm mới | **0** |
+
+Mỗi linh vật giữ **tối đa một** animation liên tục; trạng thái `resting` cố ý bỏ nhịp thở vì đã có bong bóng ngủ.
+
+### 9.5 Kết quả kiểm tra
+
+| Hạng mục | Kết quả |
+|---|---|
+| Unit test | **170/178 pass**; 8 ca hỏng là lỗi môi trường có từ trước |
+| Typecheck | Không phát sinh lỗi kiểu mới |
+| E2E trình duyệt | **14/14 luồng pass** |
+| Không tràn ngang | **0 lỗi** trên 7 tuyến × 8 cỡ × 3 chủ đề |
+| Tâm trạng phản ứng đúng tiến độ | Kiểm 4 kịch bản thật: chưa học → `resting`, có chuỗi → `happy`, đã ôn → `studying`, đạt mục tiêu → `cheering`; huy hiệu mở khoá 0 → 1 → 0 → 3 tương ứng |

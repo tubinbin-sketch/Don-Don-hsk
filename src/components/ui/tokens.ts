@@ -44,7 +44,7 @@ export const CONTROL_BASE =
   'inline-flex items-center justify-center font-semibold cursor-pointer select-none ' +
   'transition-[background-color,color,border-color,box-shadow,transform] duration-(--ds-duration-fast) ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ' +
-  'active:translate-y-px ' +
+  'active:translate-y-px active:scale-[0.97] ' +
   'disabled:opacity-50 disabled:cursor-not-allowed disabled:active:translate-y-0 disabled:hover:bg-inherit ' +
   'motion-reduce:transition-none motion-reduce:active:translate-y-0';
 
