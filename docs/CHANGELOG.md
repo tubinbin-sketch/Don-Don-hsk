@@ -1,5 +1,31 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Redesign Giai đoạn B: Design System & bỏ kính mờ (2026-11-15)
+
+Giai đoạn A (audit) và B (Design System) của đợt redesign toàn bộ UI/UX. Chi tiết đầy đủ trong `docs/UI_UX_REDESIGN.md`.
+
+### Đã làm
+- **Bỏ kính mờ, chuyển sang Soft UI phẳng** trên cả 3 chủ đề. Bề mặt đổi từ `rgba()` trong suốt sang màu đặc (chủ đề Tối: `rgba(38,22,24,.76)` → `#221517`; hai chủ đề sáng → `#FFFFFF`). Định nghĩa lại `.liquid-glass-card`, `.liquid-glass-bar` và 6 khối kính còn lại (米字格, `.glass-pill`, `.glass-popover`, `.glass-icon`, huy hiệu flashcard, nút chấm điểm SRS) thành nền đặc + viền 1px + bóng mềm. Tên class giữ nguyên nên 103 chỗ đang dùng không phải sửa. `backdrop-filter` trong `index.css`: 7 → 0.
+- **Bổ sung lớp token còn thiếu**: thang độ cao 4 mức (`--ds-shadow-*`, chủ đề Tối có bộ riêng đậm hơn), thang z-index 7 bậc, thời lượng + đường cong chuyển động, vùng chạm tối thiểu, nhịp spacing, 6 breakpoint. Có `prefers-reduced-motion` rút mọi thời lượng về 1ms.
+- **Bộ component dùng chung `src/components/ui/`**: `Button`, `IconButton`, `Input`, `SearchBar`, `Select`, `Card`, `CardHeader`, `Badge`, `ProgressBar`, `Skeleton`, `Tabs`, `TabPanel`, `Toast`, `ToastViewport`, `ErrorState`, `Tooltip`, cùng `tokens.ts` làm nguồn sự thật duy nhất cho mọi biến thể.
+- **Trợ năng nhúng sẵn**: cỡ `md`/`lg` luôn ≥ 44px vùng chạm; `focus-visible` thay `focus`; `IconButton` bắt buộc có `label`; `Tabs` điều hướng bàn phím đúng WAI-ARIA (←/→, Home/End, roving tabindex) — thanh tab Luyện tập trước đây hoàn toàn không có; `Badge`/`ProgressBar` không bao giờ chỉ dựa vào màu.
+- **Áp dụng thử**: 3 nút CTA + banner nhắc ôn ở Tổng quan, toàn bộ thanh tab Luyện tập.
+
+### File đã đổi
+`src/index.css`, `src/components/ui/{tokens.ts,cx.ts,Button.tsx,Input.tsx,Card.tsx,Tabs.tsx,Feedback.tsx,index.ts,tokens.test.ts}` (mới), `src/components/HomeDashboard.tsx`, `src/components/PracticeStudio.tsx`, `docs/UI_UX_REDESIGN.md` (mới).
+
+### Kết quả kiểm tra thật
+- Unit test design system: **7/7 pass** (gồm test chặn mã hex thô và class màu Tailwind thô lọt vào token).
+- Typecheck: so sánh đầu ra `tsc` trước/sau — **không phát sinh lỗi kiểu mới**.
+- E2E trình duyệt: **14/14 luồng pass**; luồng API `/api/client-errors` trả 501 vì máy chủ xem trước không chạy Express thật.
+- Không tràn ngang: **0 lỗi** trên 7 tuyến × 8 cỡ màn hình (360/390/430/768/1024/1280/1440/1920) × 3 chủ đề = 168 phép đo.
+
+### Còn dang dở
+- Khoảng 500 nút vẫn viết class thủ công — chuyển nốt theo từng trang ở Giai đoạn D.
+- Giai đoạn C–F chưa làm: tách `/hoc` và `/shadowing` thành route riêng, redesign từng trang, khu vực giáo viên, trang hồ sơ/cài đặt.
+- Tiêu đề heatmap ở Tổng quan còn chữ tiếng Anh viết hoa, trái quy tắc giao diện 100% tiếng Việt.
+- Chưa chạy được `npm run lint / build` và Lighthouse: container không cài được gói, GitHub Actions còn đỏ vì thanh toán.
+
 ## Chuẩn hóa HSK 1–6, đại tu Video & Shorts, Shadowing Single-Focus (2026-11-14)
 
 ### Đã làm
