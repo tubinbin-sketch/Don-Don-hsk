@@ -196,3 +196,56 @@ Việc chuyển nốt ~500 nút còn lại thuộc **Giai đoạn D**, làm theo
 - **~500 nút** vẫn viết class thủ công.
 - Tiêu đề heatmap trên Tổng quan còn chữ tiếng Anh viết hoa ("HSK 1 – HSK 6 VOCABULARY MASTERY HEATMAP"), trái với quy tắc giao diện 100% tiếng Việt.
 - Font vẫn tải từ Google Fonts, chưa tự lưu trữ.
+
+---
+
+## 8. Giai đoạn C — Nhận diện mới: tím violet + linh vật gấu trúc (2026-11-15)
+
+Theo mockup người dùng cung cấp. Ba quyết định đã chốt: tím **thay** chủ đề Sáng và thành mặc định (vẫn giữ đủ 3 chủ đề), linh vật **vẽ mới bằng SVG** thay vì nhúng ảnh mockup, và emoji trang trí thay bằng icon SVG cho nhất quán với quy tắc cũ.
+
+### 8.1 Bảng màu
+
+| Vai trò | Sáng (mặc định) | Ngọc bích | Tối |
+|---|---|---|---|
+| `canvas` | `#F6F6FB` | `#F4FAF7` | `#12121C` |
+| `surface` | `#FFFFFF` | `#FFFFFF` | `#1B1B29` |
+| `primary` | `#6D4DE6` | `#0E7A66` | `#8B6CF0` |
+| `ink` | `#1A1A2E` | `#0C1A14` | `#F5F5FA` |
+
+Thêm **6 cặp màu pastel** cho chip icon — `--tint-blue / green / violet / amber / rose / teal`, mỗi cặp gồm nền nhạt và màu icon trên nền đó, có bản riêng cho chủ đề Tối. Đăng ký vào `@theme` nên dùng được như `bg-tint-blue text-tint-blue-fg`.
+
+Bo góc nâng lên cho ngôn ngữ thẻ mới: control 10–12px, thẻ 16px, thẻ lớn 20px. Bóng đổ dịu và khuếch tán hơn.
+
+### 8.2 Linh vật
+
+`src/components/brand/PandaMascot.tsx` — gấu trúc đội băng đô HSK, mắt cười, ôm sách 中文; kèm `WelcomeBannerArt` (trời, mái đình, hoa đào, đồi). Vẽ gốc bằng SVG: ~6KB, co giãn mọi kích cỡ, không phụ thuộc ảnh bitmap.
+
+### 8.3 Những gì đổi ở giao diện
+
+- **Sidebar** rộng 17rem, khối logo linh vật, mục đang chọn là viên thuốc tím bo 16px.
+- **Thanh trên** hoà vào nền trang (bỏ viền và kính mờ), ô tìm pill lớn kèm gợi ý `Ctrl + K`; trang Tổng quan bỏ tiêu đề lặp vì banner đã chào.
+- **Tổng quan**: banner chào mừng có linh vật, 4 thẻ thống kê pastel, lưới "Công cụ học tập nhanh" 6 ô chip màu luân phiên, và **Lịch học** theo tháng.
+- **Thanh điều hướng dưới** trên điện thoại: nền đặc, một đường viền trên.
+- Các trang còn lại thừa hưởng qua token và `.glass-icon`, không phải sửa từng trang.
+
+### 8.4 Chỗ cố ý lệch khỏi mockup
+
+| Mockup | Thực tế | Lý do |
+|---|---|---|
+| "Đã học hôm nay — 32 phút" | "Ôn hôm nay — x/y từ" | App không lưu thời lượng học; dựng số phút sẽ là số giả |
+| Lịch có sẵn ngày đã học | Lịch trống kèm "Chưa có ngày học nào trong tháng này" | Chỉ hiển thị `activeDates` thật |
+| Emoji 👋 🔥 🎉 ⚡ | Icon lucide | Theo quy tắc đã chốt từ các đợt trước |
+| "Thành tích", "Khóa học HSK" | Chưa làm | Chưa có dữ liệu thật cho hai khối này |
+
+### 8.5 Lỗi thật đã sửa trong lúc làm
+
+`Button` của Giai đoạn B có khiếm khuyết: `className` nằm trong `...rest` nên phép spread **ghi đè toàn bộ chuỗi class biến thể**, làm mọi nút truyền `className` mất sạch màu nền. Phát hiện khi 3 nút CTA ở Tổng quan hiện ra không nền. Đã tách `className` khỏi `rest` và thêm test chặn tái diễn.
+
+### 8.6 Kết quả kiểm tra
+
+| Hạng mục | Kết quả |
+|---|---|
+| Unit test | **149/157 pass**; 8 ca hỏng là lỗi môi trường có từ trước (`ERR_MODULE_NOT_FOUND`) |
+| Typecheck | Không phát sinh lỗi kiểu mới |
+| E2E trình duyệt | **14/14 luồng pass** |
+| Không tràn ngang | **0 lỗi** trên 7 tuyến × 8 cỡ × 3 chủ đề = 168 phép đo |

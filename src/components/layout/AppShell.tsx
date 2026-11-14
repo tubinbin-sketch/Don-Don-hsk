@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, Ellipsis, Lock, LucideIcon } from 'lucide-react';
+import { PandaMascot } from '../brand/PandaMascot';
 import { TeacherThemePreset } from '../../data/chineseData';
 
 export interface NavItem {
@@ -30,12 +31,12 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
       aria-label="Don Don HSK — về trang tổng quan"
     >
-      <span className="app-seal" aria-hidden="true">
-        咚
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-violet" aria-hidden="true">
+        <PandaMascot className="h-9 w-9" />
       </span>
       <span className="leading-tight text-left">
-        <span className="block text-[15px] font-semibold text-ink">Don Don HSK</span>
-        <span className="block text-xs text-ink-subtle font-hanzi">咚咚汉语 · 学中文</span>
+        <span className="block text-[17px] font-extrabold text-ink">Đôn Đôn</span>
+        <span className="block text-[17px] font-extrabold leading-tight text-ink">HSK</span>
       </span>
     </button>
   );
@@ -102,10 +103,10 @@ export function AppSidebar({
   return (
       <aside
         data-testid="app-sidebar"
-        className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-border bg-surface backdrop-blur-xl"
+        className="hidden lg:flex fixed inset-y-0 left-0 z-(--ds-z-nav) w-[17rem] flex-col border-r border-border bg-surface"
         aria-label="Điều hướng chính"
       >
-        <div className="h-16 px-5 flex items-center shrink-0">
+        <div className="px-4 pt-5 pb-4 shrink-0">
           <BrandMark onClick={onHome} />
         </div>
 
@@ -261,7 +262,7 @@ export function AppTabBar({
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 liquid-glass-bar !rounded-none !border-x-0 !border-b-0 pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-(--ds-z-nav) border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-(--ds-shadow-raised)"
       >
         <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {activeIndex >= 0 && (

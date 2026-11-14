@@ -43,6 +43,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     disabled,
     children,
     type = 'button',
+    className,
     ...rest
   },
   ref
@@ -59,7 +60,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
         CONTROL_SIZE[size],
         BUTTON_VARIANT[variant],
         block && 'w-full',
-        (rest as { className?: string }).className
+        className
       )}
       {...rest}
     >
@@ -96,7 +97,7 @@ export interface IconButtonProps extends NativeButtonProps {
  * nó vừa làm aria-label vừa làm tooltip gốc của trình duyệt.
  */
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
-  function IconButton({ label, icon: Icon, variant = 'ghost', size = 'md', ...rest }, ref) {
+  function IconButton({ label, icon: Icon, variant = 'ghost', size = 'md', className, ...rest }, ref) {
     const box = size === 'sm' ? 'w-9 !px-0' : size === 'lg' ? 'w-[3.25rem] !px-0' : 'w-11 !px-0';
     const iconSize = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-5 w-5' : 'h-[1.125rem] w-[1.125rem]';
     return (
@@ -110,7 +111,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
           CONTROL_SIZE[size],
           BUTTON_VARIANT[variant],
           box,
-          (rest as { className?: string }).className
+          className
         )}
         {...rest}
       >

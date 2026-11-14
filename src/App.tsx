@@ -138,6 +138,7 @@ import {
 } from './utils/assignmentParser';
 import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpers';
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
+import { PandaMascot } from './components/brand/PandaMascot';
 
 // Chỉ còn hai chế độ để chọn; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
 const UI_MODE_LABELS: Record<string, { name: string; subtitle: string }> = {
@@ -1014,7 +1015,7 @@ export default function App() {
   return (
     <div
       id="top"
-      className="min-h-dvh w-full bg-canvas text-ink lg:pl-64"
+      className="min-h-dvh w-full bg-canvas text-ink lg:pl-[17rem]"
       data-theme-dark={isDarkTheme ? 'true' : undefined}
     >
       <a
@@ -1056,22 +1057,25 @@ export default function App() {
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"
-          className="sticky top-0 z-20 h-14 lg:h-16 border-b border-border bg-surface/85 backdrop-blur-xl"
+          className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 bg-canvas"
         >
           <div className="h-full max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center gap-2.5 sm:gap-3">
             <div className="lg:hidden shrink-0">
               <button
                 type="button"
                 onClick={navHome.onSelect}
-                className="min-w-11 min-h-11 inline-grid place-items-center rounded-xl cursor-pointer"
-                aria-label="Don Don HSK — về trang tổng quan"
+                className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-2xl bg-tint-violet"
+                aria-label="Đôn Đôn HSK — về trang tổng quan"
               >
-                <span className="app-seal">咚</span>
+                <PandaMascot className="h-8 w-8" />
               </button>
             </div>
-            <h1 className="flex-1 min-w-0 text-base sm:text-lg lg:text-2xl font-semibold text-ink truncate">
-              {pageTitle}
-            </h1>
+            {/* Trang Tổng quan đã có lời chào lớn trong banner nên bỏ tiêu đề lặp. */}
+            {location.pathname !== '/' && (
+              <h1 className="min-w-0 shrink-0 text-base sm:text-lg lg:text-xl font-bold text-ink truncate">
+                {pageTitle}
+              </h1>
+            )}
 
             <HeaderQuickSearch
               hidden={location.pathname.startsWith('/tu-dien')}

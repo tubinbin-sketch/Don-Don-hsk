@@ -4,6 +4,7 @@ import {
   AudioLines,
   BellRing,
   BookOpen,
+  CalendarCheck,
   Check,
   ChevronRight,
   Flame,
@@ -19,9 +20,12 @@ import {
   PenTool,
   Presentation,
   Search,
+  Star,
+  Target,
   Users,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
@@ -29,6 +33,8 @@ import { isDueRecord, isHardRecord } from './flashcard/FlashcardReviewStudio';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
+import { PandaMascot, WelcomeBannerArt } from './brand/PandaMascot';
+import { StudyCalendar } from './home/StudyCalendar';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -90,6 +96,16 @@ interface HomeDashboardProps {
   onRenameSelf?: (name: string) => void;
   onJoinClass?: () => void;
 }
+
+/** Tông pastel luân phiên cho các ô công cụ, theo đúng thứ tự trong lưới. */
+const TOOL_TINTS = [
+  'bg-tint-blue text-tint-blue-fg',
+  'bg-tint-green text-tint-green-fg',
+  'bg-tint-amber text-tint-amber-fg',
+  'bg-tint-violet text-tint-violet-fg',
+  'bg-tint-rose text-tint-rose-fg',
+  'bg-tint-teal text-tint-teal-fg',
+];
 
 function greetingForNow(): string {
   const h = new Date().getHours();
@@ -370,12 +386,56 @@ export function HomeDashboard({
     return counts;
   }, [slides, srsRecords, unlearnedSearchQuery, posCategories]);
 
+  /**
+   * Bốn thẻ thống kê trên đầu trang. Mọi số đều lấy từ tiến độ thật của người
+   * học — không có mục nào dựng số mẫu.
+   */
+  const statCards = [
+    {
+      testId: 'home-stat-today',
+      icon: CalendarCheck,
+      tint: 'bg-tint-blue text-tint-blue-fg',
+      label: 'Ôn hôm nay',
+      hint: 'Số từ đã ôn trong ngày so với mục tiêu',
+      value: `${dailyProgress.reviewedCountToday}/${dailyProgress.dailyGoal} từ`,
+    },
+    {
+      testId: 'home-stat-learned',
+      icon: Star,
+      tint: 'bg-tint-green text-tint-green-fg',
+      label: 'Đã thuộc',
+      hint: 'Số từ đã đánh dấu thuộc trong bộ từ hiện tại',
+      value: `${learnedCount} từ`,
+    },
+    {
+      testId: 'home-stat-streak',
+      icon: Target,
+      tint: 'bg-tint-violet text-tint-violet-fg',
+      label: 'Chuỗi ngày',
+      hint: 'Số ngày học liên tiếp',
+      value: dailyProgress.streakDays > 0 ? `${dailyProgress.streakDays} ngày` : 'Chưa có',
+    },
+    {
+      testId: 'home-stat-level',
+      icon: Trophy,
+      tint: 'bg-tint-amber text-tint-amber-fg',
+      label: 'Cấp độ',
+      hint: 'Cấp HSK của từ đang học',
+      value: current?.hskLevel ?? 'HSK 1',
+    },
+  ];
+
   return (
-    <div className="space-y-6 lg:pb-4" data-testid="home-dashboard">
-      {/* Greeting + one liquid-glass status bar (streak · today's goal) */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 animate-rise-in">
-        <div className="min-w-0">
-          <p className="text-sm text-ink-muted">{greetingForNow()},</p>
+    <div className="space-y-5 lg:pb-4" data-testid="home-dashboard">
+      {/* Banner chào mừng: linh vật Đôn Đôn trên nền trời, mái đình và hoa đào */}
+      <section
+        data-testid="home-welcome-banner"
+        className="relative overflow-hidden rounded-3xl animate-rise-in"
+      >
+        <WelcomeBannerArt className="absolute inset-0 h-full w-full" />
+        <div className="relative flex items-center justify-between gap-3 px-5 py-6 sm:px-8 sm:py-8">
+          <div className="min-w-0 text-[#1A1A2E]">
+            <p className="text-sm font-medium opacity-80">{greetingForNow()},</p>
           {isEditingName ? (
             <form
               className="mt-1 flex items-center gap-2"
@@ -393,7 +453,7 @@ export function HomeDashboard({
                 aria-label="Tên hiển thị của bạn"
                 placeholder="Nhập tên của bạn"
                 data-testid="home-name-input"
-                className="h-11 w-56 max-w-full px-3 rounded-xl bg-surface-2 border border-border-strong text-lg font-semibold text-ink"
+                className="h-11 w-56 max-w-full rounded-xl border border-[#1A1A2E]/15 bg-white px-3 text-lg font-semibold text-[#1A1A2E]"
               />
               <button
                 type="submit"
@@ -406,14 +466,17 @@ export function HomeDashboard({
                 type="button"
                 aria-label="Hủy đổi tên"
                 onClick={() => setIsEditingName(false)}
-                className="w-11 h-11 rounded-xl hover:bg-surface-2 text-ink-muted grid place-items-center cursor-pointer"
+                className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-[#1A1A2E]/70 hover:bg-white/60"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </form>
           ) : (
             <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-              <h2 data-testid="home-greeting-name" className="text-2xl sm:text-[28px] font-semibold text-ink truncate">
+              <h2
+                data-testid="home-greeting-name"
+                className="truncate text-2xl font-extrabold text-[#1A1A2E] sm:text-[30px]"
+              >
                 {greetingName}
               </h2>
               {isSelfStudy && onRenameSelf && (
@@ -426,15 +489,44 @@ export function HomeDashboard({
                   }}
                   aria-label="Đổi tên hiển thị"
                   title="Đổi tên hiển thị"
-                  className="w-9 h-9 shrink-0 rounded-xl grid place-items-center text-ink-subtle hover:text-primary hover:bg-surface-2 transition-colors cursor-pointer"
+                  className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-[#1A1A2E]/55 transition-colors hover:bg-white/50 hover:text-[#1A1A2E]"
                 >
                   <Pencil className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
+            <p className="mt-1 text-sm font-medium opacity-80">
+              Học tiếng Trung mỗi ngày, tiến bộ từng ngày.
+            </p>
+          </div>
+          <PandaMascot className="h-24 w-24 shrink-0 drop-shadow-sm sm:h-36 sm:w-36" />
         </div>
+      </section>
 
+      {/* Bốn thẻ thống kê — số thật từ tiến độ của người học */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
+        {statCards.map(({ testId, icon: StatIcon, tint, label, value, hint }) => (
+          <div
+            key={testId}
+            data-testid={testId}
+            title={hint}
+            className="flex items-center gap-3 rounded-2xl bg-surface border border-border p-3.5 shadow-(--ds-shadow-card)"
+          >
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tint}`}>
+              <StatIcon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-medium text-ink-muted">{label}</span>
+              <span className="block truncate text-lg font-extrabold leading-tight text-ink">
+                {value}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between animate-rise-in">
         <div
           data-testid="home-daily-goal-widget"
           className="liquid-glass-bar rounded-2xl px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 sm:gap-4 w-full lg:w-auto"
@@ -816,7 +908,7 @@ export function HomeDashboard({
                   id="daily-quests-heading"
                   className="text-base sm:text-lg font-bold text-ink tracking-tight"
                 >
-                  Chuỗi ngày học 🔥
+                  Chuỗi ngày học
                 </h3>
                 <span
                   data-testid="home-daily-streak-days"
@@ -955,6 +1047,13 @@ export function HomeDashboard({
       />
 
       {/* Quick actions */}
+      <StudyCalendar
+        activeDates={dailyProgress.activeDates}
+        frozenDates={dailyProgress.frozenDates}
+        todayKey={dailyProgress.todayDate}
+        className="animate-rise-in lg:max-w-xl"
+      />
+
       {/* Việc hôm nay — đặt trên "Học gì tiếp theo" vì đây là câu trả lời trực tiếp
           cho "giờ mình học gì". Chưa có việc nào thì nói rõ là chưa có. */}
       <section
@@ -1035,8 +1134,9 @@ export function HomeDashboard({
         className="animate-rise-in"
         style={{ '--stagger': 3 } as React.CSSProperties}
       >
-        <h3 id="practice-heading" className="text-base font-semibold text-ink mb-3">
-          Học gì tiếp theo
+        <h3 id="practice-heading" className="mb-3 flex items-center gap-2 text-base font-bold text-ink">
+          <Zap className="h-4.5 w-4.5 text-highlight" aria-hidden="true" />
+          Công cụ học tập nhanh
         </h3>
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
           {[
@@ -1084,20 +1184,24 @@ export function HomeDashboard({
               onClick: onOpenLeaderboard,
               testId: 'home-leaderboard-btn',
             },
-          ].map(({ icon: Icon, title, body, onClick, testId }) => (
+          ].map(({ icon: Icon, title, body, onClick, testId }, index) => (
             <button
               key={title}
               type="button"
               data-testid={testId}
               onClick={onClick}
-              className="group text-left flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3.5 rounded-2xl liquid-glass-card hover:-translate-y-0.5 active:scale-[0.98] p-3.5 sm:p-4 transition cursor-pointer"
+              className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left shadow-(--ds-shadow-card) transition hover:-translate-y-0.5 hover:border-border-strong active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
-              <GlassIcon icon={Icon} size="md" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-ink">{title}</span>
-                <span className="block text-xs text-ink-muted leading-snug mt-0.5">{body}</span>
+              <span
+                className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${TOOL_TINTS[index % TOOL_TINTS.length]}`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <ChevronRight className="hidden sm:block w-4 h-4 text-ink-subtle group-hover:text-ink transition-colors shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-ink">{title}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-ink-muted">{body}</span>
+              </span>
+              <ChevronRight className="hidden w-4 h-4 shrink-0 text-ink-subtle transition-colors group-hover:text-primary sm:block" />
             </button>
           ))}
         </div>

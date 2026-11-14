@@ -17,11 +17,11 @@
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.375rem;
 
-  /* One radius hierarchy: controls 8–12px, cards 14px, sheets 18px */
-  --radius-lg: 0.5rem;
+  /* Thang bo góc: control 10–12px, thẻ 16px, thẻ lớn & sheet 20–24px */
+  --radius-lg: 0.625rem;
   --radius-xl: 0.75rem;
-  --radius-2xl: 0.875rem;
-  --radius-3xl: 1.125rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
 
   --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.07), 0 1px 2px rgb(16 24 40 / 0.04);
@@ -55,6 +55,20 @@
   --color-danger: var(--token-danger);
   --color-focus: var(--token-focus);
 
+  /* ---- Chip pastel: mỗi cặp gồm nền nhạt và màu icon/chữ trên nền đó ---- */
+  --color-tint-blue: var(--tint-blue-bg);
+  --color-tint-blue-fg: var(--tint-blue-fg);
+  --color-tint-green: var(--tint-green-bg);
+  --color-tint-green-fg: var(--tint-green-fg);
+  --color-tint-violet: var(--tint-violet-bg);
+  --color-tint-violet-fg: var(--tint-violet-fg);
+  --color-tint-amber: var(--tint-amber-bg);
+  --color-tint-amber-fg: var(--tint-amber-fg);
+  --color-tint-rose: var(--tint-rose-bg);
+  --color-tint-rose-fg: var(--tint-rose-fg);
+  --color-tint-teal: var(--tint-teal-bg);
+  --color-tint-teal-fg: var(--tint-teal-fg);
+
   /* ---- Nhịp khoảng cách: dùng bội số 4px, đặt tên theo vai trò ---- */
   --spacing-gutter: 1rem;       /* lề trái/phải của trang trên điện thoại */
   --spacing-stack: 1rem;        /* khoảng cách dọc giữa các khối trong thẻ */
@@ -75,10 +89,10 @@
    ============================================================================ */
 :root {
   /* ---- Thang độ cao Soft UI: phẳng → nổi → nổi cao → lớp phủ ---- */
-  --ds-shadow-flat: 0 1px 2px rgb(16 24 40 / 0.06);
-  --ds-shadow-card: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
-  --ds-shadow-raised: 0 4px 12px -4px rgb(16 24 40 / 0.10), 0 2px 4px -2px rgb(16 24 40 / 0.05);
-  --ds-shadow-overlay: 0 20px 40px -12px rgb(16 24 40 / 0.22), 0 6px 12px -6px rgb(16 24 40 / 0.10);
+  --ds-shadow-flat: 0 1px 2px rgb(28 25 60 / 0.04);
+  --ds-shadow-card: 0 2px 8px -2px rgb(28 25 60 / 0.07), 0 1px 3px rgb(28 25 60 / 0.04);
+  --ds-shadow-raised: 0 8px 24px -8px rgb(28 25 60 / 0.12), 0 2px 6px -2px rgb(28 25 60 / 0.06);
+  --ds-shadow-overlay: 0 24px 48px -16px rgb(28 25 60 / 0.22), 0 8px 16px -8px rgb(28 25 60 / 0.10);
 
   /* ---- Lớp xếp chồng: một thang duy nhất, hết cảnh đoán số ---- */
   --ds-z-base: 0;
@@ -117,39 +131,50 @@ html[data-theme="classic"] {
   }
 }
 
-/* ---------- 1. "classic": Đỏ son / Vàng kim / Kính lỏng cổ điển (Default) ---------- */
-:root,
+/* ============================================================================
+   BA CHỦ ĐỀ — cùng một ngôn ngữ thiết kế: thẻ bo góc lớn, nền dịu, bóng mềm,
+   chip icon pastel. Chỉ khác tông màu chính.
+   ============================================================================ */
+
+/* ---------- 1. "classic": Tối — tím đêm ---------- */
 html[data-theme="classic"] {
   color-scheme: dark;
-  --token-canvas: #160E0F;
-  /* Soft UI: bề mặt đặc, không còn trong suốt — chữ sắc nét, nhẹ máy. */
-  --token-surface: #221517;
-  --token-surface-2: #2E1B1E;
-  --token-ink: #FDF8F2;
-  --token-ink-muted: #E6D5C6;
-  --token-ink-subtle: #BFA898;
-  --token-border: rgba(212, 175, 55, 0.20);
-  --token-border-strong: rgba(212, 175, 55, 0.38);
+  --token-canvas: #12121C;
+  --token-surface: #1B1B29;
+  --token-surface-2: #242437;
+  --token-ink: #F5F5FA;
+  --token-ink-muted: #BDBDD4;
+  --token-ink-subtle: #8C8CAB;
+  --token-border: #2C2C42;
+  --token-border-strong: #3D3D5C;
 
-  --token-primary: #D63B42;
-  --token-primary-hover: #E25258;
-  --token-primary-soft: rgba(214, 59, 66, 0.22);
+  --token-primary: #8B6CF0;
+  --token-primary-hover: #9D82F5;
+  --token-primary-soft: rgba(139, 108, 240, 0.20);
   --token-on-primary: #FFFFFF;
 
-  --token-inverse: #2E1A1C;
-  --token-inverse-hover: #3D2326;
+  --token-inverse: #242437;
+  --token-inverse-hover: #30304A;
 
   --token-accent: #F472B6;
   --token-accent-soft: rgba(244, 114, 182, 0.18);
-  --token-gold: #EAC54F;
-  --token-highlight: #F5B942;
-  --token-on-highlight: #1B120C;
+  --token-gold: #F5C45E;
+  --token-highlight: #FBBF24;
+  --token-on-highlight: #1B1405;
 
-  --token-success: #34D399;
-  --token-success-soft: rgba(52, 211, 153, 0.16);
+  --token-success: #4ADE80;
+  --token-success-soft: rgba(74, 222, 128, 0.16);
   --token-warning: #FBBF24;
   --token-danger: #F87171;
-  --token-focus: #EAC54F;
+  --token-focus: #A78BFA;
+
+  /* Chip pastel cho thẻ thống kê và ô công cụ — bản nền sẫm. */
+  --tint-blue-bg: rgba(59, 130, 246, 0.16);   --tint-blue-fg: #93C5FD;
+  --tint-green-bg: rgba(34, 197, 94, 0.16);   --tint-green-fg: #86EFAC;
+  --tint-violet-bg: rgba(139, 108, 240, 0.18); --tint-violet-fg: #C4B5FD;
+  --tint-amber-bg: rgba(245, 158, 11, 0.16);  --tint-amber-fg: #FCD34D;
+  --tint-rose-bg: rgba(236, 72, 153, 0.16);   --tint-rose-fg: #F9A8D4;
+  --tint-teal-bg: rgba(20, 184, 166, 0.16);   --tint-teal-fg: #5EEAD4;
 
   --theme-canvas: var(--token-canvas);
   --theme-surface: var(--token-surface);
@@ -162,61 +187,71 @@ html[data-theme="classic"] {
   --theme-glass-border: var(--token-border);
 }
 
-/* ---------- 2. "daylight-pearl": Sáng Ngọc Trai (Trắng kem dịu mắt, chữ đen mực tàu, tối ưu máy chiếu) ---------- */
+/* ---------- 2. "daylight-pearl": Sáng — tím violet (mặc định) ---------- */
+:root,
 html[data-theme="daylight-pearl"] {
   color-scheme: light;
-  --token-canvas: #FAF7F2;
+  --token-canvas: #F6F6FB;
   --token-surface: #FFFFFF;
-  --token-surface-2: #F4EFE7;
-  --token-ink: #14110F;
-  --token-ink-muted: #3F362F;
-  --token-ink-subtle: #655950;
-  --token-border: #E5DBD0;
-  --token-border-strong: #CBBBA8;
+  --token-surface-2: #F1F0FA;
+  --token-ink: #1A1A2E;
+  --token-ink-muted: #4A4A68;
+  --token-ink-subtle: #76769A;
+  --token-border: #EAEAF4;
+  --token-border-strong: #D6D6E6;
 
-  --token-primary: #B93C0B;
-  --token-primary-hover: #92300B;
-  --token-primary-soft: #FFEEDD;
+  --token-primary: #6D4DE6;
+  --token-primary-hover: #5B3AD4;
+  --token-primary-text: #5B3AD4;
+  --token-primary-soft: #EDE9FE;
   --token-on-primary: #FFFFFF;
 
-  --token-inverse: #2A1F18;
-  --token-inverse-hover: #3A2C22;
+  --token-inverse: #241F3D;
+  --token-inverse-hover: #332B55;
 
-  --token-accent: #B42350;
-  --token-accent-soft: #FCE7EE;
-  --token-gold: #8F5A06;
-  --token-highlight: #F5A524;
-  --token-on-highlight: #14110F;
+  --token-accent: #DB2777;
+  --token-accent-soft: #FCE7F3;
+  --token-gold: #B45309;
+  --token-highlight: #F59E0B;
+  --token-on-highlight: #1A1A2E;
 
-  --token-success: #117A49;
-  --token-success-soft: #E4F4EA;
-  --token-warning: #A44A06;
-  --token-danger: #C0261D;
-  --token-focus: #1D5FD1;
+  --token-success: #15803D;
+  --token-success-soft: #DCFCE7;
+  --token-warning: #B45309;
+  --token-danger: #DC2626;
+  --token-focus: #6D4DE6;
+
+  --tint-blue-bg: #E8F0FE;   --tint-blue-fg: #1D4ED8;
+  --tint-green-bg: #E3F8EC;  --tint-green-fg: #15803D;
+  --tint-violet-bg: #EDE9FE; --tint-violet-fg: #5B3AD4;
+  --tint-amber-bg: #FEF3E2;  --tint-amber-fg: #B45309;
+  --tint-rose-bg: #FCE7F3;   --tint-rose-fg: #BE185D;
+  --tint-teal-bg: #E0F5F3;   --tint-teal-fg: #0F766E;
 }
 
-/* Chủ đề Ngọc bích: nền trắng, nhấn xanh lục ngọc bích. */
+/* ---------- 3. "jade-pearl": Ngọc bích — cùng ngôn ngữ, tông xanh lục ---------- */
 html[data-theme="jade-pearl"] {
   color-scheme: light;
-  --token-canvas: #F6FBF8;
+  --token-canvas: #F4FAF7;
   --token-surface: #FFFFFF;
-  --token-surface-2: #EAF4EF;
+  --token-surface-2: #E9F5F0;
   --token-ink: #0C1A14;
   --token-ink-muted: #32463D;
-  --token-ink-subtle: #556B61;
-  --token-border: #D5E7DF;
-  --token-border-strong: #AFCDC0;
+  --token-ink-subtle: #5A6F65;
+  --token-border: #E0EFE8;
+  --token-border-strong: #C2DED2;
 
   --token-primary: #0E7A66;
   --token-primary-hover: #0A5F50;
+  --token-primary-text: #0A5F50;
   --token-primary-soft: #DAF2EA;
   --token-on-primary: #FFFFFF;
 
   --token-inverse: #10332A;
   --token-inverse-hover: #19443A;
 
-  --token-accent: #B42350;
-  --token-accent-soft: #FCE7EE;
+  --token-accent: #BE185D;
+  --token-accent-soft: #FCE7F3;
   --token-gold: #8A5B06;
   --token-highlight: #E5A020;
   --token-on-highlight: #0C1A14;
@@ -225,7 +260,14 @@ html[data-theme="jade-pearl"] {
   --token-success-soft: #DCF5E3;
   --token-warning: #A44A06;
   --token-danger: #C0261D;
-  --token-focus: #1D5FD1;
+  --token-focus: #0E7A66;
+
+  --tint-blue-bg: #E4F0FA;   --tint-blue-fg: #1D4ED8;
+  --tint-green-bg: #DEF4E8;  --tint-green-fg: #15803D;
+  --tint-violet-bg: #EBE9F8; --tint-violet-fg: #5B3AD4;
+  --tint-amber-bg: #FBF1E0;  --tint-amber-fg: #A44A06;
+  --tint-rose-bg: #FAE6EF;   --tint-rose-fg: #BE185D;
+  --tint-teal-bg: #DDF2EF;   --tint-teal-fg: #0F766E;
 }
 
 /* Dark theme adaptation for legacy Tailwind utility callouts */
@@ -366,9 +408,9 @@ textarea:focus-visible,
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-xl);
+  min-height: 46px;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-2xl);
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--token-ink-muted);
@@ -387,9 +429,14 @@ textarea:focus-visible,
 }
 
 .app-nav-link svg {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
   flex-shrink: 0;
+}
+
+/* Mục đang chọn: viên thuốc tím nhạt, icon đậm màu chính. */
+.app-nav-link[aria-current="page"] svg {
+  color: var(--token-primary-text, var(--token-primary));
 }
 
 /*
@@ -490,6 +537,7 @@ textarea:focus-visible,
   }
 }
 
+/* Thanh điều hướng dưới: nền đặc, chỉ một đường viền trên. */
 .app-tabbar-link {
   position: relative;
   z-index: 1;
@@ -560,11 +608,12 @@ textarea:focus-visible,
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  border-radius: 12px;
+  /* Chip icon bo tròn mềm theo ngôn ngữ thẻ mới, nền pastel, không viền cứng. */
+  border-radius: 0.875rem;
   color: var(--glass-tint);
-  background: color-mix(in oklab, var(--glass-tint) 14%, var(--token-surface));
-  border: 1px solid color-mix(in oklab, var(--glass-tint) 28%, transparent);
-  box-shadow: var(--ds-shadow-flat);
+  background: color-mix(in oklab, var(--glass-tint) 13%, var(--token-surface));
+  border: none;
+  box-shadow: none;
 }
 .glass-icon[data-tone="gold"] { --glass-tint: var(--token-gold); }
 .glass-icon[data-tone="success"] { --glass-tint: var(--token-success); }
@@ -611,14 +660,13 @@ textarea:focus-visible,
   place-items: center;
   width: 2rem;
   height: 2rem;
-  border-radius: 0.6rem;
+  border-radius: 0.875rem;
   background: var(--token-primary);
   color: var(--token-on-primary);
   font-family: var(--font-hanzi);
   font-weight: 700;
   font-size: 1.05rem;
   line-height: 1;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.22);
 }
 
 /* ============================================================================
@@ -881,11 +929,9 @@ html.theme-transition *::after {
   }
 }
 
-/* Classic (red & gold, dark glass): the brand red #D63B42 is kept for fills
-   (white text on it is 4.6:1), but red *text* on the dark glass only reaches
-   ~3.5:1, so text uses a lighter red (≥5.6:1 on every classic surface). */
+/* Chủ đề Tối: chữ màu chính dùng tông tím sáng hơn nền fill để đủ tương phản. */
 html[data-theme="classic"] {
-  --token-primary-text: #FF7B80;
+  --token-primary-text: #B9A3FF;
 }
 html[data-theme="classic"] :is(
   .text-primary,
