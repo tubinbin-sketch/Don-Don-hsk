@@ -1,5 +1,28 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Nhận diện mới: tím violet + linh vật gấu trúc (2026-11-15)
+
+### Đã làm
+- **Bảng màu tím violet** cho cả 3 chủ đề: Sáng (`#6D4DE6`, nay là mặc định), Tối (tím đêm `#8B6CF0` thay đỏ son), Ngọc bích (giữ xanh lục, dựng lại theo ngôn ngữ mới). Thêm 6 cặp màu pastel `--tint-*` cho chip icon, có bản riêng cho nền sẫm.
+- **Linh vật gấu trúc vẽ mới bằng SVG** (`PandaMascot`, `WelcomeBannerArt`): băng đô HSK, mắt cười, ôm sách 中文, nền trời–mái đình–hoa đào. ~6KB, không dùng ảnh bitmap.
+- **Sidebar** 17rem với khối logo linh vật và viên thuốc tím cho mục đang chọn; **thanh trên** hoà vào nền, ô tìm pill lớn kèm `Ctrl + K`.
+- **Tổng quan**: banner chào mừng, 4 thẻ thống kê pastel (số thật từ tiến độ người học), lưới "Công cụ học tập nhanh" 6 ô, và **Lịch học** theo tháng dựng từ `activeDates`.
+- Bo góc nâng lên (thẻ 16px, thẻ lớn 20px), bóng dịu hơn; thanh điều hướng dưới nền đặc.
+
+### Sửa lỗi
+- **`Button` mất màu nền khi truyền `className`**: `className` nằm trong `...rest` nên phép spread ghi đè chuỗi class biến thể. Đã tách ra và thêm test chặn tái diễn.
+
+### File đã đổi
+`src/index.css`, `index.html`, `src/data/chineseData.ts`, `src/App.tsx`, `src/components/layout/AppShell.tsx`, `src/components/layout/HeaderQuickSearch.tsx`, `src/components/HomeDashboard.tsx`, `src/components/ui/Button.tsx`, `src/components/brand/PandaMascot.tsx` (mới), `src/components/home/StudyCalendar.tsx` (mới) + test, `src/components/ui/tokens.test.ts`.
+
+### Kết quả kiểm tra thật
+Unit test **149/157** (8 ca hỏng là lỗi môi trường có sẵn); typecheck **không lỗi kiểu mới**; e2e **14/14 luồng**; **0 lỗi tràn ngang** trên 7 tuyến × 8 cỡ màn hình × 3 chủ đề.
+
+### Còn dang dở
+- Khối "Thành tích" và "Khóa học HSK" trong mockup chưa làm vì chưa có dữ liệu thật.
+- Mockup có "Đã học hôm nay — 32 phút"; app chưa đo thời lượng học nên thẻ đó dùng số từ đã ôn.
+- Khoảng 500 nút ở các trang khác vẫn viết class thủ công (Giai đoạn D).
+
 ## Redesign Giai đoạn B: Design System & bỏ kính mờ (2026-11-15)
 
 Giai đoạn A (audit) và B (Design System) của đợt redesign toàn bộ UI/UX. Chi tiết đầy đủ trong `docs/UI_UX_REDESIGN.md`.

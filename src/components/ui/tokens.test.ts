@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { cx } from './cx';
 import {
   BADGE_TONE,
@@ -60,4 +61,21 @@ test('không biến thể nào dùng mã màu thô — tất cả phải đi qua
   ].join(' ');
   assert.doesNotMatch(all, /#[0-9a-fA-F]{3,8}\b/, 'có mã hex lọt vào bảng biến thể');
   assert.doesNotMatch(all, /\b(?:bg|text|border)-(?:red|blue|green|gray|slate|stone|zinc)-\d{2,3}\b/);
+});
+
+test('Button không để className của người dùng ghi đè lớp biến thể', () => {
+  // Lỗi thật đã gặp: className nằm trong ...rest nên phép spread ghi đè
+  // chuỗi class đã tính, làm nút mất sạch màu nền.
+  const source = readFileSync(
+    new URL('./Button.tsx', import.meta.url).pathname,
+    'utf8'
+  );
+  assert.doesNotMatch(
+    source,
+    /\(rest as \{ className\?: string \}\)\.className/,
+    'className phải được tách khỏi rest trước khi spread'
+  );
+  // Cả hai component đều phải destructure className ra khỏi props.
+  assert.equal((source.match(/^\s*className,$/gm) || []).length >= 1, true);
+  assert.match(source, /function IconButton\(\{[^}]*className,/s);
 });
