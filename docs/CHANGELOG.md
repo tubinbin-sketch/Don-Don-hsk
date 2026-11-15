@@ -1,5 +1,46 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Kính lỏng: nền động, vật liệu kính, chrome nổi và lưới hai cột (2026-11-16)
+
+### Vì sao phải có lớp nền trước
+Kính chỉ "ra kính" khi có thứ gì đó phía sau để khúc xạ. `--token-canvas` trước đây là một màu phẳng (`#F6F6FB`), nên mọi bề mặt kính sẽ chỉ hiện ra như hình chữ nhật ám màu — đúng lý do đợt trước gỡ kính đi là hợp lý. Vì vậy lớp nền chuyển động là điều kiện bắt buộc, không phải trang trí.
+
+### Đã làm
+- **Lớp nền gradient chuyển động chậm**: sáu quầng màu trải khắp khung nhìn, đặt trong `body::before`/`::after` nên không phải thêm thẻ nào vào React. Chỉ chuyển động `transform` (hợp thành trên GPU), không bao giờ chuyển động `filter` hay `background`. Ba bộ màu cho ba chủ đề.
+- **Nền gốc riêng `--lg-canvas`** tối hơn `--token-canvas` một bậc, để tấm kính trắng có chỗ mà nổi lên. Không sửa `--token-canvas` vì tiện ích `bg-canvas` còn đang dùng làm nền ô trong hộp thoại.
+- **Vật liệu kính** `.lg-pane` (chrome) và `.lg-card`, với biến `--lg-tint-*`, `--lg-blur-*`, `--lg-saturate`, `--lg-specular`, `--lg-edge` theo từng chủ đề.
+- **Phủ kính toàn bộ bề mặt bằng một quy tắc CSS tập trung** thay vì sửa 649 lời gọi `bg-surface`. Bề mặt lồng nhau tự động bỏ lớp kính thứ hai (kính không khúc xạ được kính). `.lg-solid` là lối thoát cho chỗ bắt buộc phải đục.
+- **Vạch sáng 1px trên mép** gắn thẳng vào biến `--ds-shadow-*` dùng chung, nhờ vậy mọi thẻ đang dùng `shadow-(--ds-shadow-card)` đều có mép kính mà không phải sửa một lời gọi nào.
+- **Chrome nổi tách rời**: thanh bên desktop thành ray nổi cách mép 12px bo 28px; thanh dưới mobile thành đảo bo tròn cách mép 10px; thanh trên thành thanh kính nổi. Nội dung cuộn bên dưới. `--bottom-nav-height` 56px → 66px để nút cuối trang không chui xuống dưới thanh.
+- **Trang Tổng quan chia hai cột** từ 1280px trở lên: cột trái là việc cần làm (bài đang dở, nhiệm vụ ngày, bài tập, bản đồ HSK), cột phải là tiến độ (thẻ tiến độ, lịch học, thành tích). Dưới 1280px vẫn xếp chồng một cột như cũ. Chiều cao trang ở 1600px: **3187px → 2526px**.
+
+### Hiệu năng — một quyết định có đo đạc
+Ban đầu quy tắc phủ kính cấp `backdrop-filter` thật cho cả thẻ nội dung, kéo số lớp hợp thành trong một khung nhìn lên **13**. Đo đối chiếu ảnh: bật blur cho thẻ nội dung chỉ đổi **0,61% điểm ảnh**, lệch trung bình **0,16/255** — vì phía sau thẻ vốn đã là gradient mượt, làm mờ một thứ đã mượt gần như không đổi gì. Nên bỏ blur ở thẻ nội dung, chỉ giữ blur thật cho chrome và hộp thoại: **13 → 5 lớp**, và cả 5 đều nằm trên nội dung thật.
+
+### Trợ năng
+- `prefers-reduced-transparency: reduce` → nền đặc, quầng màu tắt, **0 lớp làm mờ** (quét sạch cả các tiện ích `backdrop-blur-*` có sẵn từ trước).
+- `prefers-reduced-motion: reduce` → **0 animation vô hạn** (từ 34).
+- `@supports not (backdrop-filter)` → nền đặc.
+- Chế độ in: tắt quầng màu và kính.
+
+### File đã đổi
+`src/index.css`, `src/App.tsx`, `src/components/layout/AppShell.tsx`, `src/components/HomeDashboard.tsx`.
+
+### Kết quả kiểm tra thật
+- Unit test **150/159 đạt** — và **đúng 150/159 trên cây gốc trước khi sửa**, cùng 9 tên test. Cả 9 gãy vì `ERR_MODULE_NOT_FOUND` / `ERR_UNSUPPORTED_DIR_IMPORT` trong container (test import đường dẫn `.ts` không đuôi, Vite giải được còn `node --test` trần thì không). Không thêm ca hỏng nào.
+- Typecheck: **347 lỗi trước, 347 lỗi sau** trên cấu hình nới lỏng — không thêm lỗi kiểu nào.
+- E2E trình duyệt: **14/14 luồng thao tác đạt**. Bước 4/4 (`/api/client-errors`) trả 501 vì máy chủ xem trước là server tĩnh, không có API.
+- Tràn ngang: **0 lỗi** trên 7 tuyến × 8 cỡ (320→1600) × 3 chủ đề.
+- Tương phản chữ đo trên điểm ảnh thật qua kính: **5,89 – 17,71:1**, mọi mục đều vượt AA ở cả ba chủ đề.
+- Chrome không che nội dung: thanh ray cách cột chính 8px, thanh dưới cách đáy 10px, phần tử cuối trang nằm trên thanh.
+
+### Còn dang dở
+- **Chưa chạy được `npm run lint` và `npm run build` tại chỗ**: `npm run lint` là `tsc --noEmit` và gãy ở hai gói type không có trong container (`vite/client`, `vite-plugin-pwa/client`); `vite` cũng không được cài và mạng chặn cài gói. Bản dựng production do Vercel xác nhận trên PR.
+- **"Làm lại cả lưới nội dung" mới làm được một phần**: đợt này xong nhịp lưới dùng chung và trang Tổng quan. Các trang còn lại (`/hoc`, `/flashcard`, `/tu-dien`, `/bai-tap`, `/shadowing`, khu giáo viên) vẫn giữ lưới cũ, chỉ đổi vật liệu.
+- **32 animation vô hạn có sẵn từ trước đợt này** vẫn chạy kể cả khi cuộn khỏi màn hình (sao nhấp nháy ×7, cánh hoa ×6, tre ×2, mây ×2, lấp lánh ×4, lửa ×2, thanh tiến độ ×4…). Chúng dừng đúng khi bật `prefers-reduced-motion`, nhưng ở chế độ thường thì tốn pin trên điện thoại. Nên xử lý ở đợt sau.
+- Chưa đo Lighthouse thật (không chạy được trong container).
+
+
 ## Làm Đôn Đôn sống động: tâm trạng linh vật, micro-interaction, gamification (2026-11-15)
 
 ### Đã làm

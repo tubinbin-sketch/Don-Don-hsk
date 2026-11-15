@@ -1049,7 +1049,7 @@ export default function App() {
   return (
     <div
       id="top"
-      className="min-h-dvh w-full bg-canvas text-ink lg:pl-[17rem]"
+      className="min-h-dvh w-full text-ink lg:pl-[17.75rem]"
       data-theme-dark={isDarkTheme ? 'true' : undefined}
     >
       <a
@@ -1091,9 +1091,9 @@ export default function App() {
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"
-          className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 bg-canvas"
+          className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
         >
-          <div className="h-full max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center gap-2.5 sm:gap-3">
+          <div className="h-full max-w-[1320px] mx-auto rounded-[1.25rem] lg-pane px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
             <div className="lg:hidden shrink-0">
               <button
                 type="button"

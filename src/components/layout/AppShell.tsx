@@ -103,7 +103,7 @@ export function AppSidebar({
   return (
       <aside
         data-testid="app-sidebar"
-        className="hidden lg:flex fixed inset-y-0 left-0 z-(--ds-z-nav) w-[17rem] flex-col border-r border-border bg-surface"
+        className="hidden lg:flex fixed inset-y-3 left-3 z-(--ds-z-nav) w-[16.5rem] flex-col overflow-hidden rounded-[1.75rem] lg-pane"
         aria-label="Điều hướng chính"
       >
         <div className="px-4 pt-5 pb-4 shrink-0">
@@ -262,7 +262,7 @@ export function AppTabBar({
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-(--ds-z-nav) border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-(--ds-shadow-raised)"
+        className="lg:hidden fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom))] inset-x-2.5 z-(--ds-z-nav) rounded-[1.5rem] lg-pane"
       >
         <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {activeIndex >= 0 && (
