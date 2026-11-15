@@ -1,4 +1,4 @@
-import { anthropicModelChain } from '../services/aiModelConfig';
+import { anthropicModelChain, groqModelChain } from '../services/aiModelConfig';
 import express, { Express } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -28,7 +28,7 @@ import {
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
 
-export type AiProviderName = 'gemini' | 'anthropic';
+export type AiProviderName = 'gemini' | 'anthropic' | 'groq';
 export type AiProviderMode = 'fallback' | 'anthropic-first' | 'parallel';
 
 let cachedAnthropicClient: { key: string; client: Anthropic } | null = null;
@@ -178,6 +178,80 @@ export async function callAnthropicModel(
  * - `anthropic-first`: Claude primary -> automatic fallback to Gemini on failure
  * - `parallel`: Races Gemini and Claude concurrently (`Promise.any`), returning whichever succeeds first
  */
+const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_TIMEOUT_MS = 15_000;
+
+type GroqCallOverrideFn = (task: GeminiTask, params: Record<string, any>) => Promise<any>;
+let groqCallOverrideForTesting: GroqCallOverrideFn | null = null;
+export function setGroqCallOverrideForTesting(fn: GroqCallOverrideFn | null): void {
+  groqCallOverrideForTesting = fn;
+}
+export function getGroqCallOverrideForTesting(): GroqCallOverrideFn | null {
+  return groqCallOverrideForTesting;
+}
+
+/** Khoá Groq, bỏ qua các giá trị giữ chỗ để không gọi mạng vô ích. */
+export function getGroqApiKey(): string | null {
+  const key = process.env.GROQ_API_KEY?.trim();
+  if (!key || /^(my|your)[_-]?groq|^<.*>$|^changeme$/i.test(key)) return null;
+  return key;
+}
+
+/**
+ * Gọi Groq qua REST tương thích OpenAI — dùng `fetch` sẵn có của Node, không
+ * thêm SDK nào. Thử lần lượt theo chuỗi model, model nào lỗi thì sang model kế.
+ */
+export async function callGroqModel(
+  apiKey: string | null,
+  task: GeminiTask,
+  params: Record<string, any>
+): Promise<{ response: { text?: string }; model: string }> {
+  if (groqCallOverrideForTesting) {
+    return groqCallOverrideForTesting(task, params);
+  }
+  if (!apiKey) throw new Error('GROQ_API_KEY chưa được cấu hình.');
+
+  const system: string | undefined = params?.config?.systemInstruction;
+  const userText: string = String(params?.contents ?? '');
+  const messages = [
+    ...(system ? [{ role: 'system', content: String(system) }] : []),
+    { role: 'user', content: userText },
+  ];
+
+  let lastErr: unknown = null;
+  for (const model of groqModelChain(task)) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), GROQ_TIMEOUT_MS);
+    try {
+      const res = await fetch(GROQ_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          max_tokens: params?.config?.maxOutputTokens ?? 2048,
+          temperature: params?.config?.temperature ?? 0.7,
+        }),
+        signal: ctl.signal,
+      });
+      if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
+      const data: any = await res.json();
+      const text = data?.choices?.[0]?.message?.content;
+      if (!text || !String(text).trim()) throw new Error('Groq trả về nội dung rỗng');
+      return { response: { text: String(text) }, model };
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[groq] model ${model} lỗi, thử model kế tiếp`, err instanceof Error ? err.message : err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr ?? new Error('Mọi model Groq đều lỗi.');
+}
+
 export async function callHybridAiModel(
   task: GeminiTask,
   params: Record<string, any>
@@ -187,6 +261,9 @@ export async function callHybridAiModel(
 
   const anthropicClient = getAnthropicClient();
   const hasAnthropic = Boolean(anthropicClient || getAnthropicCallOverrideForTesting());
+
+  const groqKey = getGroqApiKey();
+  const hasGroq = Boolean(groqKey || getGroqCallOverrideForTesting());
 
   const runGemini = async (): Promise<{
     response: { text?: string };
@@ -212,6 +289,15 @@ export async function callHybridAiModel(
     return { response: res.response, model: res.model, provider: 'anthropic' };
   };
 
+  const runGroq = async (): Promise<{
+    response: { text?: string };
+    model: string;
+    provider: AiProviderName;
+  }> => {
+    const res = await callGroqModel(groqKey, task, params);
+    return { response: res.response, model: res.model, provider: 'groq' };
+  };
+
   const mode = getAiProviderMode();
 
   if (mode === 'parallel' && hasGemini && hasAnthropic) {
@@ -235,18 +321,39 @@ export async function callHybridAiModel(
     return await runGemini();
   }
 
-  // Default mode: 'fallback' (Gemini primary -> Anthropic fallback)
+  // Mặc định: 'fallback' — Gemini trước, hỏng thì Claude, hỏng nữa thì Groq.
+  // Groq luôn đứng cuối vì đây là lớp dự phòng miễn phí, không phải lựa chọn chính.
   if (hasGemini) {
     try {
       return await runGemini();
     } catch (geminiErr) {
-      if (!hasAnthropic) throw geminiErr;
-      console.warn('[ai-router] Gemini failed, falling back to Anthropic Claude.');
-      return await runAnthropic();
+      if (!hasAnthropic) {
+        if (!hasGroq) throw geminiErr;
+        console.warn('[ai-router] Gemini lỗi, chuyển sang Groq.');
+        return await runGroq();
+      }
+      console.warn('[ai-router] Gemini lỗi, chuyển sang Anthropic Claude.');
+      try {
+        return await runAnthropic();
+      } catch (anthropicErr) {
+        if (!hasGroq) throw anthropicErr;
+        console.warn('[ai-router] Anthropic lỗi, chuyển sang Groq.');
+        return await runGroq();
+      }
     }
   }
 
-  return await runAnthropic();
+  if (hasAnthropic) {
+    try {
+      return await runAnthropic();
+    } catch (anthropicErr) {
+      if (!hasGroq) throw anthropicErr;
+      console.warn('[ai-router] Anthropic lỗi, chuyển sang Groq.');
+      return await runGroq();
+    }
+  }
+
+  return await runGroq();
 }
 
 const SINGLE_HAN_CHAR_REGEX = /^\p{Script=Han}$/u;

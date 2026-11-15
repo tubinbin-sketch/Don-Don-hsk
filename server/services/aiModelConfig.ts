@@ -26,7 +26,9 @@ export const DEFAULT_GEMINI_FAST_MODELS = [
 export const DEFAULT_ANTHROPIC_CHAT_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'];
 export const DEFAULT_ANTHROPIC_FAST_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
 
-const MODEL_ID = /^[a-z0-9][a-z0-9._-]{1,80}$/i;
+// Cho phép dấu "/" vì model Groq có dạng "openai/gpt-oss-120b"; vẫn là danh
+// sách ký tự đóng, không nhận khoảng trắng hay ký tự điều khiển.
+const MODEL_ID = /^[a-z0-9][a-z0-9._\/-]{1,80}$/i;
 
 export function parseModelList(raw: string | undefined): string[] {
   return (raw || '')
@@ -54,5 +56,29 @@ export function anthropicModelChain(task: AiTask, env: NodeJS.ProcessEnv = proce
     [task === 'chat' ? env.ANTHROPIC_CHAT_MODEL : env.ANTHROPIC_FAST_MODEL, env.ANTHROPIC_MODEL],
     [task === 'chat' ? env.ANTHROPIC_CHAT_MODELS : env.ANTHROPIC_FAST_MODELS, env.CLAUDE_MODELS],
     task === 'chat' ? DEFAULT_ANTHROPIC_CHAT_MODELS : DEFAULT_ANTHROPIC_FAST_MODELS
+  );
+}
+
+/**
+ * Groq — nhà cung cấp dự phòng thứ ba, gọi qua REST tương thích OpenAI nên
+ * không cần thêm SDK. Khoá đặt ở `GROQ_API_KEY`; đổi model bằng
+ * `GROQ_CHAT_MODELS` / `GROQ_FAST_MODELS` mà không phải sửa code.
+ */
+export const DEFAULT_GROQ_CHAT_MODELS = [
+  'llama-3.3-70b-versatile',
+  'openai/gpt-oss-120b',
+  'llama-3.1-8b-instant',
+];
+export const DEFAULT_GROQ_FAST_MODELS = [
+  'llama-3.1-8b-instant',
+  'openai/gpt-oss-20b',
+  'llama-3.3-70b-versatile',
+];
+
+export function groqModelChain(task: AiTask, env: NodeJS.ProcessEnv = process.env): string[] {
+  return chain(
+    [task === 'chat' ? env.GROQ_CHAT_MODEL : env.GROQ_FAST_MODEL, env.GROQ_MODEL],
+    [task === 'chat' ? env.GROQ_CHAT_MODELS : env.GROQ_FAST_MODELS, env.GROQ_MODELS],
+    task === 'chat' ? DEFAULT_GROQ_CHAT_MODELS : DEFAULT_GROQ_FAST_MODELS
   );
 }

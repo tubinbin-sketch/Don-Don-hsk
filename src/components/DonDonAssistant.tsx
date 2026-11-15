@@ -249,6 +249,37 @@ export const DonDonMascotSVG: React.FC<{
   );
 };
 
+/**
+ * Khối nội dung phụ dưới một câu trả lời của Trợ giảng.
+ *
+ * Trước đây mỗi loại nội dung (cụm từ đi kèm, phân biệt từ gần nghĩa, bài tập)
+ * tự vẽ thẻ riêng với màu viền riêng, nên một câu trả lời có thể hiện ra ba
+ * khung trông như ba widget rời rạc. Giờ dùng chung một khung.
+ */
+function AnswerBlock({
+  title,
+  tone = 'primary',
+  testId,
+  children,
+}: {
+  title: React.ReactNode;
+  tone?: 'primary' | 'gold';
+  testId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="rounded-xl bg-surface-2 border border-border p-2.5 space-y-1.5"
+    >
+      <div className={`text-xs font-semibold ${tone === 'gold' ? 'text-gold' : 'text-primary'}`}>
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   variant = 'floating',
   activeSlide,
@@ -1102,13 +1133,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
 
                 {/* Authentic Collocations Strip (Single Visual Card) */}
                 {msg.collocations && msg.collocations.length > 0 && (
-                  <div
-                    data-testid="binbin-collocations-box"
-                    className="rounded-xl bg-surface-2 border border-primary/12 p-2 space-y-1.5"
-                  >
-                    <div className="text-xs font-semibold text-primary">
-                      Cấu trúc kết hợp từ chuẩn (Collocations):
-                    </div>
+                  <AnswerBlock testId="binbin-collocations-box" title="Cụm từ đi kèm">
                     <div className="flex flex-wrap gap-1.5">
                       {msg.collocations.map((col, cIdx) => (
                         <button
@@ -1131,19 +1156,17 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </AnswerBlock>
                 )}
 
-                {/* Synonym Distinction Box (Single Visual Card) */}
+                {/* Phân biệt từ gần nghĩa */}
                 {msg.synonymDistinction &&
                   msg.synonymDistinction.items.length > 1 && (
-                    <div
-                      data-testid="binbin-synonym-box"
-                      className="rounded-xl bg-surface-2 border border-highlight/45 p-2 space-y-1"
+                    <AnswerBlock
+                      testId="binbin-synonym-box"
+                      tone="gold"
+                      title={msg.synonymDistinction.title}
                     >
-                      <div className="text-xs font-semibold text-gold">
-                        {msg.synonymDistinction.title}
-                      </div>
                       <div className="space-y-1">
                         {msg.synonymDistinction.items.map((item, sIdx) => (
                           <div
@@ -1158,18 +1181,15 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </AnswerBlock>
                   )}
 
-                {/* Teacher 5-Question Exercise Box (when generated) */}
+                {/* Bài tập do Trợ giảng sinh ra */}
                 {msg.teacherExercise && (
-                  <div
-                    data-testid="binbin-teacher-exercise-box"
-                    className="rounded-xl bg-surface-2 border border-primary/20 p-2.5 space-y-1.5"
+                  <AnswerBlock
+                    testId="binbin-teacher-exercise-box"
+                    title={msg.teacherExercise.title}
                   >
-                    <div className="text-xs font-semibold text-primary">
-                      {msg.teacherExercise.title}
-                    </div>
                     <div className="space-y-1.5">
                       {msg.teacherExercise.items.map((qItem, qIdx) => (
                         <div
@@ -1188,7 +1208,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </AnswerBlock>
                 )}
 
                 {/* 2 Authentic Example Sentences with Individual [Đọc] Buttons */}
