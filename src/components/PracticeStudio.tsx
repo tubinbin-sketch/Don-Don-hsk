@@ -655,19 +655,145 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
     setIsGradingWriting(false);
   };
 
+  const PRACTICE_CARDS: {
+    id: PracticeTab;
+    title: string;
+    subtitle: string;
+    badge: string;
+    tintClass: string;
+    icon: typeof Puzzle;
+  }[] = [
+    {
+      id: 'ghep-cau',
+      title: 'Ghép câu',
+      subtitle: 'Sắp xếp cụm từ thành câu chuẩn ngữ pháp HSK',
+      badge: `${HSK3_SENTENCE_BUILDER_CHALLENGES.length} câu`,
+      tintClass: 'bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]',
+      icon: Puzzle,
+    },
+    {
+      id: 'trac-nghiem',
+      title: 'Trắc nghiệm nhanh',
+      subtitle: 'Đề 10 câu có đồng hồ đếm ngược 15 phút',
+      badge: '10 câu',
+      tintClass: 'bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]',
+      icon: ListChecks,
+    },
+    {
+      id: 'dien-tu',
+      title: 'Điền từ',
+      subtitle: 'Chọn từ và lượng từ phù hợp vào chỗ trống',
+      badge: `${CLOZE_QUESTIONS.length} câu`,
+      tintClass: 'bg-[var(--tint-green)] text-[var(--tint-green-ink)]',
+      icon: HelpCircle,
+    },
+    {
+      id: 'phan-xa-thanh',
+      title: 'Phản xạ thanh điệu',
+      subtitle: 'Nhận diện tổ hợp thanh 1–4 và thanh nhẹ',
+      badge: `${TONE_DRILL_ITEMS.length} từ`,
+      tintClass: 'bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]',
+      icon: Music2,
+    },
+    {
+      id: 'viet-chu-mu',
+      title: 'Viết chữ mù',
+      subtitle: 'Nhớ nét chữ Hán không nhìn gợi ý & dịch 2 chiều',
+      badge: `${slides.length} từ`,
+      tintClass: 'bg-[var(--tint-rose)] text-[var(--tint-rose-ink)]',
+      icon: EyeOff,
+    },
+    {
+      id: 'cham-viet-ai',
+      title: 'Chấm viết AI',
+      subtitle: 'Đặt câu với từ khóa HSK và nhận góp ý ngữ pháp',
+      badge: 'Tự luận',
+      tintClass: 'bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]',
+      icon: FileCheck2,
+    },
+    {
+      id: 'luyen-thi-hskk',
+      title: 'Luyện thi HSKK',
+      subtitle: 'Nghe nhắc lại, mô tả tranh & trả lời mở 45 giây',
+      badge: '3 phần thi',
+      tintClass: 'bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]',
+      icon: Mic,
+    },
+  ];
+
   return (
-    <div className="space-y-5">
-      <div className="-mx-1 px-1">
-        <Tabs
-          items={TABS}
-          activeId={activeTab}
-          onChange={(id) => navigate(id === 'ghep-cau' ? '/luyen-tap' : `/luyen-tap/${id}`)}
-          label="Kiểu luyện tập"
-          variant="underline"
-          idPrefix="practice"
-          testIdPrefix="practice-tab"
-        />
-      </div>
+    <div className="space-y-5 pb-24">
+      {/* PRACTICE CENTER — 7 EXERCISE CARDS */}
+      <section
+        data-testid="practice-center-hub"
+        aria-label="Trung tâm luyện tập HSK"
+        className="rounded-[20px] bg-surface border border-border p-4 sm:p-5 shadow-xs space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Trung tâm luyện tập HSK
+            </p>
+            <h2 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
+              Chọn bài luyện tập phù hợp mục tiêu hôm nay
+            </h2>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            7 chế độ thực hành
+          </span>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Kiểu luyện tập"
+          data-testid="practice-exercise-cards-grid"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5"
+        >
+          {PRACTICE_CARDS.map((card) => {
+            const Icon = card.icon;
+            const isActive = activeTab === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                data-testid={`practice-tab-${card.id}`}
+                onClick={() => navigate(card.id === 'ghep-cau' ? '/luyen-tap' : `/luyen-tap/${card.id}`)}
+                className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-primary-soft/90 border-primary shadow-xs ring-1 ring-primary/30'
+                    : 'bg-surface-2/60 border-border hover:bg-surface hover:border-border-strong'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${card.tintClass}`}>
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        isActive ? 'bg-primary text-on-primary' : 'bg-surface text-ink-muted border border-border'
+                      }`}
+                    >
+                      {card.badge}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className={`text-sm font-bold ${isActive ? 'text-primary' : 'text-ink group-hover:text-primary'}`}>
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-ink-muted line-clamp-2 mt-0.5 leading-snug">
+                      {card.subtitle}
+                    </p>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {activeTab === 'ghep-cau' && (
         <ArenaSentenceBuilderSection
@@ -1463,7 +1589,16 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
 
           {/* Recording & Response Input Controls */}
           <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <input
+              type="text"
+              lang="zh-CN"
+              data-testid="hskk-response-input"
+              value={hskkResponseText}
+              onChange={(e) => setHskkResponseText(e.target.value)}
+              placeholder="Bản ghi âm tiếng Trung (hoặc nhập câu trả lời để chấm thử)..."
+              className="w-full h-11 rounded-2xl bg-surface-2 border border-border px-3.5 text-sm font-hanzi text-ink focus:outline-none focus:border-primary"
+            />
+            <div className="flex flex-wrap items-center justify-start gap-2.5">
               <button
                 type="button"
                 data-testid="hskk-record-btn"
@@ -1486,16 +1621,6 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                   </>
                 )}
               </button>
-
-              <input
-                type="text"
-                lang="zh-CN"
-                data-testid="hskk-response-input"
-                value={hskkResponseText}
-                onChange={(e) => setHskkResponseText(e.target.value)}
-                placeholder="Bản ghi âm tiếng Trung (hoặc nhập câu trả lời để chấm thử)..."
-                className="flex-1 h-11 rounded-2xl bg-surface-2 border border-border px-3.5 text-sm font-hanzi text-ink focus:outline-none focus:border-primary"
-              />
 
               <button
                 type="button"

@@ -12,11 +12,13 @@ import {
   registerAiRoutes,
   registerHanziStaticAndHealthRoutes,
 } from './server/routes/hanziAndAiRoutes';
+import { registerYouTubeOpenQuizRoutes } from './server/routes/youtubeRoutes';
 
 export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
 export * from './server/middleware/authAndRateLimitMiddleware';
 export * from './server/routes/hanziAndAiRoutes';
+export * from './server/routes/youtubeRoutes';
 export * from './server/vercelRequestPath';
 
 import { CONTENT_SECURITY_POLICY } from './server/securityHeaders';
@@ -55,6 +57,9 @@ registerClassroomRoutes(app);
 
 // 4. Gemini AI vocabulary enrichment, suggestions, and BinBin pedagogical assistant routes
 registerAiRoutes(app);
+
+// 5. YouTube OpenQuiz video discovery, caption lesson builder, and AI speaking evaluation routes
+registerYouTubeOpenQuizRoutes(app);
 
 /**
  * Last-resort error handler: malformed JSON or an unexpected throw returns a

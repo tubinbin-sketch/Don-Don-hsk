@@ -1413,34 +1413,105 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     />
                   </form>
                 ) : (
-                  <div
-                    data-testid="learned-progress-badge"
-                    className="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-primary-soft text-primary text-sm font-medium whitespace-nowrap shrink-0"
-                  >
-                    <BookOpen className="w-4 h-4 shrink-0" />
-                    <span className="tabular-nums">
-                      Đã thuộc{' '}
-                      <strong
-                        key={`learned-cnt-${learnedCount}`}
-                        data-testid="learned-counter-value"
-                        className="font-bold animate-counter-pop"
-                      >
-                        {learnedCount}
-                      </strong>
-                      /{slides.length} từ
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="hidden sm:inline-block w-14 h-1.5 rounded-full bg-surface/70 overflow-hidden"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      data-testid="learned-progress-badge"
+                      className="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-primary-soft text-primary text-sm font-medium whitespace-nowrap shrink-0"
                     >
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      <span className="tabular-nums">
+                        Đã thuộc{' '}
+                        <strong
+                          key={`learned-cnt-${learnedCount}`}
+                          data-testid="learned-counter-value"
+                          className="font-bold animate-counter-pop"
+                        >
+                          {learnedCount}
+                        </strong>
+                        /{slides.length} từ
+                      </span>
                       <span
-                        data-testid="learned-progress-fill"
-                        className="block h-full rounded-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                        style={{
-                          width: `${Math.min(100, Math.round((learnedCount / Math.max(1, slides.length)) * 100))}%`,
+                        aria-hidden="true"
+                        className="hidden sm:inline-block w-14 h-1.5 rounded-full bg-surface/70 overflow-hidden"
+                      >
+                        <span
+                          data-testid="learned-progress-fill"
+                          className="block h-full rounded-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                          style={{
+                            width: `${Math.min(100, Math.round((learnedCount / Math.max(1, slides.length)) * 100))}%`,
+                          }}
+                        />
+                      </span>
+                    </div>
+
+                    {/* Quick HSK 1-6 Level Filter Pills */}
+                    <div
+                      role="group"
+                      aria-label="Chọn nhanh cấp độ HSK"
+                      data-testid="lesson-hsk-level-pills"
+                      className="hidden md:inline-flex items-center gap-1 rounded-xl bg-surface-2/80 border border-border p-1"
+                    >
+                      {(['all', 1, 2, 3, 4, 5, 6] as Hsk3LevelFilter[]).map((lvl) => {
+                        const isActive = hsk3LevelFilter === lvl;
+                        return (
+                          <button
+                            key={String(lvl)}
+                            type="button"
+                            onClick={() => {
+                              setHsk3LevelFilter(lvl);
+                              if (lvl !== 'all') setHsk3StageFilter('all');
+                              const matching = filterSlidesByHsk3(
+                                slides,
+                                lvl === 'all' ? hsk3StageFilter : 'all',
+                                lvl
+                              );
+                              if (matching.length > 0 && !matching.some((m) => m.id === currentSlide.id)) {
+                                const firstIdx = slides.findIndex((s) => s.id === matching[0].id);
+                                if (firstIdx !== -1) handleSelectSlide(firstIdx);
+                              }
+                            }}
+                            className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-primary text-on-primary shadow-2xs'
+                                : 'text-ink-muted hover:text-ink hover:bg-surface'
+                            }`}
+                          >
+                            {lvl === 'all' ? 'Tất cả' : `HSK ${lvl}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Direct Studio Switchers: Flashcard & Viết chữ */}
+                    <div className="inline-flex items-center gap-1.5">
+                      <a
+                        href="/flashcard"
+                        data-testid="lesson-switch-flashcard-btn"
+                        onClick={(e) => {
+                          if (onChangeStudentStudyMode) {
+                            e.preventDefault();
+                            onChangeStudentStudyMode('flashcard');
+                          }
                         }}
-                      />
-                    </span>
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink hover:text-primary border border-border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span>Ôn Flashcard</span>
+                      </a>
+                      <a
+                        href="/viet-chu"
+                        data-testid="lesson-switch-writing-btn"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          window.history.pushState({}, '', '/viet-chu');
+                          window.dispatchEvent(new PopStateEvent('popstate'));
+                        }}
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink hover:text-primary border border-border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span>Phòng viết chữ</span>
+                      </a>
+                    </div>
                   </div>
                 )}
 

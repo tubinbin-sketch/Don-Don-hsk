@@ -655,15 +655,15 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-500 mb-1">
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-1">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>HSK 1 – HSK 6 Vocabulary Mastery Heatmap</span>
+            <span>Hành trình từ vựng HSK 1 – HSK 6</span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-ink tracking-tight">
-            Bản đồ Thành thạo Chữ Hán & Chu kỳ SRS
+            Tiến độ từng cấp HSK &amp; Bản đồ ghi nhớ chữ Hán
           </h2>
           <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
-            Trực quan hóa mức độ ghi nhớ từng từ vựng theo thuật toán lặp lại ngắt quãng SM-2. Chạm vào ô chữ Hán bất kỳ để nghe phát âm, luyện viết nét hoặc ôn Flashcard.
+            Theo dõi số từ đã thuộc theo 6 cấp độ HSK từ dữ liệu học thật. Chạm vào ô chữ Hán bất kỳ để nghe phát âm, luyện viết nét hoặc ôn Flashcard.
           </p>
         </div>
 
@@ -702,7 +702,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
       >
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Thanh Tiến Độ 6 Cấp (HSK 1 – HSK 6 Overview)
+            Tiến độ 6 cấp độ (HSK 1 – HSK 6)
           </h3>
           <span className="text-[11px] text-ink-subtle">
             Bấm vào từng cấp để lọc lưới chữ Hán bên dưới

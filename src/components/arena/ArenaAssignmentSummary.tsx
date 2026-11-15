@@ -38,51 +38,129 @@ export const ArenaAssignmentHeader: React.FC<{
   assignmentPackage: UploadedAssignmentPackage;
   isListeningExamMode: boolean;
   onToggleListeningExamMode: () => void;
-}> = ({ assignmentPackage, isListeningExamMode, onToggleListeningExamMode }) => {
+  answeredCount?: number;
+  isSubmitted?: boolean;
+  isGraded?: boolean;
+  onStartOrContinue?: () => void;
+}> = ({
+  assignmentPackage,
+  isListeningExamMode,
+  onToggleListeningExamMode,
+  answeredCount = 0,
+  isSubmitted = false,
+  isGraded = false,
+  onStartOrContinue,
+}) => {
   const total = countAssignmentQuestions(assignmentPackage);
   const due = formatDueDate(assignmentPackage.dueDate);
+  const assignedDate = formatDueDate(assignmentPackage.uploadedAt || '');
+  const progressPercent = total > 0 ? Math.min(100, Math.round((answeredCount / total) * 100)) : 0;
+
+  const statusMeta = isGraded
+    ? { label: 'Đã chấm', badgeClass: 'bg-[var(--tint-green)] text-[var(--tint-green-ink)]' }
+    : isSubmitted
+    ? { label: 'Đã nộp', badgeClass: 'bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]' }
+    : answeredCount > 0
+    ? { label: 'Đang làm', badgeClass: 'bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]' }
+    : { label: 'Chưa làm', badgeClass: 'bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]' };
+
   return (
     <section
       data-testid="student-roster-selector-bar"
-      className="rounded-2xl bg-surface border border-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      className="rounded-[20px] bg-surface border border-border p-5 space-y-4 shadow-xs"
     >
-      <div className="flex min-w-0 items-start gap-3">
-      <GlassIcon icon={ClipboardCheck} size="md" />
-      <div className="min-w-0 space-y-1">
-        <p className="text-xs font-medium text-ink-muted">
-          {isSelfPracticePackage(assignmentPackage) ? 'Đề tự luyện' : 'Bài được giao'}
-          {assignmentPackage.teacherName ? ` · ${assignmentPackage.teacherName}` : ''}
-        </p>
-        <h2 className="text-lg sm:text-xl font-semibold text-ink leading-snug text-balance">
-          {assignmentPackage.sessionTitle || 'Bài tập'}
-        </h2>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
-          <span className="tabular-nums">{total} câu</span>
-          {due && (
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarClock className="w-4 h-4" aria-hidden="true" />
-              Hạn {due}
-            </span>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <GlassIcon icon={ClipboardCheck} size="md" />
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                data-testid="assignment-status-badge"
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
+              >
+                {statusMeta.label}
+              </span>
+              <span className="text-xs font-medium text-ink-muted">
+                {isSelfPracticePackage(assignmentPackage) ? 'Đề tự luyện' : 'Bài tập được giao'}
+              </span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-bold text-ink leading-snug text-balance">
+              {assignmentPackage.sessionTitle || 'Bài tập HSK'}
+            </h2>
+            <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-ink-muted">
+              <div className="inline-flex items-center gap-1">
+                <dt className="text-ink-subtle">Giáo viên giao:</dt>
+                <dd className="font-medium text-ink">
+                  {assignmentPackage.teacherName || (isSelfPracticePackage(assignmentPackage) ? 'Tự luyện cá nhân' : 'Giáo viên lớp HSK')}
+                </dd>
+              </div>
+              {assignedDate && (
+                <div className="inline-flex items-center gap-1">
+                  <dt className="text-ink-subtle">Ngày giao:</dt>
+                  <dd className="font-medium text-ink">{assignedDate}</dd>
+                </div>
+              )}
+              {due && (
+                <div className="inline-flex items-center gap-1.5">
+                  <CalendarClock className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                  <dt className="text-ink-subtle">Hạn nộp:</dt>
+                  <dd className="font-medium text-ink">{due}</dd>
+                </div>
+              )}
+              <div className="inline-flex items-center gap-1">
+                <dt className="text-ink-subtle">Quy mô:</dt>
+                <dd className="font-semibold text-ink tabular-nums">{total} câu</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {assignmentPackage.multipleChoiceList.length > 0 && (
+            <button
+              type="button"
+              data-testid="toggle-listening-exam-mode-btn"
+              aria-pressed={isListeningExamMode}
+              onClick={onToggleListeningExamMode}
+              className={`inline-flex items-center gap-2 min-h-10 px-3.5 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                isListeningExamMode
+                  ? 'bg-primary text-on-primary border-transparent'
+                  : 'bg-surface hover:bg-surface-2 text-ink border-border'
+              }`}
+            >
+              <Headphones className="w-4 h-4" aria-hidden="true" />
+              {isListeningExamMode ? 'Đang ẩn chữ (luyện nghe)' : 'Luyện nghe: ẩn chữ'}
+            </button>
           )}
-        </p>
+          {!isSubmitted && onStartOrContinue && (
+            <button
+              type="button"
+              data-testid="assignment-start-continue-btn"
+              onClick={onStartOrContinue}
+              className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              {answeredCount > 0 ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'}
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Progress bar */}
+      <div className="space-y-1.5 pt-2 border-t border-border/70">
+        <div className="flex items-center justify-between text-xs text-ink-muted">
+          <span>Tiến độ hoàn thành bài tập</span>
+          <span className="font-semibold text-ink tabular-nums">
+            Đã làm {answeredCount}/{total} câu ({progressPercent}%)
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+          <div
+            data-testid="assignment-card-progress-bar"
+            className="h-full rounded-full bg-primary transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
       </div>
-      {assignmentPackage.multipleChoiceList.length > 0 && (
-        <button
-          type="button"
-          data-testid="toggle-listening-exam-mode-btn"
-          aria-pressed={isListeningExamMode}
-          onClick={onToggleListeningExamMode}
-          className={`self-start sm:self-auto inline-flex items-center gap-2 min-h-11 px-3.5 rounded-xl border text-sm font-medium transition-colors cursor-pointer ${
-            isListeningExamMode
-              ? 'bg-primary text-on-primary border-transparent'
-              : 'bg-surface hover:bg-surface-2 text-ink border-border'
-          }`}
-        >
-          <Headphones className="w-4 h-4" aria-hidden="true" />
-          {isListeningExamMode ? 'Đang ẩn chữ (luyện nghe)' : 'Luyện nghe: ẩn chữ'}
-        </button>
-      )}
     </section>
   );
 };

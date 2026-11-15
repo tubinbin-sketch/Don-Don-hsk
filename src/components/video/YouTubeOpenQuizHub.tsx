@@ -39,6 +39,7 @@ import {
   saveStoredSrsRecords,
 } from '../../utils/hskStudyHelpers';
 import { recordDailyQuestProgress } from '../../utils/storageService';
+import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngine';
 import { executeOptimizedGeminiCall, fetchWithGeminiRetryBackoff } from '../../utils/geminiClientOptimizer';
 import { getContextualPinyin, speakWordWithContext } from '../../utils/polyphonicTts';
 import {
@@ -442,8 +443,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         loadedLesson = await executeOptimizedGeminiCall<VideoLessonPayload | null>(
           `yt_lesson:${extractedId}`,
           async () => {
+            const authHeaders = await getAuthBearerHeaders();
             const res = await fetchWithGeminiRetryBackoff(
-              `/api/youtube/lesson?urlOrId=${encodeURIComponent(extractedId)}`
+              `/api/youtube/lesson?urlOrId=${encodeURIComponent(extractedId)}`,
+              { headers: authHeaders }
             );
             if (!res.ok) return null;
             return (await res.json()) as VideoLessonPayload;
@@ -716,32 +719,38 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     if (!answerText) return;
     setAiSpeakingLoading(true);
     try {
-      const cacheKey = `yt_speaking_eval:${currentAiPrompt.questionZh}:${answerText}`;
-      const evalData = await executeOptimizedGeminiCall<any>(
-        cacheKey,
-        async () => {
-          const res = await fetchWithGeminiRetryBackoff('/api/youtube/ai-speaking-eval', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              questionZh: currentAiPrompt.questionZh,
-              userAnswerZh: answerText,
-              targetWords: currentAiPrompt.targetWords,
-            }),
+      const authHeaders = await getAuthBearerHeaders();
+      if (hasAiCredentials(authHeaders)) {
+        const cacheKey = `yt_speaking_eval:${currentAiPrompt.questionZh}:${answerText}`;
+        const evalData = await executeOptimizedGeminiCall<any>(
+          cacheKey,
+          async () => {
+            const res = await fetchWithGeminiRetryBackoff('/api/youtube/ai-speaking-eval', {
+              method: 'POST',
+              headers: {
+                ...authHeaders,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                questionZh: currentAiPrompt.questionZh,
+                userAnswerZh: answerText,
+                targetWords: currentAiPrompt.targetWords,
+              }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return await res.json();
+          },
+          { debounceMs: 800 }
+        );
+        if (evalData) {
+          setAiSpeakingEvalResult(evalData);
+          recordDailyQuestProgress('shadowing', 1);
+          persistVideoProgress(activeLesson, {
+            status: 'completed',
+            shadowingBestScore: evalData.grammarScore || 90,
           });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return await res.json();
-        },
-        { debounceMs: 800 }
-      );
-      if (evalData) {
-        setAiSpeakingEvalResult(evalData);
-        recordDailyQuestProgress('shadowing', 1);
-        persistVideoProgress(activeLesson, {
-          status: 'completed',
-          shadowingBestScore: evalData.grammarScore || 90,
-        });
-        return;
+          return;
+        }
       }
     } catch {
       // Fallback below

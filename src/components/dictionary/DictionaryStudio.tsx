@@ -258,21 +258,52 @@ export function DictionaryStudio({
   };
 
   return (
-    <section className="space-y-6" aria-labelledby="dictionary-heading">
-      <header className="liquid-glass-card rounded-3xl p-5 sm:p-6 space-y-4">
-        <div className="flex items-start gap-3">
+    <section className="space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
+      {/* 1. Header: Tiêu đề, mô tả ngắn, hành động phụ */}
+      <header className="rounded-3xl bg-surface border border-border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-(--ds-shadow-card)">
+        <div className="flex items-start gap-3.5 min-w-0">
           <GlassIcon icon={BookOpenCheck} size="md" />
           <div className="min-w-0">
-            <h2 id="dictionary-heading" className="text-xl font-semibold text-ink">
-              Tra từ
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-muted">
-              Hơn 10.900 từ HSK 1–6 và kho mở rộng. Tra bằng chữ Hán, pinyin, âm Hán Việt hay nghĩa
-              tiếng Việt — rồi lưu thẳng vào bộ từ để học.
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="dictionary-heading" className="text-xl font-bold text-ink">
+                Từ điển Hán ngữ &amp; HSK 3.0
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary text-xs font-semibold">
+                10.900+ mục từ
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs sm:text-sm text-ink-muted">
+              Tra cứu tức thì bằng chữ Hán, Pinyin có/không dấu, âm Hán Việt hoặc nghĩa tiếng Việt — tích hợp chiết tự Lục thư và ví dụ song ngữ.
             </p>
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="dict-header-notebook-btn"
+            onClick={() => setShowNotebookCreator((v) => !v)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface-2/70 hover:bg-surface-2 px-3.5 text-xs sm:text-sm font-semibold text-ink transition-colors cursor-pointer"
+          >
+            <FolderPlus className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>Sổ tay ({notebooks.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={onGoFlashcards}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover px-3.5 text-xs sm:text-sm font-semibold text-on-primary transition-colors cursor-pointer"
+          >
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            <span>Ôn Flashcard</span>
+          </button>
+        </div>
+      </header>
+
+      {/* 2. Search Area: Ô tìm kiếm lớn, viết tay/OCR và lịch sử tra cứu nhanh */}
+      <div
+        data-testid="dictionary-search-area"
+        className="rounded-3xl bg-surface border border-border p-5 sm:p-6 space-y-4 shadow-(--ds-shadow-card)"
+      >
         <DictionarySearchBar
           value={query}
           onChange={setQuery}
@@ -285,6 +316,37 @@ export function DictionaryStudio({
           resultCount={query.trim() ? hits.length : null}
           inputRef={inputRef}
         />
+
+        {/* Quick Search History & Suggestions Pills right inside Search Area */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted mr-1">
+              <History className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              {recent.length > 0 ? 'Lịch sử tra gần đây:' : 'Từ gợi ý:'}
+            </span>
+            {(recent.length > 0 ? recent.slice(0, 8) : suggested.slice(0, 8).map((s) => s.hanzi)).map((word) => (
+              <button
+                key={word}
+                type="button"
+                onClick={() => openByHanzi(word)}
+                lang="zh-CN"
+                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary font-hanzi text-sm font-medium text-ink border border-border/70 transition-colors cursor-pointer"
+              >
+                {word}
+              </button>
+            ))}
+          </div>
+          {recent.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setRecent(clearRecentLookups())}
+              className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-ink cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Xóa lịch sử
+            </button>
+          )}
+        </div>
 
         {/* Long Chinese Sentence Segmentation Bar */}
         {sentenceTokens.length >= 2 && (
@@ -311,7 +373,7 @@ export function DictionaryStudio({
 
         {/* Multi-modal Tools: Handwriting Canvas, Image OCR & AI Sentence Analyzer */}
         <HandwritingAndOcrBar onSelectWord={openByHanzi} />
-      </header>
+      </div>
 
       {notice && (
         <p

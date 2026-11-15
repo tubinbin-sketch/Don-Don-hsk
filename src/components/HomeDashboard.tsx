@@ -5,23 +5,23 @@ import {
   BellRing,
   BookOpen,
   CalendarCheck,
+  CalendarClock,
   Check,
+  CheckCircle2,
   ChevronRight,
+  ClipboardList,
   Flame,
-  GraduationCap,
   Layers,
-  BookOpenCheck,
-  Puzzle,
-  Snowflake,
-  Trophy,
   LogIn,
   Pencil,
   PenLine,
   PenTool,
-  Presentation,
   Search,
+  Snowflake,
+  Sparkles,
   Star,
   Target,
+  Trophy,
   Users,
   Volume2,
   X,
@@ -33,7 +33,7 @@ import { isDueRecord, isHardRecord } from './flashcard/FlashcardReviewStudio';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
-import { PandaMascot, WelcomeBannerArt } from './brand/PandaMascot';
+import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand/PandaMascot';
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
@@ -43,6 +43,7 @@ import {
   DEFAULT_SELF_STUDY_NAME,
   getDailyQuestItems,
   getLocalDayKey,
+  isAssignmentSubmitted,
   loadDailyQuests,
   mergeRemoteDailyQuests,
 } from '../utils/storageService';
@@ -50,29 +51,23 @@ import {
   fetchDailyQuestsFromFirestore,
   saveDailyQuestsToFirestore,
 } from '../firebase';
-import { Dialog } from './ui/Dialog';
 import { useAppStoreSelector } from '../context/AppStoreContext';
-import { countAssignmentQuestions, getStoredAssignment } from '../utils/assignmentParser';
+import {
+  countAssignmentQuestions,
+  getStoredAssignment,
+  hasAssignmentQuestions,
+} from '../utils/assignmentParser';
 import { Button, IconButton } from './ui';
 import {
   countDueReviewWords,
   DailyGoalTarget,
   DailyStudyProgress,
-  extractUnlearnedPosCategories,
-  filterUnlearnedSlides,
-  normalizePrimaryPartOfSpeech,
   getDailyStudyProgress,
   loadStoredSrsRecords,
-  recordDailyWordReview,
   setDailyStudyGoal,
   SrsWordRecord,
 } from '../utils/hskStudyHelpers';
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
-import {
-  PronunciationPracticeButton,
-  PronunciationResultBanner,
-  usePronunciationPractice,
-} from './PronunciationPracticeWidget';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
 
 interface HomeDashboardProps {
@@ -99,22 +94,19 @@ interface HomeDashboardProps {
   onJoinClass?: () => void;
 }
 
-/** Tông pastel luân phiên cho các ô công cụ, theo đúng thứ tự trong lưới. */
-const TOOL_TINTS = [
-  'bg-tint-blue text-tint-blue-fg',
-  'bg-tint-green text-tint-green-fg',
-  'bg-tint-amber text-tint-amber-fg',
-  'bg-tint-violet text-tint-violet-fg',
-  'bg-tint-rose text-tint-rose-fg',
-  'bg-tint-teal text-tint-teal-fg',
-];
-
 function greetingForNow(): string {
   const h = new Date().getHours();
   if (h < 11) return 'Chào buổi sáng';
   if (h < 14) return 'Chào buổi trưa';
   if (h < 18) return 'Chào buổi chiều';
   return 'Chào buổi tối';
+}
+
+function bannerPeriodForNow(): WelcomeBannerPeriod {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 11) return 'morning';
+  if (h >= 11 && h < 18) return 'afternoon';
+  return 'evening';
 }
 
 /** Signed-in learners are greeted by their given name (last word in Vietnamese). */
@@ -156,7 +148,13 @@ function ProgressRing({ value, max, size = 44 }: { value: number; max: number; s
   );
 }
 
-/** Faint 米字格 grid behind the featured character. */
+function formatDueDateVi(value?: string): string {
+  if (!value) return 'Chưa đặt hạn nộp';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' });
+}
+
 export function HomeDashboard({
   userProfile,
   slides,
@@ -171,10 +169,7 @@ export function HomeDashboard({
   onOpenShadowing,
   onOpenDictionary,
   onOpenPractice,
-  onOpenLessonBuilder,
-  onOpenClassroom,
   onPickSlide,
-  onToggleLearned,
   isSelfStudy = false,
   onRenameSelf,
   onJoinClass,
@@ -182,22 +177,40 @@ export function HomeDashboard({
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [playingExample, setPlayingExample] = useState(false);
-  useEffect(() => subscribeSpeakingState((speaking) => !speaking && setPlayingExample(false)), []);
+  const [playingHeroHanzi, setPlayingHeroHanzi] = useState(false);
+  const [pandaWaving, setPandaWaving] = useState(false);
+  const [pandaQuoteIdx, setPandaQuoteIdx] = useState(0);
+
+  useEffect(
+    () =>
+      subscribeSpeakingState((speaking) => {
+        if (!speaking) {
+          setPlayingExample(false);
+          setPlayingHeroHanzi(false);
+        }
+      }),
+    []
+  );
+
+  const bannerPeriod = useMemo(() => bannerPeriodForNow(), []);
+  const isEveningBanner = bannerPeriod === 'evening';
+
   const greetingName = displayGreetingName(userProfile.name, isSelfStudy);
   const saveName = () => {
     onRenameSelf?.(nameDraft);
     setIsEditingName(false);
   };
+
   const latestAssignment = useAppStoreSelector((st) => st.latestAssignment);
   const activeAssignment = useMemo(
     () => latestAssignment || getStoredAssignment(),
     [latestAssignment]
   );
+  const hasRealAssignment = hasAssignmentQuestions(activeAssignment);
   const assignedCount = countAssignmentQuestions(activeAssignment);
-  const assignedTitle = activeAssignment.sessionTitle || 'Bài tập';
-  const [previewWord, setPreviewWord] = useState<{ slide: VocabSlide; index: number } | null>(null);
-  const [unlearnedSearchQuery, setUnlearnedSearchQuery] = useState('');
-  const [unlearnedFilter, setUnlearnedFilter] = useState<string>('all');
+  const assignedTitle = activeAssignment.sessionTitle || 'Bài tập được giao';
+  const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
+  const pendingAssignmentCount = hasRealAssignment && !assignmentSubmitted ? 1 : 0;
 
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)
@@ -259,10 +272,7 @@ export function HomeDashboard({
   }, [userProfile.studentCode]);
 
   const current = slides[activeSlideIndex] || slides[0];
-  /**
-   * Việc cần làm hôm nay: gom từ đến hạn ôn, từ hay quên và bài tập được giao
-   * vào một chỗ, để trang Tổng quan trả lời được câu "giờ học gì" ngay.
-   */
+
   const todayTasks = useMemo(() => {
     const now = Date.now();
     const due = slides.filter((slide) => isDueRecord(srsRecords[slide.id], now)).length;
@@ -274,15 +284,17 @@ export function HomeDashboard({
       label: string;
       hint: string;
       count: number;
+      actionLabel: string;
       onClick: () => void;
     }> = [];
-    if (assignedCount > 0) {
+    if (pendingAssignmentCount > 0) {
       list.push({
         id: 'homework',
         icon: PenTool,
         label: 'Bài tập được giao',
         hint: assignedTitle,
         count: assignedCount,
+        actionLabel: 'Làm bài',
         onClick: onOpenHomework,
       });
     }
@@ -293,6 +305,7 @@ export function HomeDashboard({
         label: 'Từ đến hạn ôn',
         hint: 'Ôn đúng hạn để nhớ lâu',
         count: due,
+        actionLabel: 'Ôn ngay',
         onClick: onOpenFlashcard,
       });
     }
@@ -303,6 +316,7 @@ export function HomeDashboard({
         label: 'Từ hay quên',
         hint: 'Những từ bạn từng chấm Quên hoặc Khó',
         count: hard,
+        actionLabel: 'Củng cố',
         onClick: onOpenFlashcard,
       });
     }
@@ -313,6 +327,7 @@ export function HomeDashboard({
         label: 'Từ mới chưa học',
         hint: 'Bắt đầu từ bài học hôm nay',
         count: neverStudied,
+        actionLabel: 'Học ngay',
         onClick: onContinueLesson,
       });
     }
@@ -320,6 +335,7 @@ export function HomeDashboard({
   }, [
     slides,
     srsRecords,
+    pendingAssignmentCount,
     assignedCount,
     assignedTitle,
     onOpenHomework,
@@ -331,7 +347,6 @@ export function HomeDashboard({
   const total = slides.length || 1;
   const percent = Math.round((learnedCount / total) * 100);
   const remainingCount = Math.max(0, slides.length - learnedCount);
-  const isTeacher = userProfile.role === 'teacher';
 
   const [dismissedDueBanner, setDismissedDueBanner] = useState(false);
   const effectiveDueReviewCount = useMemo(
@@ -342,51 +357,11 @@ export function HomeDashboard({
     [dueReviewCount, slides, srsRecords]
   );
 
-  const posCategories = useMemo(() => extractUnlearnedPosCategories(slides), [slides]);
-
-  const filteredUnlearned = useMemo(
-    () =>
-      filterUnlearnedSlides(slides, srsRecords, {
-        query: unlearnedSearchQuery,
-        filter: unlearnedFilter,
-      }),
-    [slides, srsRecords, unlearnedSearchQuery, unlearnedFilter]
-  );
-
-  const displayedUnlearned = useMemo(() => {
-    // Words that need attention first: hay quên → đang học → chưa học.
-    const rank = (w: { isHard: boolean; isNew: boolean }) => (w.isHard ? 0 : w.isNew ? 2 : 1);
-    const sorted = [...filteredUnlearned].sort((a, b) => rank(a) - rank(b) || a.i - b.i);
-    return sorted.slice(0, unlearnedSearchQuery.trim() || unlearnedFilter !== 'all' ? 12 : 8);
-  }, [filteredUnlearned, unlearnedSearchQuery, unlearnedFilter]);
-
-  const activePreviewSlide = previewWord
-    ? slides[previewWord.index] || previewWord.slide
-    : null;
-
-  const popupPronunciation = usePronunciationPractice(
-    activePreviewSlide?.hanzi || '',
-    activePreviewSlide?.pinyin || '',
-    activePreviewSlide?.id
-  );
-
-  const dailyGoalPercent = Math.min(
-    100,
-    Math.round((dailyProgress.reviewedCountToday / Math.max(1, dailyProgress.dailyGoal)) * 100)
-  );
-
   const handleSelectDailyGoal = (goal: DailyGoalTarget) => {
     setDailyProgress(setDailyStudyGoal(goal, slides));
   };
 
-  const chipCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    const ids = ['all', 'hard', 'new', ...posCategories.map((pos) => `pos:${pos}`)];
-    ids.forEach((id) => {
-      counts[id] = filterUnlearnedSlides(slides, srsRecords, { query: unlearnedSearchQuery, filter: id }).length;
-    });
-    return counts;
-  }, [slides, srsRecords, unlearnedSearchQuery, posCategories]);
+  const streakDaysCount = Math.max(dailyProgress.streakDays, dailyQuests.streakDays);
 
   // Linh vật phản ứng theo tiến độ thật trong ngày, không phải ngẫu nhiên.
   const pandaMood = pickDashboardMood({
@@ -394,11 +369,33 @@ export function HomeDashboard({
     dailyGoal: dailyProgress.dailyGoal,
     questsDone: completedQuestsCount,
     questsTotal: questItems.length,
-    streakDays: dailyProgress.streakDays,
+    streakDays: streakDaysCount,
   });
 
+  // Bong bóng thoại tương tác của Đôn Đôn dựa trên tiến độ thực
+  const pandaQuotes = useMemo(
+    () => [
+      effectiveDueReviewCount > 0
+        ? `Ôn ${effectiveDueReviewCount} từ chỉ mất 2 phút thôi!`
+        : `Cố lên nhé! Hôm nay chinh phục thêm từ mới nào!`,
+      `Hôm nay viết chữ "${current?.hanzi || 'Hán'}" trong ô 米字格 nào!`,
+      streakDaysCount > 0
+        ? `Chuỗi ${streakDaysCount} ngày học liên tiếp rồi, giữ lửa nhé!`
+        : `Cùng Đôn Đôn mở chuỗi ngày học đầu tiên hôm nay nhé!`,
+      `Chạm vào chữ Hán bất kỳ để nghe phát âm chuẩn Bắc Kinh nha!`,
+    ],
+    [effectiveDueReviewCount, current?.hanzi, streakDaysCount]
+  );
+
+  const activePandaQuote = pandaQuotes[pandaQuoteIdx % pandaQuotes.length];
+
+  const handleInteractPanda = () => {
+    setPandaWaving(true);
+    setPandaQuoteIdx((prev) => (prev + 1) % pandaQuotes.length);
+  };
+
   const achievementStats = {
-    streakDays: Math.max(dailyProgress.streakDays, dailyQuests.streakDays),
+    streakDays: streakDaysCount,
     learnedWords: learnedCount,
     reviewedToday: dailyProgress.reviewedCountToday,
     dailyGoal: dailyProgress.dailyGoal,
@@ -407,299 +404,339 @@ export function HomeDashboard({
   };
 
   /**
-   * Bốn thẻ thống kê trên đầu trang. Mọi số đều lấy từ tiến độ thật của người
-   * học — không có mục nào dựng số mẫu.
+   * 2. Study Overview — 4 Stat Cards (dữ liệu thật 100%):
+   *    - Số từ cần ôn hôm nay
+   *    - Số từ đã thuộc
+   *    - Chuỗi ngày học
+   *    - Bài tập chưa hoàn thành
    */
   const statCards = [
     {
       testId: 'home-stat-today',
       icon: CalendarCheck,
       tint: 'bg-tint-blue text-tint-blue-fg',
-      label: 'Ôn hôm nay',
-      hint: 'Số từ đã ôn trong ngày so với mục tiêu',
-      value: `${dailyProgress.reviewedCountToday}/${dailyProgress.dailyGoal} từ`,
+      hoverShadow: 'stat-card-blue',
+      label: 'Cần ôn hôm nay',
+      hint: `Đã ôn ${dailyProgress.reviewedCountToday}/${dailyProgress.dailyGoal} từ mục tiêu hôm nay`,
+      value: `${effectiveDueReviewCount} từ`,
+      onClick: onOpenFlashcard,
     },
     {
       testId: 'home-stat-learned',
       icon: Star,
       tint: 'bg-tint-green text-tint-green-fg',
-      label: 'Đã thuộc',
+      hoverShadow: 'stat-card-green',
+      label: 'Số từ đã thuộc',
       hint: 'Số từ đã đánh dấu thuộc trong bộ từ hiện tại',
-      value: `${learnedCount} từ`,
+      value: `${learnedCount}/${slides.length} từ`,
+      onClick: onContinueLesson,
     },
     {
       testId: 'home-stat-streak',
       icon: Target,
       tint: 'bg-tint-violet text-tint-violet-fg',
-      label: 'Chuỗi ngày',
+      hoverShadow: 'stat-card-violet',
+      label: 'Chuỗi ngày học',
       hint: 'Số ngày học liên tiếp',
-      value: dailyProgress.streakDays > 0 ? `${dailyProgress.streakDays} ngày` : 'Chưa có',
+      value: streakDaysCount > 0 ? `${streakDaysCount} ngày` : 'Chưa có',
+      onClick: onContinueLesson,
     },
     {
       testId: 'home-stat-level',
-      icon: Trophy,
+      icon: ClipboardList,
       tint: 'bg-tint-amber text-tint-amber-fg',
-      label: 'Cấp độ',
-      hint: 'Cấp HSK của từ đang học',
-      value: current?.hskLevel ?? 'HSK 1',
+      hoverShadow: 'stat-card-amber',
+      label: 'Bài tập chưa xong',
+      hint: hasRealAssignment ? assignedTitle : 'Chưa có bài tập mới từ giáo viên',
+      value: pendingAssignmentCount > 0 ? `${pendingAssignmentCount} bài (${assignedCount} câu)` : '0 bài',
+      onClick: onOpenHomework,
     },
   ];
 
   return (
-    <div className="space-y-5 lg:pb-4" data-testid="home-dashboard">
-      {/* Banner chào mừng: linh vật Đôn Đôn trên nền trời, mái đình và hoa đào */}
+    <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
+      {/* =====================================================================
+          1. WELCOME BANNER (CẢNH NỀN ĐA LỚP, HUY HIỆU STREAK/XP, CTA & ĐÔN ĐÔN TƯƠNG TÁC)
+          ===================================================================== */}
       <section
         data-testid="home-welcome-banner"
-        className="relative overflow-hidden rounded-3xl animate-rise-in"
+        className="relative overflow-hidden rounded-3xl border border-primary/20 shadow-(--ds-shadow-card) animate-rise-in"
       >
-        <WelcomeBannerArt className="absolute inset-0 h-full w-full" />
-        <div className="relative flex items-center justify-between gap-3 px-5 py-6 sm:px-8 sm:py-8">
-          <div className="min-w-0 text-[#1A1A2E]">
-            <p className="text-sm font-medium opacity-80">{greetingForNow()},</p>
-          {isEditingName ? (
-            <form
-              className="mt-1 flex items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                saveName();
-              }}
-            >
-              <input
-                autoFocus
-                value={nameDraft}
-                maxLength={40}
-                onChange={(e) => setNameDraft(e.target.value)}
-                onKeyDown={(e) => e.key === 'Escape' && setIsEditingName(false)}
-                aria-label="Tên hiển thị của bạn"
-                placeholder="Nhập tên của bạn"
-                data-testid="home-name-input"
-                className="h-11 w-56 max-w-full rounded-xl border border-[#1A1A2E]/15 bg-white px-3 text-lg font-semibold text-[#1A1A2E]"
-              />
-              <button
-                type="submit"
-                aria-label="Lưu tên"
-                className="w-11 h-11 rounded-xl bg-primary text-on-primary grid place-items-center cursor-pointer active:scale-95 transition"
+        <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-8 sm:py-7">
+          <div className={`min-w-0 flex-1 ${isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'}`}>
+            <p className="text-sm font-semibold opacity-85">{greetingForNow()},</p>
+            {isEditingName ? (
+              <form
+                className="mt-1 flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveName();
+                }}
               >
-                <Check className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label="Hủy đổi tên"
-                onClick={() => setIsEditingName(false)}
-                className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-[#1A1A2E]/70 hover:bg-white/60"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </form>
-          ) : (
-            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-              <h2
-                data-testid="home-greeting-name"
-                className="truncate text-2xl font-extrabold text-[#1A1A2E] sm:text-[30px]"
-              >
-                {greetingName}
-              </h2>
-              {isSelfStudy && onRenameSelf && (
+                <input
+                  autoFocus
+                  value={nameDraft}
+                  maxLength={40}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Escape' && setIsEditingName(false)}
+                  aria-label="Tên hiển thị của bạn"
+                  placeholder="Nhập tên của bạn"
+                  data-testid="home-name-input"
+                  className="h-11 w-56 max-w-full rounded-xl border border-[#1A1A2E]/15 bg-white px-3 text-lg font-semibold text-[#1A1A2E]"
+                />
+                <button
+                  type="submit"
+                  aria-label="Lưu tên"
+                  className="w-11 h-11 rounded-xl bg-primary text-on-primary grid place-items-center cursor-pointer active:scale-95 transition"
+                >
+                  <Check className="w-5 h-5" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
-                  data-testid="home-edit-name-btn"
-                  onClick={() => {
-                    setNameDraft(userProfile.name === DEFAULT_SELF_STUDY_NAME ? '' : userProfile.name);
-                    setIsEditingName(true);
-                  }}
-                  aria-label="Đổi tên hiển thị"
-                  title="Đổi tên hiển thị"
-                  className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-[#1A1A2E]/55 transition-colors hover:bg-white/50 hover:text-[#1A1A2E]"
+                  aria-label="Hủy đổi tên"
+                  onClick={() => setIsEditingName(false)}
+                  className={`grid h-11 w-11 cursor-pointer place-items-center rounded-xl ${
+                    isEveningBanner ? 'text-white/80 hover:bg-white/15' : 'text-[#1A1A2E]/70 hover:bg-white/60'
+                  }`}
                 >
-                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
-              )}
-            </div>
-          )}
-            <p className="mt-1 text-sm font-medium opacity-80">
-              Học tiếng Trung mỗi ngày, tiến bộ từng ngày.
+              </form>
+            ) : (
+              <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                <h2
+                  data-testid="home-greeting-name"
+                  className={`truncate text-2xl font-extrabold sm:text-[30px] tracking-tight ${
+                    isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'
+                  }`}
+                >
+                  {greetingName}
+                </h2>
+                {isSelfStudy && onRenameSelf && (
+                  <button
+                    type="button"
+                    data-testid="home-edit-name-btn"
+                    onClick={() => {
+                      setNameDraft(userProfile.name === DEFAULT_SELF_STUDY_NAME ? '' : userProfile.name);
+                      setIsEditingName(true);
+                    }}
+                    aria-label="Đổi tên hiển thị"
+                    title="Đổi tên hiển thị"
+                    className={`grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl transition-colors ${
+                      isEveningBanner
+                        ? 'text-white/70 hover:bg-white/15 hover:text-white'
+                        : 'text-[#1A1A2E]/55 hover:bg-white/50 hover:text-[#1A1A2E]'
+                    }`}
+                  >
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <p className="mt-1 text-sm font-medium opacity-90 max-w-xl leading-relaxed">
+              {completedQuestsCount === questItems.length
+                ? 'Tuyệt vời! Bạn đã hoàn thành trọn vẹn mục tiêu hôm nay cùng Đôn Đôn.'
+                : effectiveDueReviewCount > 0
+                ? `Hôm nay bạn có ${effectiveDueReviewCount} từ cần ôn tập. Dành 5 phút cùng Đôn Đôn giữ vững trí nhớ nhé!`
+                : 'Mỗi ngày học thêm vài chữ Hán, hành trình HSK của bạn sẽ tiến rất xa.'}
             </p>
+
+            {/* Huy hiệu Streak + XP hiện tại & Nút CTA nổi bật ngay dưới câu chào */}
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                data-testid="home-banner-cta-btn"
+                onClick={effectiveDueReviewCount > 0 ? onOpenFlashcard : onContinueLesson}
+                className="cta-pulse-glow tap-feedback inline-flex min-h-10 items-center gap-2 rounded-2xl bg-primary px-4 py-2 text-xs sm:text-sm font-bold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer"
+              >
+                {effectiveDueReviewCount > 0 ? (
+                  <>
+                    <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Bắt đầu ôn ngay ({effectiveDueReviewCount} từ)</span>
+                  </>
+                ) : (
+                  <>
+                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Học tiếp ngay ({current?.hanzi || 'HSK'})</span>
+                  </>
+                )}
+                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+
+              <span
+                data-testid="home-banner-streak-chip"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-2xl bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border border-orange-400/40 px-3 py-1.5 text-xs font-extrabold text-[#1A1A2E] dark:text-amber-200 shadow-xs tabular-nums"
+              >
+                <Flame className="w-4 h-4 text-orange-500 flame-flicker shrink-0" aria-hidden="true" />
+                <span>{streakDaysCount} ngày Streak</span>
+              </span>
+
+              <span
+                data-testid="home-banner-xp-chip"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-2xl bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border border-violet-400/35 px-3 py-1.5 text-xs font-extrabold text-[#1A1A2E] dark:text-violet-200 shadow-xs tabular-nums"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+                <span>{dailyQuests.totalXp} XP</span>
+                {dailyQuests.xpEarnedToday > 0 && (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                    (+{dailyQuests.xpEarnedToday})
+                  </span>
+                )}
+              </span>
+            </div>
           </div>
-          <PandaMascot
-            mood={pandaMood}
-            animated
-            className="h-24 w-24 shrink-0 drop-shadow-sm sm:h-36 sm:w-36"
-          />
+
+          {/* Tương tác linh vật Đôn Đôn: nhún thở, chớp mắt, vẫy tay & đổi bong bóng thoại khi hover/click */}
+          <div className="relative flex items-center sm:flex-col sm:items-end justify-end gap-2 shrink-0 self-end sm:self-center">
+            <div
+              key={pandaQuoteIdx}
+              data-testid="home-panda-speech-bubble"
+              className="panda-speech-bubble relative max-w-[215px] sm:max-w-[230px] rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-primary/25 px-3.5 py-2 text-xs font-bold text-[#1A1A2E] dark:text-slate-100 shadow-md"
+            >
+              <span className="block leading-snug">{activePandaQuote}</span>
+              <span
+                aria-hidden="true"
+                className="hidden sm:block absolute -bottom-1.5 right-10 w-3 h-3 rotate-45 bg-white/95 dark:bg-slate-900/95 border-r border-b border-primary/25"
+              />
+            </div>
+
+            <button
+              type="button"
+              data-testid="home-panda-interactive"
+              onClick={handleInteractPanda}
+              onMouseEnter={() => setPandaWaving(true)}
+              onMouseLeave={() => setPandaWaving(false)}
+              aria-label="Trò chuyện cùng linh vật Đôn Đôn"
+              title="Bấm vào Đôn Đôn để xem lời nhắn khích lệ mới!"
+              className={`panda-interactive-trigger group relative rounded-2xl p-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary ${
+                pandaWaving ? 'panda-wave-active' : ''
+              }`}
+            >
+              <PandaMascot
+                mood={pandaMood}
+                animated
+                waving={pandaWaving}
+                className="h-24 w-24 shrink-0 drop-shadow-md sm:h-32 sm:w-32 transition-transform duration-300 group-hover:scale-105"
+              />
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Bốn thẻ thống kê — số thật từ tiến độ của người học */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
-        {statCards.map(({ testId, icon: StatIcon, tint, label, value, hint }) => (
-          <div
-            key={testId}
-            data-testid={testId}
-            title={hint}
-            className="lift-on-hover flex items-center gap-3 rounded-2xl bg-surface border border-border p-3.5 shadow-(--ds-shadow-card)"
-          >
-            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tint}`}>
-              <StatIcon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-medium text-ink-muted">{label}</span>
-              <span className="block truncate text-lg font-extrabold leading-tight text-ink">
-                {value}
+      {/* =====================================================================
+          2. STUDY OVERVIEW — 4 STAT CARDS
+          ===================================================================== */}
+      <section aria-label="Tổng quan chỉ số học tập" className="space-y-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
+          {statCards.map(({ testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }) => (
+            <button
+              key={testId}
+              type="button"
+              data-testid={testId}
+              title={hint}
+              onClick={onClick}
+              className={`group stat-card-interactive ${hoverShadow} flex items-center gap-2.5 sm:gap-3.5 rounded-2xl bg-surface border border-border p-3.5 sm:p-4 text-left shadow-(--ds-shadow-card) cursor-pointer`}
+            >
+              <span
+                className={`grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl sm:rounded-2xl ${tint} shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}
+              >
+                <StatIcon className="h-5 w-5 sm:h-5.5 sm:w-5.5" aria-hidden="true" />
               </span>
-            </span>
-          </div>
-        ))}
-      </div>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] sm:text-xs font-semibold leading-tight text-ink-muted">
+                  {label}
+                </span>
+                <span className="block truncate text-lg sm:text-xl font-extrabold tracking-tight leading-tight text-ink tabular-nums mt-0.5">
+                  {value}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between animate-rise-in">
-        <div
-          data-testid="home-daily-goal-widget"
-          className="liquid-glass-bar rounded-2xl px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 sm:gap-4 w-full lg:w-auto"
-        >
-          <div data-testid="home-daily-streak-badge" className="flex items-center gap-2 min-w-0" title="Chuỗi ngày học liên tiếp & Thẻ băng giữ chuỗi">
-            <GlassIcon
-              icon={Flame}
-              tone={dailyProgress.streakDays > 0 ? 'gold' : 'ink'}
-              filled={dailyProgress.streakDays > 0}
-              size="sm"
-            />
-            <div className="leading-tight">
-              <span className="block text-[11px] text-ink-muted whitespace-nowrap">Chuỗi ngày</span>
-              <div className="flex items-center gap-1.5">
-                <span className="block text-sm font-semibold text-ink tabular-nums whitespace-nowrap">
-                  {dailyProgress.streakDays > 0 ? `${dailyProgress.streakDays} ngày` : 'Chưa có'}
-                </span>
-                <span
-                  data-testid="home-streak-freeze-badge"
-                  title={
-                    dailyProgress.freezeUsedToday
-                      ? 'Đã tự động dùng 1 Thẻ Băng để bảo vệ chuỗi ngày học hôm qua!'
-                      : `Thẻ băng giữ chuỗi: ${dailyProgress.freezeCards ?? 1}/2 (nhận +1 thẻ mỗi 7 ngày liên tiếp)`
-                  }
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 border border-sky-400/25 tabular-nums"
-                >
-                  <Snowflake className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  {dailyProgress.freezeCards ?? 1}/2
-                </span>
+        {/* Due Review Reminder Banner when dueReviewCount > 20 */}
+        {effectiveDueReviewCount > 20 && !dismissedDueBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="home-due-review-banner"
+            className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-rise-in"
+          >
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <GlassIcon icon={BellRing} tone="gold" filled size="md" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink">
+                  Bạn đang có{' '}
+                  <span
+                    data-testid="home-due-review-banner-count"
+                    className="text-primary font-bold tabular-nums"
+                  >
+                    {effectiveDueReviewCount} từ
+                  </span>{' '}
+                  đến hạn cần ôn tập!
+                </p>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Số từ cần ôn đã vượt mốc 20 từ — hãy thực hiện ngay một phiên Flashcard để tránh quên từ.
+                </p>
               </div>
             </div>
-          </div>
 
-          <span className="h-9 w-px bg-border shrink-0" aria-hidden="true" />
-
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <span
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={dailyProgress.dailyGoal}
-              aria-valuenow={Math.min(dailyProgress.reviewedCountToday, dailyProgress.dailyGoal)}
-              aria-label="Tiến độ mục tiêu từ vựng hôm nay"
-            >
-              <ProgressRing value={dailyProgress.reviewedCountToday} max={dailyProgress.dailyGoal} size={40} />
-            </span>
-            <div className="leading-tight">
-              <span className="block text-[11px] text-ink-muted whitespace-nowrap">Hôm nay</span>
-              <span className="block text-sm font-semibold text-ink tabular-nums whitespace-nowrap" data-testid="home-daily-goal-text">
-                {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
-              </span>
-            </div>
-            <div
-              role="radiogroup"
-              aria-label="Mục tiêu số từ mỗi ngày"
-              className="flex items-center p-0.5 rounded-xl bg-surface-2 ml-0.5 shrink-0"
-            >
-              {([5, 10, 20] as const).map((goalOption) => {
-                const isSelected = dailyProgress.dailyGoal === goalOption;
-                return (
-                  <button
-                    key={goalOption}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    aria-label={`${goalOption} từ mỗi ngày`}
-                    data-testid={`daily-goal-btn-${goalOption}`}
-                    onClick={() => handleSelectDailyGoal(goalOption)}
-                    className={`min-h-9 min-w-8 sm:min-w-9 px-1.5 sm:px-2 rounded-[10px] text-xs font-semibold tabular-nums transition-all cursor-pointer ${
-                      isSelected ? 'bg-primary text-on-primary shadow-sm' : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {goalOption}
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <Button
+                variant="primary"
+                icon={Layers}
+                data-testid="home-due-review-banner-cta"
+                onClick={onOpenFlashcard}
+              >
+                Ôn Flashcard ngay
+              </Button>
+              <IconButton
+                label="Ẩn thông báo nhắc ôn tập"
+                icon={X}
+                data-testid="home-due-review-banner-dismiss"
+                onClick={() => setDismissedDueBanner(true)}
+              />
             </div>
           </div>
-        </div>
-      </div>
+        )}
+      </section>
 
-      {/* Due Review Reminder Banner / Toast when dueReviewCount > 20 */}
-      {effectiveDueReviewCount > 20 && !dismissedDueBanner && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="home-due-review-banner"
-          className="liquid-glass-card rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-rise-in"
-        >
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <GlassIcon icon={BellRing} tone="gold" filled size="md" />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">
-                Bạn đang có{' '}
-                <span
-                  data-testid="home-due-review-banner-count"
-                  className="text-primary font-bold tabular-nums"
-                >
-                  {effectiveDueReviewCount} từ
-                </span>{' '}
-                đến hạn cần ôn tập!
-              </p>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Số từ cần ôn đã vượt mốc 20 từ — hãy thực hiện ngay một phiên Flashcard để tránh quên từ.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-            <Button
-              variant="primary"
-              icon={Layers}
-              data-testid="home-due-review-banner-cta"
-              onClick={onOpenFlashcard}
-            >
-              Ôn Flashcard ngay
-            </Button>
-            <IconButton
-              label="Ẩn thông báo nhắc ôn tập"
-              icon={X}
-              data-testid="home-due-review-banner-dismiss"
-              onClick={() => setDismissedDueBanner(true)}
-            />
-          </div>
-        </div>
-      )}
-
+      {/* =====================================================================
+          3. CONTINUE LEARNING
+          ===================================================================== */}
       <div className="grid gap-4 lg:grid-cols-3">
-        {/* Continue lesson — single card surface, no nested card wrappers */}
         {current && (
           <section
-            className="lg:col-span-2 rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col justify-between gap-5 animate-rise-in"
+            className="lg:col-span-2 rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 1 } as React.CSSProperties}
             aria-labelledby="continue-heading"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 id="continue-heading" className="text-sm font-semibold text-ink-muted whitespace-nowrap">
-                Tiếp tục bài học
-              </h3>
-              <span className="text-xs text-ink-subtle tabular-nums">
+              <div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-primary">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  Hoạt động gần nhất
+                </span>
+                <h3 id="continue-heading" className="text-base sm:text-lg font-bold text-ink mt-0.5">
+                  Tiếp tục bài học đang dở
+                </h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-surface-2 text-xs font-semibold text-ink-muted tabular-nums">
                 Từ {activeSlideIndex + 1}/{slides.length} · {current.hskLevel}
                 {current.partOfSpeech ? ` · ${current.partOfSpeech}` : ''}
               </span>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-              {/* Compact Hanzi MiZiGe character grid directly inside section */}
+              {/* Compact Hanzi MiZiGe character grid with sparkle accents */}
               <button
                 type="button"
-                onClick={() => speakChinese(current.hanzi)}
+                onClick={() => {
+                  setPlayingHeroHanzi(true);
+                  speakChinese(current.hanzi);
+                }}
                 title={`Chạm để nghe phát âm ${current.hanzi}`}
                 aria-label={`Nghe phát âm ${current.hanzi}`}
                 data-testid="home-hero-hanzi"
@@ -708,14 +745,35 @@ export function HomeDashboard({
                 {Array.from(current.hanzi)
                   .slice(0, 4)
                   .map((ch, i, arr) => {
-                    const size = arr.length === 1 ? 108 : arr.length === 2 ? 92 : 66;
+                    const size = arr.length === 1 ? 104 : arr.length === 2 ? 88 : 64;
                     return (
                       <span
                         key={`${ch}-${i}`}
-                        className="relative inline-block shrink-0 rounded-2xl liquid-glass-card overflow-hidden group-hover:-translate-y-0.5 transition-transform"
+                        className="hanzi-sparkle-tile relative inline-block shrink-0 rounded-2xl bg-gradient-to-br from-surface via-surface-2 to-primary-soft/35 border border-primary/25 overflow-hidden shadow-xs"
                         style={{ width: size, height: size }}
                       >
                         <MiZiGeBackdrop />
+                        {/* Đốm sáng lấp lánh nhẹ quanh ô chữ Hán */}
+                        <span
+                          aria-hidden="true"
+                          className="hanzi-sparkle-dot absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400/85 shadow-[0_0_6px_rgba(251,191,36,0.85)]"
+                          style={
+                            {
+                              '--sparkle-dur': '2.8s',
+                              '--sparkle-delay': `${i * 0.4}s`,
+                            } as React.CSSProperties
+                          }
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="hanzi-sparkle-dot absolute bottom-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-primary/75"
+                          style={
+                            {
+                              '--sparkle-dur': '3.4s',
+                              '--sparkle-delay': `${i * 0.4 + 0.9}s`,
+                            } as React.CSSProperties
+                          }
+                        />
                         <span
                           lang="zh-CN"
                           className="absolute inset-0 grid place-items-center font-hanzi font-semibold leading-none text-ink group-hover:text-primary transition-colors"
@@ -731,14 +789,16 @@ export function HomeDashboard({
               {/* Pinyin, Han-Viet, Meaning & Example */}
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <span className="text-xl sm:text-2xl font-semibold text-primary">
+                  <span className="text-xl sm:text-2xl font-bold text-primary">
                     {current.pinyin}
                   </span>
                   {current.hanViet && (
-                    <span className="text-sm text-ink-subtle">Hán Việt: {current.hanViet}</span>
+                    <span className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-gold">
+                      【{current.hanViet}】
+                    </span>
                   )}
                 </div>
-                <p className="text-base sm:text-lg font-medium text-ink">{current.meaning}</p>
+                <p className="text-base sm:text-lg font-semibold text-ink">{current.meaning}</p>
                 {current.exampleHanzi && (
                   <div className="flex items-start gap-2 pt-0.5">
                     <p className="text-sm text-ink-muted leading-relaxed flex-1">
@@ -757,16 +817,17 @@ export function HomeDashboard({
                       aria-label={`Nghe câu ví dụ: ${current.exampleHanzi}`}
                       aria-pressed={playingExample}
                       title={`Nghe câu ví dụ: ${current.exampleHanzi}`}
-                      className={`relative shrink-0 w-11 h-11 rounded-full grid place-items-center transition-colors cursor-pointer ${
+                      className={`relative shrink-0 w-10 h-10 rounded-full grid place-items-center transition-colors cursor-pointer ${
                         playingExample
                           ? 'bg-primary text-on-primary audio-wave'
                           : 'bg-primary-soft text-primary hover:bg-primary hover:text-on-primary'
                       }`}
                     >
+                      {playingExample && <span className="audio-wave-ring" aria-hidden="true" />}
                       {playingExample ? (
-                        <AudioLines className="w-5 h-5" aria-hidden="true" />
+                        <AudioLines className="w-4 h-4 animate-pulse" aria-hidden="true" />
                       ) : (
-                        <Volume2 className="w-5 h-5" aria-hidden="true" />
+                        <Volume2 className="w-4 h-4" aria-hidden="true" />
                       )}
                     </button>
                   </div>
@@ -784,7 +845,7 @@ export function HomeDashboard({
                 onClick={onContinueLesson}
                 className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
               >
-                Học tiếp
+                Tiếp tục học
               </Button>
               <Button
                 variant="secondary"
@@ -797,51 +858,59 @@ export function HomeDashboard({
               >
                 Luyện viết
               </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                icon={Volume2}
-                block
-                data-testid="home-pronounce-btn"
-                onClick={() => speakChinese(current.hanzi)}
-                aria-label={`Phát âm ${current.hanzi}`}
-                className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
-              >
-                Phát âm
-              </Button>
+              <div className="relative">
+                {playingHeroHanzi && <span className="audio-wave-ring rounded-2xl" aria-hidden="true" />}
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  icon={playingHeroHanzi ? AudioLines : Volume2}
+                  block
+                  data-testid="home-pronounce-btn"
+                  onClick={() => {
+                    setPlayingHeroHanzi(true);
+                    speakChinese(current.hanzi);
+                  }}
+                  aria-label={`Phát âm ${current.hanzi}`}
+                  className={`flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm ${
+                    playingHeroHanzi ? 'border-primary text-primary bg-primary-soft/60' : ''
+                  }`}
+                >
+                  {playingHeroHanzi ? 'Đang phát...' : 'Phát âm'}
+                </Button>
+              </div>
             </div>
           </section>
         )}
 
-        {/* Vocabulary Deck Progress — single card layer, no duplicate 12%, separated progress bar */}
+        {/* Progress of Current Deck + Quick Class/Dictionary Link */}
         <section
-          className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col justify-between gap-4 animate-rise-in"
+          className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-(--ds-shadow-card) animate-rise-in"
           style={{ '--stagger': 2 } as React.CSSProperties}
           aria-labelledby="progress-heading"
           data-testid="home-progress-card"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 id="progress-heading" className="text-sm font-semibold text-ink-muted">
-                Tiến độ bộ từ
+              <h3 id="progress-heading" className="text-sm font-bold text-ink">
+                Tiến độ bài học hiện tại
               </h3>
               <span className="text-xs text-ink-subtle tabular-nums">
-                Còn {remainingCount} từ cần ôn
+                Còn {remainingCount} từ chưa thuộc
               </span>
             </div>
 
             <div className="flex items-baseline justify-between gap-3">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-semibold tabular-nums text-ink">
+                <span className="text-3xl sm:text-4xl font-extrabold tabular-nums text-ink">
                   {learnedCount}
                 </span>
                 <span className="text-sm sm:text-base text-ink-muted tabular-nums">
-                  / {slides.length} từ đã thuộc
+                  / {slides.length} từ
                 </span>
               </div>
               <span
                 data-testid="vocab-progress-ring"
-                className="text-lg font-semibold tabular-nums text-primary"
+                className="text-lg font-bold tabular-nums text-primary"
               >
                 {percent}%
               </span>
@@ -849,12 +918,12 @@ export function HomeDashboard({
 
             <p className="text-xs text-ink-muted leading-normal">
               {learnedCount === slides.length
-                ? 'Tuyệt vời! Bạn đã hoàn thành toàn bộ bộ từ.'
-                : 'Tiến độ tích lũy bộ từ vựng bài học hiện tại'}
+                ? 'Tuyệt vời! Bạn đã hoàn thành toàn bộ bộ từ bài học.'
+                : 'Hoàn thành từng từ qua bài học, luyện viết và Flashcard'}
             </p>
 
             <div
-              className="h-2 w-full bg-surface-2 overflow-hidden"
+              className="h-2.5 w-full rounded-full bg-surface-2 overflow-hidden"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
@@ -862,16 +931,16 @@ export function HomeDashboard({
               aria-label="Tỷ lệ từ đã thuộc"
             >
               <div
-                className="h-full w-full bg-primary origin-left transition-transform duration-200 ease-out"
-                style={{ transform: `scaleX(${percent / 100})` }}
+                className="progress-shimmer h-full rounded-full bg-primary transition-all duration-300 ease-out"
+                style={{ width: `${percent}%` }}
               />
             </div>
           </div>
 
           <dl className="pt-4 border-t border-border grid grid-cols-2 divide-x divide-border text-sm">
             <div className="pr-3">
-              <dt className="text-ink-muted text-xs">Kho từ HSK 1–6 &amp; mở rộng</dt>
-              <dd className="mt-0.5">
+              <dt className="text-ink-muted text-xs">Kho từ HSK 1–6</dt>
+              <dd className="mt-1">
                 <button
                   type="button"
                   data-testid="home-dictionary-count-btn"
@@ -887,12 +956,12 @@ export function HomeDashboard({
               {isSelfStudy ? (
                 <>
                   <dt className="text-ink-muted text-xs">Tự học cá nhân</dt>
-                  <dd className="mt-0.5">
+                  <dd className="mt-1">
                     <button
                       type="button"
                       data-testid="home-join-class-btn"
                       onClick={onJoinClass}
-                      className="inline-flex items-center gap-1 min-h-9 -my-1.5 text-sm font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 min-h-8 text-sm font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
                     >
                       <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       Tham gia lớp
@@ -904,7 +973,7 @@ export function HomeDashboard({
                   <dt className="text-ink-muted text-xs truncate">
                     Lớp {userProfile.classCode || 'của bạn'}
                   </dt>
-                  <dd className="font-semibold text-ink tabular-nums mt-0.5 inline-flex items-center gap-1.5">
+                  <dd className="font-semibold text-ink tabular-nums mt-1 inline-flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
                     {classroomStudentCount > 0 ? `${classroomStudentCount} học viên` : 'Đang đồng bộ'}
                   </dd>
@@ -915,16 +984,18 @@ export function HomeDashboard({
         </section>
       </div>
 
-      {/* Daily Streak & 3 Daily Quests Card (Synced with localStorage + Firestore) */}
+      {/* =====================================================================
+          4. TODAY'S LEARNING PLAN (NHIỆM VỤ TRONG NGÀY & 3 DAILY QUESTS)
+          ===================================================================== */}
       <section
         aria-labelledby="daily-quests-heading"
         data-testid="home-daily-quests-card"
-        className="liquid-glass-card rounded-3xl p-4 sm:p-6 border border-primary/15 shadow-sm animate-rise-in"
+        className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-5 animate-rise-in"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/70">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500/20 via-orange-500/15 to-rose-500/20 border border-amber-500/30 flex items-center justify-center shrink-0 shadow-inner">
-              <Flame className="w-6 h-6 text-amber-500" aria-hidden="true" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-tint-amber text-tint-amber-fg flex items-center justify-center shrink-0">
+              <Flame className="w-6 h-6 flame-flicker" aria-hidden="true" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -932,38 +1003,87 @@ export function HomeDashboard({
                   id="daily-quests-heading"
                   className="text-base sm:text-lg font-bold text-ink tracking-tight"
                 >
-                  Chuỗi ngày học
+                  Kế hoạch học hôm nay &amp; Chuỗi ngày học
                 </h3>
                 <span
                   data-testid="home-daily-streak-days"
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold tabular-nums"
                 >
-                  {Math.max(dailyProgress.streakDays, dailyQuests.streakDays)} ngày liên tiếp
+                  {streakDaysCount} ngày liên tiếp
+                </span>
+                <span
+                  data-testid="home-streak-freeze-badge"
+                  title={
+                    dailyProgress.freezeUsedToday
+                      ? 'Đã tự động dùng 1 Thẻ Băng để bảo vệ chuỗi ngày học hôm qua!'
+                      : `Thẻ băng giữ chuỗi: ${dailyProgress.freezeCards ?? 1}/2`
+                  }
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-600 dark:text-sky-300 border border-sky-400/25 tabular-nums"
+                >
+                  <Snowflake className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {dailyProgress.freezeCards ?? 1}/2 thẻ băng
                 </span>
               </div>
               <p className="text-xs text-ink-muted mt-0.5">
-                Hoàn thành 3 nhiệm vụ hàng ngày để giữ lửa chuỗi Streak và nhận thưởng XP
+                Hoàn thành 3 nhiệm vụ hàng ngày để giữ lửa chuỗi Streak và tích lũy điểm kinh nghiệm XP
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-center">
+          {/* Daily Goal Target Selector + XP Counter */}
+          <div
+            data-testid="home-daily-goal-widget"
+            className="flex flex-wrap items-center gap-2.5"
+          >
             <div
               data-testid="home-daily-quests-xp"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/25 text-primary text-xs font-bold tabular-nums"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-soft text-primary text-xs font-bold tabular-nums"
             >
               <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>+{dailyQuests.xpEarnedToday} XP hôm nay</span>
-              <span className="text-ink-subtle">·</span>
+              <span className="opacity-60">·</span>
               <span>Tổng {dailyQuests.totalXp} XP</span>
             </div>
-            <span className="inline-flex items-center px-2.5 py-1.5 rounded-xl bg-surface-2 border border-border text-xs font-semibold text-ink tabular-nums">
-              {completedQuestsCount}/3 hoàn thành
-            </span>
+
+            <div className="inline-flex items-center gap-2 rounded-xl bg-surface-2 border border-border px-2.5 py-1">
+              <ProgressRing value={dailyProgress.reviewedCountToday} max={dailyProgress.dailyGoal} size={32} />
+              <div className="leading-tight">
+                <span className="block text-[10px] text-ink-muted">Mục tiêu/ngày</span>
+                <span className="block text-xs font-bold text-ink tabular-nums" data-testid="home-daily-goal-text">
+                  {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
+                </span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Mục tiêu số từ mỗi ngày"
+                className="flex items-center p-0.5 rounded-lg bg-surface ml-1"
+              >
+                {([5, 10, 20] as const).map((goalOption) => {
+                  const isSelected = dailyProgress.dailyGoal === goalOption;
+                  return (
+                    <button
+                      key={goalOption}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      aria-label={`${goalOption} từ mỗi ngày`}
+                      data-testid={`daily-goal-btn-${goalOption}`}
+                      onClick={() => handleSelectDailyGoal(goalOption)}
+                      className={`h-7 min-w-7 px-1.5 rounded-md text-xs font-semibold tabular-nums transition-all cursor-pointer ${
+                        isSelected ? 'bg-primary text-on-primary shadow-xs' : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {goalOption}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {/* 3 Daily Quests with completion status & start buttons */}
+        <div className="grid gap-3 sm:grid-cols-3">
           {questItems.map((quest, idx) => {
             const pct = Math.min(100, Math.round((quest.current / quest.target) * 100));
             const handleQuestAction = () => {
@@ -988,31 +1108,43 @@ export function HomeDashboard({
                     handleQuestAction();
                   }
                 }}
-                className={`group relative rounded-2xl border p-3.5 transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+                className={`group lift-on-hover relative rounded-2xl border p-4 transition cursor-pointer flex flex-col justify-between gap-3 ${
                   quest.completed
                     ? 'bg-emerald-500/10 border-emerald-500/35 hover:bg-emerald-500/15'
-                    : 'bg-surface/90 border-border hover:border-primary/40 hover:bg-surface-2/60'
+                    : 'bg-surface-2/50 border-border hover:border-primary/40 hover:bg-surface-2'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <div
                       data-testid={`daily-quest-check-${quest.id}`}
-                      className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold transition ${
+                      className={`relative mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold transition ${
                         quest.completed
-                          ? 'bg-emerald-500 text-white shadow-sm'
-                          : 'bg-surface-2 border border-border text-ink-muted group-hover:border-primary/40'
+                          ? 'celebrate-pop bg-emerald-500 text-white shadow-xs'
+                          : 'bg-surface border border-border text-ink-muted group-hover:border-primary/40'
                       }`}
                     >
                       {quest.completed ? (
-                        <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
+                        <>
+                          <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
+                          <span
+                            aria-hidden="true"
+                            className="confetti-sparkle-particle !bg-amber-400"
+                            style={{ '--tx': '-10px', '--ty': '-10px', '--rot': '-25deg' } as React.CSSProperties}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="confetti-sparkle-particle !bg-emerald-400"
+                            style={{ '--tx': '10px', '--ty': '-8px', '--rot': '30deg' } as React.CSSProperties}
+                          />
+                        </>
                       ) : (
                         idx + 1
                       )}
                     </div>
                     <div className="min-w-0">
                       <p
-                        className={`text-xs sm:text-sm font-semibold leading-snug ${
+                        className={`text-sm font-bold leading-snug ${
                           quest.completed
                             ? 'text-emerald-800 dark:text-emerald-200 line-through decoration-emerald-500/60'
                             : 'text-ink'
@@ -1020,7 +1152,7 @@ export function HomeDashboard({
                       >
                         {quest.title}
                       </p>
-                      <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-1">
+                      <p className="text-xs text-ink-muted mt-0.5 line-clamp-1">
                         {quest.subtitle}
                       </p>
                     </div>
@@ -1036,18 +1168,19 @@ export function HomeDashboard({
                   </span>
                 </div>
 
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-[11px] font-medium tabular-nums">
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between text-xs font-medium tabular-nums">
                     <span className={quest.completed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-ink-muted'}>
-                      {quest.completed ? 'Đã hoàn thành ✓' : 'Tiến độ'}
+                      {quest.completed ? 'Đã hoàn thành ✓' : `Tiến độ: ${quest.current}/${quest.target}`}
                     </span>
-                    <span className="font-bold text-ink">
-                      {quest.current}/{quest.target}
+                    <span className="inline-flex items-center gap-0.5 text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform">
+                      {quest.completed ? 'Ôn thêm' : 'Bắt đầu'}
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-surface overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
+                      className={`progress-shimmer h-full rounded-full transition-all duration-300 ${
                         quest.completed ? 'bg-emerald-500' : 'bg-primary'
                       }`}
                       style={{ width: `${pct}%` }}
@@ -1058,597 +1191,210 @@ export function HomeDashboard({
             );
           })}
         </div>
-      </section>
 
-      {/* HSK 1-6 Vocabulary Mastery Heatmap */}
-      <HskMasteryHeatmap
-        slides={slides}
-        studentId={userProfile.studentCode || userProfile.name}
-        srsRecords={srsRecords}
-        onPracticeWriting={onPracticeWriting}
-        onOpenFlashcard={onOpenFlashcard}
-        onPickSlide={onPickSlide}
-      />
-
-      {/* Quick actions */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <StudyCalendar
-          activeDates={dailyProgress.activeDates}
-          frozenDates={dailyProgress.frozenDates}
-          todayKey={dailyProgress.todayDate}
-          className="animate-rise-in"
-        />
-        <AchievementShelf
-          stats={achievementStats}
-          currentHskLabel={current?.hskLevel}
-          className="animate-rise-in"
-        />
-      </div>
-
-      {/* Việc hôm nay — đặt trên "Học gì tiếp theo" vì đây là câu trả lời trực tiếp
-          cho "giờ mình học gì". Chưa có việc nào thì nói rõ là chưa có. */}
-      <section
-        aria-labelledby="today-heading"
-        data-testid="home-today-tasks"
-        className="liquid-glass-card rounded-3xl p-4 sm:p-5"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h3 id="today-heading" className="text-base font-semibold text-ink">
-            Hôm nay cần làm
-          </h3>
-          <span className="text-xs text-ink-muted tabular-nums">
-            Mục tiêu: {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
-          </span>
-        </div>
-
-        {todayTasks.length === 0 ? (
-          <div
-            data-testid="home-today-empty"
-            className="mt-3 rounded-2xl border border-dashed border-border bg-surface/60 p-4 text-center"
-          >
-            <p className="text-sm font-medium text-ink">Chưa có việc nào cần làm hôm nay.</p>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Giáo viên chưa giao bài và chưa có từ nào tới hạn ôn. Bạn có thể tra một từ mới hoặc
-              luyện phát âm cho vui tay.
-            </p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                data-testid="home-today-empty-dictionary-btn"
-                onClick={onOpenDictionary}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
-              >
-                <Search className="h-4 w-4" aria-hidden="true" />
-                Tra một từ mới
-              </button>
-              <button
-                type="button"
-                data-testid="home-today-empty-shadowing-btn"
-                onClick={onOpenShadowing}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
-              >
-                <AudioLines className="h-4 w-4" aria-hidden="true" />
-                Luyện phát âm
-              </button>
-            </div>
-          </div>
-        ) : (
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {todayTasks.map((task) => {
-              const Icon = task.icon;
-              return (
-                <li key={task.id}>
-                  <button
-                    type="button"
-                    data-testid={`home-today-${task.id}-btn`}
-                    onClick={task.onClick}
-                    className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left hover:bg-surface-2 cursor-pointer"
-                  >
-                    <GlassIcon icon={Icon} size="md" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-ink">{task.label}</span>
-                      <span className="block truncate text-xs text-ink-muted">{task.hint}</span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-sm font-semibold text-primary tabular-nums">
-                      {task.count}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section
-        aria-labelledby="practice-heading"
-        className="animate-rise-in"
-        style={{ '--stagger': 3 } as React.CSSProperties}
-      >
-        <h3 id="practice-heading" className="mb-3 flex items-center gap-2 text-base font-bold text-ink">
-          <Zap className="h-4.5 w-4.5 text-highlight" aria-hidden="true" />
-          Công cụ học tập nhanh
-        </h3>
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
-          {[
-            {
-              icon: BookOpenCheck,
-              title: 'Tra từ',
-              body: 'Tra chữ Hán, pinyin, Hán Việt rồi lưu vào bộ từ',
-              onClick: onOpenDictionary,
-              testId: 'home-dictionary-btn',
-            },
-            {
-              icon: Layers,
-              title: 'Ôn flashcard',
-              body: 'Lặp lại ngắt quãng, tự chấm nhớ / quên',
-              onClick: onOpenFlashcard,
-              testId: 'home-flashcard-btn',
-            },
-            {
-              icon: AudioLines,
-              title: 'Shadowing',
-              body: 'Nghe câu mẫu, bài thơ, video rồi đọc theo',
-              onClick: onOpenShadowing,
-              testId: 'home-shadowing-btn',
-            },
-            {
-              icon: Puzzle,
-              title: 'Luyện tập',
-              body: 'Ghép câu và trắc nghiệm nhanh, không tính điểm lớp',
-              onClick: onOpenPractice,
-              testId: 'home-practice-btn',
-            },
-            {
-              icon: PenTool,
-              title: 'Bài tập',
-              body: assignedCount > 0
-                ? `${assignedCount} câu · ${assignedTitle}`
-                : 'Tự tạo đề luyện từ bộ từ của bạn',
-              onClick: onOpenHomework,
-              testId: 'home-homework-btn',
-            },
-            {
-              icon: Trophy,
-              title: 'Bảng xếp hạng',
-              body: 'Xem thứ hạng trong lớp',
-              onClick: onOpenLeaderboard,
-              testId: 'home-leaderboard-btn',
-            },
-          ].map(({ icon: Icon, title, body, onClick, testId }, index) => (
-            <button
-              key={title}
-              type="button"
-              data-testid={testId}
-              onClick={onClick}
-              className="group lift-on-hover tap-feedback flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left shadow-(--ds-shadow-card) hover:border-border-strong"
-            >
-              <span
-                className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${TOOL_TINTS[index % TOOL_TINTS.length]}`}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-ink">{title}</span>
-                <span className="mt-0.5 block text-xs leading-snug text-ink-muted">{body}</span>
-              </span>
-              <ChevronRight className="hidden w-4 h-4 shrink-0 text-ink-subtle transition-colors group-hover:text-primary sm:block" />
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Words to review — uniform cards with Hanzi focal point, Pinyin + Vietnamese secondary */}
-      {remainingCount > 0 && (
-        <section
-          aria-labelledby="review-heading"
-          className="animate-rise-in space-y-3.5"
-          style={{ '--stagger': 4 } as React.CSSProperties}
+        {/* Priority Actionable Items for Today (home-today-tasks) */}
+        <div
+          data-testid="home-today-tasks"
+          className="pt-3 border-t border-border space-y-2.5"
         >
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h3 id="review-heading" className="text-base font-semibold text-ink">
-                Từ chưa thuộc{' '}
-                <span className="text-xs font-normal text-ink-muted tabular-nums">
-                  ({filteredUnlearned.length}/{remainingCount} từ)
-                </span>
-              </h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Bấm vào thẻ từ để xem nhanh Pinyin, nghĩa, ví dụ, luyện đọc thử hoặc mở trong Bài học
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenFlashcard}
-              className="min-h-9 px-2 text-sm font-medium text-primary hover:underline cursor-pointer shrink-0"
-            >
-              Ôn tất cả
-            </button>
+          <div className="flex items-center justify-between gap-2">
+            <h4 id="today-heading" className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Ưu tiên cần xử lý ngay ({completedQuestsCount}/3 nhiệm vụ hoàn tất)
+            </h4>
           </div>
 
-          {/* Flat Filter & Quick Search Toolbar (no nested card wrapper) */}
-          <div
-            data-testid="home-unlearned-toolbar"
-            className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0"
-          >
-            <div className="relative sm:w-60 shrink-0">
-              <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                data-testid="home-unlearned-search-input"
-                value={unlearnedSearchQuery}
-                onChange={(e) => setUnlearnedSearchQuery(e.target.value)}
-                placeholder="Tìm chữ Hán, Pinyin, nghĩa..."
-                aria-label="Tìm nhanh trong danh sách từ chưa thuộc"
-                className="w-full h-10 pl-9 pr-8 rounded-xl bg-surface border border-border focus:border-primary focus:outline-none text-sm text-ink placeholder:text-ink-subtle"
-              />
-              {unlearnedSearchQuery && (
+          {todayTasks.length === 0 ? (
+            <div
+              data-testid="home-today-empty"
+              className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-sm font-semibold text-ink">Bạn đã hoàn thành hết các mục cần ôn gấp hôm nay!</p>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Bạn có thể tra cứu từ mới trong từ điển hoặc luyện phản xạ tại trung tâm Luyện tập.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setUnlearnedSearchQuery('')}
-                  aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full grid place-items-center text-ink-subtle hover:text-ink cursor-pointer"
+                  data-testid="home-today-empty-dictionary-btn"
+                  onClick={onOpenDictionary}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                  Tra từ mới
                 </button>
-              )}
-            </div>
-
-            <div
-              className="min-w-0 flex-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 pr-6 chip-rail"
-              role="group"
-              aria-label="Bộ lọc từ chưa thuộc"
-              data-testid="home-unlearned-chip-rail"
-            >
-              {[
-                { id: 'all', label: 'Tất cả', testId: 'unlearned-filter-all' },
-                { id: 'hard', label: 'Hay quên / Từ khó', testId: 'unlearned-filter-hard' },
-                { id: 'new', label: 'Chưa học lần nào', testId: 'unlearned-filter-new' },
-                ...posCategories.map((pos) => ({
-                  id: `pos:${pos}`,
-                  label: pos,
-                  testId: `unlearned-filter-pos-${pos}`,
-                })),
-              ].map((chip) => {
-                const active = unlearnedFilter === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    data-testid={chip.testId}
-                    onClick={() => setUnlearnedFilter(chip.id)}
-                    aria-pressed={active}
-                    className={`inline-flex items-center gap-1.5 h-9 pl-3 pr-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-primary text-on-primary border-transparent font-semibold'
-                        : 'bg-surface text-ink-muted border-border hover:text-ink hover:bg-surface-2'
-                    }`}
-                  >
-                    {chip.label}
-                    <span
-                      className={`min-w-6 h-6 px-1.5 rounded-full grid place-items-center text-[11px] font-semibold tabular-nums ${
-                        active ? 'bg-on-primary/20 text-on-primary' : 'bg-surface-2 text-ink-muted'
-                      }`}
-                    >
-                      {chipCounts[chip.id] ?? 0}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {displayedUnlearned.length === 0 ? (
-            <div
-              data-testid="home-unlearned-empty-state"
-              className="rounded-2xl bg-surface border border-border p-6 text-center space-y-2"
-            >
-              <p className="text-sm text-ink-muted">
-                Không tìm thấy từ chưa thuộc nào khớp với bộ lọc hiện tại.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setUnlearnedSearchQuery('');
-                  setUnlearnedFilter('all');
-                }}
-                className="inline-flex items-center h-9 px-3.5 rounded-xl bg-surface-2 hover:bg-primary-soft text-xs font-medium text-primary transition-colors cursor-pointer"
-              >
-                Đặt lại bộ lọc
-              </button>
+                <button
+                  type="button"
+                  data-testid="home-today-empty-shadowing-btn"
+                  onClick={onOpenPractice}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-surface-2 cursor-pointer"
+                >
+                  <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+                  Mở phòng luyện tập
+                </button>
+              </div>
             </div>
           ) : (
-            <>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted" aria-hidden="true">
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent" />Hay quên</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-highlight" />Đang học</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-ink-subtle/60" />Chưa học</span>
-            </p>
-            <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
-              {displayedUnlearned.map(({ s, i, isHard, isNew }) => {
-                const status = isHard
-                  ? { dot: 'bg-accent', label: 'Hay quên' }
-                  : isNew
-                  ? { dot: 'bg-ink-subtle/60', label: 'Chưa học' }
-                  : { dot: 'bg-highlight', label: 'Đang học' };
-                const pos = normalizePrimaryPartOfSpeech(s.partOfSpeech);
+            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {todayTasks.map((task) => {
+                const Icon = task.icon;
                 return (
-                  <li
-                    key={s.id}
-                    className="group relative rounded-2xl liquid-glass-card hover:-translate-y-0.5 transition-transform"
-                  >
+                  <li key={task.id}>
                     <button
                       type="button"
-                      data-testid={`home-unlearned-word-${s.hanzi}`}
-                      onClick={() => {
-                        setPreviewWord({ slide: s, index: i });
-                        speakChinese(s.hanzi);
-                      }}
-                      title={`${s.hanzi} (${s.pinyin}) — ${s.meaning}`}
-                      aria-label={`${s.hanzi}, ${s.pinyin}, ${s.meaning}. ${status.label}. Xem chi tiết`}
-                      className="w-full min-h-[132px] flex flex-col text-left p-4 pr-12 cursor-pointer"
+                      data-testid={`home-today-${task.id}-btn`}
+                      onClick={task.onClick}
+                      className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-surface-2/60 p-3 text-left hover:bg-surface-2 hover:border-primary/40 transition-colors cursor-pointer"
                     >
-                      <span className="flex items-center gap-2">
-                        <span
-                          lang="zh-CN"
-                          className="font-hanzi text-[28px] font-semibold text-ink leading-none group-hover:text-primary transition-colors"
-                        >
-                          {s.hanzi}
-                        </span>
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${status.dot}`} aria-hidden="true" />
+                      <GlassIcon icon={Icon} size="md" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-ink">{task.label}</span>
+                        <span className="block truncate text-xs text-ink-muted">{task.hint}</span>
                       </span>
-                      <span className="mt-2 block text-sm font-semibold text-primary leading-snug">{s.pinyin}</span>
-                      <span className="mt-1 block text-xs text-ink-muted leading-snug line-clamp-2">{s.meaning}</span>
-                      {pos && (
-                        <span className="mt-auto pt-2">
-                          <span className="inline-block px-1.5 py-0.5 rounded-md bg-surface-2 text-[10px] font-medium text-ink-muted">
-                            {pos}
-                          </span>
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid={`home-unlearned-speak-${s.hanzi}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakChinese(s.hanzi);
-                      }}
-                      aria-label={`Nghe phát âm ${s.hanzi}`}
-                      title={`Nghe phát âm ${s.hanzi}`}
-                      className="absolute top-2 right-2 w-10 h-10 rounded-full grid place-items-center cursor-pointer active:scale-90 transition"
-                    >
-                      <GlassIcon icon={Volume2} size="sm" />
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-primary-soft px-2.5 py-1 text-xs font-bold text-primary tabular-nums">
+                        {task.count} · {task.actionLabel}
+                      </span>
                     </button>
                   </li>
                 );
               })}
             </ul>
-            </>
           )}
-        </section>
-      )}
+        </div>
+      </section>
 
-      {isTeacher && (
-        <section
-          aria-labelledby="teach-heading"
-          className="animate-rise-in"
-          style={{ '--stagger': 5 } as React.CSSProperties}
-        >
-          <h3 id="teach-heading" className="text-base font-semibold text-ink mb-3">
-            Giảng dạy
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2">
+      {/* =====================================================================
+          5. ASSIGNMENT OVERVIEW (BÀI TẬP ĐƯỢC GIAO)
+          ===================================================================== */}
+      <section
+        aria-labelledby="assignment-overview-heading"
+        data-testid="home-assignment-overview"
+        className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-tint-rose text-tint-rose-fg shrink-0">
+              <PenTool className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h3 id="assignment-overview-heading" className="text-base sm:text-lg font-bold text-ink">
+                Bài tập được giao
+              </h3>
+              <p className="text-xs text-ink-muted">
+                Theo dõi bài tập mới từ giáo viên, hạn nộp và trạng thái hoàn thành
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onOpenLessonBuilder}
-              className="text-left flex items-center gap-3.5 rounded-2xl bg-surface border border-border hover:border-border-strong p-4 transition-colors cursor-pointer"
+              data-testid="home-leaderboard-btn"
+              onClick={onOpenLeaderboard}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-2/70 hover:bg-surface-2 px-3 text-xs font-semibold text-ink transition-colors cursor-pointer"
             >
-              <GlassIcon icon={Presentation} size="md" tone="ink" />
-              <span>
-                <span className="block text-sm font-semibold text-ink">Soạn bài giảng</span>
-                <span className="block text-xs text-ink-muted mt-0.5">Thêm từ, sắp xếp slide, trình chiếu</span>
-              </span>
+              <Trophy className="w-3.5 h-3.5 text-gold" aria-hidden="true" />
+              Bảng xếp hạng
             </button>
             <button
               type="button"
-              onClick={onOpenClassroom}
-              className="text-left flex items-center gap-3.5 rounded-2xl bg-surface border border-border hover:border-border-strong p-4 transition-colors cursor-pointer"
+              data-testid="home-homework-btn"
+              onClick={onOpenHomework}
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-primary hover:bg-primary-hover px-3.5 text-xs font-semibold text-on-primary transition-colors cursor-pointer"
             >
-              <GlassIcon icon={GraduationCap} size="md" tone="ink" />
-              <span>
-                <span className="block text-sm font-semibold text-ink">Quản lý lớp</span>
-                <span className="block text-xs text-ink-muted mt-0.5">
-                  {classroomStudentCount} học viên · giao bài, chấm điểm
-                </span>
-              </span>
+              <span>Xem tất cả</span>
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </section>
-      )}
+        </div>
 
-      {/* Quick Word Detail Popup for "Từ chưa thuộc" */}
-      <Dialog
-        isOpen={Boolean(activePreviewSlide && previewWord)}
-        onClose={() => setPreviewWord(null)}
-        title={activePreviewSlide ? `Chi tiết từ vựng ${activePreviewSlide.hanzi}` : 'Chi tiết từ vựng'}
-        maxWidthClass="max-w-lg"
-        testId="home-word-detail-dialog"
-      >
-        {activePreviewSlide && previewWord && (
-          <div className="rounded-3xl bg-surface border border-border shadow-xl p-5 sm:p-6 space-y-4 text-ink">
-            <div className="flex items-start justify-between gap-3">
-              <div className="text-xs text-ink-subtle">
-                Từ số {previewWord.index + 1}/{slides.length} · {activePreviewSlide.hskLevel}
-                {activePreviewSlide.partOfSpeech ? ` · ${activePreviewSlide.partOfSpeech}` : ''}
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewWord(null)}
-                aria-label="Đóng cửa sổ chi tiết từ"
-                className="w-9 h-9 rounded-full grid place-items-center text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <button
-                type="button"
-                onClick={() => speakChinese(activePreviewSlide.hanzi)}
-                className="shrink-0 self-start flex items-center gap-1.5 cursor-pointer"
-              >
-                {Array.from(activePreviewSlide.hanzi)
-                  .slice(0, 4)
-                  .map((ch, idx, arr) => {
-                    const size = arr.length === 1 ? 84 : arr.length === 2 ? 72 : 56;
-                    return (
-                      <span
-                        key={`${ch}-${idx}`}
-                        className="relative inline-block shrink-0"
-                        style={{ width: size, height: size }}
-                      >
-                        <MiZiGeBackdrop />
-                        <span
-                          className="absolute inset-0 grid place-items-center font-hanzi leading-none text-ink"
-                          style={{ fontSize: Math.round(size * 0.68) }}
-                        >
-                          {ch}
-                        </span>
-                      </span>
-                    );
-                  })}
-              </button>
-
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <span
-                    className="text-2xl font-semibold text-primary"
-                    data-testid="home-word-detail-pinyin"
-                  >
-                    {activePreviewSlide.pinyin}
-                  </span>
-                  {activePreviewSlide.hanViet && (
-                    <span className="text-sm text-ink-subtle">
-                      Hán Việt: {activePreviewSlide.hanViet}
-                    </span>
-                  )}
-                </div>
-                <p
-                  className="text-lg font-semibold text-ink"
-                  data-testid="home-word-detail-meaning"
-                >
-                  {activePreviewSlide.meaning}
-                </p>
-                {activePreviewSlide.usageNote && (
-                  <p className="text-xs text-ink-muted leading-relaxed">
-                    {activePreviewSlide.usageNote}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {activePreviewSlide.exampleHanzi && (
-              <div className="pt-3 border-t border-border space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-ink-subtle">Câu ví dụ</span>
-                  <button
-                    type="button"
-                    onClick={() => speakChinese(activePreviewSlide.exampleHanzi)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    Nghe câu
-                  </button>
-                </div>
-                <p className="font-hanzi text-base sm:text-lg text-ink">
-                  {activePreviewSlide.exampleHanzi}
-                </p>
-                {activePreviewSlide.examplePinyin && (
-                  <p className="text-xs text-primary">{activePreviewSlide.examplePinyin}</p>
-                )}
-                {activePreviewSlide.exampleMeaning && (
-                  <p className="text-sm text-ink-muted">{activePreviewSlide.exampleMeaning}</p>
-                )}
-              </div>
-            )}
-
-            {/* Speech Recognition Pronunciation Result inside Popup */}
-            <PronunciationResultBanner
-              result={popupPronunciation.result}
-              error={popupPronunciation.error}
-              targetHanzi={activePreviewSlide.hanzi}
-              onRetry={popupPronunciation.startOrStopPractice}
-              onClose={popupPronunciation.clearResult}
-              testId="popup-pronunciation-result"
-            />
-
-            <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+        {hasRealAssignment ? (
+          <div className="rounded-2xl border border-border bg-surface-2/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="home-word-detail-open-lesson-btn"
-                  onClick={() => {
-                    const targetIdx = previewWord.index;
-                    recordDailyWordReview(activePreviewSlide.id, slides);
-                    setPreviewWord(null);
-                    onPickSlide(targetIdx);
-                  }}
-                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors cursor-pointer"
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                    assignmentSubmitted
+                      ? 'bg-success-soft text-success'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  }`}
                 >
-                  <BookOpen className="w-4 h-4" />
-                  <span>Mở trong Bài học</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetSlide = activePreviewSlide;
-                    recordDailyWordReview(activePreviewSlide.id, slides);
-                    setPreviewWord(null);
-                    onPracticeWriting(targetSlide);
-                  }}
-                  className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-border-strong bg-surface hover:bg-surface-2 text-ink text-sm font-medium transition-colors cursor-pointer"
-                >
-                  <PenLine className="w-4 h-4" />
-                  <span>Luyện viết</span>
-                </button>
+                  {assignmentSubmitted ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Đã nộp bài
+                    </>
+                  ) : (
+                    'Chưa làm'
+                  )}
+                </span>
+                <span className="text-xs font-medium text-ink-muted">
+                  Giáo viên: <strong className="text-ink">{activeAssignment.teacherName || 'Giáo viên lớp'}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                  <CalendarClock className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                  Hạn nộp: {formatDueDateVi(activeAssignment.dueDate)}
+                </span>
               </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => speakChinese(activePreviewSlide.hanzi)}
-                  aria-label={`Phát âm ${activePreviewSlide.hanzi}`}
-                  className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-border bg-surface hover:bg-surface-2 text-ink text-sm font-medium transition-colors cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4 text-primary" />
-                  <span>Phát âm</span>
-                </button>
-                <PronunciationPracticeButton
-                  isRecording={popupPronunciation.isRecording}
-                  onClick={() => popupPronunciation.startOrStopPractice()}
-                  testId="popup-pronounce-practice-btn"
-                />
-                {onToggleLearned && (
-                  <button
-                    type="button"
-                    data-testid="home-word-detail-toggle-learned-btn"
-                    onClick={() => {
-                      recordDailyWordReview(activePreviewSlide.id, slides);
-                      onToggleLearned(activePreviewSlide.id);
-                      setPreviewWord(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-border bg-surface hover:bg-surface-2 text-ink text-sm font-medium transition-colors cursor-pointer"
-                  >
-                    <Check className="w-4 h-4 text-success" />
-                    <span>{activePreviewSlide.learned ? 'Bỏ đánh dấu' : 'Đã thuộc'}</span>
-                  </button>
-                )}
-              </div>
+              <h4 className="text-base font-bold text-ink truncate">{assignedTitle}</h4>
+              <p className="text-xs text-ink-muted">
+                Tổng cộng <strong className="text-ink tabular-nums">{assignedCount} câu hỏi</strong> (Trắc nghiệm, sắp xếp câu &amp; đặt câu HSK)
+              </p>
             </div>
+
+            <Button
+              variant={assignmentSubmitted ? 'secondary' : 'primary'}
+              icon={PenTool}
+              onClick={onOpenHomework}
+              className="shrink-0"
+            >
+              {assignmentSubmitted ? 'Xem kết quả bài làm' : 'Bắt đầu làm bài'}
+            </Button>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">Hiện chưa có bài tập bắt buộc từ giáo viên</p>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Bạn có thể mở trang Bài tập để tự tạo đề kiểm tra 5–10 câu từ bộ từ vựng đang học.
+              </p>
+            </div>
+            <Button variant="secondary" icon={PenTool} onClick={onOpenHomework} className="shrink-0">
+              Tự luyện đề
+            </Button>
           </div>
         )}
-      </Dialog>
+      </section>
+
+      {/* =====================================================================
+          6. HSK LEARNING JOURNEY (TIẾN ĐỘ TỪ VỰNG HSK 1–6, LỊCH HỌC & THÀNH TỰU)
+          ===================================================================== */}
+      <section aria-label="Hành trình chinh phục HSK 1 đến HSK 6" className="space-y-4">
+        <HskMasteryHeatmap
+          slides={slides}
+          studentId={userProfile.studentCode || userProfile.name}
+          srsRecords={srsRecords}
+          onPracticeWriting={onPracticeWriting}
+          onOpenFlashcard={onOpenFlashcard}
+          onPickSlide={onPickSlide}
+        />
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <StudyCalendar
+            activeDates={dailyProgress.activeDates}
+            frozenDates={dailyProgress.frozenDates}
+            todayKey={dailyProgress.todayDate}
+            className="animate-rise-in"
+          />
+          <AchievementShelf
+            stats={achievementStats}
+            currentHskLabel={current?.hskLevel}
+            className="animate-rise-in"
+          />
+        </div>
+      </section>
     </div>
   );
 }
+export default HomeDashboard;

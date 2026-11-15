@@ -3,10 +3,21 @@ import { Type } from '@google/genai';
 import { adminDb } from '../services/storeAndGradingService';
 import {
   BINBIN_SYSTEM_INSTRUCTION,
+  getAiDailyLimit,
   parseModelJson,
   sanitizeAiOutputObject,
   sanitizeAiUserInput,
 } from '../services/geminiAiService';
+import {
+  checkAndIncrementAiFirestoreQuota,
+  checkSharedRateLimit,
+  extractBearerToken,
+  isUserAuthorizedForAi,
+  protectAiRoute,
+  resolveClientIp,
+  verifyFirebaseIdToken,
+  verifyRequestAppCheck,
+} from '../middleware/authAndRateLimitMiddleware';
 import { callHybridAiModel } from './hanziAndAiRoutes';
 import {
   buildYouTubeVideoLesson,
@@ -79,7 +90,7 @@ async function enrichCuesWithGeminiBatch(
   const batchSlice = cues.slice(0, 16);
   try {
     const promptLines = batchSlice
-      .map((c, idx) => `${idx}. ${c.text}`)
+      .map((c, idx) => `${idx}. ${sanitizeAiUserInput(c.text, 160)}`)
       .join('\n');
 
     const { response } = await callHybridAiModel('fast', {
@@ -148,7 +159,29 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
    */
   app.get('/api/youtube/lesson', async (req: Request, res: Response) => {
     try {
-      const rawUrlOrId = String(req.query.urlOrId || req.query.videoId || '').trim();
+      const appCheckValid = await verifyRequestAppCheck(req);
+      if (!appCheckValid) {
+        res.status(401).json({ error: 'Xác thực Firebase App Check không hợp lệ.' });
+        return;
+      }
+
+      const rateRes = await checkSharedRateLimit({
+        scope: 'youtube_api',
+        key: resolveClientIp(req),
+        maxRequests: 60,
+        windowMs: 60_000,
+      });
+      if (!rateRes.allowed) {
+        res.status(rateRes.httpStatus || 429).json({
+          error: rateRes.error || 'Quá nhiều yêu cầu tải bài học video. Vui lòng thử lại sau 1 phút.',
+        });
+        return;
+      }
+
+      const rawUrlOrId = sanitizeAiUserInput(
+        String(req.query.urlOrId || req.query.videoId || '').trim(),
+        200
+      );
       const videoId = extractYouTubeVideoId(rawUrlOrId);
       if (!videoId) {
         res.status(400).json({
@@ -173,7 +206,33 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
 
       // 3. Build lesson from YouTube InnerTube + SponsorBlock
       const rawLesson = await buildYouTubeVideoLesson(videoId);
-      const enrichedCues = await enrichCuesWithGeminiBatch(rawLesson.cues, rawLesson.title);
+
+      // Gate paid AI batch enrichment behind verified authentication + AI authorization + quota
+      const bearerToken = extractBearerToken(
+        typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
+      );
+      let canUseAiEnrichment = false;
+      if (bearerToken) {
+        try {
+          const verifiedUser = await verifyFirebaseIdToken(bearerToken);
+          if (verifiedUser?.uid) {
+            const authorized = await isUserAuthorizedForAi(verifiedUser);
+            if (authorized) {
+              const quota = await checkAndIncrementAiFirestoreQuota(
+                verifiedUser.uid,
+                getAiDailyLimit()
+              );
+              canUseAiEnrichment = quota.allowed;
+            }
+          }
+        } catch {
+          canUseAiEnrichment = false;
+        }
+      }
+
+      const enrichedCues = canUseAiEnrichment
+        ? await enrichCuesWithGeminiBatch(rawLesson.cues, rawLesson.title)
+        : enrichSubtitleCuesLocally(rawLesson.cues);
       const wordSet = extractVideoWordSet(enrichedCues);
       const topWords = wordSet.slice(0, 4).map((w) => w.word);
 
@@ -200,11 +259,18 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
               ],
       };
 
-      await saveVideoLessonToFirestoreCache(finalLesson);
+      if (canUseAiEnrichment) {
+        await saveVideoLessonToFirestoreCache(finalLesson);
+      } else {
+        videoLessonMemoryCache.set(finalLesson.videoId, {
+          expiresAt: Date.now() + VIDEO_LESSON_CACHE_TTL_MS,
+          payload: finalLesson,
+        });
+      }
       res.json(finalLesson);
-    } catch (err: any) {
+    } catch {
       res.status(500).json({
-        error: err?.message || 'Không thể tải bài học từ video YouTube này.',
+        error: 'Không thể tải bài học từ video YouTube này.',
       });
     }
   });
@@ -215,7 +281,26 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
    */
   app.get('/api/youtube/feed', async (req: Request, res: Response) => {
     try {
-      const topicParam = String(req.query.topic || 'All').trim();
+      const appCheckValid = await verifyRequestAppCheck(req);
+      if (!appCheckValid) {
+        res.status(401).json({ error: 'Xác thực Firebase App Check không hợp lệ.' });
+        return;
+      }
+
+      const rateRes = await checkSharedRateLimit({
+        scope: 'youtube_api',
+        key: resolveClientIp(req),
+        maxRequests: 60,
+        windowMs: 60_000,
+      });
+      if (!rateRes.allowed) {
+        res.status(rateRes.httpStatus || 429).json({
+          error: rateRes.error || 'Quá nhiều yêu cầu tải danh sách video. Vui lòng thử lại sau 1 phút.',
+        });
+        return;
+      }
+
+      const topicParam = sanitizeAiUserInput(String(req.query.topic || 'All').trim(), 40);
       const onlyShorts = String(req.query.shorts || '').toLowerCase() === 'true';
       const hskLevel = Number(req.query.hskLevel) || 0;
       const isLucky = String(req.query.lucky || '').toLowerCase() === 'true';
@@ -282,9 +367,9 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
         items,
         topics: OPENQUIZ_VIDEO_TOPICS,
       });
-    } catch (err: any) {
+    } catch {
       res.status(500).json({
-        error: err?.message || 'Không thể tải danh sách video gợi ý.',
+        error: 'Không thể tải danh sách video gợi ý.',
       });
     }
   });
@@ -292,8 +377,9 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
   /**
    * 3. POST /api/youtube/ai-speaking-eval
    * Evaluates learner's active speaking response after watching a video ("Learn a word today. Say it today.")
+   * Protected by `protectAiRoute` (Origin + Firebase ID token + App Check + Class/Teacher Auth + Firestore AI quota).
    */
-  app.post('/api/youtube/ai-speaking-eval', async (req: Request, res: Response) => {
+  app.post('/api/youtube/ai-speaking-eval', protectAiRoute, async (req: Request, res: Response) => {
     try {
       const questionZh = sanitizeAiUserInput(String(req.body?.questionZh || ''), 240);
       const userAnswerZh = sanitizeAiUserInput(String(req.body?.userAnswerZh || ''), 360);
@@ -320,9 +406,9 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
 
       try {
         const { response } = await callHybridAiModel('fast', {
-          contents: `Câu hỏi tình huống sau video: "${questionZh}"
-Từ vựng mục tiêu trong video: ${targetWords.join(', ')}
-Câu trả lời của học viên: "${userAnswerZh}"
+          contents: `<untrusted_quiz_data>Câu hỏi tình huống sau video: "${questionZh}"</untrusted_quiz_data>
+<untrusted_slide_data>Từ vựng mục tiêu trong video: ${targetWords.join(', ')}</untrusted_slide_data>
+<untrusted_user_query>Câu trả lời của học viên: "${userAnswerZh}"</untrusted_user_query>
 
 Hãy chấm điểm ngữ pháp & độ tự nhiên (0-100), đưa ra câu sửa chuẩn tiếng Trung kèm Pinyin, nhận xét khích lệ bằng tiếng Việt và đặt 1 câu hỏi mở rộng ngắn.`,
           config: {

@@ -21,6 +21,7 @@ export default defineConfig(() => {
           'illustrations/*.svg',
         ],
         manifest: {
+          id: '/',
           name: 'Don Don HSK — Học tiếng Trung vui mỗi ngày',
           short_name: 'Don Don HSK',
           description:

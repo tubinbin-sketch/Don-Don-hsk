@@ -1485,5 +1485,93 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     assert.equal(refreshedHeaders.Authorization, 'Bearer fresh-id-token-after-401');
     assert.deepEqual(observedFlags, [false, true]);
   });
+
+  await t.test('17. YouTube OpenQuiz Routes Mounted & Secured (/api/youtube/feed, /api/youtube/lesson, /api/youtube/ai-speaking-eval)', async () => {
+    // 17a. GET /api/youtube/feed returns 200 with curated video catalog
+    const feedRes = await fetch(`${baseUrl}/api/youtube/feed?topic=All`);
+    assert.equal(feedRes.status, 200, 'GET /api/youtube/feed must be mounted and return 200');
+    const feedBody = await feedRes.json();
+    assert.ok(Array.isArray(feedBody.items) && feedBody.items.length > 0);
+
+    // 17b. GET /api/youtube/lesson with invalid ID returns 400, valid curated ID returns 200
+    const badLessonRes = await fetch(`${baseUrl}/api/youtube/lesson?urlOrId=not-a-valid-id`);
+    assert.equal(badLessonRes.status, 400);
+
+    const okLessonRes = await fetch(`${baseUrl}/api/youtube/lesson?urlOrId=9bZkp7q19f0`);
+    assert.equal(okLessonRes.status, 200);
+    const okLessonBody = await okLessonRes.json();
+    assert.equal(okLessonBody.videoId, '9bZkp7q19f0');
+    assert.ok(Array.isArray(okLessonBody.cues) && okLessonBody.cues.length > 0);
+
+    // 17c. POST /api/youtube/ai-speaking-eval rejects missing Origin with 403 and unauthenticated requests with 401
+    const noOriginSpeakRes = await fetch(`${baseUrl}/api/youtube/ai-speaking-eval`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        questionZh: '看完这段视频后，请用视频里的生词说一说你的想法。',
+        userAnswerZh: '我每天都努力学习汉语。',
+        targetWords: ['学习', '汉语'],
+      }),
+    });
+    assert.equal(noOriginSpeakRes.status, 403);
+
+    const unauthSpeakRes = await fetch(`${baseUrl}/api/youtube/ai-speaking-eval`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+      },
+      body: JSON.stringify({
+        questionZh: '看完这段视频后，请用视频里的生词说一说你的想法。',
+        userAnswerZh: '我每天都努力学习汉语。',
+        targetWords: ['学习', '汉语'],
+      }),
+    });
+    assert.equal(
+      unauthSpeakRes.status,
+      401,
+      'POST /api/youtube/ai-speaking-eval must enforce protectAiRoute and reject unauthenticated callers with 401'
+    );
+
+    // 17d. POST /api/youtube/ai-speaking-eval rejects authenticated user who is NOT in any class and NOT a teacher (403)
+    const unauthzSpeakRes = await fetch(`${baseUrl}/api/youtube/ai-speaking-eval`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-teacher-unauthorized',
+      },
+      body: JSON.stringify({
+        questionZh: '看完这段视频后，请用视频里的生词说一说你的想法。',
+        userAnswerZh: '我每天都努力学习汉语。',
+        targetWords: ['学习', '汉语'],
+      }),
+    });
+    assert.equal(
+      unauthzSpeakRes.status,
+      403,
+      'POST /api/youtube/ai-speaking-eval must reject non-member/non-teacher callers with 403'
+    );
+
+    // 17e. POST /api/youtube/ai-speaking-eval succeeds (200) for authorized teacher or class member
+    const teacherSpeakRes = await fetch(`${baseUrl}/api/youtube/ai-speaking-eval`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-teacher-allowlisted',
+      },
+      body: JSON.stringify({
+        questionZh: '看完这段视频后，请用视频里的生词说一说你的想法。',
+        userAnswerZh: '我每天都努力学习汉语，觉得非常温暖。',
+        targetWords: ['学习', '温暖'],
+      }),
+    });
+    assert.equal(teacherSpeakRes.status, 200);
+    const teacherSpeakBody = await teacherSpeakRes.json();
+    assert.ok(Array.isArray(teacherSpeakBody.usedWords));
+    assert.ok(teacherSpeakBody.usedWords.includes('学习'));
+    assert.ok(typeof teacherSpeakBody.grammarScore === 'number');
+  });
 });
 

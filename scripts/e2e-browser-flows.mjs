@@ -435,12 +435,35 @@ async function runE2EFlows() {
       return res.status;
     });
     assert.equal(telemetryStatus, 202);
+
+    const youtubeApiCheck = await page.evaluate(async () => {
+      const feedRes = await fetch('/api/youtube/feed?topic=All');
+      const lessonRes = await fetch('/api/youtube/lesson?urlOrId=9bZkp7q19f0');
+      const unauthSpeakRes = await fetch('/api/youtube/ai-speaking-eval', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionZh: '看完这段视频后，请用视频里的生词说一说你的想法。',
+          userAnswerZh: '我每天都努力学习汉语。',
+          targetWords: ['学习', '汉语'],
+        }),
+      });
+      return {
+        feedStatus: feedRes.status,
+        lessonStatus: lessonRes.status,
+        unauthSpeakStatus: unauthSpeakRes.status,
+      };
+    });
+    assert.equal(youtubeApiCheck.feedStatus, 200);
+    assert.equal(youtubeApiCheck.lessonStatus, 200);
+    assert.equal(youtubeApiCheck.unauthSpeakStatus, 401);
+
     assert.deepEqual(
       pageErrors,
       [],
       `Expected zero uncaught browser page errors across E2E flows, found: ${pageErrors.join('; ')}`
     );
-    console.log('   ✓ API ghi lỗi trình duyệt trả về HTTP 202 & không có lỗi runtime nào.');
+    console.log('   ✓ API ghi lỗi trình duyệt trả về HTTP 202, /api/youtube/* đã mount & bảo mật (200/200/401) & không có lỗi runtime nào.');
     console.log('✅ Tất cả 4 bài kiểm thử E2E trên trình duyệt thật (Chromium) đều PASS!');
   } finally {
     await browser.close();

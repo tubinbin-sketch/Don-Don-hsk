@@ -695,6 +695,60 @@ export function FlashcardReviewStudio({
         className={`xl:col-span-8 space-y-4 ${isSessionLocked ? 'single-viewport-session' : ''}`}
         aria-label="Thẻ ôn tập"
       >
+        {/* Focused Review Studio Header */}
+        <div
+          data-testid="flashcard-studio-header"
+          className="rounded-2xl bg-surface border border-border px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <Layers className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-ink truncate">
+                Phòng ôn tập Flashcard SRS
+              </h2>
+              <p className="text-xs text-ink-muted truncate">
+                Lặp lại ngắt quãng · Bấm thẻ để lật hoặc dùng phím 1–4
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              data-testid="flashcard-due-today-badge"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold tabular-nums ${
+                counts.due > 0
+                  ? 'bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]'
+                  : 'bg-[var(--tint-green)] text-[var(--tint-green-ink)]'
+              }`}
+            >
+              <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cần ôn hôm nay: {counts.due} từ</span>
+            </span>
+
+            {session.queue.length > 0 && (
+              <div className="inline-flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink tabular-nums">
+                <span>
+                  Tiến độ: {Math.min(session.pos + (finished ? 0 : 1), session.queue.length)}/{session.queue.length}
+                </span>
+                <span className="w-16 h-1.5 rounded-full bg-border overflow-hidden">
+                  <span
+                    data-testid="flashcard-session-progress-bar"
+                    className="block h-full rounded-full bg-primary transition-all duration-300"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(((finished ? session.queue.length : session.pos) / Math.max(1, session.queue.length)) * 100)
+                      )}%`,
+                    }}
+                  />
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Review mode filter */}
         <div
           role="radiogroup"

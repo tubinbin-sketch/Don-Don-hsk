@@ -179,13 +179,47 @@ export function posLabels(pos: string[]): string[] {
   return out;
 }
 
+/**
+ * Bảng chuẩn hóa sư phạm đã kiểm chứng cho các chữ đơn đa âm / chữ biến thể ở HSK 1–2
+ * khi dữ liệu thô CC-CEDICT xếp âm đọc cổ / họ người / chữ dị thể lên trước.
+ * Giữ nguyên file gốc `hskDictionary.json` (bảo toàn giấy phép CC BY-SA 4.0 / MIT)
+ * và chuẩn hóa có kiểm soát ở tầng đọc runtime.
+ */
+export const VERIFIED_HSK_PEDAGOGICAL_OVERRIDES: Record<
+  string,
+  Partial<Pick<DictEntry, 'pinyin' | 'hanViet' | 'meaning'>>
+> = {
+  听: { pinyin: 'tīng', hanViet: 'thính', meaning: 'nghe, lắng nghe' },
+  说: { pinyin: 'shuō', hanViet: 'thuyết', meaning: 'nói, trò chuyện, giải thích' },
+  看: { pinyin: 'kàn', hanViet: 'khán', meaning: 'nhìn, xem, đọc, thăm' },
+  最: { pinyin: 'zuì', hanViet: 'tối', meaning: 'nhất, hơn cả (phó từ chỉ mức độ cao nhất)' },
+  拿: { pinyin: 'ná', hanViet: 'nã', meaning: 'cầm, nắm, lấy, mang' },
+  家: { pinyin: 'jiā', hanViet: 'gia', meaning: 'nhà, gia đình' },
+  好: { pinyin: 'hǎo', hanViet: 'hảo', meaning: 'tốt, đẹp, khỏe, hay' },
+  要: { pinyin: 'yào', hanViet: 'yếu', meaning: 'muốn, cần, phải, sắp' },
+  还: { pinyin: 'hái', hanViet: 'hoàn', meaning: 'vẫn, còn, hơn nữa; trả lại (huán)' },
+  少: { pinyin: 'shǎo', hanViet: 'thiểu', meaning: 'ít, thiếu; trẻ tuổi (shào)' },
+  干: { pinyin: 'gàn', hanViet: 'can', meaning: 'làm, thực hiện; khô, sạch (gān)' },
+  教: { pinyin: 'jiāo', hanViet: 'giáo', meaning: 'dạy, hướng dẫn; giáo dục (jiào)' },
+  只: { pinyin: 'zhǐ', hanViet: 'chỉ', meaning: 'chỉ, chỉ có; lượng từ con/chiếc (zhī)' },
+  着: { pinyin: 'zhe', hanViet: 'trước', meaning: 'trợ từ động thái (đang); chạm vào (zháo)' },
+  真: { pinyin: 'zhēn', hanViet: 'chân', meaning: 'thật, chân thật, quả thật' },
+  歌: { pinyin: 'gē', hanViet: 'ca', meaning: 'bài hát, ca khúc' },
+  里: { pinyin: 'lǐ', hanViet: 'lý', meaning: 'bên trong, ở trong; dặm' },
+  花: { pinyin: 'huā', hanViet: 'hoa', meaning: 'bông hoa; tiêu xài, tốn (thời gian/tiền bạc)' },
+  帮: { pinyin: 'bāng', hanViet: 'bang', meaning: 'giúp, giúp đỡ' },
+  起: { pinyin: 'qǐ', hanViet: 'khởi', meaning: 'dậy, đứng dậy, bắt đầu' },
+};
+
 export function rowToEntry(row: RawDictRow): DictEntry {
+  const hanzi = row[0];
+  const override = VERIFIED_HSK_PEDAGOGICAL_OVERRIDES[hanzi];
   return {
-    hanzi: row[0],
-    pinyin: row[1],
-    hanViet: row[2],
+    hanzi,
+    pinyin: override?.pinyin ?? row[1],
+    hanViet: override?.hanViet ?? row[2],
     level: row[3],
-    meaning: row[4],
+    meaning: override?.meaning ?? row[4],
     pos: row[5] ? row[5].split(',').filter(Boolean) : [],
     radical: row[6],
     frequency: row[7],

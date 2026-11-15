@@ -39,6 +39,7 @@ import {
   Layers,
   Lock,
   LogIn,
+  PenLine,
   PenTool,
   Presentation,
   RefreshCw,
@@ -81,6 +82,9 @@ const AuthModal = React.lazy(() =>
 );
 const StrokeWritingModal = React.lazy(() =>
   import('./components/StrokeWritingModal').then((m) => ({ default: m.StrokeWritingModal }))
+);
+const WritingStudioPage = React.lazy(() =>
+  import('./components/WritingStudioPage').then((m) => ({ default: m.WritingStudioPage }))
 );
 const StudentAssignmentArena = React.lazy(() =>
   import('./components/StudentAssignmentArena').then((m) => ({ default: m.StudentAssignmentArena }))
@@ -816,11 +820,13 @@ export default function App() {
       ? 'home'
       : path === '/hoc'
       ? 'lesson'
+      : path === '/viet-chu' || path === '/luyen-viet'
+      ? 'writing'
       : path === '/flashcard'
       ? 'flashcard'
       : path.startsWith('/tu-dien')
       ? 'dictionary'
-      : path === '/bai-tap/leaderboard' || path === '/bai-tap/xep-hang'
+      : path === '/bai-tap/leaderboard' || path === '/bai-tap/xep-hang' || path === '/bang-xep-hang'
       ? 'leaderboard'
       : path.startsWith('/bai-tap')
       ? 'homework'
@@ -838,8 +844,9 @@ export default function App() {
     home: 'Tổng quan',
     dictionary: 'Tra từ',
     lesson: 'Bài học',
+    writing: 'Viết chữ',
     flashcard: 'Flashcard',
-    homework: 'Bài tập',
+    homework: 'Bài tập được giao',
     practice: 'Luyện tập',
     shadowing: 'Shadowing',
     leaderboard: 'Bảng xếp hạng',
@@ -899,11 +906,19 @@ export default function App() {
   };
   const navLesson: NavItem = {
     id: 'lesson',
-    label: 'Bài học & viết chữ',
+    label: 'Bài học',
     shortLabel: 'Bài học',
     icon: BookOpen,
     onSelect: () => goStudent('/hoc'),
     testId: 'student-tab-lesson',
+  };
+  const navWriting: NavItem = {
+    id: 'writing',
+    label: 'Viết chữ',
+    shortLabel: 'Viết chữ',
+    icon: PenLine,
+    onSelect: () => goStudent('/viet-chu'),
+    testId: 'nav-writing',
   };
   const navFlashcard: NavItem = {
     id: 'flashcard',
@@ -972,10 +987,27 @@ export default function App() {
     badge: classroomStudentCount,
   };
 
+  const showTeacherSection = !teacherLocked || userProfile.role === 'teacher';
   const navSections: NavSection[] = [
-    { id: 'main', label: '', items: [navHome] },
-    { id: 'learn', label: 'Học tập', items: [navDictionary, navLesson, navFlashcard, navShadowing, navPractice, navHomework, navLeaderboard] },
-    { id: 'teach', label: 'Giảng dạy', items: [navBuilder, navClassroom] },
+    {
+      id: 'learn',
+      label: 'Học tập',
+      items: [navHome, navLesson, navDictionary, navWriting, navFlashcard, navShadowing, navPractice],
+    },
+    {
+      id: 'classroom-group',
+      label: 'Lớp học',
+      items: [navHomework, navLeaderboard],
+    },
+    ...(showTeacherSection
+      ? [
+          {
+            id: 'teach',
+            label: 'Giảng dạy',
+            items: [navBuilder, navClassroom],
+          },
+        ]
+      : []),
   ];
 
   const tabBarItems: NavItem[] =
@@ -984,7 +1016,9 @@ export default function App() {
       : [navHome, navLesson, navFlashcard, navDictionary];
   // Thanh tab điện thoại giữ 5 ô: bốn trang chính và "Thêm" cho các trang còn lại.
   const tabBarMoreItems: NavItem[] =
-    userProfile.role === 'teacher' ? [] : [navShadowing, navPractice, navHomework, navLeaderboard];
+    userProfile.role === 'teacher'
+      ? []
+      : [navWriting, navShadowing, navPractice, navHomework, navLeaderboard];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1344,6 +1378,28 @@ export default function App() {
             }
           />
 
+          {/* /viet-chu: Dedicated Chinese Writing Studio */}
+          {['/viet-chu', '/luyen-viet'].map((writingPath) => (
+            <Route
+              key={writingPath}
+              path={writingPath}
+              element={
+                <LazyErrorBoundary fallbackLabel="Không thể tải trang Luyện viết chữ Hán.">
+                  <Suspense fallback={<PageSkeleton label="Đang tải phòng luyện viết…" />}>
+                    <WritingStudioPage
+                      slides={slides}
+                      activeSlideIndex={activeSlideIndex}
+                      onSelectSlideIndex={setActiveSlideIndex}
+                      onToggleLearned={handleToggleLearnedSlide}
+                      onOpenLesson={() => goStudent('/hoc')}
+                      onOpenFlashcard={() => goStudent('/flashcard')}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
+              }
+            />
+          ))}
+
           {/* /flashcard: Student Flashcard & SRS */}
           <Route
             path="/flashcard"
@@ -1413,6 +1469,10 @@ export default function App() {
                 }}
               />
             }
+          />
+          <Route
+            path="/bang-xep-hang"
+            element={<Navigate to="/bai-tap/leaderboard" replace />}
           />
 
           {/* /tu-dien: Dictionary lookup → study flow */}

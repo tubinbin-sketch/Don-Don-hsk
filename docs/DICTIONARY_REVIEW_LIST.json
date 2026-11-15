@@ -1,0 +1,1288 @@
+{
+  "generatedAt": "2026-11-14T10:32:43.807Z",
+  "sourceLicense": "CC BY-SA 4.0 (dữ liệu nghĩa tiếng Việt)",
+  "sources": {
+    "wordlist": "drkameleon/complete-hsk-vocabulary (MIT) — HSK 3.0 levels 1–9",
+    "meanings": "ph0ngp/CVDICT (CC BY-SA 4.0), dịch từ CC-CEDICT",
+    "hanViet": "ph0ngp/hanviet-pinyin-wordlist (MIT)"
+  },
+  "totalEntries": 10969,
+  "duplicateHanziCount": 0,
+  "missingHanVietCount": 24,
+  "hsk1To3VariantOrSurnameCount": 161,
+  "missingHanVietSample": [
+    {
+      "hanzi": "最",
+      "pinyin": "zuì",
+      "level": 1,
+      "meaning": "biến thể của 最[zui4]"
+    },
+    {
+      "hanzi": "拿",
+      "pinyin": "ná",
+      "level": 1,
+      "meaning": "biến thể cũ của 拿[na2]"
+    },
+    {
+      "hanzi": "留",
+      "pinyin": "liú",
+      "level": 2,
+      "meaning": "biến thể cũ của 留[liu2]"
+    },
+    {
+      "hanzi": "离",
+      "pinyin": "chī",
+      "level": 2,
+      "meaning": "loài thú thần thoại (cổ)"
+    },
+    {
+      "hanzi": "词",
+      "pinyin": "cí",
+      "level": 2,
+      "meaning": "biến thể cũ của 詞|词[ci2]"
+    },
+    {
+      "hanzi": "碗",
+      "pinyin": "wǎn",
+      "level": 2,
+      "meaning": "biến thể của 碗[wan3]"
+    },
+    {
+      "hanzi": "深",
+      "pinyin": "shēn",
+      "level": 3,
+      "meaning": "biến thể cũ của 深[shen1]"
+    },
+    {
+      "hanzi": "却",
+      "pinyin": "què",
+      "level": 4,
+      "meaning": "biến thể cũ của 卻|却[que4]"
+    },
+    {
+      "hanzi": "法",
+      "pinyin": "fǎ",
+      "level": 4,
+      "meaning": "biến thể của 法[fa3]"
+    },
+    {
+      "hanzi": "散",
+      "pinyin": "sàn",
+      "level": 4,
+      "meaning": "biến thể của 散[san4]"
+    },
+    {
+      "hanzi": "射",
+      "pinyin": "shè",
+      "level": 5,
+      "meaning": "biến thể cũ của 射[she4]"
+    },
+    {
+      "hanzi": "暖",
+      "pinyin": "nuǎn",
+      "level": 5,
+      "meaning": "biến thể cũ của 暖[nuan3]"
+    },
+    {
+      "hanzi": "岸",
+      "pinyin": "àn",
+      "level": 5,
+      "meaning": "biến thể của 岸[an4]"
+    },
+    {
+      "hanzi": "据",
+      "pinyin": "jù",
+      "level": 6,
+      "meaning": "biến thể của 據|据[ju4]"
+    },
+    {
+      "hanzi": "岛",
+      "pinyin": "dǎo",
+      "level": 6,
+      "meaning": "biến thể của 島|岛[dao3]"
+    },
+    {
+      "hanzi": "趟",
+      "pinyin": "tāng",
+      "level": 6,
+      "meaning": "biến thể cũ của 趟[tang1]"
+    },
+    {
+      "hanzi": "钻",
+      "pinyin": "zuàn",
+      "level": 6,
+      "meaning": "biến thể của 鑽|钻[zuan4]"
+    },
+    {
+      "hanzi": "以",
+      "pinyin": "yǐ",
+      "level": 7,
+      "meaning": "biến thể cũ của 以[yi3]"
+    },
+    {
+      "hanzi": "魂",
+      "pinyin": "hún",
+      "level": 7,
+      "meaning": "biến thể cũ của 魂[hun2]"
+    },
+    {
+      "hanzi": "鹅",
+      "pinyin": "é",
+      "level": 7,
+      "meaning": "biến thể của 鵝|鹅[e2]"
+    },
+    {
+      "hanzi": "俊",
+      "pinyin": "jùn",
+      "level": 7,
+      "meaning": "biến thể cũ của 俊[jun4]"
+    },
+    {
+      "hanzi": "帆",
+      "pinyin": "fān",
+      "level": 7,
+      "meaning": "biến thể của 帆[fan1]"
+    },
+    {
+      "hanzi": "糊",
+      "pinyin": "hú",
+      "level": 7,
+      "meaning": "biến thể của 糊[hu2]"
+    },
+    {
+      "hanzi": "驮",
+      "pinyin": "tuó",
+      "level": 7,
+      "meaning": "biến thể của 馱|驮[tuo2]"
+    }
+  ],
+  "hsk1To3VariantOrSurnameEntries": [
+    {
+      "hanzi": "和",
+      "pinyin": "hé",
+      "hanViet": "hoà",
+      "level": 1,
+      "meaning": "biến thể cũ của 和[he2]"
+    },
+    {
+      "hanzi": "也",
+      "pinyin": "Yě",
+      "hanViet": "dã",
+      "level": 1,
+      "meaning": "họ [Ye3]"
+    },
+    {
+      "hanzi": "都",
+      "pinyin": "Dū",
+      "hanViet": "đô",
+      "level": 1,
+      "meaning": "họ [Du1]"
+    },
+    {
+      "hanzi": "还",
+      "pinyin": "Huán",
+      "hanViet": "hoàn",
+      "level": 1,
+      "meaning": "họ [Huan2]"
+    },
+    {
+      "hanzi": "能",
+      "pinyin": "Néng",
+      "hanViet": "năng",
+      "level": 1,
+      "meaning": "họ [Neng2]"
+    },
+    {
+      "hanzi": "那",
+      "pinyin": "Nā",
+      "hanViet": "na",
+      "level": 1,
+      "meaning": "họ [Na1]"
+    },
+    {
+      "hanzi": "过",
+      "pinyin": "Guō",
+      "hanViet": "quá",
+      "level": 1,
+      "meaning": "họ [Guo1]"
+    },
+    {
+      "hanzi": "从",
+      "pinyin": "cóng",
+      "hanViet": "tòng",
+      "level": 1,
+      "meaning": "biến thể của 從|从[cong2]"
+    },
+    {
+      "hanzi": "中",
+      "pinyin": "Zhōng",
+      "hanViet": "trung",
+      "level": 1,
+      "meaning": "(hình thức kết hợp) Trung Quốc; tiếng Trung; họ [Zhong1]"
+    },
+    {
+      "hanzi": "里",
+      "pinyin": "lǐ",
+      "hanViet": "lý",
+      "level": 1,
+      "meaning": "biến thể của 裡|里[li3]"
+    },
+    {
+      "hanzi": "年",
+      "pinyin": "Nián",
+      "hanViet": "niên",
+      "level": 1,
+      "meaning": "họ [Nian2]"
+    },
+    {
+      "hanzi": "最",
+      "pinyin": "zuì",
+      "hanViet": "",
+      "level": 1,
+      "meaning": "biến thể của 最[zui4]"
+    },
+    {
+      "hanzi": "后",
+      "pinyin": "Hòu",
+      "hanViet": "hậu",
+      "level": 1,
+      "meaning": "họ [Hou4]"
+    },
+    {
+      "hanzi": "新",
+      "pinyin": "Xīn",
+      "hanViet": "tân",
+      "level": 1,
+      "meaning": "viết tắt của Tân Cương 新疆[Xin1jiang1]; viết tắt của Singapore 新加坡[Xin1jia1po1]; họ [Xin1]"
+    },
+    {
+      "hanzi": "车",
+      "pinyin": "Chē",
+      "hanViet": "xa",
+      "level": 1,
+      "meaning": "họ [Che1]"
+    },
+    {
+      "hanzi": "听",
+      "pinyin": "yǐn",
+      "hanViet": "dẫn",
+      "level": 1,
+      "meaning": "cười (cổ đại)"
+    },
+    {
+      "hanzi": "这里",
+      "pinyin": "zhè lǐ",
+      "hanViet": "giá lý",
+      "level": 1,
+      "meaning": "biến thể của 這裡|这里[zhe4 li3]"
+    },
+    {
+      "hanzi": "别",
+      "pinyin": "Bié",
+      "hanViet": "biệt",
+      "level": 1,
+      "meaning": "họ [Bie2]"
+    },
+    {
+      "hanzi": "钱",
+      "pinyin": "Qián",
+      "hanViet": "tiền",
+      "level": 1,
+      "meaning": "họ [Qian2]"
+    },
+    {
+      "hanzi": "三",
+      "pinyin": "Sān",
+      "hanViet": "tam",
+      "level": 1,
+      "meaning": "họ [San1]"
+    },
+    {
+      "hanzi": "岁",
+      "pinyin": "suì",
+      "hanViet": "tuế",
+      "level": 1,
+      "meaning": "biến thể của 歲|岁[sui4], năm; tuổi"
+    },
+    {
+      "hanzi": "拿",
+      "pinyin": "ná",
+      "hanViet": "",
+      "level": 1,
+      "meaning": "biến thể cũ của 拿[na2]"
+    },
+    {
+      "hanzi": "高",
+      "pinyin": "Gāo",
+      "hanViet": "cao",
+      "level": 1,
+      "meaning": "họ [Gao1]"
+    },
+    {
+      "hanzi": "水",
+      "pinyin": "Shuǐ",
+      "hanViet": "thuỷ",
+      "level": 1,
+      "meaning": "họ [Shui3]"
+    },
+    {
+      "hanzi": "笑",
+      "pinyin": "xiào",
+      "hanViet": "tiếu",
+      "level": 1,
+      "meaning": "biến thể cũ của 笑[xiao4]"
+    },
+    {
+      "hanzi": "帮",
+      "pinyin": "bāng",
+      "hanViet": "bang",
+      "level": 1,
+      "meaning": "biến thể cũ của 幫|帮[bang1]"
+    },
+    {
+      "hanzi": "路",
+      "pinyin": "Lù",
+      "hanViet": "lộ",
+      "level": 1,
+      "meaning": "họ [Lu4]"
+    },
+    {
+      "hanzi": "门",
+      "pinyin": "Mén",
+      "hanViet": "môn",
+      "level": 1,
+      "meaning": "họ [Men2]"
+    },
+    {
+      "hanzi": "喝",
+      "pinyin": "hē",
+      "hanViet": "húp",
+      "level": 1,
+      "meaning": "uống; biến thể của 嗬[he1]"
+    },
+    {
+      "hanzi": "坐",
+      "pinyin": "Zuò",
+      "hanViet": "toạ",
+      "level": 1,
+      "meaning": "họ [Zuo4]"
+    },
+    {
+      "hanzi": "花",
+      "pinyin": "Huā",
+      "hanViet": "hoa",
+      "level": 1,
+      "meaning": "họ [Hua1]"
+    },
+    {
+      "hanzi": "干",
+      "pinyin": "gān",
+      "hanViet": "can",
+      "level": 1,
+      "meaning": "biến thể cũ của 乾|干[gan1]"
+    },
+    {
+      "hanzi": "错",
+      "pinyin": "Cuò",
+      "hanViet": "thác",
+      "level": 1,
+      "meaning": "họ [Cuo4]"
+    },
+    {
+      "hanzi": "元",
+      "pinyin": "Yuán",
+      "hanViet": "nguyên",
+      "level": 1,
+      "meaning": "họ [Yuan2]; triều Nguyên (1279-1368)"
+    },
+    {
+      "hanzi": "包",
+      "pinyin": "Bāo",
+      "hanViet": "bao",
+      "level": 1,
+      "meaning": "họ [Bao1]"
+    },
+    {
+      "hanzi": "楼",
+      "pinyin": "Lóu",
+      "hanViet": "lâu",
+      "level": 1,
+      "meaning": "họ [Lou2]"
+    },
+    {
+      "hanzi": "白",
+      "pinyin": "Bái",
+      "hanViet": "bạch",
+      "level": 1,
+      "meaning": "họ [Bai2]"
+    },
+    {
+      "hanzi": "教",
+      "pinyin": "Jiào",
+      "hanViet": "giáo",
+      "level": 1,
+      "meaning": "họ [Jiao4]"
+    },
+    {
+      "hanzi": "冷",
+      "pinyin": "Lěng",
+      "hanViet": "lạnh",
+      "level": 1,
+      "meaning": "họ [Leng3]"
+    },
+    {
+      "hanzi": "山",
+      "pinyin": "Shān",
+      "hanViet": "sơn",
+      "level": 1,
+      "meaning": "họ [Shan1]"
+    },
+    {
+      "hanzi": "常",
+      "pinyin": "Cháng",
+      "hanViet": "thường",
+      "level": 1,
+      "meaning": "họ [Chang2]"
+    },
+    {
+      "hanzi": "关",
+      "pinyin": "Guān",
+      "hanViet": "quan",
+      "level": 1,
+      "meaning": "họ [Guan1]"
+    },
+    {
+      "hanzi": "班",
+      "pinyin": "Bān",
+      "hanViet": "ban",
+      "level": 1,
+      "meaning": "họ [Ban1]"
+    },
+    {
+      "hanzi": "毛",
+      "pinyin": "Máo",
+      "hanViet": "mao",
+      "level": 1,
+      "meaning": "họ [Mao2]"
+    },
+    {
+      "hanzi": "左",
+      "pinyin": "Zuǒ",
+      "hanViet": "tả",
+      "level": 1,
+      "meaning": "họ [Zuo3]"
+    },
+    {
+      "hanzi": "东",
+      "pinyin": "Dōng",
+      "hanViet": "đông",
+      "level": 1,
+      "meaning": "họ [Dong1]"
+    },
+    {
+      "hanzi": "国",
+      "pinyin": "Guó",
+      "hanViet": "quốc",
+      "level": 1,
+      "meaning": "họ [Guo2]"
+    },
+    {
+      "hanzi": "南",
+      "pinyin": "Nán",
+      "hanViet": "nam",
+      "level": 1,
+      "meaning": "họ [Nan2]"
+    },
+    {
+      "hanzi": "考",
+      "pinyin": "kǎo",
+      "hanViet": "khảo",
+      "level": 1,
+      "meaning": "đánh; đập; biến thể của 考[kao3]"
+    },
+    {
+      "hanzi": "百",
+      "pinyin": "Bǎi",
+      "hanViet": "bách",
+      "level": 1,
+      "meaning": "họ [Bai3]"
+    },
+    {
+      "hanzi": "一点儿",
+      "pinyin": "yī diǎn r",
+      "hanViet": "nhất điểm nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 一點|一点[yi1 dian3]"
+    },
+    {
+      "hanzi": "一块儿",
+      "pinyin": "yī kuài r",
+      "hanViet": "nhất khối nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 一塊|一块[yi1 kuai4]"
+    },
+    {
+      "hanzi": "女孩儿",
+      "pinyin": "nǚ hái r",
+      "hanViet": "nữ hài nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 女孩[nu:3 hai2]"
+    },
+    {
+      "hanzi": "好玩儿",
+      "pinyin": "hǎo wán r",
+      "hanViet": "hảo ngoạn nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 好玩[hao3 wan2]"
+    },
+    {
+      "hanzi": "小孩儿",
+      "pinyin": "xiǎo hái r",
+      "hanViet": "tiểu hài nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 小孩[xiao3 hai2]"
+    },
+    {
+      "hanzi": "一下儿",
+      "pinyin": "yī xià r",
+      "hanViet": "nhất hạ nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 一下[yi1 xia4]"
+    },
+    {
+      "hanzi": "男孩儿",
+      "pinyin": "nán hái r",
+      "hanViet": "nam hài nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 男孩[nan2 hai2]"
+    },
+    {
+      "hanzi": "面条儿",
+      "pinyin": "miàn tiáo r",
+      "hanViet": "miến điều nhi",
+      "level": 1,
+      "meaning": "biến thể er hoá của 麵條|面条[mian4 tiao2]"
+    },
+    {
+      "hanzi": "向",
+      "pinyin": "Xiàng",
+      "hanViet": "hướng",
+      "level": 2,
+      "meaning": "họ [Xiang4]"
+    },
+    {
+      "hanzi": "成",
+      "pinyin": "Chéng",
+      "hanViet": "thành",
+      "level": 2,
+      "meaning": "họ [Cheng2]"
+    },
+    {
+      "hanzi": "周",
+      "pinyin": "Zhōu",
+      "hanViet": "chu",
+      "level": 2,
+      "meaning": "họ [Zhou1]; nhà Chu (1046-256 TCN)"
+    },
+    {
+      "hanzi": "全",
+      "pinyin": "Quán",
+      "hanViet": "toàn",
+      "level": 2,
+      "meaning": "họ [Quan2]"
+    },
+    {
+      "hanzi": "加",
+      "pinyin": "Jiā",
+      "hanViet": "gia",
+      "level": 2,
+      "meaning": "Canada (viết tắt của 加拿大[Jia1na2da4]); họ [Jia1]"
+    },
+    {
+      "hanzi": "组",
+      "pinyin": "Zǔ",
+      "hanViet": "tổ",
+      "level": 2,
+      "meaning": "họ [Zu3]"
+    },
+    {
+      "hanzi": "句",
+      "pinyin": "gōu",
+      "hanViet": "câu",
+      "level": 2,
+      "meaning": "biến thể của 勾[gou1]"
+    },
+    {
+      "hanzi": "份",
+      "pinyin": "fèn",
+      "hanViet": "phần",
+      "level": 2,
+      "meaning": "lượng từ cho quà tặng, báo, tạp chí, giấy tờ, báo cáo, hợp đồng, v.v.; biến thể của 分[fen4]"
+    },
+    {
+      "hanzi": "段",
+      "pinyin": "Duàn",
+      "hanViet": "đoạn",
+      "level": 2,
+      "meaning": "họ [Duan4]"
+    },
+    {
+      "hanzi": "米",
+      "pinyin": "Mǐ",
+      "hanViet": "mễ",
+      "level": 2,
+      "meaning": "họ [Mi3]"
+    },
+    {
+      "hanzi": "药",
+      "pinyin": "yào",
+      "hanViet": "dược",
+      "level": 2,
+      "meaning": "lá của cây diên vĩ; biến thể của 藥|药[yao4]"
+    },
+    {
+      "hanzi": "留",
+      "pinyin": "liú",
+      "hanViet": "",
+      "level": 2,
+      "meaning": "biến thể cũ của 留[liu2]"
+    },
+    {
+      "hanzi": "红",
+      "pinyin": "Hóng",
+      "hanViet": "hồng",
+      "level": 2,
+      "meaning": "họ [Hong2]"
+    },
+    {
+      "hanzi": "怕",
+      "pinyin": "Pà",
+      "hanViet": "phạ",
+      "level": 2,
+      "meaning": "họ [Pa4]"
+    },
+    {
+      "hanzi": "查",
+      "pinyin": "Zhā",
+      "hanViet": "tra",
+      "level": 2,
+      "meaning": "họ [Zha1]"
+    },
+    {
+      "hanzi": "夜",
+      "pinyin": "yè",
+      "hanViet": "dạ",
+      "level": 2,
+      "meaning": "biến thể của 夜[ye4]"
+    },
+    {
+      "hanzi": "海",
+      "pinyin": "Hǎi",
+      "hanViet": "hải",
+      "level": 2,
+      "meaning": "họ [Hai3]"
+    },
+    {
+      "hanzi": "画",
+      "pinyin": "huà",
+      "hanViet": "hoạ",
+      "level": 2,
+      "meaning": "vẽ; tô tranh; bức tranh; hội họa (LT: 幅[fu2],張|张[zhang1]); vẽ (một đường) (biến thể của 劃|划[hua4])"
+    },
+    {
+      "hanzi": "鱼",
+      "pinyin": "Yú",
+      "hanViet": "ngư",
+      "level": 2,
+      "meaning": "họ [Yu2]"
+    },
+    {
+      "hanzi": "船",
+      "pinyin": "chuán",
+      "hanViet": "thuyền",
+      "level": 2,
+      "meaning": "biến thể của 船[chuan2]"
+    },
+    {
+      "hanzi": "遍",
+      "pinyin": "biàn",
+      "hanViet": "biến",
+      "level": 2,
+      "meaning": "biến thể của 遍[bian4]"
+    },
+    {
+      "hanzi": "封",
+      "pinyin": "Fēng",
+      "hanViet": "phong",
+      "level": 2,
+      "meaning": "họ [Feng1]"
+    },
+    {
+      "hanzi": "蛋",
+      "pinyin": "Dàn",
+      "hanViet": "đản",
+      "level": 2,
+      "meaning": "biến thể của 蜑[Dan4]"
+    },
+    {
+      "hanzi": "占",
+      "pinyin": "zhàn",
+      "hanViet": "chiếm",
+      "level": 2,
+      "meaning": "biến thể của 占[zhan4]"
+    },
+    {
+      "hanzi": "词",
+      "pinyin": "cí",
+      "hanViet": "",
+      "level": 2,
+      "meaning": "biến thể cũ của 詞|词[ci2]"
+    },
+    {
+      "hanzi": "鸟",
+      "pinyin": "diǎo",
+      "hanViet": "điểu",
+      "level": 2,
+      "meaning": "biến thể của 屌[diao3]; dương vật"
+    },
+    {
+      "hanzi": "蓝",
+      "pinyin": "Lán",
+      "hanViet": "lam",
+      "level": 2,
+      "meaning": "họ [Lan2]"
+    },
+    {
+      "hanzi": "纸",
+      "pinyin": "zhǐ",
+      "hanViet": "chỉ",
+      "level": 2,
+      "meaning": "biến thể của 紙|纸[zhi3]"
+    },
+    {
+      "hanzi": "背",
+      "pinyin": "bēi",
+      "hanViet": "bội",
+      "level": 2,
+      "meaning": "biến thể của 背[bei1]"
+    },
+    {
+      "hanzi": "平",
+      "pinyin": "Píng",
+      "hanViet": "bình",
+      "level": 2,
+      "meaning": "họ [Ping2]"
+    },
+    {
+      "hanzi": "墙",
+      "pinyin": "qiáng",
+      "hanViet": "tường",
+      "level": 2,
+      "meaning": "biến thể của 牆|墙[qiang2], tường"
+    },
+    {
+      "hanzi": "黄",
+      "pinyin": "Huáng",
+      "hanViet": "hoàng",
+      "level": 2,
+      "meaning": "họ [Huang2]"
+    },
+    {
+      "hanzi": "雪",
+      "pinyin": "Xuě",
+      "hanViet": "tuyết",
+      "level": 2,
+      "meaning": "họ [Xue3]"
+    },
+    {
+      "hanzi": "举",
+      "pinyin": "jǔ",
+      "hanViet": "cử",
+      "level": 2,
+      "meaning": "biến thể của 舉|举[ju3]"
+    },
+    {
+      "hanzi": "角",
+      "pinyin": "Jué",
+      "hanViet": "giác",
+      "level": 2,
+      "meaning": "họ [Jue2]"
+    },
+    {
+      "hanzi": "闻",
+      "pinyin": "Wén",
+      "hanViet": "văn",
+      "level": 2,
+      "meaning": "họ [Wen2]"
+    },
+    {
+      "hanzi": "草",
+      "pinyin": "cǎo",
+      "hanViet": "thảo",
+      "level": 2,
+      "meaning": "biến thể của 草[cao3]"
+    },
+    {
+      "hanzi": "题",
+      "pinyin": "Tí",
+      "hanViet": "đề",
+      "level": 2,
+      "meaning": "họ [Ti2]"
+    },
+    {
+      "hanzi": "碰",
+      "pinyin": "pèng",
+      "hanViet": "bính",
+      "level": 2,
+      "meaning": "biến thể của 碰[peng4]"
+    },
+    {
+      "hanzi": "碗",
+      "pinyin": "wǎn",
+      "hanViet": "",
+      "level": 2,
+      "meaning": "biến thể của 碗[wan3]"
+    },
+    {
+      "hanzi": "咱",
+      "pinyin": "zán",
+      "hanViet": "ta",
+      "level": 2,
+      "meaning": "biến thể của 咱[zan2]"
+    },
+    {
+      "hanzi": "阴",
+      "pinyin": "Yīn",
+      "hanViet": "âm",
+      "level": 2,
+      "meaning": "họ [Yin1]"
+    },
+    {
+      "hanzi": "干活儿",
+      "pinyin": "gàn huó r",
+      "hanViet": "cán hoạt nhi",
+      "level": 2,
+      "meaning": "biến thể er hoá của 幹活|干活[gan4 huo2]"
+    },
+    {
+      "hanzi": "快点儿",
+      "pinyin": "kuài diǎn r",
+      "hanViet": "khoái điểm nhi",
+      "level": 2,
+      "meaning": "biến thể er hoá của 快點|快点[kuai4 dian3]"
+    },
+    {
+      "hanzi": "有空儿",
+      "pinyin": "yǒukòngr5",
+      "hanViet": "hữu không nhi",
+      "level": 2,
+      "meaning": "biến thể er hoá của 有空|有空[you3 kong4]"
+    },
+    {
+      "hanzi": "笑话儿",
+      "pinyin": "xiàohuar5",
+      "hanViet": "tiếu thoại nhi",
+      "level": 2,
+      "meaning": "biến thể er hoá của 笑話|笑话[xiao4 hua5]"
+    },
+    {
+      "hanzi": "时",
+      "pinyin": "shí",
+      "hanViet": "thời",
+      "level": 3,
+      "meaning": "biến thể cũ của 時|时[shi2]"
+    },
+    {
+      "hanzi": "张",
+      "pinyin": "Zhāng",
+      "hanViet": "trương",
+      "level": 3,
+      "meaning": "họ [Zhang1]"
+    },
+    {
+      "hanzi": "连",
+      "pinyin": "Lián",
+      "hanViet": "liên",
+      "level": 3,
+      "meaning": "họ [Lian2]"
+    },
+    {
+      "hanzi": "强",
+      "pinyin": "Qiáng",
+      "hanViet": "cường",
+      "level": 3,
+      "meaning": "họ [Qiang2]"
+    },
+    {
+      "hanzi": "管",
+      "pinyin": "guǎn",
+      "hanViet": "quản",
+      "level": 3,
+      "meaning": "biến thể của 管[guan3]"
+    },
+    {
+      "hanzi": "马",
+      "pinyin": "Mǎ",
+      "hanViet": "mã",
+      "level": 3,
+      "meaning": "họ [Ma3]; viết tắt của Malaysia 馬來西亞|马来西亚[Ma3 lai2 xi1 ya4]"
+    },
+    {
+      "hanzi": "区",
+      "pinyin": "Oū",
+      "hanViet": "âu",
+      "level": 3,
+      "meaning": "họ [Ou1]"
+    },
+    {
+      "hanzi": "双",
+      "pinyin": "Shuāng",
+      "hanViet": "song",
+      "level": 3,
+      "meaning": "họ [Shuang1]"
+    },
+    {
+      "hanzi": "联系",
+      "pinyin": "lián xì",
+      "hanViet": "liên hệ",
+      "level": 3,
+      "meaning": "biến thể của 聯繫|联系[lian2 xi4]"
+    },
+    {
+      "hanzi": "线",
+      "pinyin": "xiàn",
+      "hanViet": "tuyến",
+      "level": 3,
+      "meaning": "biến thể của 線|线[xian4]"
+    },
+    {
+      "hanzi": "台",
+      "pinyin": "Tái",
+      "hanViet": "đài",
+      "level": 3,
+      "meaning": "Đài Loan (viết tắt); họ [Tai2]"
+    },
+    {
+      "hanzi": "金",
+      "pinyin": "Jīn",
+      "hanViet": "kim",
+      "level": 3,
+      "meaning": "họ [Jin1]; họ Kim (Hàn Quốc); nhà Kim của người Nữ Chân (1115-1234)"
+    },
+    {
+      "hanzi": "力",
+      "pinyin": "Lì",
+      "hanViet": "lực",
+      "level": 3,
+      "meaning": "họ [Li4]"
+    },
+    {
+      "hanzi": "谈",
+      "pinyin": "Tán",
+      "hanViet": "đàm",
+      "level": 3,
+      "meaning": "họ [Tan2]"
+    },
+    {
+      "hanzi": "支",
+      "pinyin": "Zhī",
+      "hanViet": "chi",
+      "level": 3,
+      "meaning": "họ [Zhi1]"
+    },
+    {
+      "hanzi": "随",
+      "pinyin": "Suí",
+      "hanViet": "tuỳ",
+      "level": 3,
+      "meaning": "họ [Sui2]"
+    },
+    {
+      "hanzi": "步",
+      "pinyin": "Bù",
+      "hanViet": "bộ",
+      "level": 3,
+      "meaning": "họ [Bu4]"
+    },
+    {
+      "hanzi": "深",
+      "pinyin": "shēn",
+      "hanViet": "",
+      "level": 3,
+      "meaning": "biến thể cũ của 深[shen1]"
+    },
+    {
+      "hanzi": "牛",
+      "pinyin": "Niú",
+      "hanViet": "ngưu",
+      "level": 3,
+      "meaning": "họ [Niu2]"
+    },
+    {
+      "hanzi": "照",
+      "pinyin": "zhào",
+      "hanViet": "chiếu",
+      "level": 3,
+      "meaning": "biến thể của 照[zhao4]; chiếu; soi sáng"
+    },
+    {
+      "hanzi": "群",
+      "pinyin": "qún",
+      "hanViet": "quần",
+      "level": 3,
+      "meaning": "biến thể của 群[qun2]"
+    },
+    {
+      "hanzi": "火",
+      "pinyin": "Huǒ",
+      "hanViet": "hoả",
+      "level": 3,
+      "meaning": "họ [Huo3]"
+    },
+    {
+      "hanzi": "老板",
+      "pinyin": "lǎo bǎn",
+      "hanViet": "lão bản",
+      "level": 3,
+      "meaning": "biến thể của 老闆|老板[lao3 ban3]"
+    },
+    {
+      "hanzi": "祝",
+      "pinyin": "Zhù",
+      "hanViet": "chúc",
+      "level": 3,
+      "meaning": "họ [Zhu4]"
+    },
+    {
+      "hanzi": "救",
+      "pinyin": "jiù",
+      "hanViet": "cứu",
+      "level": 3,
+      "meaning": "biến thể của 救[jiu4]"
+    },
+    {
+      "hanzi": "刀",
+      "pinyin": "Dāo",
+      "hanViet": "đao",
+      "level": 3,
+      "meaning": "họ [Dao1]"
+    },
+    {
+      "hanzi": "室",
+      "pinyin": "Shì",
+      "hanViet": "thất",
+      "level": 3,
+      "meaning": "họ [Shi4]"
+    },
+    {
+      "hanzi": "皮",
+      "pinyin": "Pí",
+      "hanViet": "bì",
+      "level": 3,
+      "meaning": "họ [Pi2]"
+    },
+    {
+      "hanzi": "直",
+      "pinyin": "Zhí",
+      "hanViet": "trực",
+      "level": 3,
+      "meaning": "họ [Zhi2]; Zhi (khoảng năm 2000 TCN), người thứ năm trong truyền thuyết Viêm Đế 炎帝[Yan2di4], hậu duệ…"
+    },
+    {
+      "hanzi": "期",
+      "pinyin": "qī",
+      "hanViet": "kỳ",
+      "level": 3,
+      "meaning": "biến thể của 期[qi1]; thời kỳ; chu kỳ"
+    },
+    {
+      "hanzi": "龙",
+      "pinyin": "Lóng",
+      "hanViet": "long",
+      "level": 3,
+      "meaning": "họ [Long2]"
+    },
+    {
+      "hanzi": "乐",
+      "pinyin": "Lè",
+      "hanViet": "lạc",
+      "level": 3,
+      "meaning": "họ [Le4]"
+    },
+    {
+      "hanzi": "证",
+      "pinyin": "zhèng",
+      "hanViet": "chứng",
+      "level": 3,
+      "meaning": "khiển trách; biến thể của 證|证[zheng4]"
+    },
+    {
+      "hanzi": "布",
+      "pinyin": "bù",
+      "hanViet": "bố",
+      "level": 3,
+      "meaning": "biến thể của 布[bu4]; thông báo; lan truyền"
+    },
+    {
+      "hanzi": "钟",
+      "pinyin": "Zhōng",
+      "hanViet": "chung",
+      "level": 3,
+      "meaning": "họ [Zhong1]"
+    },
+    {
+      "hanzi": "修",
+      "pinyin": "Xiū",
+      "hanViet": "tu",
+      "level": 3,
+      "meaning": "họ [Xiu1]"
+    },
+    {
+      "hanzi": "付",
+      "pinyin": "Fù",
+      "hanViet": "phó",
+      "level": 3,
+      "meaning": "họ [Fu4]"
+    },
+    {
+      "hanzi": "任",
+      "pinyin": "Rén",
+      "hanViet": "nhâm",
+      "level": 3,
+      "meaning": "họ [Ren2]; Huyện Nhậm 任縣|任县[Ren2 Xian4] ở Hà Bắc"
+    },
+    {
+      "hanzi": "费",
+      "pinyin": "Fèi",
+      "hanViet": "phí",
+      "level": 3,
+      "meaning": "họ [Fei4]"
+    },
+    {
+      "hanzi": "化",
+      "pinyin": "huā",
+      "hanViet": "hoa",
+      "level": 3,
+      "meaning": "biến thể của 花[hua1]"
+    },
+    {
+      "hanzi": "游",
+      "pinyin": "Yóu",
+      "hanViet": "du",
+      "level": 3,
+      "meaning": "họ [You2]"
+    },
+    {
+      "hanzi": "铁",
+      "pinyin": "Tiě",
+      "hanViet": "thiết",
+      "level": 3,
+      "meaning": "họ [Tie3]"
+    },
+    {
+      "hanzi": "汤",
+      "pinyin": "Tāng",
+      "hanViet": "thang",
+      "level": 3,
+      "meaning": "họ [Tang1]"
+    },
+    {
+      "hanzi": "土",
+      "pinyin": "Tǔ",
+      "hanViet": "thổ",
+      "level": 3,
+      "meaning": "nhóm dân tộc Thổ; họ [Tu3]"
+    },
+    {
+      "hanzi": "念",
+      "pinyin": "niàn",
+      "hanViet": "niệm",
+      "level": 3,
+      "meaning": "biến thể của 念[nian4], đọc to"
+    },
+    {
+      "hanzi": "古",
+      "pinyin": "Gǔ",
+      "hanViet": "cổ",
+      "level": 3,
+      "meaning": "họ [Gu3]"
+    },
+    {
+      "hanzi": "羊",
+      "pinyin": "Yáng",
+      "hanViet": "dương",
+      "level": 3,
+      "meaning": "họ [Yang2]"
+    },
+    {
+      "hanzi": "环",
+      "pinyin": "Huán",
+      "hanViet": "hoàn",
+      "level": 3,
+      "meaning": "họ [Huan2]"
+    },
+    {
+      "hanzi": "齐",
+      "pinyin": "Qí",
+      "hanViet": "tề",
+      "level": 3,
+      "meaning": "(tên các nước và triều đại ở vài thời kỳ khác nhau); họ [Qi2]"
+    },
+    {
+      "hanzi": "围",
+      "pinyin": "Wéi",
+      "hanViet": "vi",
+      "level": 3,
+      "meaning": "họ [Wei2]"
+    },
+    {
+      "hanzi": "福",
+      "pinyin": "Fú",
+      "hanViet": "phúc",
+      "level": 3,
+      "meaning": "họ [Fu2]; viết tắt của tỉnh Phúc Kiến 福建省[Fu2jian4 sheng3]"
+    },
+    {
+      "hanzi": "富",
+      "pinyin": "Fù",
+      "hanViet": "phú",
+      "level": 3,
+      "meaning": "họ [Fu4]"
+    },
+    {
+      "hanzi": "纪录",
+      "pinyin": "jì lù",
+      "hanViet": "kỷ lục",
+      "level": 3,
+      "meaning": "biến thể của 記錄|记录[ji4 lu4] (nhưng ở Đài Loan, không dùng cho nghĩa động từ \"ghi lại\")"
+    },
+    {
+      "hanzi": "裤子",
+      "pinyin": "kù zi",
+      "hanViet": "khố tử",
+      "level": 3,
+      "meaning": "biến thể của 褲子|裤子, quần dài; quần tây"
+    },
+    {
+      "hanzi": "反复",
+      "pinyin": "fǎn fù",
+      "hanViet": "phản phục",
+      "level": 3,
+      "meaning": "biến thể của 反覆|反复[fan3 fu4]"
+    },
+    {
+      "hanzi": "古代",
+      "pinyin": "gǔ dài",
+      "hanViet": "cổ đại",
+      "level": 3,
+      "meaning": "thời cổ đại"
+    },
+    {
+      "hanzi": "束",
+      "pinyin": "Shù",
+      "hanViet": "thúc",
+      "level": 3,
+      "meaning": "họ [Shu4]"
+    }
+  ]
+}

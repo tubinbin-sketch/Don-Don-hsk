@@ -361,8 +361,67 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     .filter((st) => st.total > 0)
     .map((st, i) => ({ ...st, letter: String.fromCharCode(65 + i) }));
 
+  const answeredCount = steps.reduce((sum, st) => sum + st.answered, 0);
+  const isGraded = isSubmitted && result?.score !== null;
+  const activeStatusKey: 'todo' | 'doing' | 'submitted' | 'graded' = isGraded
+    ? 'graded'
+    : isSubmitted
+    ? 'submitted'
+    : answeredCount > 0
+    ? 'doing'
+    : 'todo';
+
+  const statusSteps: { id: 'todo' | 'doing' | 'submitted' | 'graded'; label: string }[] = [
+    { id: 'todo', label: 'Chưa làm' },
+    { id: 'doing', label: 'Đang làm' },
+    { id: 'submitted', label: 'Đã nộp' },
+    { id: 'graded', label: 'Đã chấm' },
+  ];
+
   return (
     <div className="space-y-6 pb-8">
+      {/* Assignment Center Status Bar */}
+      <div
+        data-testid="assignment-center-status-bar"
+        className="rounded-2xl bg-surface border border-border px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+            Trung tâm bài tập
+          </span>
+          <span className="text-xs text-ink-muted hidden sm:inline">
+            · Câu trả lời được tự động lưu trên máy trong lúc làm bài
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="list" aria-label="Trạng thái bài tập">
+          {statusSteps.map((st) => {
+            const isActive = activeStatusKey === st.id;
+            const count = isActive ? 1 : 0;
+            return (
+              <span
+                key={st.id}
+                role="listitem"
+                data-testid={`assignment-status-pill-${st.id}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-primary text-on-primary shadow-2xs'
+                    : 'bg-surface-2 text-ink-muted'
+                }`}
+              >
+                <span>{st.label}</span>
+                <span
+                  className={`rounded-full px-1.5 text-[11px] tabular-nums ${
+                    isActive ? 'bg-white/20 text-on-primary' : 'bg-surface text-ink-subtle'
+                  }`}
+                >
+                  {count}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
       {isSelfPractice && (
         <div
           className="flex items-center justify-between gap-2 rounded-2xl bg-primary-soft px-4 py-2.5 text-sm text-primary"
@@ -389,6 +448,13 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         assignmentPackage={assignmentPackage}
         isListeningExamMode={isListeningExamMode}
         onToggleListeningExamMode={() => setIsListeningExamMode((v) => !v)}
+        answeredCount={answeredCount}
+        isSubmitted={isSubmitted}
+        isGraded={isGraded}
+        onStartOrContinue={() => {
+          const firstSection = document.getElementById(steps[0]?.targetId || 'part-a-heading');
+          firstSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
       />
 
       {result && (
