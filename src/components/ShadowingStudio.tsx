@@ -253,7 +253,14 @@ export const ShadowingStudio: React.FC<{
   slides: VocabSlide[];
   /** Bấm vào một chữ để mở sang trang Từ điển chi tiết nếu cần. */
   onLookupWord?: (word: string) => void;
-}> = ({ slides, onLookupWord }) => {
+  /** Tab mở sẵn (từ ô tìm kiếm): level, todaii, video, passage. Giá trị lạ bị bỏ qua. */
+  initialMode?: string;
+  /** Bài đọc mở sẵn (từ ô tìm kiếm). Mã lạ bị bỏ qua. */
+  initialPassageId?: string;
+}> = ({ slides, onLookupWord, initialMode, initialPassageId }) => {
+  const initialPassage = initialPassageId
+    ? READING_PASSAGES.find((item) => item.id === initialPassageId) || null
+    : null;
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
   const assignment = useMemo(() => {
     if (latestAssignment) return hasAssignmentQuestions(latestAssignment) ? latestAssignment : null;
@@ -303,8 +310,10 @@ export const ShadowingStudio: React.FC<{
   const [mode, setMode] = useState<StudioTabMode>('level');
   // Trên điện thoại, khu thiết lập gấp gọn để thẻ luyện câu là tiêu điểm duy nhất.
   const [isSetupOpen, setIsSetupOpen] = useState(false);
-  const [tier, setTier] = useState<ReadingTier>(() => tierForLevel(loadShadowLevel() || 1));
-  const [passageId, setPassageId] = useState<string | null>(null);
+  const [tier, setTier] = useState<ReadingTier>(
+    () => initialPassage?.tier || tierForLevel(loadShadowLevel() || 1)
+  );
+  const [passageId, setPassageId] = useState<string | null>(initialPassage?.id || null);
   const [todaiiArticles, setTodaiiArticles] = useState<GradedShadowArticle[]>(
     () => TODAII_GRADED_SHADOWING_ARTICLES
   );
@@ -1008,6 +1017,28 @@ export const ShadowingStudio: React.FC<{
       pressed ? 'bg-primary-soft text-primary' : 'text-ink-muted hover:text-ink hover:bg-surface-2'
     }`;
 
+  const selectMode = (value: StudioTabMode) => {
+    stopAll();
+    setMode(value);
+    setIndex(0);
+    resetTake();
+    setInlineLookupWord(null);
+    if (value === 'passage' && !passageId) {
+      setPassageId(passagesForTier(tier)[0]?.id || null);
+    }
+    if (value === 'video') {
+      const firstVideo = todaiiArticles.find((a) => a.format === 'video');
+      if (firstVideo) setSelectedArticleId(firstVideo.id);
+    }
+  };
+
+  // Mở từ ô tìm kiếm: chọn tab như khi người học tự bấm. App dựng lại trang khi đường dẫn đổi.
+  useEffect(() => {
+    if (initialPassage) selectMode('passage');
+    else if (initialMode && initialMode in MODE_SHORT_LABELS) selectMode(initialMode as StudioTabMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const isBlindMasked = hideText && !result;
 
   // Single-Focus Studio: thẻ luyện câu cao vừa đúng khoảng trống còn lại của khung
@@ -1040,20 +1071,7 @@ export const ShadowingStudio: React.FC<{
               role="tab"
               aria-selected={mode === value}
               data-testid={`shadowing-mode-${value}`}
-              onClick={() => {
-                stopAll();
-                setMode(value);
-                setIndex(0);
-                resetTake();
-                setInlineLookupWord(null);
-                if (value === 'passage' && !passageId) {
-                  setPassageId(passagesForTier(tier)[0]?.id || null);
-                }
-                if (value === 'video') {
-                  const firstVideo = todaiiArticles.find((a) => a.format === 'video');
-                  if (firstVideo) setSelectedArticleId(firstVideo.id);
-                }
-              }}
+              onClick={() => selectMode(value)}
               className={`inline-flex shrink-0 items-center gap-1.5 min-h-10 rounded-xl px-3.5 text-sm whitespace-nowrap transition-colors cursor-pointer ${
                 mode === value
                   ? 'bg-primary text-on-primary font-semibold'
