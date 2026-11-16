@@ -159,8 +159,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides)
   );
-  // Ở chế độ Flashcard, trên điện thoại ẩn thanh tìm từ và dải từ vựng của trang
-  // Bài học để cả phiên ôn thẻ nằm gọn trong đúng một khung nhìn (từ lg vẫn hiện).
+  // Ở chế độ Flashcard, ẩn thanh tìm từ và dải từ vựng của trang Bài học:
+  // Flashcard tự chọn thẻ theo lịch ôn, nên hai thanh này không có tác dụng ở đây.
   const isPhoneFlashcardSession = roleMode === 'student' && studentStudyMode === 'flashcard';
   const [showPinyin, setShowPinyin] = useState(true);
   const [showMeaning, setShowMeaning] = useState(true);
@@ -1386,7 +1386,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           <div
             data-testid="teacher-ai-vocab-search-section"
             className={`w-full max-w-full box-border rounded-2xl liquid-glass-bar px-3 py-2 ${
-              isPhoneFlashcardSession ? 'hidden lg:block' : ''
+              isPhoneFlashcardSession ? 'hidden' : ''
             }`}
           >
             <div className="w-full max-w-full box-border flex flex-wrap items-center justify-between gap-1.5">
@@ -1840,7 +1840,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               ================================================================= */}
           <div
             className={`w-full max-w-full box-border items-center gap-1.5 min-w-0 ${
-              isPhoneFlashcardSession ? 'hidden lg:flex' : 'flex'
+              isPhoneFlashcardSession ? 'hidden' : 'flex'
             }`}
           >
             <div className="inline-flex items-center h-9 rounded-xl bg-surface border border-border px-0.5 shrink-0">
