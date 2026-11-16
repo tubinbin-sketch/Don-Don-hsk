@@ -234,36 +234,18 @@ export const AdaptiveShadowingToolbar: React.FC<{
 );
 
 /* -------------------------------------------------------------------------- */
-/* 3. Waveform & Pitch Contour Visualizer Canvas (Web Audio AnalyserNode)     */
+/* 3. Live recording level meter (Web Audio AnalyserNode)                     */
 /* -------------------------------------------------------------------------- */
 
 export const WaveformPitchCanvas: React.FC<{
   subscribeLevel: (cb: (level: number, bars: number[]) => void) => () => void;
   isListening: boolean;
-  isPlayingModel: boolean;
-  sentenceHanzi: string;
   elapsedSeconds: number;
   maxSeconds: number;
 }> = React.memo(
-  ({ subscribeLevel, isListening, isPlayingModel, sentenceHanzi, elapsedSeconds, maxSeconds }) => {
+  ({ subscribeLevel, isListening, elapsedSeconds, maxSeconds }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const historyRef = useRef<number[]>(new Array(64).fill(0.08));
-
-    // Deterministic native reference contour based on sentence characters
-    const referenceCurve = React.useMemo(() => {
-      const chars = Array.from(sentenceHanzi || '你好');
-      const len = 64;
-      const out: number[] = [];
-      for (let i = 0; i < len; i++) {
-        const chCode = chars[i % chars.length]?.charCodeAt(0) || 20000;
-        const wave =
-          0.35 +
-          0.28 * Math.sin((i / len) * Math.PI * Math.max(2, chars.length * 0.6)) +
-          0.14 * Math.cos(i * 0.4 + (chCode % 7));
-        out.push(Math.max(0.12, Math.min(0.88, wave)));
-      }
-      return out;
-    }, [sentenceHanzi]);
 
     useEffect(() => {
       const canvas = canvasRef.current;
@@ -284,21 +266,7 @@ export const WaveformPitchCanvas: React.FC<{
         ctx.lineTo(w, h / 2);
         ctx.stroke();
 
-        // 2. Draw Native Reference Pitch & Rhythm Envelope (dashed gold/emerald curve)
-        ctx.strokeStyle = isPlayingModel ? 'rgba(245, 158, 11, 0.95)' : 'rgba(148, 163, 184, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        referenceCurve.forEach((val, idx) => {
-          const x = (idx / (referenceCurve.length - 1)) * w;
-          const y = h - val * (h - 14) - 7;
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // 3. Update & draw Learner Live Waveform Bars + Pitch Contour
+        // 2. Độ to giọng người học theo thời gian (không phải cao độ)
         if (isListening && liveBars && liveBars.length > 0) {
           const avg =
             liveBars.reduce((a, b) => a + b, 0) / Math.max(1, liveBars.length) || liveLevel;
@@ -321,7 +289,7 @@ export const WaveformPitchCanvas: React.FC<{
       return subscribeLevel((level, bars) => {
         draw(bars, level);
       });
-    }, [subscribeLevel, isListening, isPlayingModel, referenceCurve]);
+    }, [subscribeLevel, isListening]);
 
     const formatMMSS = (sec: number) => {
       const m = Math.floor(sec / 60);
@@ -337,7 +305,7 @@ export const WaveformPitchCanvas: React.FC<{
         <div className="flex items-center justify-between text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
             <Activity className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Sóng âm & cao độ giọng
+            Độ to giọng khi thu
           </span>
           <span
             data-testid="shadowing-58s-timer"
@@ -353,13 +321,12 @@ export const WaveformPitchCanvas: React.FC<{
           width={520}
           height={64}
           data-testid="shadowing-waveform-canvas"
-          aria-label="Biểu đồ so sánh sóng âm và cao độ giọng nói"
+          aria-label="Biểu đồ độ to giọng của bạn khi thu âm"
           className="w-full h-14 rounded-lg bg-surface-2/60"
         />
-        <div className="flex items-center justify-between text-[11px] text-ink-subtle">
-          <span>Nét đứt: Đường chuẩn nhịp & cao độ bản xứ</span>
-          <span>Cột sóng: Cường độ giọng thu âm của bạn (tối đa 58s liên tục)</span>
-        </div>
+        <p className="text-[11px] text-ink-subtle">
+          Mỗi cột là độ to giọng bạn tại một thời điểm, không phải cao độ. Thu tối đa {maxSeconds} giây.
+        </p>
       </div>
     );
   }
@@ -392,9 +359,9 @@ export const ThreeMetricScorePanel: React.FC<{
             <span className="text-sm font-semibold text-ink">
               /100 ·{' '}
               {totalScore >= 85
-                ? 'Chuẩn bản xứ (Xuất sắc)'
+                ? 'Rất tốt'
                 : totalScore >= 60
-                ? 'Khá tốt — chú ý thanh điệu'
+                ? 'Khá — chú ý thanh điệu'
                 : 'Cần luyện thêm'}
             </span>
             <p className="text-xs text-ink-muted">{pacingFeedbackVi}</p>
@@ -426,7 +393,7 @@ export const ThreeMetricScorePanel: React.FC<{
           </span>
         </div>
         <div className="rounded-xl bg-surface/80 border border-border p-2.5">
-          <span className="block text-[11px] text-ink-muted">Độ trôi chảy & tốc độ</span>
+          <span className="block text-[11px] text-ink-muted">Đủ câu & tốc độ</span>
           <span
             data-testid="shadowing-metric-fluency"
             className={`text-lg font-bold tabular-nums ${toneClass(fluencyScore)}`}
@@ -457,6 +424,11 @@ export const ThreeMetricScorePanel: React.FC<{
           </span>
         )}
       </div>
+
+      <p className="text-xs text-ink-subtle" data-testid="shadowing-score-scope">
+        Điểm được tính từ chữ mà trình duyệt nghe được: đúng chữ, đúng âm và thanh của chữ đó, đủ câu và
+        tốc độ. Điểm không đo trực tiếp cao độ hay ngữ điệu giọng bạn.
+      </p>
 
       {sandhiRules.length > 0 && (
         <div className="rounded-xl bg-primary-soft/35 border border-primary/20 p-2.5 text-xs space-y-1">

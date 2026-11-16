@@ -1691,8 +1691,6 @@ export const ShadowingStudio: React.FC<{
               <WaveformPitchCanvas
                 subscribeLevel={levelStore.subscribe}
                 isListening={phase === 'listening'}
-                isPlayingModel={phase === 'playing'}
-                sentenceHanzi={current.hanzi}
                 elapsedSeconds={elapsedRecSec}
                 maxSeconds={MAX_RECORDING_SECONDS}
               />
