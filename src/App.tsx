@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { HeaderQuickSearch } from './components/layout/HeaderQuickSearch';
+import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/HeaderQuickSearch';
+import { READING_PASSAGES } from './data/readingLibrary';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
 import {
   DARK_THEME_ID,
@@ -815,6 +816,26 @@ export default function App() {
     scrollToStudio();
   };
 
+  const openSearchTarget = (target: QuickSearchTarget) => {
+    if (target.kind === 'lesson-word') {
+      setActiveSlideIndex(target.index);
+      goStudent('/hoc');
+    } else if (target.kind === 'passage') {
+      goStudent(`/shadowing?bai=${encodeURIComponent(target.id)}`);
+    } else if (target.kind === 'dictionary') {
+      goStudent(target.query ? `/tu-dien?q=${encodeURIComponent(target.query)}` : '/tu-dien');
+    } else if (target.path === '/giao-vien/soan-bai') {
+      handleQuickSwitchRole('teacher', 'lesson-builder');
+    } else if (target.path === '/giao-vien') {
+      handleQuickSwitchRole('teacher', 'class-manager');
+    } else if (target.path === '/') {
+      navigate('/');
+      scrollToStudio();
+    } else {
+      goStudent(target.path);
+    }
+  };
+
   const path = location.pathname;
   const activeNavId =
     path === '/'
@@ -1103,9 +1124,10 @@ export default function App() {
 
             <HeaderQuickSearch
               hidden={location.pathname.startsWith('/tu-dien')}
-              onSearch={(query) =>
-                goStudent(query ? `/tu-dien?q=${encodeURIComponent(query)}` : '/tu-dien')
-              }
+              slides={slides}
+              passages={READING_PASSAGES}
+              includeTeacher={showTeacherSection}
+              onSelect={openSearchTarget}
             />
 
             {/* Bảng màu và nút cài app đã chuyển vào bảng Cài đặt ở góc phải —
@@ -1498,7 +1520,11 @@ export default function App() {
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Shadowing.">
                 <Suspense fallback={<PageSkeleton label="Đang tải Shadowing…" />}>
                   <ShadowingStudio
+                    // Mở từ ô tìm kiếm (?bai=, ?che-do=) thì dựng lại trang ở đúng bài.
+                    key={location.search}
                     slides={slides}
+                    initialMode={new URLSearchParams(location.search).get('che-do') || undefined}
+                    initialPassageId={new URLSearchParams(location.search).get('bai') || undefined}
                     onLookupWord={(word) => goStudent(`/tu-dien?q=${encodeURIComponent(word)}`)}
                   />
                 </Suspense>

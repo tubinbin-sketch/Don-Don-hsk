@@ -5,7 +5,7 @@
  *   1. Login form validation, no demo entry (/dang-nhap)
  *   2. Flashcard SRS Study & Mistake Notebook (/flashcard)
  *   3. Homework: empty until assigned, then complete & grade (/bai-tap)
- *   4. Dictionary search (/tu-dien) and the Shadowing reading library (/shadowing)
+ *   4. Header search (pages, passages, lesson words), dictionary search (/tu-dien) and the Shadowing reading library (/shadowing)
  *   5. Lesson: character pop-up, insight tabs, writing modes, shortcuts, Học từ ⇄ Viết chữ tabs (/hoc, /viet-chu)
  * Plus verification of Browser Error Reporting (POST /api/client-errors) and zero runtime page errors.
  */
@@ -240,6 +240,27 @@ async function runE2EFlows() {
       `Expected graded score in format XX / 100, got: ${totalScoreText}`
     );
     console.log(`   ✓ Nộp bài tập & chấm điểm thành công (Điểm đạt: ${totalScoreText.trim()}).`);
+
+    // Ô tìm chung trên thanh trên cùng: trang, bài đọc, từ trong bài học, Enter = tra từ điển.
+    const quickSearch = page.getByTestId('header-quick-search');
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await page.keyboard.press('/');
+    assert.equal(await quickSearch.evaluate((el) => el === document.activeElement), true);
+    await quickSearch.fill('on tap');
+    await page.getByTestId('header-quick-search-option-page-flashcard').click();
+    await page.waitForURL(/\/flashcard$/);
+    await quickSearch.fill('静夜思');
+    await page.getByTestId('header-quick-search-option-passage-tho-tinh-da-tu').click();
+    await page.waitForURL(/\/shadowing\?bai=tho-tinh-da-tu$/);
+    const openedPoem = (await page.getByTestId('shadowing-passage-note').textContent()) || '';
+    assert.match(openedPoem, /李白/, `Expected the searched poem to open, got: ${openedPoem}`);
+    await quickSearch.fill('wennuan');
+    await page.locator('[data-testid^="header-quick-search-option-lesson-"]').first().click();
+    await page.waitForURL(/\/hoc$/);
+    await quickSearch.fill('ấm áp');
+    await quickSearch.press('Enter');
+    await page.waitForURL(/\/tu-dien\?q=/);
+    console.log('   ✓ Ô tìm chung mở được trang, bài đọc, từ bài học và từ điển.');
 
     // Dictionary: search by pinyin without tone marks, open a word, add it to the deck.
     await page.goto(`${BASE_URL}/tu-dien`, { waitUntil: 'domcontentloaded' });
