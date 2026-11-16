@@ -45,6 +45,7 @@ import {
   RefreshCw,
   Trophy,
   Users,
+  Settings,
 } from 'lucide-react';
 import {
   INITIAL_VOCAB_SLIDES,
@@ -1118,18 +1119,9 @@ export default function App() {
               }
             />
 
-            {/* Chế độ Sáng / Tối */}
-            <div className="hidden sm:flex items-center shrink-0">
-              <ThemePicker
-                themes={UI_MODE_THEMES}
-                selectedId={selectedTheme.id}
-                onSelect={setSelectedTheme}
-                testId="header-theme-switcher"
-                compact
-              />
-            </div>
-
-            <PWAInstallButton />
+            {/* Bảng màu và nút cài app đã chuyển vào bảng Cài đặt ở góc phải —
+                thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
+            <div className="ml-auto" />
 
             <button
               type="button"
@@ -1150,14 +1142,15 @@ export default function App() {
                 data-testid="navbar-settings-menu-btn"
                 aria-expanded={settingsMenuOpen}
                 aria-haspopup="menu"
-                aria-label="Tài khoản, giao diện và tiện ích"
+                aria-label="Cài đặt, giao diện và tài khoản"
+                title="Cài đặt"
                 onClick={() => setSettingsMenuOpen((v) => !v)}
-                className="relative inline-flex items-center justify-center min-w-11 min-h-11 rounded-full cursor-pointer ring-offset-2 ring-offset-surface hover:ring-2 hover:ring-border-strong transition-shadow"
+                className="relative inline-flex items-center justify-center min-w-11 min-h-11 rounded-xl cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus transition-colors"
               >
-                <Avatar name={userProfile.name} size={36} />
+                <Settings className="h-5 w-5" aria-hidden="true" />
                 <span
                   aria-hidden="true"
-                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-surface ${
+                  className={`absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full border-2 border-surface ${
                     syncStatus === 'offline'
                       ? 'bg-ink-subtle'
                       : syncStatus === 'syncing'
@@ -1196,6 +1189,18 @@ export default function App() {
                       />
                       <span>{syncLabel}</span>
                     </div>
+
+                    <div>
+                      <div className="text-xs font-medium text-ink-muted mb-1.5">Giao diện</div>
+                      <ThemePicker
+                        themes={UI_MODE_THEMES}
+                        selectedId={selectedTheme.id}
+                        onSelect={setSelectedTheme}
+                        testId="header-theme-switcher"
+                      />
+                    </div>
+
+                    <PWAInstallButton />
 
                     <div>
                       <div className="text-xs font-medium text-ink-muted mb-1.5">Vai trò</div>
