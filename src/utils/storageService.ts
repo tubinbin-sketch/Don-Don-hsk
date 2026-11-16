@@ -634,8 +634,8 @@ const QUEST_DEFINITIONS: Array<{
 }> = [
   {
     id: 'flashcard_10',
-    title: 'Ôn 10 thẻ Flashcard SRS',
-    subtitle: 'Lật thẻ 3D hoặc vuốt chấm điểm SRS',
+    title: 'Ôn 10 thẻ Flashcard',
+    subtitle: 'Lật thẻ rồi tự chấm mức nhớ',
     target: 10,
     xpReward: 30,
     field: 'flashcardCount',
@@ -650,8 +650,8 @@ const QUEST_DEFINITIONS: Array<{
   },
   {
     id: 'shadowing_2',
-    title: 'Luyện nói Shadowing 2 câu trong Video Hub',
-    subtitle: 'Đọc đuổi theo video hoặc câu mẫu',
+    title: 'Nhại 2 câu Shadowing',
+    subtitle: 'Nghe câu mẫu rồi đọc theo để được chấm',
     target: 2,
     xpReward: 50,
     field: 'shadowingCount',
