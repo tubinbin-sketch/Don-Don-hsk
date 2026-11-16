@@ -25,7 +25,6 @@ import {
   Users,
   Volume2,
   X,
-  Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
@@ -344,9 +343,6 @@ export function HomeDashboard({
   ]);
 
   const learnedCount = slides.filter((s) => s.learned).length;
-  const total = slides.length || 1;
-  const percent = Math.round((learnedCount / total) * 100);
-  const remainingCount = Math.max(0, slides.length - learnedCount);
 
   const [dismissedDueBanner, setDismissedDueBanner] = useState(false);
   const effectiveDueReviewCount = useMemo(
@@ -456,7 +452,7 @@ export function HomeDashboard({
   return (
     <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
       {/* =====================================================================
-          1. WELCOME BANNER (CẢNH NỀN ĐA LỚP, HUY HIỆU STREAK/XP, CTA & ĐÔN ĐÔN TƯƠNG TÁC)
+          1. WELCOME BANNER (CẢNH NỀN ĐA LỚP, CTA & ĐÔN ĐÔN TƯƠNG TÁC)
           ===================================================================== */}
       <section
         data-testid="home-welcome-banner"
@@ -543,7 +539,7 @@ export function HomeDashboard({
                 : 'Mỗi ngày học thêm vài chữ Hán, hành trình HSK của bạn sẽ tiến rất xa.'}
             </p>
 
-            {/* Huy hiệu Streak + XP hiện tại & Nút CTA nổi bật ngay dưới câu chào */}
+            {/* Nút hành động chính ngay dưới câu chào */}
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
@@ -564,27 +560,6 @@ export function HomeDashboard({
                 )}
                 <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
-
-              <span
-                data-testid="home-banner-streak-chip"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-2xl bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border border-orange-400/40 px-3 py-1.5 text-xs font-extrabold text-[#1A1A2E] dark:text-amber-200 shadow-xs tabular-nums"
-              >
-                <Flame className="w-4 h-4 text-orange-500 flame-flicker shrink-0" aria-hidden="true" />
-                <span>{streakDaysCount} ngày Streak</span>
-              </span>
-
-              <span
-                data-testid="home-banner-xp-chip"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-2xl bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border border-violet-400/35 px-3 py-1.5 text-xs font-extrabold text-[#1A1A2E] dark:text-violet-200 shadow-xs tabular-nums"
-              >
-                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
-                <span>{dailyQuests.totalXp} XP</span>
-                {dailyQuests.xpEarnedToday > 0 && (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                    (+{dailyQuests.xpEarnedToday})
-                  </span>
-                )}
-              </span>
             </div>
           </div>
 
@@ -904,14 +879,8 @@ export function HomeDashboard({
                     id="daily-quests-heading"
                     className="text-base sm:text-lg font-bold text-ink tracking-tight"
                   >
-                    Kế hoạch học hôm nay &amp; Chuỗi ngày học
+                    Nhiệm vụ hôm nay
                   </h3>
-                  <span
-                    data-testid="home-daily-streak-days"
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold tabular-nums"
-                  >
-                    {streakDaysCount} ngày liên tiếp
-                  </span>
                   <span
                     data-testid="home-streak-freeze-badge"
                     title={
@@ -926,7 +895,7 @@ export function HomeDashboard({
                   </span>
                 </div>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  Hoàn thành 3 nhiệm vụ hàng ngày để giữ lửa chuỗi Streak và tích lũy điểm kinh nghiệm XP
+                  Hoàn thành 3 nhiệm vụ để giữ chuỗi ngày học và nhận điểm kinh nghiệm (XP)
                 </p>
               </div>
             </div>
@@ -1165,6 +1134,7 @@ export function HomeDashboard({
           </div>
         </section>
 
+        {hasRealAssignment && (
         <section
           aria-labelledby="assignment-overview-heading"
           data-testid="home-assignment-overview"
@@ -1207,7 +1177,6 @@ export function HomeDashboard({
             </div>
           </div>
 
-          {hasRealAssignment ? (
             <div className="rounded-2xl border border-border bg-surface-2/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1250,20 +1219,8 @@ export function HomeDashboard({
                 {assignmentSubmitted ? 'Xem kết quả bài làm' : 'Bắt đầu làm bài'}
               </Button>
             </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-ink">Hiện chưa có bài tập bắt buộc từ giáo viên</p>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Bạn có thể mở trang Bài tập để tự tạo đề kiểm tra 5–10 câu từ bộ từ vựng đang học.
-                </p>
-              </div>
-              <Button variant="secondary" icon={PenTool} onClick={onOpenHomework} className="shrink-0">
-                Tự luyện đề
-              </Button>
-            </div>
-          )}
         </section>
+        )}
 
           <section aria-label="Hành trình chinh phục HSK 1 đến HSK 6">
             <HskMasteryHeatmap
@@ -1280,60 +1237,16 @@ export function HomeDashboard({
         {/* ---------- Cột tiến độ ---------- */}
         <aside className="min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
           <section
-            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-(--ds-shadow-card) animate-rise-in"
+            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 2 } as React.CSSProperties}
             aria-labelledby="progress-heading"
             data-testid="home-progress-card"
           >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 id="progress-heading" className="text-sm font-bold text-ink">
-                  Tiến độ bài học hiện tại
-                </h3>
-                <span className="text-xs text-ink-subtle tabular-nums">
-                  Còn {remainingCount} từ chưa thuộc
-                </span>
-              </div>
+            <h3 id="progress-heading" className="text-sm font-bold text-ink">
+              Kho từ &amp; lớp học
+            </h3>
 
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-3xl sm:text-4xl font-extrabold tabular-nums text-ink">
-                    {learnedCount}
-                  </span>
-                  <span className="text-sm sm:text-base text-ink-muted tabular-nums">
-                    / {slides.length} từ
-                  </span>
-                </div>
-                <span
-                  data-testid="vocab-progress-ring"
-                  className="text-lg font-bold tabular-nums text-primary"
-                >
-                  {percent}%
-                </span>
-              </div>
-
-              <p className="text-xs text-ink-muted leading-normal">
-                {learnedCount === slides.length
-                  ? 'Tuyệt vời! Bạn đã hoàn thành toàn bộ bộ từ bài học.'
-                  : 'Hoàn thành từng từ qua bài học, luyện viết và Flashcard'}
-              </p>
-
-              <div
-                className="h-2.5 w-full rounded-full bg-surface-2 overflow-hidden"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-                aria-label="Tỷ lệ từ đã thuộc"
-              >
-                <div
-                  className="progress-shimmer h-full rounded-full bg-primary transition-all duration-300 ease-out"
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            </div>
-
-            <dl className="pt-4 border-t border-border grid grid-cols-2 divide-x divide-border text-sm">
+            <dl className="grid grid-cols-2 divide-x divide-border text-sm">
               <div className="pr-3">
                 <dt className="text-ink-muted text-xs">Kho từ HSK 1–6</dt>
                 <dd className="mt-1">
@@ -1386,7 +1299,6 @@ export function HomeDashboard({
           />
           <AchievementShelf
             stats={achievementStats}
-            currentHskLabel={current?.hskLevel}
             className="animate-rise-in"
           />
         </aside>

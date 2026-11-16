@@ -412,9 +412,12 @@ async function runE2EFlows() {
     for (let lvl = 1; lvl <= 6; lvl++) {
       await page.getByTestId(`hsk-overview-card-${lvl}`).waitFor({ state: 'visible' });
       await page.getByTestId(`hsk-stacked-bar-${lvl}`).waitFor({ state: 'visible' });
-      await page.getByTestId(`heatmap-level-tab-${lvl}`).waitFor({ state: 'visible' });
     }
-    await page.getByTestId('heatmap-level-tab-3').click();
+    // Sáu thẻ cấp là chỗ chọn cấp duy nhất (đã bỏ dãy tab trùng trong khung bản đồ).
+    assert.equal(await page.getByTestId('heatmap-level-tab-3').count(), 0);
+    await page.getByTestId('hsk-overview-card-3').click();
+    assert.equal(await page.getByTestId('hsk-overview-card-3').getAttribute('aria-pressed'), 'true');
+    assert.match((await page.getByTestId('heatmap-selected-level').textContent()) || '', /HSK 3/);
     await page.getByTestId('heatmap-tiles-grid').waitFor({ state: 'visible' });
     const firstTile = page.locator('[data-testid="heatmap-tiles-grid"] button').first();
     await firstTile.waitFor({ state: 'visible' });

@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Check, Lock, Route } from 'lucide-react';
+import { Award, Check, Lock } from 'lucide-react';
 import {
   computeAchievements,
-  hskLevelNumber,
-  HSK_JOURNEY_LEVELS,
   loadSeenAchievements,
   newlyUnlocked,
   saveSeenAchievements,
@@ -19,7 +17,7 @@ const TONE_CLASS = {
 } as const;
 
 /**
- * Dải huy hiệu thành tích và lộ trình HSK.
+ * Dải huy hiệu thành tích. Tiến độ từng cấp HSK nằm ở bản đồ chữ Hán.
  *
  * Mọi huy hiệu tính từ số liệu thật; huy hiệu chưa đạt vẫn hiện kèm tiến độ để
  * người học biết còn bao xa. Hiệu ứng ăn mừng chỉ chạy **một lần** cho mỗi huy
@@ -27,12 +25,9 @@ const TONE_CLASS = {
  */
 export function AchievementShelf({
   stats,
-  currentHskLabel,
   className,
 }: {
   stats: AchievementStats;
-  /** Nhãn cấp HSK của từ đang học, ví dụ "HSK 3". */
-  currentHskLabel?: string;
   className?: string;
 }) {
   const achievements = useMemo(() => computeAchievements(stats), [stats]);
@@ -50,7 +45,6 @@ export function AchievementShelf({
   }, [achievements]);
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
-  const currentLevel = hskLevelNumber(currentHskLabel);
 
   return (
     <section
@@ -126,50 +120,6 @@ export function AchievementShelf({
         })}
       </ul>
 
-      <div className="mt-4 border-t border-border pt-3">
-        <h4 className="mb-2 flex items-center gap-2 text-xs font-bold text-ink">
-          <Route className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          Lộ trình HSK
-        </h4>
-        <ol className="flex items-center gap-1" data-testid="home-hsk-journey">
-          {HSK_JOURNEY_LEVELS.map((level, index) => {
-            const done = level < currentLevel;
-            const active = level === currentLevel;
-            return (
-              <React.Fragment key={level}>
-                {index > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className={`h-0.5 flex-1 rounded-full ${
-                      done || active ? 'bg-primary/40' : 'bg-surface-2'
-                    }`}
-                  />
-                )}
-                <span
-                  data-testid={`hsk-journey-${level}`}
-                  aria-current={active ? 'step' : undefined}
-                  title={
-                    active
-                      ? `HSK ${level} — đang học`
-                      : done
-                      ? `HSK ${level} — đã qua`
-                      : `HSK ${level} — chưa tới`
-                  }
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums ${
-                    active
-                      ? 'bg-primary text-on-primary'
-                      : done
-                      ? 'bg-primary-soft text-primary-text'
-                      : 'bg-surface-2 text-ink-subtle'
-                  }`}
-                >
-                  {level}
-                </span>
-              </React.Fragment>
-            );
-          })}
-        </ol>
-      </div>
     </section>
   );
 }
