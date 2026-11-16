@@ -21,6 +21,7 @@ import {
 import { callHybridAiModel } from './hanziAndAiRoutes';
 import {
   buildYouTubeVideoLesson,
+  VideoCaptionError,
   CURATED_OPENQUIZ_LESSONS,
   CURATED_OPENQUIZ_VIDEOS,
   enrichSubtitleCuesLocally,
@@ -282,7 +283,11 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
         setVideoLessonMemoryCache(finalLesson.videoId, finalLesson);
       }
       res.json(finalLesson);
-    } catch {
+    } catch (error) {
+      if (error instanceof VideoCaptionError) {
+        res.status(422).json({ error: error.message, code: error.code });
+        return;
+      }
       res.status(500).json({
         error: 'Không thể tải bài học từ video YouTube này.',
       });
