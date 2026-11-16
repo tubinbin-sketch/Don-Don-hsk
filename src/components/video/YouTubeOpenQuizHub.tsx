@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
-  Bot,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Compass,
-  Ear,
-  Flame,
   HelpCircle,
   Keyboard,
   Library,
@@ -19,17 +15,11 @@ import {
   Plus,
   Repeat,
   RotateCcw,
-  Shuffle,
   PenLine,
-  ShieldCheck,
   SkipBack,
   SkipForward,
-  Smartphone,
-  Sparkles,
   Square,
-  Tv,
   Volume2,
-  Wand2,
   Zap,
 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
@@ -63,6 +53,7 @@ import {
   tokenizeShadowSentenceWithHsk,
   type TokenizedShadowWord,
   toTraditionalHanzi,
+  UNKNOWN_WORD_MEANING_VI,
 } from '../../utils/shadowingAdvancedEngine';
 import {
   CURATED_OPENQUIZ_LESSONS,
@@ -80,7 +71,6 @@ import {
   YouTubeDiscoveryService,
 } from '../../utils/don_don_hsk_youtube_openquiz_engine';
 import {
-  AdaptiveShadowingToolbar,
   InlineWordLookupPopover,
   ThreeMetricScorePanel,
   WaveformPitchCanvas,
@@ -91,8 +81,8 @@ import type { UserVideoLibraryDoc } from '../../firebase';
 
 const STORAGE_KEY_VIDEO_LIBRARY = 'hanu_openquiz_video_library_v1';
 
-export type OpenQuizHubTab = 'explore' | 'shorts' | 'practicing' | 'my-videos';
-export type VideoLearningMode = 'shadowing' | 'dictation' | 'ai-speaking';
+export type OpenQuizHubTab = 'explore' | 'shorts' | 'saved';
+export type VideoLearningMode = 'shadowing' | 'dictation' | 'wordset';
 
 interface YouTubeOpenQuizHubProps {
   slides: VocabSlide[];
@@ -100,13 +90,9 @@ interface YouTubeOpenQuizHubProps {
   pinyinFilter: PinyinDisplayFilter;
   onChangePinyinFilter: (next: PinyinDisplayFilter) => void;
   underlineMode: HskUnderlineMode;
-  onChangeUnderlineMode: (next: HskUnderlineMode) => void;
   scriptMode: ChineseScriptMode;
-  onChangeScriptMode: (next: ChineseScriptMode) => void;
   fontSizePx: number;
-  onChangeFontSizePx: (next: number) => void;
   showSandhiNotes: boolean;
-  onToggleSandhiNotes: () => void;
   showMeaning: boolean;
   onToggleMeaning: () => void;
   onLookupWordInDictionary?: (word: string) => void;
@@ -146,13 +132,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   pinyinFilter,
   onChangePinyinFilter,
   underlineMode,
-  onChangeUnderlineMode,
   scriptMode,
-  onChangeScriptMode,
   fontSizePx,
-  onChangeFontSizePx,
   showSandhiNotes,
-  onToggleSandhiNotes,
   showMeaning,
   onToggleMeaning,
   onLookupWordInDictionary,
@@ -181,7 +163,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
   // Khung hình thích ứng: Theatre 16:9 cho video ngang, Shorts 9:16 cho video dọc.
-  const [frameMode, setFrameMode] = useState<'theatre' | 'shorts'>('theatre');
   // Lớp hiển thị phụ đề bật/tắt nhanh: Hán · Pinyin · Việt · Che phụ đề (nghe chép).
   const [showHanziLayer, setShowHanziLayer] = useState(true);
   const [toneColorPinyin, setToneColorPinyin] = useState(true);
@@ -190,10 +171,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [isTranscriptSheetOpen, setIsTranscriptSheetOpen] = useState(false);
   const transcriptListRef = useRef<HTMLDivElement | null>(null);
   const [loopCurrentCue, setLoopCurrentCue] = useState(false);
-  const [abRange, setAbRange] = useState<{ start: number | null; end: number | null }>({
-    start: null,
-    end: null,
-  });
   const [skippedNotice, setSkippedNotice] = useState<string | null>(null);
 
   // 1-Tap Inline Word Lookup Popover state
@@ -219,36 +196,15 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [revealedHintCount, setRevealedHintCount] = useState(0);
 
   // Mode 3: Word Set & AI Active Speaking state
-  const [activePromptIdx, setActivePromptIdx] = useState(0);
-  const [aiSpeakingInput, setAiSpeakingInput] = useState('');
-  const [aiSpeakingLoading, setAiSpeakingLoading] = useState(false);
-  const [aiSpeakingEvalResult, setAiSpeakingEvalResult] = useState<{
-    usedWords: string[];
-    missingWords: string[];
-    grammarScore: number;
-    correctedSentenceZh: string;
-    correctedPinyin: string;
-    feedbackVi: string;
-    followUpQuestionZh: string;
-    followUpQuestionVi: string;
-  } | null>(null);
-
-  // Shorts Vertical Feed state
   const shortsList = useMemo(
     () => videoCatalog.filter((v) => v.isShort),
     [videoCatalog]
   );
   const [activeShortIdx, setActiveShortIdx] = useState(0);
-  const [shortOverlayPanel, setShortOverlayPanel] = useState<
-    'none' | 'shadow' | 'dictation' | 'wordset'
-  >('none');
   const [shortCueIdx, setShortCueIdx] = useState(0);
   const [shortDictationInput, setShortDictationInput] = useState('');
   const [shortDictationResult, setShortDictationResult] =
     useState<DictationCheckSummary | null>(null);
-  const [shortShadowScore, setShortShadowScore] = useState<ThreeMetricShadowScore | null>(
-    null
-  );
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -407,14 +363,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         pauseVideoPlayback();
       } else if (loopCurrentCue) {
         playCueSegment(cue, false);
-      } else if (
-        abRange.start !== null &&
-        abRange.end !== null &&
-        activeCueIdx >= abRange.start &&
-        activeCueIdx <= abRange.end
-      ) {
-        const nextIdx = activeCueIdx < abRange.end ? activeCueIdx + 1 : abRange.start;
-        setActiveCueIdx(nextIdx);
       } else {
         setIsVideoPlaying(false);
       }
@@ -462,7 +410,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       setDictationInput('');
       setDictationResult(null);
       setRevealedHintCount(0);
-      setAiSpeakingEvalResult(null);
       setSkippedNotice(null);
 
       // Add to catalog if not already present
@@ -515,20 +462,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       void handleLoadVideoLesson(initialVideoUrlOrId.trim(), true);
     }
   }, [initialVideoUrlOrId]);
-
-  // "I'm Feeling Lucky" random video selector by HSK level
-  const handleFeelingLucky = () => {
-    const levelMatches = videoCatalog.filter(
-      (v) => !v.isShort && v.estimatedHskLevel === defaultHskLevel
-    );
-    const pool = levelMatches.length > 0 ? levelMatches : videoCatalog;
-    const otherPool = pool.filter((v) => v.id !== activeLesson.videoId);
-    const pickFrom = otherPool.length > 0 ? otherPool : pool;
-    const chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
-    if (chosen) {
-      void handleLoadVideoLesson(chosen.id, false);
-    }
-  };
 
   // Save word to Flashcard SRS
   const handleSaveWordToSrs = (wordObj: {
@@ -679,87 +612,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     }
   };
 
-  // Mode 3: Submit AI Post-Video Speaking Response
-  const activePrompts = activeLesson.aiSpeakingPrompts || [];
-  const currentAiPrompt = activePrompts[activePromptIdx] ||
-    activePrompts[0] || {
-      id: 'default-q',
-      questionZh: '看完这段视频后，请用视频里的生词说一说你的想法。',
-      questionPinyin:
-        'Kànwán zhè duàn shìpín hòu, qǐng yòng shìpín lǐ de shēngcí shuō yī shuō nǐ de xiǎngfǎ.',
-      questionVi:
-        'Sau khi xem xong video này, hãy dùng từ mới trong video để nói suy nghĩ của bạn.',
-      targetWords: currentVideoWordSet.slice(0, 3).map((w) => w.word),
-      sampleAnswerZh: currentCue.text,
-      sampleAnswerVi: currentCue.translationVi || '',
-    };
-
-  const handleEvaluateAiSpeaking = async (overrideText?: string) => {
-    const answerText = (overrideText ?? aiSpeakingInput).trim();
-    if (!answerText) return;
-    setAiSpeakingLoading(true);
-    try {
-      const authHeaders = await getAuthBearerHeaders();
-      if (hasAiCredentials(authHeaders)) {
-        const cacheKey = `yt_speaking_eval:${currentAiPrompt.questionZh}:${answerText}`;
-        const evalData = await executeOptimizedGeminiCall<any>(
-          cacheKey,
-          async () => {
-            const res = await fetchWithGeminiRetryBackoff('/api/youtube/ai-speaking-eval', {
-              method: 'POST',
-              headers: {
-                ...authHeaders,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                questionZh: currentAiPrompt.questionZh,
-                userAnswerZh: answerText,
-                targetWords: currentAiPrompt.targetWords,
-              }),
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return await res.json();
-          },
-          { debounceMs: 800 }
-        );
-        if (evalData) {
-          setAiSpeakingEvalResult(evalData);
-          recordDailyQuestProgress('shadowing', 1);
-          persistVideoProgress(activeLesson, {
-            status: 'completed',
-            shadowingBestScore: evalData.grammarScore || 90,
-          });
-          return;
-        }
-      }
-    } catch {
-      // Fallback below
-    } finally {
-      setAiSpeakingLoading(false);
-    }
-    recordDailyQuestProgress('shadowing', 1);
-
-    const usedWords = currentAiPrompt.targetWords.filter((w) => answerText.includes(w));
-    const missingWords = currentAiPrompt.targetWords.filter((w) => !answerText.includes(w));
-    setAiSpeakingEvalResult({
-      usedWords,
-      missingWords,
-      grammarScore: usedWords.length > 0 ? 94 : 80,
-      correctedSentenceZh: answerText,
-      correctedPinyin: getContextualPinyin(answerText),
-      feedbackVi:
-        usedWords.length > 0
-          ? `Xuất sắc! Bạn đã phản xạ thành công với ${usedWords.length} từ mục tiêu (${usedWords.join(
-              ', '
-            )}).`
-          : `Câu trả lời hợp ngữ cảnh! Hãy thử ghép thêm từ "${currentAiPrompt.targetWords
-              .slice(0, 2)
-              .join(', ')}" vào câu nói nhé.`,
-      followUpQuestionZh: '你最喜欢这个视频里的哪一句话？',
-      followUpQuestionVi: 'Bạn tâm đắc nhất câu nói nào trong video này?',
-    });
-  };
-
   // Filtered Explore videos
   const filteredExploreVideos = useMemo(() => {
     return videoCatalog.filter((v) => {
@@ -773,16 +625,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     });
   }, [videoCatalog, selectedTopic]);
 
-  const practicingList = useMemo(
+  // Một danh sách "Đã lưu": video đang luyện hoặc đã xong lên trước.
+  const savedVideosList = useMemo(
     () =>
-      (Object.values(libraryMap) as UserVideoLibraryDoc[]).filter(
-        (item) => item.status === 'practicing' || item.status === 'completed'
+      (Object.values(libraryMap) as UserVideoLibraryDoc[]).sort(
+        (a, b) =>
+          Number(b.status === 'practicing' || b.status === 'completed') -
+          Number(a.status === 'practicing' || a.status === 'completed')
       ),
-    [libraryMap]
-  );
-
-  const myVideosList = useMemo(
-    () => Object.values(libraryMap) as UserVideoLibraryDoc[],
     [libraryMap]
   );
 
@@ -908,33 +758,18 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         </div>
       )}
 
-      {/* 1. Top "+ Add Video" Bar & Sub-Navigation Tabs (chuẩn video.openquiz.ai) */}
-      <div className="rounded-2xl liquid-glass-card p-3.5 sm:p-4 space-y-3 border border-border">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Video & Shorts Hub · OpenQuiz + Todaii + YTXTube Engine
-            </div>
-            <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
-              Học Tiếng Trung Qua Video YouTube, Shorts, Nghe Chép Chính Tả & AI Phản Xạ
-            </h3>
-          </div>
-
-          {/* 4 Hub Navigation Sub-Tabs */}
-          <div
-            role="tablist"
-            aria-label="Khu vực Video & Shorts"
-            className="flex flex-wrap items-center gap-1.5"
-          >
+      {/* Thanh trên: 3 tab và ô dán link YouTube */}
+      <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-[15px] font-semibold text-ink">Học qua video</h3>
+          <div role="tablist" aria-label="Video và Shorts" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
               [
-                ['explore', 'Khám phá (Explore)', Compass, videoCatalog.length],
-                ['shorts', 'Shorts HSK (Feed)', Flame, shortsList.length],
-                ['practicing', 'Đang luyện (Practicing)', Ear, practicingList.length],
-                ['my-videos', 'Video của tôi (My Videos)', Bookmark, myVideosList.length],
+                ['explore', 'Video', null],
+                ['shorts', 'Shorts', shortsList.length],
+                ['saved', 'Đã lưu', savedVideosList.length],
               ] as const
-            ).map(([tabKey, label, Icon, count]) => {
+            ).map(([tabKey, label, count]) => {
               const active = hubTab === tabKey;
               return (
                 <button
@@ -944,28 +779,19 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   aria-selected={active}
                   data-testid={`openquiz-tab-${tabKey}`}
                   onClick={() => setHubTab(tabKey)}
-                  className={`inline-flex items-center gap-1.5 min-h-9 rounded-xl px-3 text-xs font-semibold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'liquid-glass-bar text-ink-muted hover:text-ink'
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+                    active ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-white/20 text-on-primary' : 'bg-surface-2 text-ink-muted'
-                    }`}
-                  >
-                    {count}
-                  </span>
+                  {label}
+                  {count !== null && <span className="tabular-nums text-ink-muted">{count}</span>}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* "+ Add Video" Link Input Bar + "I'm Feeling Lucky" */}
+        {/* Ô dán link YouTube */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -983,7 +809,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               value={addUrlInput}
               onChange={(e) => setAddUrlInput(e.target.value)}
               data-testid="openquiz-add-video-input"
-              placeholder="Dán link YouTube hoặc Shorts bất kỳ (vd: https://youtu.be/dQw4w9WgXcQ hoặc /shorts/...) để tách phụ đề song ngữ..."
+                      aria-label="Link video YouTube"
+              placeholder="Dán link YouTube hoặc Shorts có phụ đề tiếng Trung"
               className="w-full min-h-10 rounded-xl border border-border bg-surface/90 pl-9 pr-3 text-xs sm:text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary"
             />
           </div>
@@ -995,19 +822,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary px-4 text-xs sm:text-sm font-semibold text-on-primary hover:opacity-95 disabled:opacity-60 transition cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            {addVideoLoading ? 'Đang tách phụ đề...' : '+ Tạo bài học từ video'}
+            {addVideoLoading ? 'Đang tách phụ đề…' : 'Tạo bài học'}
           </button>
 
-          <button
-            type="button"
-            data-testid="openquiz-lucky-btn"
-            onClick={handleFeelingLucky}
-            className="inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary-soft text-primary px-3.5 text-xs sm:text-sm font-semibold hover:opacity-90 transition cursor-pointer shrink-0"
-            title="Chọn ngẫu nhiên 1 video theo cấp độ HSK hiện tại"
-          >
-            <Shuffle className="h-4 w-4" aria-hidden="true" />
-            I&apos;m Feeling Lucky (HSK {defaultHskLevel})
-          </button>
         </form>
 
         {addVideoError && (
@@ -1031,10 +848,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                OpenQuiz Bilingual Shorts Feed · Cuộn dọc Học phản xạ 15–60s
-              </span>
-              <h4 className="text-base font-bold text-ink mt-0.5">
+              <h4 className="text-[15px] font-semibold text-ink">
                 {scriptMode === 'traditional'
                   ? toTraditionalHanzi(activeShortLesson.title)
                   : activeShortLesson.title}{' '}
@@ -1051,9 +865,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 onClick={() => {
                   setActiveShortIdx((i) => (i - 1 + shortsList.length) % shortsList.length);
                   setShortCueIdx(0);
-                  setShortOverlayPanel('none');
                   setShortDictationResult(null);
-                  setShortShadowScore(null);
                 }}
                 className="inline-flex items-center gap-1 min-h-9 rounded-xl liquid-glass-bar px-3 text-xs font-semibold text-ink hover:text-primary cursor-pointer"
               >
@@ -1069,9 +881,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 onClick={() => {
                   setActiveShortIdx((i) => (i + 1) % shortsList.length);
                   setShortCueIdx(0);
-                  setShortOverlayPanel('none');
                   setShortDictationResult(null);
-                  setShortShadowScore(null);
                 }}
                 className="inline-flex items-center gap-1 min-h-9 rounded-xl bg-primary text-on-primary px-3 text-xs font-semibold cursor-pointer"
               >
@@ -1101,65 +911,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <span className="text-[11px] font-medium bg-black/50 px-2.5 py-1 rounded-lg backdrop-blur-md">
                     Câu {shortCueIdx + 1}/{activeShortLesson.cues.length}
                   </span>
-                </div>
-
-                {/* Right-side Floating Action Rail (Instant Shadowing / Quick Dictation / Video Word Set) */}
-                <div className="relative z-10 self-end mr-3 my-auto flex flex-col gap-2.5">
-                  <button
-                    type="button"
-                    data-testid="shorts-action-shadow"
-                    onClick={() => {
-                      setShortOverlayPanel((p) => (p === 'shadow' ? 'none' : 'shadow'));
-                      void speakChineseAsync(activeShortCue.text, 0.9);
-                    }}
-                    className={`flex flex-col items-center justify-center w-12 h-12 rounded-2xl backdrop-blur-xl border text-white transition cursor-pointer ${
-                      shortOverlayPanel === 'shadow'
-                        ? 'bg-primary border-white/40'
-                        : 'bg-black/55 border-white/20 hover:bg-black/75'
-                    }`}
-                    title="Nhại câu này (Instant Shadowing)"
-                  >
-                    <Mic className="h-4 w-4" aria-hidden="true" />
-                    <span className="text-[9px] font-bold mt-0.5">Nhại</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="shorts-action-dictation"
-                    onClick={() => {
-                      setShortOverlayPanel((p) => (p === 'dictation' ? 'none' : 'dictation'));
-                      setShortDictationInput('');
-                      setShortDictationResult(null);
-                    }}
-                    className={`flex flex-col items-center justify-center w-12 h-12 rounded-2xl backdrop-blur-xl border text-white transition cursor-pointer ${
-                      shortOverlayPanel === 'dictation'
-                        ? 'bg-primary border-white/40'
-                        : 'bg-black/55 border-white/20 hover:bg-black/75'
-                    }`}
-                    title="Chép chính tả câu này (Quick Dictation)"
-                  >
-                    <Keyboard className="h-4 w-4" aria-hidden="true" />
-                    <span className="text-[9px] font-bold mt-0.5">Chép</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="shorts-action-wordset"
-                    onClick={() =>
-                      setShortOverlayPanel((p) => (p === 'wordset' ? 'none' : 'wordset'))
-                    }
-                    className={`flex flex-col items-center justify-center w-12 h-12 rounded-2xl backdrop-blur-xl border text-white transition cursor-pointer ${
-                      shortOverlayPanel === 'wordset'
-                        ? 'bg-primary border-white/40'
-                        : 'bg-black/55 border-white/20 hover:bg-black/75'
-                    }`}
-                    title="Từ vựng trong Short (Video Word Set)"
-                  >
-                    <Bookmark className="h-4 w-4" aria-hidden="true" />
-                    <span className="text-[9px] font-bold mt-0.5">
-                      Từ ({activeShortWords.length})
-                    </span>
-                  </button>
                 </div>
 
                 {/* Bottom Liquid Glass Bilingual Subtitle Overlay */}
@@ -1256,110 +1007,70 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 />
               )}
 
-              {shortOverlayPanel === 'shadow' && (
-                <div
-                  data-testid="shorts-shadow-panel"
-                  className="rounded-2xl liquid-glass-bar p-4 space-y-3 border border-primary/30"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-primary">
-                      <Mic className="h-4 w-4 text-primary" aria-hidden="true" /> Nhại nhanh câu trong Short
+              <div
+                data-testid="shorts-dictation-panel"
+                className="rounded-2xl liquid-glass-bar p-4 space-y-3 border border-primary/30"
+              >
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Chép câu đang phát
+                </div>
+                <p className="text-xs text-ink-muted">
+                  Nghĩa: <strong>{activeShortCue.translationVi}</strong>
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={shortDictationInput}
+                    onChange={(e) => setShortDictationInput(e.target.value)}
+                    data-testid="shorts-dictation-input"
+                      aria-label="Chép lại câu vừa nghe"
+                    placeholder="Gõ lại câu chữ Hán vừa nghe..."
+                    className="flex-1 min-h-10 rounded-xl border border-border bg-surface px-3 text-sm font-hanzi text-ink"
+                  />
+                  <button
+                    type="button"
+                    data-testid="shorts-dictation-check-btn"
+                    onClick={() =>
+                      setShortDictationResult(
+                        evaluateChineseDictation(activeShortCue.text, shortDictationInput)
+                      )
+                    }
+                    className="min-h-10 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary cursor-pointer"
+                  >
+                    Kiểm tra
+                  </button>
+                </div>
+                {shortDictationResult && (
+                  <div
+                    data-testid="shorts-dictation-result"
+                    className="flex flex-wrap items-center gap-1.5 pt-1"
+                  >
+                    <span className="text-xs font-bold text-primary mr-2">
+                      Độ chính xác: {shortDictationResult.accuracyPercent}%
                     </span>
-                    <button
-                      type="button"
-                      data-testid="shorts-shadow-record-btn"
-                      onClick={() => {
-                        const expectedDur = estimateChineseSpeechMs(activeShortCue.text, 0.85);
-                        const score = evaluateShadowingTake3Metrics({
-                          targetHanzi: activeShortCue.text,
-                          targetPinyin:
-                            activeShortCue.pinyin || getContextualPinyin(activeShortCue.text),
-                          alternatives: [activeShortCue.text],
-                          spokenDurationMs: expectedDur,
-                          expectedDurationMs: expectedDur,
-                        });
-                        setShortShadowScore(score);
-                      }}
-                      className="inline-flex items-center gap-1.5 min-h-9 rounded-xl bg-primary px-3.5 text-xs font-semibold text-on-primary cursor-pointer"
-                    >
-                      <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                      Thu âm & Chấm điểm ngay
-                    </button>
-                  </div>
-                  {shortShadowScore && (
-                    <ThreeMetricScorePanel
-                      metrics={shortShadowScore}
-                      sandhiRules={[]}
-                    />
-                  )}
-                </div>
-              )}
-
-              {shortOverlayPanel === 'dictation' && (
-                <div
-                  data-testid="shorts-dictation-panel"
-                  className="rounded-2xl liquid-glass-bar p-4 space-y-3 border border-primary/30"
-                >
-                  <div className="text-xs font-bold uppercase text-primary">
-                    <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Chép chính tả câu đang phát
-                  </div>
-                  <p className="text-xs text-ink-muted">
-                    Nghĩa: <strong>{activeShortCue.translationVi}</strong>
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={shortDictationInput}
-                      onChange={(e) => setShortDictationInput(e.target.value)}
-                      data-testid="shorts-dictation-input"
-                      placeholder="Gõ lại câu chữ Hán vừa nghe..."
-                      className="flex-1 min-h-10 rounded-xl border border-border bg-surface px-3 text-sm font-hanzi text-ink"
-                    />
-                    <button
-                      type="button"
-                      data-testid="shorts-dictation-check-btn"
-                      onClick={() =>
-                        setShortDictationResult(
-                          evaluateChineseDictation(activeShortCue.text, shortDictationInput)
-                        )
-                      }
-                      className="min-h-10 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary cursor-pointer"
-                    >
-                      Kiểm tra
-                    </button>
-                  </div>
-                  {shortDictationResult && (
-                    <div
-                      data-testid="shorts-dictation-result"
-                      className="flex flex-wrap items-center gap-1.5 pt-1"
-                    >
-                      <span className="text-xs font-bold text-primary mr-2">
-                        Độ chính xác: {shortDictationResult.accuracyPercent}%
+                    {shortDictationResult.charResults.map((cr, idx) => (
+                      <span
+                        key={idx}
+                        className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-hanzi text-sm font-bold border ${
+                          cr.status === 'correct'
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                            : cr.status === 'wrong'
+                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
+                            : 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        {cr.expectedChar}
                       </span>
-                      {shortDictationResult.charResults.map((cr, idx) => (
-                        <span
-                          key={idx}
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-hanzi text-sm font-bold border ${
-                            cr.status === 'correct'
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                              : cr.status === 'wrong'
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                              : 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300'
-                          }`}
-                        >
-                          {cr.expectedChar}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Short Word Set & Transcript List */}
               <div className="rounded-2xl liquid-glass-bar p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                    <Library className="h-4 w-4 text-primary" aria-hidden="true" /> Từ vựng HSK trong Short ({activeShortWords.length} từ)
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    <Library className="h-4 w-4 text-primary" aria-hidden="true" /> Từ vựng trong Short ({activeShortWords.length})
                   </span>
                   <button
                     type="button"
@@ -1369,7 +1080,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     }}
                     className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                   >
-                    Mở trong Phòng Luyện Chi Tiết →
+                    Mở để học từng câu
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1382,7 +1093,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     >
                       <span className="font-hanzi font-bold text-ink">{w.word}</span>
                       <span className="text-ink-muted font-mono">{w.pinyin}</span>
-                      <span className="text-ink-subtle">({w.meaningVi})</span>
+                      {w.meaningVi && w.meaningVi !== UNKNOWN_WORD_MEANING_VI && (
+                        <span className="text-ink-muted">{w.meaningVi}</span>
+                      )}
                       <span className="text-primary font-bold">+ SRS</span>
                     </button>
                   ))}
@@ -1396,30 +1109,22 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       {/* ===================================================================== */}
       {/* TAB 3 & 4: PRACTICING & MY VIDEOS LISTS                               */}
       {/* ===================================================================== */}
-      {(hubTab === 'practicing' || hubTab === 'my-videos') && (
+      {hubTab === 'saved' && (
         <div
-          data-testid={`openquiz-list-${hubTab}`}
+          data-testid="openquiz-list-saved"
           className="rounded-2xl liquid-glass-card border border-border p-4 space-y-3"
         >
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-ink">
-              {hubTab === 'practicing'
-                ? 'Danh sách Video đang luyện tập (Practicing)'
-                : 'Kho Video đã lưu của tôi (My Videos)'}
-            </h4>
-            <span className="text-xs text-ink-muted">
-              Đồng bộ tự động với Sổ tay & Cloud Firestore
-            </span>
+            <h4 className="text-sm font-semibold text-ink">Video đã lưu</h4>
           </div>
 
-          {(hubTab === 'practicing' ? practicingList : myVideosList).length === 0 ? (
+          {savedVideosList.length === 0 ? (
             <p className="text-xs text-ink-muted py-4">
-              Chưa có video nào trong danh sách này. Hãy chọn một video bên dưới hoặc dán link
-              YouTube vào ô <strong>+ Tạo bài học từ video</strong>.
+              Chưa có video nào. Bấm “Lưu video” dưới trình phát, hoặc dán link YouTube vào ô phía trên.
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {(hubTab === 'practicing' ? practicingList : myVideosList).map((item) => (
+              {savedVideosList.map((item) => (
                 <button
                   key={item.videoId}
                   type="button"
@@ -1439,7 +1144,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       HSK {item.estimatedHskLevel} · {item.topicTag}
                     </span>
                     <span className="text-ink-muted">
-                      Shadowing: {item.shadowingBestScore}% · Dictation: {item.dictationBestScore}%
+                      Nhại {item.shadowingBestScore}% · Chép {item.dictationBestScore}%
                     </span>
                   </div>
                   <div className="font-hanzi text-sm font-bold text-ink truncate">
@@ -1462,7 +1167,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           <div className="space-y-2.5">
             <div
               role="group"
-              aria-label="16 Chủ đề OpenQuiz Video"
+              aria-label="Chủ đề video"
               className="flex gap-1.5 overflow-x-auto pb-1"
             >
               {OPENQUIZ_VIDEO_TOPICS.map((topic) => {
@@ -1480,7 +1185,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         : 'liquid-glass-bar text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {topic.labelVi} ({topic.labelEn})
+                    {topic.labelVi}
                   </button>
                 );
               })}
@@ -1531,50 +1236,15 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             </ul>
           </div>
 
-          {/* Adaptive Pinyin & HSK Highlighter Toolbar */}
-          <AdaptiveShadowingToolbar
-            pinyinFilter={pinyinFilter}
-            onChangePinyinFilter={onChangePinyinFilter}
-            underlineMode={underlineMode}
-            onChangeUnderlineMode={onChangeUnderlineMode}
-            scriptMode={scriptMode}
-            onChangeScriptMode={onChangeScriptMode}
-            fontSizePx={fontSizePx}
-            onChangeFontSizePx={onChangeFontSizePx}
-            showSandhiNotes={showSandhiNotes}
-            onToggleSandhiNotes={onToggleSandhiNotes}
-            showMeaning={showMeaning}
-            onToggleMeaning={onToggleMeaning}
-          />
-
-          {/* 3 Closed-Loop Video Learning Mode Selector: Shadowing | Dictation | AI Active Speaking */}
-          <div
-            role="tablist"
-            aria-label="Ba chế độ học trên mỗi Video"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-2"
-          >
+          {/* Ba cách học trên mỗi video */}
+          <div role="tablist" aria-label="Cách học video" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
               [
-                [
-                  'shadowing',
-                  '1. Video Shadowing (3 cấp độ)',
-                  'Nhại câu · Đọc đuổi Karaoke · Phản xạ mù · Chấm biến điệu',
-                  Mic,
-                ],
-                [
-                  'dictation',
-                  '2. Nghe chép chính tả',
-                  'Tự dừng cuối câu · Chấm từng chữ Hán · Phím tắt Tab / Gợi ý',
-                  Keyboard,
-                ],
-                [
-                  'ai-speaking',
-                  '3. Bộ Từ & AI Phản Xạ (Active Speaking)',
-                  'Trích xuất Video Word Set · BinBin AI hỏi đáp bắt buộc dùng từ mới',
-                  Wand2,
-                ],
+                ['shadowing', 'Nhại câu', Mic],
+                ['dictation', 'Nghe chép', Keyboard],
+                ['wordset', 'Từ vựng', Library],
               ] as const
-            ).map(([mKey, title, subtitle, Icon]) => {
+            ).map(([mKey, title, Icon]) => {
               const active = learningMode === mKey;
               return (
                 <button
@@ -1584,20 +1254,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   aria-selected={active}
                   data-testid={`openquiz-mode-${mKey}`}
                   onClick={() => setLearningMode(mKey)}
-                  className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
-                    active
-                      ? 'border-primary bg-primary-soft/45 shadow-sm'
-                      : 'border-border bg-surface/75 hover:bg-surface-2'
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium transition-colors cursor-pointer ${
+                    active ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <Icon
-                      className={`h-4 w-4 ${active ? 'text-primary' : 'text-ink-muted'}`}
-                      aria-hidden="true"
-                    />
-                    <span className="text-xs sm:text-sm font-bold text-ink">{title}</span>
-                  </div>
-                  <p className="mt-1 text-[11px] text-ink-muted">{subtitle}</p>
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {title}
                 </button>
               );
             })}
@@ -1610,12 +1272,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               <div className="rounded-2xl overflow-hidden border border-border bg-slate-950 shadow-md">
                 <div
                   data-testid="openquiz-player-frame"
-                  data-frame-mode={frameMode}
-                  className={`relative w-full ${
-                    frameMode === 'shorts'
-                      ? 'mx-auto aspect-[9/16] max-h-[72dvh] max-w-[min(100%,26rem)]'
-                      : 'aspect-video'
-                  }`}
+                  className="relative w-full aspect-video"
                 >
                   <iframe
                     ref={iframeRef}
@@ -1651,7 +1308,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       className="inline-flex items-center gap-1 rounded-xl liquid-glass-bar px-2.5 py-1.5 text-xs font-semibold text-primary cursor-pointer shrink-0"
                     >
                       <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                      Lưu vào My Videos
+                      Lưu video
                     </button>
                   </div>
 
@@ -1683,33 +1340,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         Câu sau
                         <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    </div>
-
-                    <div
-                      role="group"
-                      aria-label="Khung hình trình phát"
-                      className="inline-flex items-center gap-1 rounded-lg bg-surface-2 p-0.5"
-                    >
-                      {(
-                        [
-                          ['theatre', 'Ngang 16:9', Tv],
-                          ['shorts', 'Dọc 9:16', Smartphone],
-                        ] as const
-                      ).map(([value, label, Icon]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={frameMode === value}
-                          data-testid={`openquiz-frame-${value}`}
-                          onClick={() => setFrameMode(value)}
-                          className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2 font-semibold cursor-pointer ${
-                            frameMode === value ? 'bg-primary text-on-primary' : 'text-ink-muted'
-                          }`}
-                        >
-                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                          {label}
-                        </button>
-                      ))}
                     </div>
 
                     <div
@@ -1768,7 +1398,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-xs">
                     <div className="flex items-center gap-1">
                       <span className="text-ink-muted">Tốc độ:</span>
-                      {[0.5, 0.75, 0.9, 1.0, 1.25].map((spd) => (
+                      {[0.5, 0.75, 1.0, 1.25].map((spd) => (
                         <button
                           key={spd}
                           type="button"
@@ -1798,59 +1428,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         <Repeat className="h-3 w-3" aria-hidden="true" />
                         Lặp câu
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (abRange.start === null) {
-                            setAbRange({ start: activeCueIdx, end: null });
-                          } else if (abRange.end === null) {
-                            setAbRange({
-                              start: Math.min(abRange.start, activeCueIdx),
-                              end: Math.max(abRange.start, activeCueIdx),
-                            });
-                          } else {
-                            setAbRange({ start: null, end: null });
-                          }
-                        }}
-                        className={`rounded-lg px-2 py-1 font-semibold cursor-pointer ${
-                          abRange.start !== null
-                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40'
-                            : 'bg-surface-2 text-ink-muted'
-                        }`}
-                      >
-                        {abRange.start === null
-                          ? 'Lặp A–B'
-                          : abRange.end === null
-                          ? `A=${abRange.start + 1} → B?`
-                          : `A–B (${abRange.start + 1}→${abRange.end + 1})`}
-                      </button>
                     </div>
                   </div>
 
-                  {/* SponsorBlock Skip Status */}
-                  {activeLesson.skipSegments.length > 0 && (
-                    <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1.5 text-[11px] text-emerald-800 dark:text-emerald-300">
-                      <span>
-                        <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" /> Lọc quảng cáo: Đã lọc {activeLesson.skipSegments.length} đoạn quảng cáo /
-                        intro
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const seg = activeLesson.skipSegments[0];
-                          sendYouTubePlayerCommand('seekTo', [Math.ceil(seg.endMs / 1000), true]);
-                          setSkippedNotice(
-                            `Đã nhảy qua đoạn ${seg.category} tới ${formatMsTimestamp(seg.endMs)}`
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 font-bold underline cursor-pointer"
-                      >
-                        <SkipForward className="h-3 w-3" aria-hidden="true" />
-                        Bỏ qua Intro
-                      </button>
-                    </div>
-                  )}
                   {skippedNotice && (
                     <div className="text-[11px] font-medium text-primary">{skippedNotice}</div>
                   )}
@@ -2158,6 +1738,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       value={dictationInput}
                       onChange={(e) => setDictationInput(e.target.value)}
                       data-testid="openquiz-dictation-input"
+                      aria-label="Chép lại câu vừa nghe"
                       placeholder={`Nhập ${expectedCleanChars.length} chữ Hán bạn nghe được...`}
                       className="flex-1 min-h-11 rounded-xl border border-border bg-surface px-3.5 text-base font-hanzi text-ink focus:outline-none focus:border-primary"
                     />
@@ -2218,23 +1799,20 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               {/* =============================================================== */}
               {/* MODE 3 WORKSPACE: VIDEO WORD SET & AI ACTIVE SPEAKING CALL      */}
               {/* =============================================================== */}
-              {learningMode === 'ai-speaking' && (
+              {learningMode === 'wordset' && (
                 <div
-                  data-testid="openquiz-ai-speaking-workspace"
+                  data-testid="openquiz-wordset-workspace"
                   className="rounded-3xl liquid-glass-card border border-border p-4 sm:p-5 space-y-4"
                 >
                   {/* Extracted Video Word Set */}
                   <div className="space-y-2.5" data-testid="openquiz-video-wordset">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                          <Library className="h-4 w-4 text-primary" aria-hidden="true" /> Bộ từ vựng trong video ({currentVideoWordSet.length}{' '}
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                          <Library className="h-4 w-4 text-primary" aria-hidden="true" /> Từ vựng trong video ({currentVideoWordSet.length}{' '}
                           từ)
                         </span>
-                        <p className="text-xs text-ink-muted">
-                          “Learn a word today. Say it today.” — Lưu bộ từ vào SRS và dùng chúng để
-                          trả lời câu hỏi tình huống của BinBin AI bên dưới.
-                        </p>
+                        <p className="text-xs text-ink-muted">Bấm một từ để lưu vào Flashcard.</p>
                       </div>
                       <button
                         type="button"
@@ -2243,7 +1821,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         className="inline-flex items-center gap-1.5 min-h-9 rounded-xl bg-primary-soft text-primary px-3 text-xs font-bold hover:opacity-90 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        Lưu cả bộ từ ({currentVideoWordSet.length}) vào SRS
+                        Lưu cả {currentVideoWordSet.length} từ
                       </button>
                     </div>
 
@@ -2264,143 +1842,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                           </span>
                           <span className="font-hanzi font-bold text-sm text-ink">{w.word}</span>
                           <span className="font-mono text-ink-muted">{w.pinyin}</span>
-                          <span className="text-ink-subtle">({w.meaningVi})</span>
+                          {w.meaningVi && w.meaningVi !== UNKNOWN_WORD_MEANING_VI && (
+                        <span className="text-ink-muted">{w.meaningVi}</span>
+                      )}
                         </button>
                       ))}
                     </div>
-                  </div>
-
-                  {/* BinBin AI Post-Video Call */}
-                  <div className="rounded-2xl bg-surface/90 border border-primary/30 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase text-primary">
-                        <Bot className="h-4 w-4 text-primary" aria-hidden="true" /> <span lang="zh-CN">咚咚</span> hỏi lại sau khi xem · Câu hỏi phản xạ sau khi xem
-                      </span>
-                      {activePrompts.length > 1 && (
-                        <div className="flex items-center gap-1">
-                          {activePrompts.map((p, idx) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => {
-                                setActivePromptIdx(idx);
-                                setAiSpeakingEvalResult(null);
-                              }}
-                              className={`px-2 py-0.5 rounded-lg text-xs font-bold cursor-pointer ${
-                                idx === activePromptIdx
-                                  ? 'bg-primary text-on-primary'
-                                  : 'bg-surface-2 text-ink-muted'
-                              }`}
-                            >
-                              Câu hỏi {idx + 1}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <p lang="zh-CN" className="font-hanzi text-base font-bold text-ink">
-                          {currentAiPrompt.questionZh}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => void speakChineseAsync(currentAiPrompt.questionZh, 0.9)}
-                          className="rounded-lg p-1.5 bg-primary-soft text-primary cursor-pointer"
-                          aria-label="Nghe câu hỏi của AI"
-                        >
-                          <Volume2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                      <p className="text-xs font-mono text-ink-muted">
-                        {currentAiPrompt.questionPinyin}
-                      </p>
-                      <p className="text-xs text-ink-subtle">{currentAiPrompt.questionVi}</p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="font-semibold text-ink-muted">
-                        Từ vựng mục tiêu cần dùng trong câu trả lời:
-                      </span>
-                      {currentAiPrompt.targetWords.map((tw) => {
-                        const used = aiSpeakingInput.includes(tw);
-                        return (
-                          <button
-                            key={tw}
-                            type="button"
-                            onClick={() => setAiSpeakingInput((prev) => `${prev}${tw}`)}
-                            className={`rounded-lg px-2.5 py-0.5 font-hanzi font-bold border cursor-pointer ${
-                              used
-                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-300'
-                            }`}
-                          >
-                            {used ? <Check className="inline h-3.5 w-3.5" aria-hidden="true" /> : '+ '}
-                            {tw}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={aiSpeakingInput}
-                        onChange={(e) => setAiSpeakingInput(e.target.value)}
-                        data-testid="openquiz-ai-speaking-input"
-                        placeholder={`Nói hoặc nhập câu trả lời có chứa từ: ${currentAiPrompt.targetWords.join(
-                          ', '
-                        )}...`}
-                        className="flex-1 min-h-11 rounded-xl border border-border bg-surface px-3.5 text-sm font-hanzi text-ink"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAiSpeakingInput(currentAiPrompt.sampleAnswerZh);
-                          void handleEvaluateAiSpeaking(currentAiPrompt.sampleAnswerZh);
-                        }}
-                        data-testid="openquiz-ai-speaking-voice-btn"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-11 rounded-xl bg-primary-soft text-primary px-3.5 text-xs font-bold cursor-pointer shrink-0"
-                        title="Trả lời bằng giọng nói (hoặc dùng câu mẫu phản xạ)"
-                      >
-                        <Mic className="h-4 w-4" aria-hidden="true" />
-                        Nói câu phản xạ
-                      </button>
-                      <button
-                        type="button"
-                        disabled={aiSpeakingLoading}
-                        data-testid="openquiz-ai-speaking-submit"
-                        onClick={() => void handleEvaluateAiSpeaking()}
-                        className="min-h-11 rounded-xl bg-primary px-4 text-xs sm:text-sm font-bold text-on-primary hover:opacity-95 cursor-pointer shrink-0"
-                      >
-                        {aiSpeakingLoading ? 'AI đang chấm...' : 'Gửi AI chấm câu'}
-                      </button>
-                    </div>
-
-                    {aiSpeakingEvalResult && (
-                      <div
-                        data-testid="openquiz-ai-speaking-result"
-                        className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 space-y-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-emerald-800 dark:text-emerald-300">
-                            Điểm Phản Xạ & Ngữ Pháp: {aiSpeakingEvalResult.grammarScore}/100
-                          </span>
-                          <span className="font-semibold text-ink-muted">
-                            Đã dùng {aiSpeakingEvalResult.usedWords.length}/
-                            {currentAiPrompt.targetWords.length} từ mục tiêu
-                          </span>
-                        </div>
-                        <p className="text-ink">{aiSpeakingEvalResult.feedbackVi}</p>
-                        <div className="text-ink-muted">
-                          Câu diễn đạt gợi ý:{' '}
-                          <strong className="font-hanzi text-ink">
-                            {aiSpeakingEvalResult.correctedSentenceZh}
-                          </strong>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
               )}

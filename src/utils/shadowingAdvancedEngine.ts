@@ -9,6 +9,9 @@ import { getContextualPinyin } from './polyphonicTts';
 import { scoreBestAlternative, type SentenceScore, type SyllableScore, toneless } from './pronunciationScoring';
 import { parseHskLevel, type HskLevel } from './shadowing';
 
+/** Nghĩa tạm khi từ điển không có từ này. Giao diện nên ẩn nó thay vì hiển thị. */
+export const UNKNOWN_WORD_MEANING_VI = 'Từ vựng tiếng Trung trong ngữ cảnh câu';
+
 export type PinyinDisplayFilter = 'all' | 'none' | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HskUnderlineMode = 'all' | 'target-and-above' | 'none';
 export type ChineseScriptMode = 'simplified' | 'traditional';
@@ -660,7 +663,7 @@ export function lookupWordMeta(
       Array.from(clean)
         .map((c) => CHAR_META_DICTIONARY[c]?.meaning || '')
         .filter(Boolean)
-        .join(' · ') || 'Từ vựng tiếng Trung trong ngữ cảnh câu',
+        .join(' · ') || UNKNOWN_WORD_MEANING_VI,
     hskLevel: clean.length >= 4 ? 5 : 2,
   };
 }
