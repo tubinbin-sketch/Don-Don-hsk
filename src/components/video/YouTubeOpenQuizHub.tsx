@@ -394,7 +394,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               `/api/youtube/lesson?urlOrId=${encodeURIComponent(extractedId)}`,
               { headers: authHeaders }
             );
-            if (!res.ok) return null;
+            if (!res.ok) {
+              const body = (await res.json().catch(() => null)) as { error?: string } | null;
+              throw new Error(
+                body?.error
+                  ? `${body.error} (mã ${res.status})`
+                  : `Không thể tải phụ đề cho video này (mã ${res.status}).`
+              );
+            }
             return (await res.json()) as VideoLessonPayload;
           }
         );

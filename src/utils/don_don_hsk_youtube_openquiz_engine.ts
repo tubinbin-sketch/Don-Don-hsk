@@ -478,6 +478,22 @@ const INNERTUBE_CLIENTS: InnerTubeClientConfig[] = [
   },
 ];
 
+export type VideoCaptionErrorCode =
+  | 'youtube_unreachable'
+  | 'no_chinese_captions'
+  | 'caption_fetch_failed';
+
+/** Lỗi khi máy chủ không lấy được phụ đề tiếng Trung của video. Thông điệp hiển thị cho người học. */
+export class VideoCaptionError extends Error {
+  constructor(
+    readonly code: VideoCaptionErrorCode,
+    message: string
+  ) {
+    super(message);
+    this.name = 'VideoCaptionError';
+  }
+}
+
 export class YouTubeCaptionExtractor {
   private static normalizeToVttUrl(rawUrl: string): string | null {
     try {
@@ -612,7 +628,7 @@ export class YouTubeCaptionExtractor {
         if (match) return match;
       }
     }
-    return tracks[0];
+    return null;
   }
 
   static async fetchAndParseTrack(trackUrl: string): Promise<ParsedSubtitleCue[]> {
@@ -1520,55 +1536,27 @@ export async function buildYouTubeVideoLesson(
     : [];
   const selectedTrack = YouTubeCaptionExtractor.pickBestChineseTrack(availableTracks);
 
-  let cues: ParsedSubtitleCue[] = [];
-  if (selectedTrack) {
-    cues = await YouTubeCaptionExtractor.fetchAndParseTrack(selectedTrack.url);
+  if (!playerData) {
+    throw new VideoCaptionError(
+      'youtube_unreachable',
+      'YouTube không trả thông tin cho video này. Video có thể ở chế độ riêng tư, giới hạn độ tuổi, hoặc YouTube đang chặn máy chủ. Hãy thử một video khác.'
+    );
+  }
+  if (!selectedTrack) {
+    throw new VideoCaptionError(
+      'no_chinese_captions',
+      'Video này không có phụ đề tiếng Trung (kể cả phụ đề tự động). Hãy chọn video có phụ đề tiếng Trung.'
+    );
   }
 
-  // Fallback nếu video ngoài không bật phụ đề công khai hoặc mạng bị chặn trong môi trường sandbox:
-  // tạo khung phụ đề mẫu dựa trên tiêu đề để người học vẫn thực hành được Shadowing & Dictation
-  if (cues.length === 0) {
-    cues = enrichSubtitleCuesLocally([
-      {
-        id: 'cue-0',
-        index: 0,
-        startMs: 0,
-        endMs: 8000,
-        text: '大家好，欢迎来到今天的中文视频课堂！',
-        pinyin: 'Dàjiā hǎo, huānyíng láidào jīntiān de Zhōngwén shìpín kètáng!',
-        translationVi: 'Chào mọi người, chào mừng đến với lớp học video tiếng Trung hôm nay!',
-      },
-      {
-        id: 'cue-1',
-        index: 1,
-        startMs: 8000,
-        endMs: 17000,
-        text: '今天我们一起来看看这个有趣的汉语视频。',
-        pinyin: 'Jīntiān wǒmen yīqǐ lái kànkan zhège yǒuqù de Hànyǔ shìpín.',
-        translationVi: 'Hôm nay chúng ta hãy cùng xem video tiếng Trung thú vị này nhé.',
-      },
-      {
-        id: 'cue-2',
-        index: 2,
-        startMs: 17000,
-        endMs: 26000,
-        text: '遇到不认识的生词，可以直接点击字幕查词典。',
-        pinyin: 'Yùdào bù rènshi de shēngcí, kěyǐ zhíjiē diǎnjī zìmù chá cídiǎn.',
-        translationVi: 'Khi gặp từ mới chưa biết, bạn có thể bấm trực tiếp vào phụ đề để tra từ điển.',
-      },
-      {
-        id: 'cue-3',
-        index: 3,
-        startMs: 26000,
-        endMs: 36000,
-        text: '每天坚持跟读和听写，你的汉语水平一定会越来越好！',
-        pinyin: 'Měitiān jiānchí gēndú hé tīngxiě, nǐ de Hànyǔ shuǐpíng yīdìng huì yuèláiyuè hǎo!',
-        translationVi: 'Mỗi ngày kiên trì đọc nhại và nghe chép chính tả, trình độ tiếng Trung của bạn chắc chắn sẽ ngày càng tốt hơn!',
-      },
-    ]);
-  } else {
-    cues = enrichSubtitleCuesLocally(cues);
+  const fetchedCues = await YouTubeCaptionExtractor.fetchAndParseTrack(selectedTrack.url);
+  if (fetchedCues.length === 0) {
+    throw new VideoCaptionError(
+      'caption_fetch_failed',
+      'Video có phụ đề tiếng Trung, nhưng máy chủ không tải được nội dung phụ đề. Hãy thử lại sau ít phút.'
+    );
   }
+  const cues = enrichSubtitleCuesLocally(fetchedCues);
 
   const wordSet = extractVideoWordSet(cues);
   const topWords = wordSet.slice(0, 4).map((w) => w.word);
