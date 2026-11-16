@@ -1342,7 +1342,6 @@ export default function App() {
                 onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
                 onOpenShadowing={() => goStudent('/shadowing')}
                 onOpenDictionary={() => goStudent('/tu-dien')}
-                onOpenPractice={() => goStudent('/luyen-tap')}
                 onOpenLessonBuilder={() => handleQuickSwitchRole('teacher', 'lesson-builder')}
                 onOpenClassroom={() => handleQuickSwitchRole('teacher', 'class-manager')}
                 onPickSlide={(index) => {
