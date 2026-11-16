@@ -6,11 +6,9 @@ import {
   BookOpenCheck,
   EyeOff,
   Flame,
-  Headphones,
   Layers,
   Mic,
   Play,
-  Repeat,
   SlidersHorizontal,
   Sparkles,
   Type as TypeIcon,
@@ -34,7 +32,6 @@ import {
   type HskUnderlineMode,
   type PinyinDisplayFilter,
   SHADOWING_TOPIC_LABELS,
-  type ShadowingStageMode,
   type ShadowingTopicCategory,
   type ThreeMetricShadowScore,
   type TokenizedShadowWord,
@@ -237,78 +234,6 @@ export const AdaptiveShadowingToolbar: React.FC<{
 );
 
 /* -------------------------------------------------------------------------- */
-/* 2. 3-Stage Progressive Shadowing Engine Mode Selector                      */
-/* -------------------------------------------------------------------------- */
-
-const STAGE_ITEMS: Array<{
-  mode: ShadowingStageMode;
-  title: string;
-  subtitle: string;
-  badge: string;
-}> = [
-  {
-    mode: 'sequential',
-    title: 'Nghe & nhại từng câu',
-    subtitle: 'Nghe câu mẫu, đọc lại, chấm điểm. Đạt 80% là tự sang câu sau.',
-    badge: 'Cơ bản',
-  },
-  {
-    mode: 'chorus',
-    title: 'Đọc đuổi đồng thanh',
-    subtitle: 'Chữ chạy như karaoke, bạn đọc đuổi theo giọng mẫu, chậm hơn 0,3 giây.',
-    badge: 'Nâng cao',
-  },
-  {
-    mode: 'blind',
-    title: 'Nghe chay, không nhìn chữ',
-    subtitle: 'Chữ Hán và pinyin bị che. Nghe rồi đọc, xong mới lật ra đối chiếu.',
-    badge: 'Khó nhất',
-  },
-];
-
-export const ThreeStageModeSelector: React.FC<{
-  stageMode: ShadowingStageMode;
-  onChangeStageMode: (next: ShadowingStageMode) => void;
-}> = React.memo(({ stageMode, onChangeStageMode }) => {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Ba chế độ luyện Shadowing chuyên sâu"
-      data-testid="shadowing-3stage-selector"
-      className="rounded-2xl liquid-glass-bar p-1.5"
-    >
-      <div className="grid grid-cols-3 gap-1.5">
-        {STAGE_ITEMS.map((item, i) => {
-          const active = stageMode === item.mode;
-          return (
-            <button
-              key={item.mode}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              data-testid={`shadowing-stage-${item.mode}`}
-              onClick={() => onChangeStageMode(item.mode)}
-              className={`min-h-11 rounded-xl px-2 py-1.5 text-center transition-colors cursor-pointer ${
-                active ? 'bg-primary text-on-primary' : 'text-ink hover:bg-surface-2'
-              }`}
-            >
-              <span className="block text-[11px] font-medium opacity-80">
-                Mức {i + 1} · {item.badge}
-              </span>
-              <span className="block text-xs sm:text-sm font-semibold leading-tight">{item.title}</span>
-            </button>
-          );
-        })}
-      </div>
-      {/* Chỉ giải thích mức đang chọn, thay vì ba đoạn mô tả cùng lúc. */}
-      <p className="px-2.5 pt-2 pb-1 text-xs text-ink-muted leading-snug">
-        {STAGE_ITEMS.find((item) => item.mode === stageMode)?.subtitle}
-      </p>
-    </div>
-  );
-});
-
-/* -------------------------------------------------------------------------- */
 /* 3. Waveform & Pitch Contour Visualizer Canvas (Web Audio AnalyserNode)     */
 /* -------------------------------------------------------------------------- */
 
@@ -447,10 +372,7 @@ export const WaveformPitchCanvas: React.FC<{
 export const ThreeMetricScorePanel: React.FC<{
   metrics: ThreeMetricShadowScore;
   sandhiRules: ToneSandhiRuleHit[];
-  onCompareAudio?: () => void;
-  onDualPlayback?: () => void;
-  hasRecording: boolean;
-}> = React.memo(({ metrics, sandhiRules, onCompareAudio, onDualPlayback, hasRecording }) => {
+}> = React.memo(({ metrics, sandhiRules }) => {
   const { totalScore, accuracyScore, toneScore, fluencyScore, pacingFeedbackVi, baseSentenceScore } =
     metrics;
   const toneClass = (s: number) =>
@@ -478,33 +400,6 @@ export const ThreeMetricScorePanel: React.FC<{
             <p className="text-xs text-ink-muted">{pacingFeedbackVi}</p>
           </div>
         </div>
-
-        {hasRecording && (
-          <div className="flex flex-wrap items-center gap-2">
-            {onCompareAudio && (
-              <button
-                type="button"
-                data-testid="shadowing-compare-btn"
-                onClick={onCompareAudio}
-                className="inline-flex items-center gap-1.5 min-h-9 rounded-xl bg-primary text-on-primary px-3 text-xs font-semibold cursor-pointer hover:opacity-95"
-              >
-                <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
-                Nghe so sánh (Mẫu → Tôi)
-              </button>
-            )}
-            {onDualPlayback && (
-              <button
-                type="button"
-                data-testid="shadowing-dual-play-btn"
-                onClick={onDualPlayback}
-                className="inline-flex items-center gap-1.5 min-h-9 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-2 cursor-pointer"
-              >
-                <Headphones className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                Phát lại Kép (Đồng thanh)
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       {/* 3 Sub-metrics Breakdown */}

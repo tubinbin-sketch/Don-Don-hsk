@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Ear,
   Eye,
+  EyeOff,
   Headphones,
   Lightbulb,
   Mic,
@@ -97,7 +98,6 @@ import {
   type PinyinDisplayFilter,
   SHADOWING_SPEED_OPTIONS,
   SHADOWING_TOPIC_LABELS,
-  type ShadowingStageMode,
   type ShadowingTopicCategory,
   shouldDisplayTokenPinyin,
   type ThreeMetricShadowScore,
@@ -111,7 +111,6 @@ import {
   BinBinAiShadowingGenerator,
   InlineWordLookupPopover,
   ThreeMetricScorePanel,
-  ThreeStageModeSelector,
   WaveformPitchCanvas,
 } from './shadowing/ShadowingSubcomponents';
 import {
@@ -279,7 +278,6 @@ export const ShadowingStudio: React.FC<{
   const preset = LEVEL_PRESETS[level];
   const [rate, setRate] = useState(() => nearestSpeed(preset.rate));
   const [showMeaning, setShowMeaning] = useState(true);
-  const [showHanzi, setShowHanzi] = useState(true);
 
   // Feature 1: Adaptive Pinyin & HSK Highlighter state
   const [pinyinFilter, setPinyinFilter] = useState<PinyinDisplayFilter>('all');
@@ -288,9 +286,9 @@ export const ShadowingStudio: React.FC<{
   const [fontSizePx, setFontSizePx] = useState<number>(18);
   const [showSandhiNotes, setShowSandhiNotes] = useState<boolean>(true);
 
-  // Feature 2: 3-Stage Progressive Shadowing Engine state
-  const [stageMode, setStageMode] = useState<ShadowingStageMode>('sequential');
-  const [blindRevealed, setBlindRevealed] = useState<boolean>(false);
+  // Nghe chay và tự qua câu
+  /** Nghe chay: che chữ Hán cho tới khi có điểm của lượt đọc. */
+  const [hideText, setHideText] = useState<boolean>(false);
   const [autoAdvanceOn80, setAutoAdvanceOn80] = useState<boolean>(true);
 
   // Feature 3: 58s Continuous Recording timer + A-B Repeat & Loop Sentence
@@ -546,7 +544,6 @@ export const ShadowingStudio: React.FC<{
     setRecordingUrl(null);
     setElapsedRecSec(0);
     setLiveInterimText('');
-    setBlindRevealed(false);
   };
 
   const changeLevel = (next: HskLevel) => {
@@ -656,7 +653,7 @@ export const ShadowingStudio: React.FC<{
     void audio.play().catch(() => setPlayingMine(false));
   };
 
-  /** Compare Playback: Plays Model Sentence -> then immediately plays Learner's Recording */
+  /** Nút nghe lại duy nhất: phát câu mẫu, rồi phát ngay bản thu của người học để so sánh. */
   const handleComparePlayback = async () => {
     if (!current || !recordingUrl) return;
     stopAll();
@@ -672,20 +669,6 @@ export const ShadowingStudio: React.FC<{
     }
   };
 
-  /** Dual Playback (Chorus Compare): Plays Model Sentence AND Learner Recording simultaneously */
-  const handleDualPlayback = async () => {
-    if (!current || !recordingUrl) return;
-    stopAll();
-    const run = runIdRef.current;
-    setPhase('playing');
-    playMine();
-    await speakWithKaraoke(current, run);
-    if (run === runIdRef.current) {
-      setPhase('idle');
-      setKaraokeIdx(-1);
-    }
-  };
-
   /* --------------------------------- listen --------------------------------- */
 
   const saveAttempt = (sentence: ShadowSentence, score: number | null) => {
@@ -695,8 +678,7 @@ export const ShadowingStudio: React.FC<{
 
   const listenOnce = async (
     sentence: ShadowSentence,
-    run: number,
-    withSimultaneousChorus = false
+    run: number
   ): Promise<ThreeMetricShadowScore | null> => {
     setMicIssue(null);
     setElapsedRecSec(0);
@@ -729,11 +711,6 @@ export const ShadowingStudio: React.FC<{
       );
       setElapsedRecSec(sec);
     }, 250);
-
-    // In Stage 2 (Simultaneous Chorus Shadowing), start karaoke model voice alongside open mic!
-    if (withSimultaneousChorus) {
-      void speakWithKaraoke(sentence, run);
-    }
 
     const finishRecording = async () => {
       clearRecTimer();
@@ -820,13 +797,10 @@ export const ShadowingStudio: React.FC<{
     setSelfMode(false);
     setInlineLookupWord(null);
 
-    // Stage 2: Simultaneous Chorus Shadowing (plays model karaoke + opens mic concurrently)
-    const isChorus = stageMode === 'chorus';
     setPhase('listening');
-    const metrics = await listenOnce(current, run, isChorus);
+    const metrics = await listenOnce(current, run);
     if (run !== runIdRef.current) return;
     setPhase('idle');
-    setBlindRevealed(true);
 
     if (metrics) {
       setThreeMetrics(metrics);
@@ -835,10 +809,9 @@ export const ShadowingStudio: React.FC<{
       const firstWeak = metrics.baseSentenceScore.syllables.findIndex((s) => s.status !== 'good');
       setSelectedSyl(firstWeak >= 0 ? firstWeak : null);
 
-      // Stage 1: Sequential Line-by-Line Auto-Advance if score >= 80% and user enabled auto-advance
+      // Tự qua câu sau khi đạt ≥ 80% và người học bật tùy chọn này.
       const isMockTest = Boolean((window as any).__HANU_MOCK_SPEECH_TRANSCRIPT);
       if (
-        stageMode === 'sequential' &&
         autoAdvanceOn80 &&
         !isMockTest &&
         metrics.totalScore >= 80 &&
@@ -891,7 +864,7 @@ export const ShadowingStudio: React.FC<{
 
       if (recognitionSupported && !selfMode) {
         setPhase('listening');
-        const metrics = await listenOnce(sentence, run, stageMode === 'chorus');
+        const metrics = await listenOnce(sentence, run);
         if (run !== runIdRef.current) return;
         if (!metrics) {
           setPhase('idle');
@@ -900,7 +873,6 @@ export const ShadowingStudio: React.FC<{
         }
         setThreeMetrics(metrics);
         setResult(metrics.baseSentenceScore);
-        setBlindRevealed(true);
         saveAttempt(sentence, metrics.totalScore);
         setPhase('pause');
         await wait(1500);
@@ -979,9 +951,7 @@ export const ShadowingStudio: React.FC<{
     phase === 'playing'
       ? 'Đang phát giọng mẫu bản xứ… chú ý biến điệu & chỗ ngắt nhịp (/)'
       : phase === 'listening'
-      ? stageMode === 'chorus'
-        ? 'Đọc đuổi đồng thanh: đọc bám sát theo chữ Karaoke đang sáng!'
-        : `Đang thu âm liên tục (tối đa ${MAX_RECORDING_SECONDS}s) — cứ nghỉ lấy hơi tự nhiên, bấm nút vuông để dừng & chấm`
+      ? `Đang thu âm liên tục (tối đa ${MAX_RECORDING_SECONDS}s) — cứ nghỉ lấy hơi tự nhiên, bấm nút vuông để dừng & chấm`
       : phase === 'self'
       ? 'Nhại lại câu vừa nghe…'
       : phase === 'pause'
@@ -1038,7 +1008,7 @@ export const ShadowingStudio: React.FC<{
       pressed ? 'bg-primary-soft text-primary' : 'text-ink-muted hover:text-ink hover:bg-surface-2'
     }`;
 
-  const isBlindMasked = stageMode === 'blind' && !blindRevealed && !result;
+  const isBlindMasked = hideText && !result;
 
   // Single-Focus Studio: thẻ luyện câu cao vừa đúng khoảng trống còn lại của khung
   // nhìn trên điện thoại, nên cụm điều khiển ở đáy thẻ không bị thanh dưới che.
@@ -1209,16 +1179,6 @@ export const ShadowingStudio: React.FC<{
               onToggleMeaning={() => setShowMeaning((v) => !v)}
             />
             )}
-
-            {/* Feature 2: 3-Stage Progressive Shadowing Mode Selector */}
-            <ThreeStageModeSelector
-              stageMode={stageMode}
-              onChangeStageMode={(next) => {
-                stopAll();
-                setStageMode(next);
-                setBlindRevealed(false);
-              }}
-            />
 
             {/* Feature 5A: Todaii Graded News & Dialogues Picker */}
             {mode === 'todaii' && (
@@ -1528,7 +1488,6 @@ export const ShadowingStudio: React.FC<{
               >
               {/* Karaoke sentence with Adaptive Pinyin, HSK Underline, Tone Sandhi & 1-Tap Lookup */}
               <div className="text-center space-y-3 py-1 min-h-[9.5rem] flex flex-col justify-center">
-                {showHanzi ? (
                   <div className="space-y-2">
                     <p
                       lang={scriptMode === 'traditional' ? 'zh-Hant' : 'zh-CN'}
@@ -1651,25 +1610,23 @@ export const ShadowingStudio: React.FC<{
                       })}
                     </p>
 
-                    {stageMode === 'blind' && (
-                      <div className="flex justify-center">
-                        <button
-                          type="button"
-                          data-testid="shadowing-blind-reveal-btn"
-                          onClick={() => setBlindRevealed((v) => !v)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1 text-xs font-semibold text-primary cursor-pointer hover:opacity-90"
-                        >
+                    <div className="flex justify-center">
+                      <button
+                        type="button"
+                        data-testid="shadowing-hide-text-btn"
+                        aria-pressed={hideText}
+                        onClick={() => setHideText((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1 text-xs font-semibold text-primary cursor-pointer hover:opacity-90"
+                      >
+                        {hideText ? (
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          {isBlindMasked
-                            ? 'Đang che mặt chữ (Blind Mode) — Bấm để lật mở'
-                            : 'Ẩn lại mặt chữ'}
-                        </button>
-                      </div>
-                    )}
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {hideText ? 'Hiện chữ' : 'Che chữ để nghe chay'}
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <p className="text-sm text-ink-muted">Chữ Hán đang ẩn — nghe rồi nhại lại bằng tai.</p>
-                )}
 
                 {/* Tone Sandhi & Prosody Helper Bar directly under sentence */}
                 {showSandhiNotes &&
@@ -1741,9 +1698,6 @@ export const ShadowingStudio: React.FC<{
                   <ThreeMetricScorePanel
                     metrics={threeMetrics}
                     sandhiRules={tokenizedSentence.prosody?.sandhiRules || []}
-                    onCompareAudio={recordingUrl ? handleComparePlayback : undefined}
-                    onDualPlayback={recordingUrl ? handleDualPlayback : undefined}
-                    hasRecording={Boolean(recordingUrl)}
                   />
                 ) : (
                   <p className={`text-sm ${busy ? 'text-primary font-medium' : 'text-ink-muted'}`}>
@@ -1956,13 +1910,13 @@ export const ShadowingStudio: React.FC<{
                   <button
                     type="button"
                     data-testid="shadowing-playback-btn"
-                    onClick={playingMine ? () => mineAudioRef.current?.pause() : playMine}
-                    disabled={!recordingUrl}
+                    onClick={playingMine ? stopAll : handleComparePlayback}
+                    disabled={!recordingUrl || autoMode}
                     aria-pressed={playingMine}
                     className={`grid h-14 w-14 place-items-center rounded-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                       playingMine ? 'audio-wave' : ''
                     }`}
-                    aria-label="Nghe lại giọng của tôi"
+                    aria-label="Nghe lại: giọng mẫu rồi giọng của tôi"
                   >
                     <GlassIcon
                       icon={Headphones}
@@ -2089,17 +2043,15 @@ export const ShadowingStudio: React.FC<{
                     )}
                   </div>
 
-                  {stageMode === 'sequential' && (
-                    <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={autoAdvanceOn80}
-                        onChange={(e) => setAutoAdvanceOn80(e.target.checked)}
-                        className="rounded accent-primary"
-                      />
-                      <span>Tự qua câu khi đạt ≥ 80%</span>
-                    </label>
-                  )}
+                  <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoAdvanceOn80}
+                      onChange={(e) => setAutoAdvanceOn80(e.target.checked)}
+                      className="rounded accent-primary"
+                    />
+                    <span>Tự qua câu khi đạt ≥ 80%</span>
+                  </label>
                 </div>
 
                 {voices.length > 0 && (
