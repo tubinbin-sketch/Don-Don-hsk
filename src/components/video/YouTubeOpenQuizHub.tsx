@@ -44,6 +44,7 @@ import { executeOptimizedGeminiCall, fetchWithGeminiRetryBackoff } from '../../u
 import { getContextualPinyin, speakWordWithContext } from '../../utils/polyphonicTts';
 import {
   cancelChineseSpeech,
+  describeSpeechFailure,
   estimateChineseSpeechMs,
   isSpeechRecognitionSupported,
   speakChineseAsync,
@@ -57,7 +58,6 @@ import {
   getHskUnderlineClass,
   type HskUnderlineMode,
   type PinyinDisplayFilter,
-  type ShadowingStageMode,
   shouldDisplayTokenPinyin,
   type ThreeMetricShadowScore,
   tokenizeShadowSentenceWithHsk,
@@ -83,7 +83,6 @@ import {
   AdaptiveShadowingToolbar,
   InlineWordLookupPopover,
   ThreeMetricScorePanel,
-  ThreeStageModeSelector,
   WaveformPitchCanvas,
 } from '../shadowing/ShadowingSubcomponents';
 import { PinyinText } from '../lesson/LessonWordHero';
@@ -206,8 +205,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [savedToastWord, setSavedToastWord] = useState<string | null>(null);
 
   // Mode 1: Video Shadowing state
-  const [stageMode, setStageMode] = useState<ShadowingStageMode>('sequential');
-  const [blindRevealed, setBlindRevealed] = useState(false);
+  const [shadowNotice, setShadowNotice] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedRecSec, setElapsedRecSec] = useState(0);
   const [liveInterimText, setLiveInterimText] = useState('');
@@ -596,8 +594,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     }
 
     setShadowScore(null);
+    setShadowNotice(null);
     setLiveInterimText('');
     setElapsedRecSec(0);
+
+    if (!isSpeechRecognitionSupported()) {
+      // Không chấm khi trình duyệt không nghe được: điểm phải đến từ giọng thật.
+      setShadowNotice(describeSpeechFailure('unsupported'));
+      return;
+    }
+
     setIsRecording(true);
 
     const startMs = performance.now();
@@ -606,44 +612,17 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       setElapsedRecSec(Math.min(58, Math.floor((performance.now() - startMs) / 1000)));
     }, 250);
 
-    if (stageMode === 'chorus') {
-      void speakChineseAsync(currentCue.text, Math.min(1.1, playbackSpeed * 0.9));
-    }
-
-    if (!isSpeechRecognitionSupported()) {
-      // Deterministic evaluation fallback when browser SpeechRecognition is unavailable
-      window.setTimeout(() => {
-        if (recTimerRef.current !== null) window.clearInterval(recTimerRef.current);
-        setIsRecording(false);
-        setBlindRevealed(true);
-        const expectedDur = estimateChineseSpeechMs(currentCue.text, 0.85);
-        const result = evaluateShadowingTake3Metrics({
-          targetHanzi: currentCue.text,
-          targetPinyin: currentCue.pinyin || getContextualPinyin(currentCue.text),
-          alternatives: [currentCue.text],
-          spokenDurationMs: expectedDur,
-          expectedDurationMs: expectedDur,
-        });
-        setShadowScore(result);
-        recordDailyQuestProgress('shadowing', 1);
-        persistVideoProgress(activeLesson, {
-          status: 'practicing',
-          lastCueIndex: activeCueIdx,
-          shadowingBestScore: result.totalScore,
-        });
-      }, 900);
-      return;
-    }
-
     stopRecRef.current = startChineseSpeechRecognition(
       ({ transcript, alternatives = [] }) => {
         if (recTimerRef.current !== null) window.clearInterval(recTimerRef.current);
         setIsRecording(false);
-        setBlindRevealed(true);
         const spokenDur = Math.max(800, performance.now() - startMs);
         const expectedDur = estimateChineseSpeechMs(currentCue.text, 0.85);
-        const candidates =
-          alternatives.length > 0 ? alternatives : [transcript || currentCue.text];
+        const candidates = [transcript, ...alternatives].filter(Boolean);
+        if (candidates.length === 0) {
+          setShadowNotice(describeSpeechFailure('no-result'));
+          return;
+        }
         const result = evaluateShadowingTake3Metrics({
           targetHanzi: currentCue.text,
           targetPinyin: currentCue.pinyin || getContextualPinyin(currentCue.text),
@@ -659,9 +638,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           shadowingBestScore: result.totalScore,
         });
       },
-      () => {
+      (reason) => {
         if (recTimerRef.current !== null) window.clearInterval(recTimerRef.current);
         setIsRecording(false);
+        if (reason && reason !== 'aborted') setShadowNotice(describeSpeechFailure(reason));
       },
       {
         continuousUntilStop: true,
@@ -1310,7 +1290,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     <ThreeMetricScorePanel
                       metrics={shortShadowScore}
                       sandhiRules={[]}
-                      hasRecording={false}
                     />
                   )}
                 </div>
@@ -1916,8 +1895,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   lang="zh-CN"
                   data-testid="openquiz-active-cue-tokens"
                   className={`flex flex-wrap items-end gap-x-2.5 gap-y-2 py-2 transition-all ${
-                    maskSubtitles ||
-                    (learningMode === 'shadowing' && stageMode === 'blind' && !blindRevealed)
+                    maskSubtitles
                       ? 'blur-md select-none'
                       : ''
                   }`}
@@ -2034,14 +2012,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   data-testid="openquiz-shadowing-workspace"
                   className="rounded-3xl liquid-glass-card border border-border p-4 sm:p-5 space-y-4"
                 >
-                  <ThreeStageModeSelector
-                    stageMode={stageMode}
-                    onChangeStageMode={(next) => {
-                      setStageMode(next);
-                      setBlindRevealed(false);
-                    }}
-                  />
-
                   <WaveformPitchCanvas
                     subscribeLevel={() => () => {}}
                     isListening={isRecording}
@@ -2071,24 +2041,17 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         ) : (
                           <>
                             <Mic className="h-4 w-4" aria-hidden="true" />
-                            {stageMode === 'chorus'
-                              ? 'Đọc đuổi đồng thanh'
-                              : 'Thu âm nhại câu này (tối đa 58s)'}
+                            Thu âm nhại câu này (tối đa 58s)
                           </>
                         )}
                       </button>
-
-                      {stageMode === 'blind' && (
-                        <button
-                          type="button"
-                          onClick={() => setBlindRevealed((v) => !v)}
-                          className="min-h-11 rounded-2xl liquid-glass-bar px-3.5 text-xs font-semibold text-ink cursor-pointer"
-                        >
-                          {blindRevealed ? 'Ẩn lại mặt chữ' : 'Mở xem chữ Hán'}
-                        </button>
-                      )}
                     </div>
 
+                    {shadowNotice && (
+                      <span role="status" className="text-xs text-ink-muted">
+                        {shadowNotice}
+                      </span>
+                    )}
                     {liveInterimText && (
                       <span className="text-xs font-hanzi text-primary">
                         Đang nghe: “{liveInterimText}”
@@ -2100,7 +2063,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     <ThreeMetricScorePanel
                       metrics={shadowScore}
                       sandhiRules={currentCueSandhi.sandhiRules}
-                      hasRecording={false}
                     />
                   )}
                 </div>

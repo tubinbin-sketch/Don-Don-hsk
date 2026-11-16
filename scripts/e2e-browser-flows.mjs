@@ -280,6 +280,12 @@ async function runE2EFlows() {
     await page.getByTestId('shadowing-play-btn').waitFor({ state: 'visible' });
     console.log(`   ✓ Shadowing HSK 1 hiển thị câu: ${hanzi}`);
 
+    // Một chỗ chọn cách luyện: không còn bộ chọn 3 mức, nghe chay là một nút che chữ.
+    assert.equal(await page.getByTestId('shadowing-3stage-selector').count(), 0);
+    await page.getByTestId('shadowing-hide-text-btn').click();
+    assert.equal(await page.getByTestId('shadowing-hide-text-btn').getAttribute('aria-pressed'), 'true');
+    assert.match((await hanziEl.getAttribute('class')) || '', /blur-md/);
+
     // Syllable scoring with a deterministic transcript (the sentence itself).
     await page.evaluate((text) => {
       window.__HANU_MOCK_SPEECH_TRANSCRIPT = text;
@@ -288,6 +294,11 @@ async function runE2EFlows() {
     await page.getByTestId('shadowing-result').waitFor({ state: 'visible', timeout: 10_000 });
     const firstStatus = await page.getByTestId('shadowing-syl-0').getAttribute('data-status');
     assert.equal(firstStatus, 'good', `Expected the first syllable to be scored good, got ${firstStatus}`);
+    // Có điểm thì chữ tự hiện để đối chiếu; chỉ còn một nút nghe lại ở cụm điều khiển.
+    assert.doesNotMatch((await hanziEl.getAttribute('class')) || '', /blur-md/);
+    assert.equal(await page.getByTestId('shadowing-compare-btn').count(), 0);
+    assert.equal(await page.getByTestId('shadowing-dual-play-btn').count(), 0);
+    await page.getByTestId('shadowing-hide-text-btn').click();
     await page.evaluate(() => {
       delete window.__HANU_MOCK_SPEECH_TRANSCRIPT;
     });

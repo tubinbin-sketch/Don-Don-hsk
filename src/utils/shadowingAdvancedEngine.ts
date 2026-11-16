@@ -12,7 +12,6 @@ import { parseHskLevel, type HskLevel } from './shadowing';
 export type PinyinDisplayFilter = 'all' | 'none' | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HskUnderlineMode = 'all' | 'target-and-above' | 'none';
 export type ChineseScriptMode = 'simplified' | 'traditional';
-export type ShadowingStageMode = 'sequential' | 'chorus' | 'blind';
 export type ShadowingTopicCategory =
   | 'all'
   | 'doi-song'
