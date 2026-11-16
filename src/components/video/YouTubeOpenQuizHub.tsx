@@ -1602,8 +1602,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <WaveformPitchCanvas
                     subscribeLevel={() => () => {}}
                     isListening={isRecording}
-                    isPlayingModel={isVideoPlaying}
-                    sentenceHanzi={currentCue.text}
                     elapsedSeconds={elapsedRecSec}
                     maxSeconds={58}
                   />

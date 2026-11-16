@@ -962,7 +962,7 @@ export function evaluateShadowingTake3Metrics(params: {
     syllables.filter((s) => s.reason === 'missing').length / syllables.length;
 
   let pacingPenalty = 0;
-  let pacingFeedbackVi = 'Nhịp độ tự nhiên, khớp tốc độ bản xứ';
+  let pacingFeedbackVi = 'Tốc độ đọc vừa phải';
   if (pacingRatio > 1.45) {
     pacingPenalty = Math.min(28, Math.round((pacingRatio - 1.35) * 40));
     pacingFeedbackVi = 'Đọc hơi ngập ngừng — hãy nối liền các cụm từ trước dấu ngắt "/"';
