@@ -348,11 +348,20 @@ async function runE2EFlows() {
     await page.getByTestId('openquiz-dictation-input').fill('今天早上我去咖啡店买了一杯热美式咖啡');
     await page.getByTestId('openquiz-dictation-check-btn').click();
     await page.getByTestId('openquiz-dictation-result').waitFor({ state: 'visible', timeout: 5_000 });
-    await page.getByTestId('openquiz-mode-ai-speaking').click();
-    await page.getByTestId('openquiz-ai-speaking-workspace').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-mode-wordset').click();
+    await page.getByTestId('openquiz-wordset-workspace').waitFor({ state: 'visible', timeout: 5_000 });
+    // Bản gọn: không còn nút ngẫu nhiên, đổi khung dọc, lặp A-B, AI phản xạ.
+    assert.equal(await page.getByTestId('openquiz-lucky-btn').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-frame-shorts').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-mode-ai-speaking').count(), 0);
     await page.getByTestId('openquiz-tab-shorts').click();
     await page.getByTestId('openquiz-shorts-feed').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('shorts-bilingual-subtitle').waitFor({ state: 'visible', timeout: 5_000 });
+    // Shorts: bỏ nút "Nhại" cho điểm mà không thu âm; ô chép chính tả hiện sẵn.
+    assert.equal(await page.getByTestId('shorts-shadow-record-btn').count(), 0);
+    await page.getByTestId('shorts-dictation-panel').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-tab-saved').click();
+    await page.getByTestId('openquiz-list-saved').waitFor({ state: 'visible', timeout: 5_000 });
     console.log('   ✓ Video & Shorts Hub (OpenQuiz): + Add Video, Chép chính tả (Dictation), AI Active Speaking & Shorts Feed hoạt động mượt.');
 
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.

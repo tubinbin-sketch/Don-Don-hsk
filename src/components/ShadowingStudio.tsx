@@ -1121,13 +1121,9 @@ export const ShadowingStudio: React.FC<{
           pinyinFilter={pinyinFilter}
           onChangePinyinFilter={setPinyinFilter}
           underlineMode={underlineMode}
-          onChangeUnderlineMode={setUnderlineMode}
           scriptMode={scriptMode}
-          onChangeScriptMode={setScriptMode}
           fontSizePx={fontSizePx}
-          onChangeFontSizePx={setFontSizePx}
           showSandhiNotes={showSandhiNotes}
-          onToggleSandhiNotes={() => setShowSandhiNotes((v) => !v)}
           showMeaning={showMeaning}
           onToggleMeaning={() => setShowMeaning((v) => !v)}
           onLookupWordInDictionary={onLookupWord}
