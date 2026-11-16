@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Layers,
   PenTool,
   Search,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -68,7 +66,6 @@ export interface MasteryLevelMeta {
   description: string;
   tileClass: string;
   barClass: string;
-  badgeClass: string;
 }
 
 export const MASTERY_LEVEL_CONFIG: Record<MasteryLevel, MasteryLevelMeta> = {
@@ -77,47 +74,40 @@ export const MASTERY_LEVEL_CONFIG: Record<MasteryLevel, MasteryLevelMeta> = {
     label: 'Chưa học',
     shortLabel: 'Chưa học',
     description: 'Chưa từng lật thẻ hoặc luyện viết',
-    tileClass: 'bg-surface border-border text-ink-muted hover:bg-surface-2 hover:text-ink',
-    barClass: 'bg-slate-600/45',
-    badgeClass: 'bg-surface-2 border-border text-ink-muted',
+    tileClass: 'bg-surface-2/60 text-ink-muted ring-1 ring-inset ring-border hover:text-ink',
+    barClass: 'bg-border',
   },
   1: {
     level: 1,
     label: 'Mới làm quen',
     shortLabel: 'Mới làm quen',
     description: 'Mới ôn 1 lần (repetitions = 1) hoặc đang làm quen',
-    tileClass: 'bg-teal-900/60 border-teal-500/30 text-teal-200 hover:bg-teal-900/80',
-    barClass: 'bg-teal-500/70',
-    badgeClass: 'bg-teal-900/70 border-teal-500/40 text-teal-200',
+    tileClass: 'bg-tint-teal text-tint-teal-fg',
+    barClass: 'bg-tint-teal-fg',
   },
   2: {
     level: 2,
     label: 'Đang ghi nhớ',
     shortLabel: 'Đang ghi nhớ',
     description: 'Chu kỳ ôn tập dưới 7 ngày',
-    tileClass: 'bg-emerald-600/70 border-emerald-400/40 text-white hover:bg-emerald-600/90',
-    barClass: 'bg-emerald-500',
-    badgeClass: 'bg-emerald-600/80 border-emerald-400/50 text-white',
+    tileClass: 'bg-tint-green text-tint-green-fg',
+    barClass: 'bg-success/55',
   },
   3: {
     level: 3,
     label: 'Thuộc vững',
     shortLabel: 'Thuộc vững',
     description: 'Chu kỳ ôn tập từ 7 ngày',
-    tileClass:
-      'bg-emerald-400 border-emerald-300 text-slate-950 font-semibold shadow-[0_0_8px_rgba(52,211,153,0.4)] hover:brightness-105',
-    barClass: 'bg-emerald-300',
-    badgeClass: 'bg-emerald-400 border-emerald-300 text-slate-950 font-semibold',
+    tileClass: 'bg-success text-surface font-semibold',
+    barClass: 'bg-success',
   },
   4: {
     level: 4,
     label: 'Đã thuộc lòng',
     shortLabel: 'Đã thuộc lòng',
     description: 'Chu kỳ >= 21 ngày hoặc đã đánh dấu thuộc lòng',
-    tileClass:
-      'bg-amber-400 border-amber-200 text-slate-950 font-bold shadow-[0_0_10px_rgba(251,191,36,0.5)] hover:brightness-105',
-    barClass: 'bg-amber-400',
-    badgeClass: 'bg-amber-400 border-amber-200 text-slate-950 font-bold',
+    tileClass: 'bg-gold text-surface font-semibold',
+    barClass: 'bg-gold',
   },
 };
 
@@ -646,203 +636,147 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
     0
   );
 
+  const levelTabs: Array<{ id: HeatmapStatusFilter; label: string }> = [
+    { id: 'all', label: 'Tất cả' },
+    { id: 'learning', label: 'Đang học' },
+    { id: 'overdue', label: 'Cần ôn' },
+    { id: 'mastered', label: 'Đã thuộc' },
+  ];
+  const selectedSummary = levelSummaries[selectedLevel - 1];
+
   return (
     <section
       data-testid="hsk-mastery-heatmap"
-      aria-label="Bản đồ thành thạo từ vựng HSK 1 đến HSK 6"
-      className="mb-8 rounded-2xl border border-border bg-surface/90 backdrop-blur-xl p-4 sm:p-6 shadow-sm"
+      aria-labelledby="hsk-journey-heading"
+      className="rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-(--ds-shadow-card)"
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-1">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Hành trình từ vựng HSK 1 – HSK 6</span>
-          </div>
-          <h2 className="text-lg sm:text-xl font-bold text-ink tracking-tight">
-            Tiến độ từng cấp HSK &amp; Bản đồ ghi nhớ chữ Hán
+      {/* Tiêu đề và tổng số: một dòng chữ, không dùng nhãn màu. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0">
+          <h2 id="hsk-journey-heading" className="text-[15px] font-semibold text-ink">
+            Hành trình từ vựng HSK 1–6
           </h2>
-          <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
-            Theo dõi số từ đã thuộc theo 6 cấp độ HSK từ dữ liệu học thật. Chạm vào ô chữ Hán bất kỳ để nghe phát âm, luyện viết nét hoặc ôn Flashcard.
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Chọn một cấp, rồi chạm vào chữ để nghe, luyện viết hoặc ôn.
           </p>
         </div>
-
-        {/* Quick aggregate pills */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-semibold text-amber-600 dark:text-amber-300">
-            <span className="w-2 h-2 rounded-full bg-amber-400" aria-hidden="true" />
-            <span>Đã thuộc: {totalMasteredAcrossAll} từ</span>
+        <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted tabular-nums">
+          <div className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" />
+            <dt>Đã thuộc</dt>
+            <dd className="font-semibold text-ink">{totalMasteredAcrossAll}</dd>
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
-            <span>Đang học: {totalLearningAcrossAll} từ</span>
+          <div className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+            <dt>Đang học</dt>
+            <dd className="font-semibold text-ink">{totalLearningAcrossAll}</dd>
           </div>
           {totalOverdueAcrossAll > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                const firstOverdueLevel =
-                  levelSummaries.find((s) => s.overdueCount > 0)?.level || selectedLevel;
-                setSelectedLevel(firstOverdueLevel);
-                setStatusFilter('overdue');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 transition-colors cursor-pointer"
-            >
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
-              <span>Cần ôn gấp: {totalOverdueAcrossAll} từ</span>
-            </button>
+            <div className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-danger" aria-hidden="true" />
+              <dt>Cần ôn</dt>
+              <dd>
+                <button
+                  type="button"
+                  data-testid="heatmap-show-overdue-btn"
+                  onClick={() => {
+                    const firstOverdueLevel =
+                      levelSummaries.find((s) => s.overdueCount > 0)?.level || selectedLevel;
+                    setSelectedLevel(firstOverdueLevel);
+                    setStatusFilter('overdue');
+                  }}
+                  className="font-semibold text-danger underline-offset-2 hover:underline cursor-pointer"
+                >
+                  {totalOverdueAcrossAll}
+                </button>
+              </dd>
+            </div>
           )}
-        </div>
+        </dl>
       </div>
 
-      {/* PART 1: Thanh Tiến Độ 6 Cấp (HSK 1 – HSK 6 Overview) */}
+      {/* Thang 6 cấp: một dải liền, mỗi ô là một cấp. Chỗ chọn cấp duy nhất. */}
       <div
         data-testid="hsk-mastery-6level-overview"
-        className="mb-6"
+        role="group"
+        aria-label="Chọn cấp HSK"
+        className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-6"
       >
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Tiến độ 6 cấp độ (HSK 1 – HSK 6)
-          </h3>
-          <span className="text-[11px] text-ink-subtle">
-            Bấm vào từng cấp để lọc lưới chữ Hán bên dưới
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {levelSummaries.map((summary) => {
-            const isSelected = selectedLevel === summary.level;
-            const total = Math.max(1, summary.totalCount);
-            const pct4 = (summary.countsByMastery[4] / total) * 100;
-            const pct3 = (summary.countsByMastery[3] / total) * 100;
-            const pct2 = (summary.countsByMastery[2] / total) * 100;
-            const pct1 = (summary.countsByMastery[1] / total) * 100;
-            const pct0 = Math.max(0, 100 - pct4 - pct3 - pct2 - pct1);
-
-            return (
-              <button
-                key={summary.level}
-                type="button"
-                data-testid={`hsk-overview-card-${summary.level}`}
-                aria-pressed={isSelected}
-                onClick={() => setSelectedLevel(summary.level)}
-                className={`group text-left p-3 rounded-xl border transition-all cursor-pointer ${
-                  isSelected
-                    ? 'border-emerald-500/60 bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500/30'
-                    : 'border-border bg-surface-2/60 hover:bg-surface-2 hover:border-border-strong'
-                }`}
+        {levelSummaries.map((summary) => {
+          const isSelected = selectedLevel === summary.level;
+          const total = Math.max(1, summary.totalCount);
+          const segments: Array<{ lvl: MasteryLevel; pct: number }> = ([4, 3, 2, 1] as MasteryLevel[]).map(
+            (lvl) => ({ lvl, pct: (summary.countsByMastery[lvl] / total) * 100 })
+          );
+          return (
+            <button
+              key={summary.level}
+              type="button"
+              data-testid={`hsk-overview-card-${summary.level}`}
+              aria-pressed={isSelected}
+              onClick={() => setSelectedLevel(summary.level)}
+              className={`relative flex min-h-16 flex-col justify-between gap-1.5 px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${
+                isSelected ? 'bg-primary-soft' : 'bg-surface hover:bg-surface-2'
+              }`}
+            >
+              <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className={`whitespace-nowrap text-[13px] font-semibold ${isSelected ? 'text-primary' : 'text-ink'}`}>
+                  HSK {summary.level}
+                </span>
+                <span className="text-[11px] tabular-nums text-ink-muted">
+                  {summary.learnedOrMasteredCount}/{summary.totalCount}
+                </span>
+              </span>
+              <span
+                data-testid={`hsk-stacked-bar-${summary.level}`}
+                title={`HSK ${summary.level}: đã thuộc lòng ${summary.countsByMastery[4]}, thuộc vững ${summary.countsByMastery[3]}, đang ghi nhớ ${summary.countsByMastery[2]}, mới làm quen ${summary.countsByMastery[1]}, chưa học ${summary.countsByMastery[0]}`}
+                className="flex h-1 w-full overflow-hidden rounded-full bg-surface-2"
               >
-                <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span className="text-xs font-extrabold tracking-tight text-ink">
-                    HSK {summary.level}
-                  </span>
-                  <span className="text-[11px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {summary.completionPercent}%
-                  </span>
-                </div>
-
-                <div className="flex items-baseline justify-between gap-1 text-[11px] text-ink-muted mb-2 tabular-nums">
-                  <span>
-                    <strong className="text-ink font-semibold">
-                      {summary.learnedOrMasteredCount}
-                    </strong>
-                    /{summary.totalCount} từ
-                  </span>
-                  {summary.overdueCount > 0 ? (
-                    <span className="text-[10px] font-semibold text-rose-500">
-                      {summary.overdueCount} cần ôn
-                    </span>
-                  ) : summary.activeLearningCount > 0 ? (
-                    <span className="text-[10px] text-teal-500">
-                      +{summary.activeLearningCount} đang học
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Stacked Progress Bar 5 màu */}
-                <div
-                  data-testid={`hsk-stacked-bar-${summary.level}`}
-                  className="h-2 w-full rounded-full overflow-hidden flex bg-slate-800/40 border border-white/5"
-                  title={`HSK ${summary.level}: Đã thuộc lòng ${summary.countsByMastery[4]} · Thuộc vững ${summary.countsByMastery[3]} · Đang ghi nhớ ${summary.countsByMastery[2]} · Mới làm quen ${summary.countsByMastery[1]} · Chưa học ${summary.countsByMastery[0]}`}
-                >
-                  {pct4 > 0 && (
-                    <div
-                      style={{ width: `${pct4}%` }}
-                      className="h-full bg-amber-400 transition-all duration-300"
-                    />
-                  )}
-                  {pct3 > 0 && (
-                    <div
-                      style={{ width: `${pct3}%` }}
-                      className="h-full bg-emerald-400 transition-all duration-300"
-                    />
-                  )}
-                  {pct2 > 0 && (
-                    <div
-                      style={{ width: `${pct2}%` }}
-                      className="h-full bg-emerald-600 transition-all duration-300"
-                    />
-                  )}
-                  {pct1 > 0 && (
-                    <div
-                      style={{ width: `${pct1}%` }}
-                      className="h-full bg-teal-500 transition-all duration-300"
-                    />
-                  )}
-                  {pct0 > 0 && (
-                    <div
-                      style={{ width: `${pct0}%` }}
-                      className="h-full bg-transparent"
-                    />
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                {segments.map(({ lvl, pct }) =>
+                  pct > 0 ? (
+                    <span key={lvl} style={{ width: `${pct}%` }} className={`h-full ${MASTERY_LEVEL_CONFIG[lvl].barClass}`} />
+                  ) : null
+                )}
+              </span>
+              {summary.overdueCount > 0 && (
+                <span
+                  className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-danger"
+                  aria-label={`${summary.overdueCount} từ cần ôn`}
+                />
+              )}
+              {isSelected && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />}
+            </button>
+          );
+        })}
       </div>
 
-      {/* PART 2: Bản đồ Lưới Chữ Hán (Character Grid Heatmap) */}
-      <div
-        data-testid="hsk-mastery-grid-heatmap"
-        className="rounded-xl border border-border bg-surface-2/60 text-ink p-4 sm:p-5 shadow-inner"
-      >
-        {/* Filter Controls Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
-          {/* Cấp đang xem: chọn ở 6 thẻ cấp phía trên. */}
-          <p className="text-sm font-bold text-ink" data-testid="heatmap-selected-level">
+      {/* Bản đồ chữ của cấp đang chọn */}
+      <div data-testid="hsk-mastery-grid-heatmap" className="mt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] font-semibold text-ink" data-testid="heatmap-selected-level">
             HSK {selectedLevel}
-            <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">
-              ({levelSummaries[selectedLevel - 1]?.totalCount || 0} từ)
+            <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+              · {selectedSummary?.totalCount || 0} từ · đã thuộc {selectedSummary?.completionPercent || 0}%
             </span>
           </p>
 
-          {/* Status Filter & Quick Search */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <div
               role="group"
               aria-label="Lọc theo trạng thái học"
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-surface border border-border"
+              className="inline-flex items-center rounded-lg bg-surface-2 p-0.5"
             >
-              {(
-                [
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'learning', label: 'Đang học' },
-                  { id: 'overdue', label: 'Cần ôn gấp' },
-                  { id: 'mastered', label: 'Đã thuộc' },
-                ] as Array<{ id: HeatmapStatusFilter; label: string }>
-              ).map((tab) => {
+              {levelTabs.map((tab) => {
                 const active = statusFilter === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     data-testid={`heatmap-filter-${tab.id}`}
+                    aria-pressed={active}
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-primary text-on-primary shadow-xs'
-                        : 'text-ink-muted hover:text-ink'
+                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                      active ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {tab.label}
@@ -851,10 +785,9 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
               })}
             </div>
 
-            {/* Search Input */}
-            <div className="relative flex-1 sm:flex-initial sm:w-56">
+            <div className="relative min-w-0 basis-full sm:w-52 sm:basis-auto">
               <Search
-                className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
               />
               <input
@@ -862,163 +795,116 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 data-testid="heatmap-search-input"
-                placeholder="Tìm chữ Hán, Pinyin, nghĩa..."
+                placeholder="Tìm chữ, pinyin, nghĩa"
                 aria-label="Tìm từ trong bản đồ chữ"
-                className="w-full h-8 pl-8 pr-7 rounded-lg bg-surface border border-border text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary"
+                className="h-8 w-full rounded-lg border border-border bg-surface pl-8 pr-7 text-xs text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Xóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                  className="absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-muted hover:text-ink cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* 1-Tap Quick Actions Liquid Glass Popover */}
+        {/* Chi tiết một từ */}
         {selectedItem && (
           <div
             ref={popoverRef}
             data-testid="heatmap-word-popover"
             role="dialog"
-            aria-label={`Chi tiết từ vựng ${selectedItem.hanzi}`}
-            className="mb-4 rounded-xl border border-border bg-surface p-4 shadow-(--ds-shadow-card) animate-in fade-in duration-150"
+            aria-label={`Chi tiết từ ${selectedItem.hanzi}`}
+            className="mb-3 flex flex-col gap-3 rounded-xl border border-border bg-surface-2/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                {/* Large Hanzi tile */}
-                <button
-                  type="button"
-                  onClick={() => speakChinese(selectedItem.hanzi)}
-                  title="Nghe phát âm"
-                  className={`w-14 h-14 rounded-xl border flex flex-col items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer ${
-                    MASTERY_LEVEL_CONFIG[selectedItem.masteryLevel].tileClass
-                  }`}
-                >
-                  <span className="hanzi text-xl font-bold leading-none">
-                    {selectedItem.hanzi}
-                  </span>
-                </button>
-
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="hanzi text-lg font-extrabold text-ink">
-                      {selectedItem.hanzi}
-                    </span>
-                    <span className="text-sm font-semibold text-emerald-300">
-                      {selectedItem.pinyin}
-                    </span>
-                    {selectedItem.hanViet && selectedItem.hanViet !== '—' && (
-                      <span className="px-2 py-0.5 rounded-md bg-surface-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                        {selectedItem.hanViet}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      data-testid="heatmap-popover-speak-btn"
-                      onClick={() => speakChinese(selectedItem.hanzi)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-xs font-medium text-emerald-200 transition-colors cursor-pointer"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Nghe</span>
-                    </button>
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-ink mt-1 line-clamp-2">
-                    {selectedItem.meaning}
-                  </p>
-
-                  {/* SRS Metadata row */}
-                  <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px]">
-                    <span
-                      className={`px-2 py-0.5 rounded-md border ${
-                        MASTERY_LEVEL_CONFIG[selectedItem.masteryLevel].badgeClass
-                      }`}
-                    >
-                      Lv.{selectedItem.masteryLevel} ·{' '}
-                      {MASTERY_LEVEL_CONFIG[selectedItem.masteryLevel].shortLabel}
-                    </span>
-                    <span className="text-ink-muted tabular-nums">
-                      Chu kỳ ôn: <strong className="text-ink">{selectedItem.intervalDays} ngày</strong>
-                    </span>
-                    <span className="text-ink-muted tabular-nums">
-                      Số lần ôn: <strong className="text-ink">{selectedItem.repetitions}</strong>
-                    </span>
-                    {selectedItem.isOverdue && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-300 font-semibold">
-                        <AlertCircle className="w-3 h-3" aria-hidden="true" />
-                        Đang đến hạn ôn tập
-                      </span>
-                    )}
-                  </div>
-                </div>
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => speakChinese(selectedItem.hanzi)}
+                aria-label={`Nghe ${selectedItem.hanzi}`}
+                className="grid h-14 min-w-14 shrink-0 place-items-center rounded-xl border border-border bg-surface px-2 transition-transform active:scale-95 cursor-pointer"
+              >
+                <span lang="zh-CN" className="font-hanzi text-2xl font-semibold leading-none text-ink">
+                  {selectedItem.hanzi}
+                </span>
+              </button>
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm font-semibold text-primary">{selectedItem.pinyin}</span>
+                  {selectedItem.hanViet && selectedItem.hanViet !== '—' && (
+                    <span className="text-xs text-ink-muted">{selectedItem.hanViet}</span>
+                  )}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-[13px] text-ink">{selectedItem.meaning}</p>
+                <p className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                  {MASTERY_LEVEL_CONFIG[selectedItem.masteryLevel].shortLabel} · chu kỳ ôn {selectedItem.intervalDays} ngày · đã ôn {selectedItem.repetitions} lần
+                  {selectedItem.isOverdue && <span className="ml-1 font-semibold text-danger">· đến hạn ôn</span>}
+                </p>
               </div>
+            </div>
 
-              {/* 2 Quick Navigation Buttons */}
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  data-testid="heatmap-popover-write-btn"
-                  onClick={() => handlePracticeWordWriting(selectedItem)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-sm transition-colors cursor-pointer"
-                >
-                  <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Luyện viết nét</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="heatmap-popover-flashcard-btn"
-                  onClick={() => {
-                    setSelectedItemId(null);
-                    onOpenFlashcard();
-                  }}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm transition-colors cursor-pointer"
-                >
-                  <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Ôn Flashcard</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedItemId(null)}
-                  aria-label="Đóng bảng chi tiết từ"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-2 hover:bg-surface-2/70 text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="heatmap-popover-speak-btn"
+                onClick={() => speakChinese(selectedItem.hanzi)}
+                aria-label={`Nghe ${selectedItem.hanzi}`}
+                className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink cursor-pointer"
+              >
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="heatmap-popover-write-btn"
+                onClick={() => handlePracticeWordWriting(selectedItem)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
+              >
+                <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                Luyện viết
+              </button>
+              <button
+                type="button"
+                data-testid="heatmap-popover-flashcard-btn"
+                onClick={() => {
+                  setSelectedItemId(null);
+                  onOpenFlashcard();
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-2 cursor-pointer"
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                Ôn Flashcard
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedItemId(null)}
+                aria-label="Đóng chi tiết từ"
+                className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}
 
-        {/* Character Tiles Grid (40x40px tiles) */}
         {paginatedItems.length === 0 ? (
-          <div
-            data-testid="heatmap-empty-state"
-            className="py-10 text-center text-ink-muted text-xs sm:text-sm"
-          >
-            Không tìm thấy từ vựng HSK {selectedLevel} phù hợp với bộ lọc hiện tại.
-          </div>
+          <p data-testid="heatmap-empty-state" className="py-10 text-center text-[13px] text-ink-muted">
+            Không có từ HSK {selectedLevel} nào khớp bộ lọc này.
+          </p>
         ) : (
           <div
             data-testid="heatmap-tiles-grid"
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-wrap gap-1"
           >
             {paginatedItems.map((item) => {
               const meta = MASTERY_LEVEL_CONFIG[item.masteryLevel];
               const isSelected = selectedItemId === item.id;
               const charLen = Array.from(item.hanzi).length;
-              const fontSizeClass =
-                charLen === 1
-                  ? 'text-base'
-                  : charLen === 2
-                  ? 'text-xs'
-                  : 'text-[10px] leading-tight';
-
+              const fontSizeClass = charLen === 1 ? 'text-base' : charLen === 2 ? 'text-[13px]' : 'text-[10px]';
               return (
                 <button
                   key={item.id}
@@ -1026,28 +912,21 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                   data-testid={`heatmap-tile-${item.hanzi}`}
                   data-mastery-level={item.masteryLevel}
                   data-overdue={item.isOverdue ? 'true' : 'false'}
-                  onClick={() =>
-                    setSelectedItemId((prev) => (prev === item.id ? null : item.id))
-                  }
-                  title={`${item.hanzi} (${item.pinyin}) — ${item.meaning} [${meta.shortLabel}]`}
-                  className={`relative w-10 h-10 rounded-lg border flex items-center justify-center select-none transition-all duration-150 cursor-pointer ${
-                    meta.tileClass
-                  } ${
-                    isSelected
-                      ? 'ring-2 ring-primary scale-105 z-10'
-                      : 'hover:scale-105'
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedItemId((prev) => (prev === item.id ? null : item.id))}
+                  title={`${item.hanzi} (${item.pinyin}) — ${item.meaning} · ${meta.shortLabel}`}
+                  className={`relative grid h-10 w-10 place-items-center rounded-md select-none transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${meta.tileClass} ${
+                    isSelected ? 'ring-2 ring-primary' : ''
                   }`}
                 >
-                  <span className={`hanzi ${fontSizeClass} tracking-tighter px-0.5 truncate`}>
+                  <span lang="zh-CN" className={`font-hanzi ${fontSizeClass} leading-none tracking-tighter`}>
                     {item.hanzi}
                   </span>
-
-                  {/* Overdue Red Dot in top-right corner */}
                   {item.isOverdue && (
                     <span
                       data-testid="heatmap-overdue-dot"
-                      aria-label="Cần ôn tập"
-                      className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-surface shadow-[0_0_6px_rgba(244,63,94,0.9)]"
+                      aria-label="Cần ôn"
+                      className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-danger"
                     />
                   )}
                 </button>
@@ -1056,51 +935,39 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
           </div>
         )}
 
-        {/* Pagination Bar (100 words/page) & Legend */}
-        <div className="mt-4 pt-3.5 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Legend */}
-          <div
-            data-testid="heatmap-legend"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-ink-muted"
-          >
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <ul data-testid="heatmap-legend" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
             {([0, 1, 2, 3, 4] as MasteryLevel[]).map((lvl) => (
-              <div key={lvl} className="inline-flex items-center gap-1.5">
-                <span
-                  className={`w-3.5 h-3.5 rounded-sm border inline-block ${MASTERY_LEVEL_CONFIG[lvl].tileClass}`}
-                />
-                <span>{MASTERY_LEVEL_CONFIG[lvl].shortLabel}</span>
-              </div>
+              <li key={lvl} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] ${MASTERY_LEVEL_CONFIG[lvl].tileClass}`} />
+                {MASTERY_LEVEL_CONFIG[lvl].shortLabel}
+              </li>
             ))}
-            <div className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block ring-2 ring-surface" />
-              <span className="text-danger font-medium">Cần ôn gấp</span>
-            </div>
-          </div>
+            <li className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-danger" />
+              Cần ôn
+            </li>
+          </ul>
 
-          {/* Pagination Controls */}
-          <div
-            data-testid="heatmap-pagination"
-            className="flex items-center justify-between sm:justify-end gap-2 text-xs text-ink-muted shrink-0"
-          >
-            <span className="tabular-nums text-[11px] text-ink-muted">
-              Hiển thị {(safePage - 1) * HEATMAP_PAGE_SIZE + (paginatedItems.length > 0 ? 1 : 0)}–
-              {(safePage - 1) * HEATMAP_PAGE_SIZE + paginatedItems.length} /{' '}
-              <strong className="text-ink">{filteredLevelItems.length}</strong> từ
+          <div data-testid="heatmap-pagination" className="flex items-center justify-between gap-2 text-[11px] text-ink-muted sm:justify-end">
+            <span className="tabular-nums">
+              {(safePage - 1) * HEATMAP_PAGE_SIZE + (paginatedItems.length > 0 ? 1 : 0)}–
+              {(safePage - 1) * HEATMAP_PAGE_SIZE + paginatedItems.length} / {filteredLevelItems.length} từ
             </span>
             {totalPages > 1 && (
-              <div className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1">
                 <button
                   type="button"
                   data-testid="heatmap-prev-page"
                   disabled={safePage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   aria-label="Trang trước"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-surface hover:bg-surface-2 border border-border disabled:opacity-40 disabled:pointer-events-none text-ink transition-colors cursor-pointer"
+                  className="grid h-7 w-7 place-items-center rounded-md text-ink hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <span className="px-2 text-[11px] font-semibold tabular-nums">
-                  Trang {safePage}/{totalPages}
+                <span className="tabular-nums">
+                  {safePage}/{totalPages}
                 </span>
                 <button
                   type="button"
@@ -1108,11 +975,11 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                   disabled={safePage >= totalPages}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   aria-label="Trang tiếp"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-surface hover:bg-surface-2 border border-border disabled:opacity-40 disabled:pointer-events-none text-ink transition-colors cursor-pointer"
+                  className="grid h-7 w-7 place-items-center rounded-md text-ink hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
                 >
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </div>
+              </span>
             )}
           </div>
         </div>

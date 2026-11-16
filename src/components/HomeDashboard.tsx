@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardList,
-  Flame,
   Layers,
   LogIn,
   Pencil,
@@ -18,7 +17,6 @@ import {
   PenTool,
   Search,
   Snowflake,
-  Sparkles,
   Star,
   Target,
   Trophy,
@@ -26,9 +24,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
-import { isDueRecord, isHardRecord } from './flashcard/FlashcardReviewStudio';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
@@ -82,7 +78,6 @@ interface HomeDashboardProps {
   onOpenLeaderboard: () => void;
   onOpenShadowing: () => void;
   onOpenDictionary: () => void;
-  onOpenPractice: () => void;
   onOpenLessonBuilder: () => void;
   onOpenClassroom: () => void;
   onPickSlide: (index: number) => void;
@@ -167,7 +162,6 @@ export function HomeDashboard({
   onOpenLeaderboard,
   onOpenShadowing,
   onOpenDictionary,
-  onOpenPractice,
   onPickSlide,
   isSelfStudy = false,
   onRenameSelf,
@@ -271,76 +265,6 @@ export function HomeDashboard({
   }, [userProfile.studentCode]);
 
   const current = slides[activeSlideIndex] || slides[0];
-
-  const todayTasks = useMemo(() => {
-    const now = Date.now();
-    const due = slides.filter((slide) => isDueRecord(srsRecords[slide.id], now)).length;
-    const hard = slides.filter((slide) => isHardRecord(srsRecords[slide.id])).length;
-    const neverStudied = slides.filter((slide) => !srsRecords[slide.id] && !slide.learned).length;
-    const list: Array<{
-      id: string;
-      icon: LucideIcon;
-      label: string;
-      hint: string;
-      count: number;
-      actionLabel: string;
-      onClick: () => void;
-    }> = [];
-    if (pendingAssignmentCount > 0) {
-      list.push({
-        id: 'homework',
-        icon: PenTool,
-        label: 'Bài tập được giao',
-        hint: assignedTitle,
-        count: assignedCount,
-        actionLabel: 'Làm bài',
-        onClick: onOpenHomework,
-      });
-    }
-    if (due > 0) {
-      list.push({
-        id: 'due',
-        icon: Layers,
-        label: 'Từ đến hạn ôn',
-        hint: 'Ôn đúng hạn để nhớ lâu',
-        count: due,
-        actionLabel: 'Ôn ngay',
-        onClick: onOpenFlashcard,
-      });
-    }
-    if (hard > 0) {
-      list.push({
-        id: 'hard',
-        icon: Flame,
-        label: 'Từ hay quên',
-        hint: 'Những từ bạn từng chấm Quên hoặc Khó',
-        count: hard,
-        actionLabel: 'Củng cố',
-        onClick: onOpenFlashcard,
-      });
-    }
-    if (list.length === 0 && neverStudied > 0) {
-      list.push({
-        id: 'new',
-        icon: BookOpen,
-        label: 'Từ mới chưa học',
-        hint: 'Bắt đầu từ bài học hôm nay',
-        count: neverStudied,
-        actionLabel: 'Học ngay',
-        onClick: onContinueLesson,
-      });
-    }
-    return list;
-  }, [
-    slides,
-    srsRecords,
-    pendingAssignmentCount,
-    assignedCount,
-    assignedTitle,
-    onOpenHomework,
-    onOpenFlashcard,
-    onContinueLesson,
-  ]);
 
   const learnedCount = slides.filter((s) => s.learned).length;
 
@@ -690,75 +614,45 @@ export function HomeDashboard({
         <div className="min-w-0 space-y-4 xl:col-span-8">
           {current && (
             <section
-              className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-(--ds-shadow-card) animate-rise-in"
+              className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
               style={{ '--stagger': 1 } as React.CSSProperties}
               aria-labelledby="continue-heading"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <div>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-primary">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    Hoạt động gần nhất
-                  </span>
-                  <h3 id="continue-heading" className="text-base sm:text-lg font-bold text-ink mt-0.5">
-                    Tiếp tục bài học đang dở
-                  </h3>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-surface-2 text-xs font-semibold text-ink-muted tabular-nums">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 id="continue-heading" className="text-[15px] font-semibold text-ink">
+                  Tiếp tục bài học
+                </h3>
+                <span className="text-xs text-ink-muted tabular-nums">
                   Từ {activeSlideIndex + 1}/{slides.length} · {current.hskLevel}
-                  {current.partOfSpeech ? ` · ${current.partOfSpeech}` : ''}
                 </span>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-                {/* Compact Hanzi MiZiGe character grid with sparkle accents */}
+              <div className="mt-4 flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => {
                     setPlayingHeroHanzi(true);
                     speakChinese(current.hanzi);
                   }}
-                  title={`Chạm để nghe phát âm ${current.hanzi}`}
                   aria-label={`Nghe phát âm ${current.hanzi}`}
                   data-testid="home-hero-hanzi"
-                  className="shrink-0 self-start sm:self-center flex items-center gap-2.5 cursor-pointer group"
+                  className="group flex shrink-0 gap-1.5 rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   {Array.from(current.hanzi)
                     .slice(0, 4)
                     .map((ch, i, arr) => {
-                      const size = arr.length === 1 ? 104 : arr.length === 2 ? 88 : 64;
+                      const size = arr.length <= 2 ? 64 : 48;
                       return (
                         <span
                           key={`${ch}-${i}`}
-                          className="hanzi-sparkle-tile relative inline-block shrink-0 rounded-2xl bg-gradient-to-br from-surface via-surface-2 to-primary-soft/35 border border-primary/25 overflow-hidden shadow-xs"
+                          className="relative inline-block shrink-0 overflow-hidden rounded-xl border border-border bg-surface-2/50"
                           style={{ width: size, height: size }}
                         >
                           <MiZiGeBackdrop />
-                          {/* Đốm sáng lấp lánh nhẹ quanh ô chữ Hán */}
-                          <span
-                            aria-hidden="true"
-                            className="hanzi-sparkle-dot absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400/85 shadow-[0_0_6px_rgba(251,191,36,0.85)]"
-                            style={
-                              {
-                                '--sparkle-dur': '2.8s',
-                                '--sparkle-delay': `${i * 0.4}s`,
-                              } as React.CSSProperties
-                            }
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="hanzi-sparkle-dot absolute bottom-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-primary/75"
-                            style={
-                              {
-                                '--sparkle-dur': '3.4s',
-                                '--sparkle-delay': `${i * 0.4 + 0.9}s`,
-                              } as React.CSSProperties
-                            }
-                          />
                           <span
                             lang="zh-CN"
-                            className="absolute inset-0 grid place-items-center font-hanzi font-semibold leading-none text-ink group-hover:text-primary transition-colors"
-                            style={{ fontSize: Math.round(size * 0.66) }}
+                            className="absolute inset-0 grid place-items-center font-hanzi font-semibold leading-none text-ink transition-colors group-hover:text-primary"
+                            style={{ fontSize: Math.round(size * 0.62) }}
                           >
                             {ch}
                           </span>
@@ -767,98 +661,76 @@ export function HomeDashboard({
                     })}
                 </button>
 
-                {/* Pinyin, Han-Viet, Meaning & Example */}
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex items-baseline gap-2.5 flex-wrap">
-                    <span className="text-xl sm:text-2xl font-bold text-primary">
-                      {current.pinyin}
-                    </span>
-                    {current.hanViet && (
-                      <span className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-gold">
-                        【{current.hanViet}】
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-base sm:text-lg font-semibold text-ink">{current.meaning}</p>
-                  {current.exampleHanzi && (
-                    <div className="flex items-start gap-2 pt-0.5">
-                      <p className="text-sm text-ink-muted leading-relaxed flex-1">
-                        <span lang="zh-CN" className="font-hanzi text-ink">
-                          {current.exampleHanzi.replace(/([\u3400-\u9fff，。！？])\s+(?=[\u3400-\u9fff，。！？])/g, '$1')}
-                        </span>
-                        {current.exampleMeaning && <span> — {current.exampleMeaning}</span>}
-                      </p>
-                      <button
-                        type="button"
-                        data-testid="home-continue-example-speak-btn"
-                        onClick={() => {
-                          setPlayingExample(true);
-                          speakChinese(current.exampleHanzi);
-                        }}
-                        aria-label={`Nghe câu ví dụ: ${current.exampleHanzi}`}
-                        aria-pressed={playingExample}
-                        title={`Nghe câu ví dụ: ${current.exampleHanzi}`}
-                        className={`relative shrink-0 w-10 h-10 rounded-full grid place-items-center transition-colors cursor-pointer ${
-                          playingExample
-                            ? 'bg-primary text-on-primary audio-wave'
-                            : 'bg-primary-soft text-primary hover:bg-primary hover:text-on-primary'
-                        }`}
-                      >
-                        {playingExample && <span className="audio-wave-ring" aria-hidden="true" />}
-                        {playingExample ? (
-                          <AudioLines className="w-4 h-4 animate-pulse" aria-hidden="true" />
-                        ) : (
-                          <Volume2 className="w-4 h-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-                  )}
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-base font-semibold text-primary">{current.pinyin}</span>
+                    {current.hanViet && <span className="text-xs text-ink-muted">{current.hanViet}</span>}
+                  </p>
+                  <p className="mt-0.5 text-[15px] text-ink">{current.meaning}</p>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-border grid grid-cols-3 gap-2.5">
+              {current.exampleHanzi && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg bg-surface-2/60 py-1.5 pl-1.5 pr-3">
+                  <button
+                    type="button"
+                    data-testid="home-continue-example-speak-btn"
+                    onClick={() => {
+                      setPlayingExample(true);
+                      speakChinese(current.exampleHanzi);
+                    }}
+                    aria-label={`Nghe câu ví dụ: ${current.exampleHanzi}`}
+                    aria-pressed={playingExample}
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors cursor-pointer ${
+                      playingExample ? 'bg-primary text-on-primary' : 'text-primary hover:bg-surface'
+                    }`}
+                  >
+                    {playingExample ? (
+                      <AudioLines className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Volume2 className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                  <p className="min-w-0 truncate text-[13px] text-ink-muted">
+                    <span lang="zh-CN" className="font-hanzi text-ink">
+                      {current.exampleHanzi.replace(/([㐀-鿿，。！？])\s+(?=[㐀-鿿，。！？])/g, '$1')}
+                    </span>
+                    {current.exampleMeaning && <span> · {current.exampleMeaning}</span>}
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
                 <Button
                   variant="primary"
-                  size="lg"
                   icon={BookOpen}
-                  block
                   data-testid="home-continue-btn"
                   onClick={onContinueLesson}
-                  className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
+                  className="col-span-2"
                 >
                   Tiếp tục học
                 </Button>
                 <Button
                   variant="secondary"
-                  size="lg"
                   icon={PenLine}
-                  block
                   data-testid="home-practice-writing-btn"
                   onClick={() => onPracticeWriting(current)}
-                  className="flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm"
                 >
                   Luyện viết
                 </Button>
-                <div className="relative">
-                  {playingHeroHanzi && <span className="audio-wave-ring rounded-2xl" aria-hidden="true" />}
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    icon={playingHeroHanzi ? AudioLines : Volume2}
-                    block
-                    data-testid="home-pronounce-btn"
-                    onClick={() => {
-                      setPlayingHeroHanzi(true);
-                      speakChinese(current.hanzi);
-                    }}
-                    aria-label={`Phát âm ${current.hanzi}`}
-                    className={`flex-col sm:flex-row !px-2 sm:!px-3 !gap-1 sm:!gap-2 !text-sm ${
-                      playingHeroHanzi ? 'border-primary text-primary bg-primary-soft/60' : ''
-                    }`}
-                  >
-                    {playingHeroHanzi ? 'Đang phát...' : 'Phát âm'}
-                  </Button>
-                </div>
+                <Button
+                  variant="secondary"
+                  icon={playingHeroHanzi ? AudioLines : Volume2}
+                  data-testid="home-pronounce-btn"
+                  aria-pressed={playingHeroHanzi}
+                  onClick={() => {
+                    setPlayingHeroHanzi(true);
+                    speakChinese(current.hanzi);
+                  }}
+                  aria-label={`Phát âm ${current.hanzi}`}
+                >
+                  {playingHeroHanzi ? 'Đang phát' : 'Phát âm'}
+                </Button>
               </div>
             </section>
           )}
@@ -866,95 +738,19 @@ export function HomeDashboard({
         <section
           aria-labelledby="daily-quests-heading"
           data-testid="home-daily-quests-card"
-          className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-5 animate-rise-in"
+          className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
-            <div className="flex items-start sm:items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-tint-amber text-tint-amber-fg flex items-center justify-center shrink-0">
-                <Flame className="w-6 h-6 flame-flicker" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3
-                    id="daily-quests-heading"
-                    className="text-base sm:text-lg font-bold text-ink tracking-tight"
-                  >
-                    Nhiệm vụ hôm nay
-                  </h3>
-                  <span
-                    data-testid="home-streak-freeze-badge"
-                    title={
-                      dailyProgress.freezeUsedToday
-                        ? 'Đã tự động dùng 1 Thẻ Băng để bảo vệ chuỗi ngày học hôm qua!'
-                        : `Thẻ băng giữ chuỗi: ${dailyProgress.freezeCards ?? 1}/2`
-                    }
-                    className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-600 dark:text-sky-300 border border-sky-400/25 tabular-nums"
-                  >
-                    <Snowflake className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    {dailyProgress.freezeCards ?? 1}/2 thẻ băng
-                  </span>
-                </div>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Hoàn thành 3 nhiệm vụ để giữ chuỗi ngày học và nhận điểm kinh nghiệm (XP)
-                </p>
-              </div>
-            </div>
-
-            {/* Daily Goal Target Selector + XP Counter */}
-            <div
-              data-testid="home-daily-goal-widget"
-              className="flex flex-wrap items-center gap-2.5"
-            >
-              <div
-                data-testid="home-daily-quests-xp"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-soft text-primary text-xs font-bold tabular-nums"
-              >
-                <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>+{dailyQuests.xpEarnedToday} XP hôm nay</span>
-                <span className="opacity-60">·</span>
-                <span>Tổng {dailyQuests.totalXp} XP</span>
-              </div>
-
-              <div className="inline-flex items-center gap-2 rounded-xl bg-surface-2 border border-border px-2.5 py-1">
-                <ProgressRing value={dailyProgress.reviewedCountToday} max={dailyProgress.dailyGoal} size={32} />
-                <div className="leading-tight">
-                  <span className="block text-[10px] text-ink-muted">Mục tiêu/ngày</span>
-                  <span className="block text-xs font-bold text-ink tabular-nums" data-testid="home-daily-goal-text">
-                    {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
-                  </span>
-                </div>
-                <div
-                  role="radiogroup"
-                  aria-label="Mục tiêu số từ mỗi ngày"
-                  className="flex items-center p-0.5 rounded-lg bg-surface ml-1"
-                >
-                  {([5, 10, 20] as const).map((goalOption) => {
-                    const isSelected = dailyProgress.dailyGoal === goalOption;
-                    return (
-                      <button
-                        key={goalOption}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        aria-label={`${goalOption} từ mỗi ngày`}
-                        data-testid={`daily-goal-btn-${goalOption}`}
-                        onClick={() => handleSelectDailyGoal(goalOption)}
-                        className={`h-7 min-w-7 px-1.5 rounded-md text-xs font-semibold tabular-nums transition-all cursor-pointer ${
-                          isSelected ? 'bg-primary text-on-primary shadow-xs' : 'text-ink-muted hover:text-ink'
-                        }`}
-                      >
-                        {goalOption}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <h3 id="daily-quests-heading" className="text-[15px] font-semibold text-ink">
+              Nhiệm vụ hôm nay
+            </h3>
+            <p data-testid="home-daily-quests-xp" className="text-xs text-ink-muted tabular-nums">
+              {completedQuestsCount}/{questItems.length} xong · +{dailyQuests.xpEarnedToday} XP hôm nay · tổng {dailyQuests.totalXp} XP
+            </p>
           </div>
 
-          {/* 3 Daily Quests with completion status & start buttons */}
-          <div className="grid gap-3 sm:grid-cols-3">
-            {questItems.map((quest, idx) => {
+          <ul className="mt-3 divide-y divide-border">
+            {questItems.map((quest) => {
               const pct = Math.min(100, Math.round((quest.current / quest.target) * 100));
               const handleQuestAction = () => {
                 if (quest.id === 'flashcard_10') onOpenFlashcard();
@@ -966,171 +762,107 @@ export function HomeDashboard({
                 }
               };
               return (
-                <div
-                  key={quest.id}
-                  data-testid={`daily-quest-${quest.id}`}
-                  onClick={handleQuestAction}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleQuestAction();
-                    }
-                  }}
-                  className={`group lift-on-hover relative rounded-2xl border p-4 transition cursor-pointer flex flex-col justify-between gap-3 ${
-                    quest.completed
-                      ? 'bg-emerald-500/10 border-emerald-500/35 hover:bg-emerald-500/15'
-                      : 'bg-surface-2/50 border-border hover:border-primary/40 hover:bg-surface-2'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div
-                        data-testid={`daily-quest-check-${quest.id}`}
-                        className={`relative mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold transition ${
-                          quest.completed
-                            ? 'celebrate-pop bg-emerald-500 text-white shadow-xs'
-                            : 'bg-surface border border-border text-ink-muted group-hover:border-primary/40'
-                        }`}
-                      >
-                        {quest.completed ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
-                            <span
-                              aria-hidden="true"
-                              className="confetti-sparkle-particle !bg-amber-400"
-                              style={{ '--tx': '-10px', '--ty': '-10px', '--rot': '-25deg' } as React.CSSProperties}
-                            />
-                            <span
-                              aria-hidden="true"
-                              className="confetti-sparkle-particle !bg-emerald-400"
-                              style={{ '--tx': '10px', '--ty': '-8px', '--rot': '30deg' } as React.CSSProperties}
-                            />
-                          </>
-                        ) : (
-                          idx + 1
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className={`text-sm font-bold leading-snug ${
-                            quest.completed
-                              ? 'text-emerald-800 dark:text-emerald-200 line-through decoration-emerald-500/60'
-                              : 'text-ink'
-                          }`}
-                        >
-                          {quest.title}
-                        </p>
-                        <p className="text-xs text-ink-muted mt-0.5 line-clamp-1">
-                          {quest.subtitle}
-                        </p>
-                      </div>
-                    </div>
+                <li key={quest.id}>
+                  <button
+                    type="button"
+                    data-testid={`daily-quest-${quest.id}`}
+                    onClick={handleQuestAction}
+                    className="group flex w-full items-center gap-3 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-lg"
+                  >
                     <span
-                      className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                      data-testid={`daily-quest-check-${quest.id}`}
+                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors ${
                         quest.completed
-                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          ? 'border-success bg-success text-surface'
+                          : 'border-border-strong text-transparent group-hover:border-primary'
                       }`}
                     >
+                      <Check className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block text-sm font-medium ${
+                          quest.completed ? 'text-ink-muted line-through decoration-border-strong' : 'text-ink'
+                        }`}
+                      >
+                        {quest.title}
+                      </span>
+                      <span className="block truncate text-xs text-ink-muted">{quest.subtitle}</span>
+                    </span>
+                    <span className="hidden w-20 shrink-0 sm:block" aria-hidden="true">
+                      <span className="block h-1 overflow-hidden rounded-full bg-surface-2">
+                        <span
+                          className={`block h-full rounded-full ${quest.completed ? 'bg-success' : 'bg-primary'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </span>
+                    </span>
+                    <span className="w-12 shrink-0 text-right text-xs tabular-nums text-ink-muted">
+                      {quest.current}/{quest.target}
+                    </span>
+                    <span className="hidden w-14 shrink-0 text-right text-xs font-medium tabular-nums text-gold sm:block">
                       +{quest.xpReward} XP
                     </span>
-                  </div>
-
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between text-xs font-medium tabular-nums">
-                      <span className={quest.completed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-ink-muted'}>
-                        {quest.completed ? 'Đã hoàn thành ✓' : `Tiến độ: ${quest.current}/${quest.target}`}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform">
-                        {quest.completed ? 'Ôn thêm' : 'Bắt đầu'}
-                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-surface overflow-hidden">
-                      <div
-                        className={`progress-shimmer h-full rounded-full transition-all duration-300 ${
-                          quest.completed ? 'bg-emerald-500' : 'bg-primary'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
 
-          {/* Priority Actionable Items for Today (home-today-tasks) */}
           <div
-            data-testid="home-today-tasks"
-            className="pt-3 border-t border-border space-y-2.5"
+            data-testid="home-daily-goal-widget"
+            className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h4 id="today-heading" className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                Ưu tiên cần xử lý ngay ({completedQuestsCount}/3 nhiệm vụ hoàn tất)
-              </h4>
-            </div>
-
-            {todayTasks.length === 0 ? (
+            <div className="flex items-center gap-2.5">
+              <ProgressRing value={dailyProgress.reviewedCountToday} max={dailyProgress.dailyGoal} size={28} />
+              <p className="text-xs text-ink-muted">
+                Mục tiêu ôn mỗi ngày{' '}
+                <span className="font-semibold text-ink tabular-nums" data-testid="home-daily-goal-text">
+                  {dailyProgress.reviewedCountToday}/{dailyProgress.dailyGoal} từ
+                </span>
+              </p>
               <div
-                data-testid="home-today-empty"
-                className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                role="radiogroup"
+                aria-label="Mục tiêu số từ mỗi ngày"
+                className="inline-flex items-center rounded-lg bg-surface-2 p-0.5"
               >
-                <div>
-                  <p className="text-sm font-semibold text-ink">Bạn đã hoàn thành hết các mục cần ôn gấp hôm nay!</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    Bạn có thể tra cứu từ mới trong từ điển hoặc luyện phản xạ tại trung tâm Luyện tập.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  <button
-                    type="button"
-                    data-testid="home-today-empty-dictionary-btn"
-                    onClick={onOpenDictionary}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
-                  >
-                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tra từ mới
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="home-today-empty-shadowing-btn"
-                    onClick={onOpenPractice}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-surface-2 cursor-pointer"
-                  >
-                    <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
-                    Mở phòng luyện tập
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {todayTasks.map((task) => {
-                  const Icon = task.icon;
+                {([5, 10, 20] as const).map((goalOption) => {
+                  const isSelected = dailyProgress.dailyGoal === goalOption;
                   return (
-                    <li key={task.id}>
-                      <button
-                        type="button"
-                        data-testid={`home-today-${task.id}-btn`}
-                        onClick={task.onClick}
-                        className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-surface-2/60 p-3 text-left hover:bg-surface-2 hover:border-primary/40 transition-colors cursor-pointer"
-                      >
-                        <GlassIcon icon={Icon} size="md" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold text-ink">{task.label}</span>
-                          <span className="block truncate text-xs text-ink-muted">{task.hint}</span>
-                        </span>
-                        <span className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-primary-soft px-2.5 py-1 text-xs font-bold text-primary tabular-nums">
-                          {task.count} · {task.actionLabel}
-                        </span>
-                      </button>
-                    </li>
+                    <button
+                      key={goalOption}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      aria-label={`${goalOption} từ mỗi ngày`}
+                      data-testid={`daily-goal-btn-${goalOption}`}
+                      onClick={() => handleSelectDailyGoal(goalOption)}
+                      className={`h-6 min-w-7 rounded-md px-1.5 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                        isSelected ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {goalOption}
+                    </button>
                   );
                 })}
-              </ul>
-            )}
+              </div>
+            </div>
+            <span
+              data-testid="home-streak-freeze-badge"
+              title={
+                dailyProgress.freezeUsedToday
+                  ? 'Hôm qua đã dùng 1 thẻ băng để giữ chuỗi ngày học.'
+                  : 'Thẻ băng tự giữ chuỗi ngày học khi bạn lỡ một ngày.'
+              }
+              className="inline-flex items-center gap-1 text-xs text-ink-muted tabular-nums"
+            >
+              <Snowflake className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {dailyProgress.freezeCards ?? 1}/2 thẻ băng giữ chuỗi
+            </span>
           </div>
         </section>
 
@@ -1222,16 +954,14 @@ export function HomeDashboard({
         </section>
         )}
 
-          <section aria-label="Hành trình chinh phục HSK 1 đến HSK 6">
-            <HskMasteryHeatmap
-              slides={slides}
-              studentId={userProfile.studentCode || userProfile.name}
-              srsRecords={srsRecords}
-              onPracticeWriting={onPracticeWriting}
-              onOpenFlashcard={onOpenFlashcard}
-              onPickSlide={onPickSlide}
-            />
-          </section>
+          <HskMasteryHeatmap
+            slides={slides}
+            studentId={userProfile.studentCode || userProfile.name}
+            srsRecords={srsRecords}
+            onPracticeWriting={onPracticeWriting}
+            onOpenFlashcard={onOpenFlashcard}
+            onPickSlide={onPickSlide}
+          />
         </div>
 
         {/* ---------- Cột tiến độ ---------- */}

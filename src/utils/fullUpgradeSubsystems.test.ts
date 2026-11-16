@@ -253,7 +253,7 @@ test('Phân hệ 7: HskMasteryHeatmap 5-level SRS Mastery classification & Overd
   const lvl0 = classifyWordMasteryLevel({ learned: false, srsRecord: null }, now);
   assert.equal(lvl0.masteryLevel, 0);
   assert.equal(lvl0.isOverdue, false);
-  assert.ok(MASTERY_LEVEL_CONFIG[0].tileClass.includes('bg-slate-800/40'));
+  assert.ok(MASTERY_LEVEL_CONFIG[0].tileClass.includes('bg-surface-2'));
 
   // Level 1: Learning (repetitions = 1)
   const lvl1 = classifyWordMasteryLevel(
@@ -265,7 +265,7 @@ test('Phân hệ 7: HskMasteryHeatmap 5-level SRS Mastery classification & Overd
   );
   assert.equal(lvl1.masteryLevel, 1);
   assert.equal(lvl1.isOverdue, false);
-  assert.ok(MASTERY_LEVEL_CONFIG[1].tileClass.includes('bg-teal-900/60'));
+  assert.ok(MASTERY_LEVEL_CONFIG[1].tileClass.includes('bg-tint-teal'));
 
   // Level 2: Young SRS (interval < 7 days, repetitions > 1) + Overdue
   const lvl2 = classifyWordMasteryLevel(
@@ -277,7 +277,7 @@ test('Phân hệ 7: HskMasteryHeatmap 5-level SRS Mastery classification & Overd
   );
   assert.equal(lvl2.masteryLevel, 2);
   assert.equal(lvl2.isOverdue, true);
-  assert.ok(MASTERY_LEVEL_CONFIG[2].tileClass.includes('bg-emerald-600/70'));
+  assert.ok(MASTERY_LEVEL_CONFIG[2].tileClass.includes('bg-tint-green'));
 
   // Level 3: Mature SRS (interval >= 7 days)
   const lvl3 = classifyWordMasteryLevel(
@@ -289,7 +289,7 @@ test('Phân hệ 7: HskMasteryHeatmap 5-level SRS Mastery classification & Overd
   );
   assert.equal(lvl3.masteryLevel, 3);
   assert.equal(lvl3.isOverdue, false);
-  assert.ok(MASTERY_LEVEL_CONFIG[3].tileClass.includes('bg-emerald-400'));
+  assert.ok(MASTERY_LEVEL_CONFIG[3].tileClass.includes('bg-success'));
 
   // Level 4: Mastered (interval >= 21 days or marked learned)
   const lvl4ByInterval = classifyWordMasteryLevel(
@@ -309,7 +309,7 @@ test('Phân hệ 7: HskMasteryHeatmap 5-level SRS Mastery classification & Overd
     now
   );
   assert.equal(lvl4ByLearned.masteryLevel, 4);
-  assert.ok(MASTERY_LEVEL_CONFIG[4].tileClass.includes('bg-amber-400'));
+  assert.ok(MASTERY_LEVEL_CONFIG[4].tileClass.includes('bg-gold'));
 
   assert.equal(parseHskNumber('HSK 5'), 5);
   assert.equal(parseHskNumber(6), 6);
