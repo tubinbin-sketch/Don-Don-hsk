@@ -1482,7 +1482,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       })}
                     </div>
 
-                    {/* Direct Studio Switchers: Flashcard & Viết chữ */}
+                    {/* Chuyển nhanh sang Flashcard (Viết chữ nằm ở thanh tab phía trên trang) */}
                     <div className="inline-flex items-center gap-1.5">
                       <a
                         href="/flashcard"
@@ -1497,19 +1497,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       >
                         <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
                         <span>Ôn Flashcard</span>
-                      </a>
-                      <a
-                        href="/viet-chu"
-                        data-testid="lesson-switch-writing-btn"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          window.history.pushState({}, '', '/viet-chu');
-                          window.dispatchEvent(new PopStateEvent('popstate'));
-                        }}
-                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink hover:text-primary border border-border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5 text-primary shrink-0" />
-                        <span>Phòng viết chữ</span>
                       </a>
                     </div>
                   </div>

@@ -6,7 +6,7 @@
  *   2. Flashcard SRS Study & Mistake Notebook (/flashcard)
  *   3. Homework: empty until assigned, then complete & grade (/bai-tap)
  *   4. Dictionary search (/tu-dien) and the Shadowing reading library (/shadowing)
- *   5. Lesson: character pop-up, insight tabs, writing modes and shortcuts (/hoc)
+ *   5. Lesson: character pop-up, insight tabs, writing modes, shortcuts, Học từ ⇄ Viết chữ tabs (/hoc, /viet-chu)
  * Plus verification of Browser Error Reporting (POST /api/client-errors) and zero runtime page errors.
  */
 import assert from 'node:assert/strict';
@@ -366,6 +366,17 @@ async function runE2EFlows() {
     await page.locator('[data-testid="binbin-floating-widget"][data-display-mode="docked"]').waitFor({ state: 'visible' });
     await page.getByTestId('binbin-close-btn').click();
     await fabBtn.waitFor({ state: 'visible' });
+
+    // Bài học và Viết chữ chung một mục menu: thanh tab trong trang chuyển qua lại, đường dẫn cũ vẫn mở được.
+    assert.equal(await page.getByTestId('nav-writing').count(), 0);
+    assert.equal(await page.getByTestId('lesson-section-hoc').getAttribute('aria-current'), 'page');
+    await page.getByTestId('lesson-section-viet-chu').click();
+    await page.waitForURL(/\/viet-chu$/);
+    await page.getByTestId('writing-studio-page').waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await page.getByTestId('lesson-section-viet-chu').getAttribute('aria-current'), 'page');
+    await page.getByTestId('lesson-section-hoc').click();
+    await page.waitForURL(/\/hoc$/);
+    await page.getByTestId('hero-char-tile-0').waitFor({ state: 'visible', timeout: 10_000 });
 
     // [In phiếu] Print-ready A4 Worksheet (Current Word vs All 27 Words + Stroke progression + 8 fading MiZiGe boxes)
     await page.getByTestId('open-print-worksheet-btn').click();

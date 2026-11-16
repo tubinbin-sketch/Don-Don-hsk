@@ -9,8 +9,6 @@ import {
   MessagesSquare,
   Mic,
   MicOff,
-  PanelRight,
-  PanelRightClose,
   PenLine,
   PlusCircle,
   RotateCcw,
@@ -57,7 +55,6 @@ function nextMessageId(prefix: string): string {
 }
 
 export type AssistantMood = 'idle' | 'happy' | 'thinking' | 'speaking' | 'cheering';
-export type BinBinDisplayMode = 'compact' | 'docked';
 
 export interface DonDonAssistantProps {
   /** 'floating' renders the bottom-right copilot widget; 'inline' embeds a trigger + copilot workspace */
@@ -290,16 +287,11 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   hideFloatingTrigger = false,
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [displayMode, setDisplayMode] = useState<BinBinDisplayMode>('docked');
   const [mood, setMood] = useState<AssistantMood>('idle');
   const [userInput, setUserInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
-  const [activeInteractivePanel, setActiveInteractivePanel] = useState<
-    'none' | 'sentence-builder' | 'roleplay'
-  >('none');
-  const [roleplayStep, setRoleplayStep] = useState<number>(0);
   const stopRecognitionRef = useRef<(() => void) | null>(null);
   const messageStreamRef = useRef<HTMLDivElement | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
@@ -313,12 +305,12 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     }
   }, [binbinOpenTick]);
 
-  // Sync dock state via AppStoreContext so App.tsx can shift main content when BinBin is open & docked right
+  // Trợ giảng luôn mở dạng ngăn bên phải; báo cho App.tsx để dồn nội dung chính sang trái.
   useEffect(() => {
     if (variant === 'floating') {
-      appStore.setBinBinDockState(isOpen, displayMode === 'docked' ? 'docked' : 'floating');
+      appStore.setBinBinDockState(isOpen, 'docked');
     }
-  }, [isOpen, displayMode, variant]);
+  }, [isOpen, variant]);
 
   // Global Ctrl+K / Cmd+K shortcut to toggle Slide-over Drawer + Escape to close
   useEffect(() => {
@@ -391,7 +383,6 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   // Keep welcome card synced with activeSlide if user hasn't started chatting yet
   useEffect(() => {
     if (!activeSlide) return;
-    setRoleplayStep(0);
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].id === 'binbin-welcome') {
         return [buildInitialMessage(activeSlide)];
@@ -408,7 +399,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     } else {
       messageStreamRef.current.scrollTop = messageStreamRef.current.scrollHeight;
     }
-  }, [messages.length, isOpen, activeSlide?.hanzi, activeInteractivePanel]);
+  }, [messages.length, isOpen, activeSlide?.hanzi]);
 
   const handleSpeakPhrase = (hanzi: string) => {
     setMood('speaking');
@@ -572,11 +563,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     if (!userInput.trim()) return;
     const text = userInput.trim();
     setUserInput('');
-    if (activeInteractivePanel === 'sentence-builder') {
-      triggerAction('grammar-fix', text, text);
-    } else {
-      triggerAction('chat', text, text);
-    }
+    triggerAction('chat', text, text);
   };
 
   const handleToggleVoiceChat = () => {
@@ -679,13 +666,10 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
 
   const handleClearChat = () => {
     setMessages([buildInitialMessage(activeSlide)]);
-    setActiveInteractivePanel('none');
     setMood('idle');
   };
 
   const currentFocusWord = activeSlide?.hanzi || '温暖';
-  const currentFocusPinyin = activeSlide?.pinyin || 'wēn nuǎn';
-  const currentFocusMeaning = activeSlide?.meaning || 'ấm áp';
 
   // Quick-Action Chips right above the input box (flex-wrap so no button is ever clipped)
   const quickActionChips: {
@@ -733,24 +717,13 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     label: string;
     prompt: string;
   }) => {
-    if (chip.id === 'grammar-fix') {
-      setActiveInteractivePanel('sentence-builder');
-      if (userInput.trim()) {
-        const text = userInput.trim();
-        setUserInput('');
-        triggerAction('grammar-fix', text, text);
-      } else {
-        setTimeout(() => chatInputRef.current?.focus(), 60);
-      }
+    // "Chữa câu" chấm câu đang gõ dở trong ô nhập nếu có; nếu trống thì hỏi cách dùng từ.
+    if (chip.id === 'grammar-fix' && userInput.trim()) {
+      const text = userInput.trim();
+      setUserInput('');
+      triggerAction('grammar-fix', text, text);
       return;
     }
-    if (chip.id === 'dialogue') {
-      setActiveInteractivePanel('roleplay');
-      setRoleplayStep(0);
-      triggerAction('dialogue', chip.prompt);
-      return;
-    }
-    setActiveInteractivePanel('none');
     triggerAction(chip.id, chip.prompt);
   };
 
@@ -759,7 +732,6 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     if (!binbinAskPayload) return;
     const promptText = (binbinAskPayload.questionPrompt || '').trim();
     setIsOpen(true);
-    setActiveInteractivePanel('none');
     if (promptText) {
       triggerAction('chat', promptText, promptText);
     }
@@ -799,7 +771,6 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         <button
           type="button"
           onClick={() => {
-            setDisplayMode('docked');
             setIsOpen(true);
             window.setTimeout(() => chatInputRef.current?.focus(), 80);
           }}
@@ -826,20 +797,16 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     );
   }
 
-  // Determine container layout classes based on displayMode ('docked' Liquid Glass Slide-over Drawer vs 'compact' popover)
+  // Ngăn kéo bên phải: cao hết màn trên máy tính; trên điện thoại dừng ngay trên thanh tab dưới.
   const containerClassName =
-    displayMode === 'docked'
-      ? // Slide-over Drawer kiểu Liquid Glass: full height on desktop; on phones it stops above the bottom tab bar.
-        'fixed top-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:bottom-0 z-40 w-full sm:w-[390px] flex flex-col liquid-glass-card glass-popover border-l border-border/80 shadow-2xl animate-rise-in'
-      : // Floating drawer: sits above the bottom tab bar on phones, never over it.
-        'fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-2 left-2 sm:left-auto sm:right-3 lg:bottom-5 lg:right-5 z-40 sm:w-[400px] h-[min(560px,calc(100dvh-148px))] lg:h-[min(600px,calc(100dvh-96px))] rounded-3xl flex flex-col overflow-hidden glass-popover animate-pop-in';
+    'fixed top-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:bottom-0 z-40 w-full sm:w-[390px] flex flex-col liquid-glass-card glass-popover border-l border-border/80 shadow-2xl animate-rise-in';
 
   return (
     <div
       data-testid={
         variant === 'inline' ? 'binbin-inline-card' : 'binbin-floating-widget'
       }
-      data-display-mode={displayMode}
+      data-display-mode="docked"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -880,28 +847,6 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         </div>
 
         <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
-            data-testid="binbin-toggle-dock-mode"
-            onClick={() =>
-              setDisplayMode((prev) => (prev === 'compact' ? 'docked' : 'compact'))
-            }
-            title={displayMode === 'compact' ? 'Ghim sang cạnh phải' : 'Chuyển về cửa sổ nổi'}
-            aria-label={displayMode === 'compact' ? 'Ghim sang cạnh phải' : 'Chuyển về cửa sổ nổi'}
-            aria-pressed={displayMode === 'docked'}
-            className={`w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-              displayMode === 'docked'
-                ? 'bg-primary-soft text-primary'
-                : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
-            }`}
-          >
-            {displayMode === 'compact' ? (
-              <PanelRight className="w-4 h-4" />
-            ) : (
-              <PanelRightClose className="w-4 h-4" />
-            )}
-          </button>
-
           <button
             type="button"
             data-testid="binbin-clear-chat"
@@ -1316,143 +1261,6 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
           );
         })}
 
-        {/* Interactive Sentence Builder & Grammar Checker Card */}
-        {activeInteractivePanel === 'sentence-builder' && (
-          <div
-            data-testid="binbin-interactive-sentence-builder"
-            className="rounded-2xl bg-surface-2 border-2 border-accent/45 p-3 shadow-xs space-y-2 text-ink"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-accent">
-                Thử thách Tự đặt câu với “{currentFocusWord}” ({currentFocusPinyin})
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveInteractivePanel('none')}
-                className="text-xs font-bold text-ink-muted hover:text-ink cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-            <p className="text-xs text-ink-muted leading-snug">
-              Hãy gõ 1 câu tiếng Trung có chứa từ <strong>“{currentFocusWord}”</strong> ({currentFocusMeaning}) vào ô bên dưới để 咚咚 kiểm tra ngữ pháp, hoặc bấm thử các câu mẫu hay nhầm:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                data-testid="binbin-sample-error-1"
-                onClick={() => {
-                  const s =
-                    currentFocusWord === '温暖'
-                      ? '今天天气很温暖'
-                      : `我非常${currentFocusWord}今天`;
-                  triggerAction('grammar-fix', s, s);
-                }}
-                className="px-2 py-1 rounded-lg bg-accent-soft hover:bg-accent-soft border border-accent/30 text-xs font-semibold text-accent cursor-pointer"
-              >
-                Thử câu dễ nhầm: “
-                {currentFocusWord === '温暖'
-                  ? '今天天气很温暖'
-                  : `我非常${currentFocusWord}今天`}
-                ”
-              </button>
-              <button
-                type="button"
-                data-testid="binbin-sample-error-2"
-                onClick={() => {
-                  const s = `今天天气是${currentFocusWord}`;
-                  triggerAction('grammar-fix', s, s);
-                }}
-                className="px-2 py-1 rounded-lg bg-accent-soft hover:bg-accent-soft border border-accent/30 text-xs font-semibold text-accent cursor-pointer"
-              >
-                Thử lỗi dùng 是: “今天天气是{currentFocusWord}”
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Interactive Roleplay A/B Practice Card */}
-        {activeInteractivePanel === 'roleplay' && (
-          <div
-            data-testid="binbin-interactive-roleplay-card"
-            className="rounded-2xl bg-surface-2 border-2 border-primary/30 p-3 shadow-xs space-y-2 text-ink"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-primary">
-                Đóng vai Hội thoại Tương tác A / B · Từ khóa “{currentFocusWord}”
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveInteractivePanel('none')}
-                className="text-xs font-bold text-ink-muted hover:text-ink cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-
-            <div className="space-y-1.5 text-xs">
-              <div className="p-2 rounded-xl bg-surface border border-primary/15 flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-bold text-primary">咚咚 (Vai A): </span>
-                  <span lang="zh-CN" className="font-['Noto_Sans_SC'] font-bold">
-                    你能用“{currentFocusWord}”说一句话吗？
-                  </span>
-                  <div className="text-xs text-ink-muted">
-                    (Bạn có thể dùng từ “{currentFocusWord}” đặt một câu trong giao tiếp không?)
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSpeakPhrase(`你能用${currentFocusWord}说一句话吗？`)
-                  }
-                  className="px-2 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold shrink-0 cursor-pointer"
-                >
-                  Nghe A
-                </button>
-              </div>
-
-              <div className="p-2 rounded-xl bg-surface-2 border border-highlight/50 space-y-1.5">
-                <div className="text-xs font-bold text-gold">
-                  Lượt của bạn (Vai B) — Chọn câu trả lời hoặc bấm để nói:
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="binbin-roleplay-reply-1"
-                    onClick={() => {
-                      const replyLine =
-                        activeSlide?.exampleHanzi || `春天的阳光非常${currentFocusWord}。`;
-                      setRoleplayStep(1);
-                      handleSpeakPhrase(replyLine);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold cursor-pointer text-left"
-                  >
-                    Đáp mẫu 1: “{activeSlide?.exampleHanzi || `春天的阳光非常${currentFocusWord}。`}”
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="binbin-roleplay-reply-2"
-                    onClick={() => {
-                      const replyLine = `这个词“${currentFocusWord}”在生活里很常用！`;
-                      setRoleplayStep(2);
-                      handleSpeakPhrase(replyLine);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-surface hover:bg-primary-soft text-ink border border-primary/25 text-xs font-bold cursor-pointer text-left"
-                  >
-                    Đáp mẫu 2: “这个词“{currentFocusWord}”在生活里很常用！”
-                  </button>
-                </div>
-                {roleplayStep > 0 && (
-                  <div className="pt-1 text-xs font-bold text-success">
-                    咚咚 khen: 说得太棒了！ Phát âm và ngữ điệu rất tự nhiên chuẩn HSK!
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {isLoading && (
           <div
             role="status"
@@ -1495,10 +1303,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                   type="button"
                   data-testid={`binbin-${sug.id}`}
                   disabled={isLoading}
-                  onClick={() => {
-                    setActiveInteractivePanel('none');
-                    triggerAction(sug.action, sug.label, sug.prompt);
-                  }}
+                  onClick={() => triggerAction(sug.action, sug.label, sug.prompt)}
                   className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full glass-pill px-3 text-xs font-semibold text-ink hover:text-primary disabled:opacity-50 cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -1514,29 +1319,19 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
           data-testid="binbin-quick-chips-bar"
           className="flex flex-wrap items-center gap-1.5 py-0.5"
         >
-          {quickActionChips.map((chip) => {
-            const isChipActive =
-              (chip.id === 'grammar-fix' &&
-                activeInteractivePanel === 'sentence-builder') ||
-              (chip.id === 'dialogue' && activeInteractivePanel === 'roleplay');
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                data-testid={`binbin-action-${chip.id}`}
-                disabled={isLoading}
-                onClick={() => handleQuickChipClick(chip)}
-                className={`inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1 rounded-full border text-xs font-bold transition-colors shrink-0 cursor-pointer ${
-                  isChipActive
-                    ? 'bg-primary text-on-primary border-highlight'
-                    : 'bg-surface-2 hover:bg-primary text-ink hover:text-on-primary border-primary/18'
-                }`}
-              >
-                <chip.icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {chip.label}
-              </button>
-            );
-          })}
+          {quickActionChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              data-testid={`binbin-action-${chip.id}`}
+              disabled={isLoading}
+              onClick={() => handleQuickChipClick(chip)}
+              className="inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1 rounded-full border text-xs font-bold transition-colors shrink-0 cursor-pointer bg-surface-2 hover:bg-primary text-ink hover:text-on-primary border-primary/18"
+            >
+              <chip.icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {chip.label}
+            </button>
+          ))}
         </div>
 
         {/* Input Form */}
@@ -1549,11 +1344,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             value={userInput}
             onChange={(e) => setUserInput(e.target.value)}
             onKeyDown={(e) => e.stopPropagation()}
-            placeholder={
-              activeInteractivePanel === 'sentence-builder'
-                ? `Gõ câu có chứa từ “${currentFocusWord}” để 咚咚 chấm & sửa lỗi...`
-                : `Hỏi từ (${currentFocusWord}), tự đặt câu, tạo bài tập...`
-            }
+            placeholder={`Hỏi về ${currentFocusWord}, hoặc gõ câu rồi bấm “Chữa câu”…`}
             className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-surface-2 border border-primary/20 text-xs text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
           <button
@@ -1583,7 +1374,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 text-on-primary text-xs font-bold transition-all shrink-0 cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{activeInteractivePanel === 'sentence-builder' ? 'Chấm câu' : 'Gửi'}</span>
+            <span>Gửi</span>
           </button>
         </form>
 

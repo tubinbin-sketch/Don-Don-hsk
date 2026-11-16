@@ -1,6 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -40,7 +39,6 @@ export interface WritingStudioPageProps {
   activeSlideIndex: number;
   onSelectSlideIndex: (index: number) => void;
   onToggleLearned: (slideId: string) => void;
-  onOpenLesson: () => void;
   onOpenFlashcard: () => void;
 }
 
@@ -51,7 +49,6 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   activeSlideIndex,
   onSelectSlideIndex,
   onToggleLearned,
-  onOpenLesson,
   onOpenFlashcard,
 }) => {
   const [activeCharIdx, setActiveCharIdx] = useState(0);
@@ -233,16 +230,6 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
           >
             <Printer className="w-4 h-4 text-primary" aria-hidden="true" />
             In phiếu A4
-          </button>
-
-          <button
-            type="button"
-            data-testid="writing-page-open-lesson-btn"
-            onClick={onOpenLesson}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface hover:bg-surface-2 px-3.5 text-xs sm:text-sm font-semibold text-ink transition-colors cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-primary" aria-hidden="true" />
-            Xem chi tiết bài học
           </button>
 
           <button

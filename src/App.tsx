@@ -4,6 +4,7 @@
  */
 
 import { HeaderQuickSearch } from './components/layout/HeaderQuickSearch';
+import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
 import {
   DARK_THEME_ID,
   JADE_THEME_ID,
@@ -39,7 +40,6 @@ import {
   Layers,
   Lock,
   LogIn,
-  PenLine,
   PenTool,
   Presentation,
   RefreshCw,
@@ -819,10 +819,8 @@ export default function App() {
   const activeNavId =
     path === '/'
       ? 'home'
-      : path === '/hoc'
+      : path === '/hoc' || path === '/viet-chu' || path === '/luyen-viet'
       ? 'lesson'
-      : path === '/viet-chu' || path === '/luyen-viet'
-      ? 'writing'
       : path === '/flashcard'
       ? 'flashcard'
       : path.startsWith('/tu-dien')
@@ -845,7 +843,6 @@ export default function App() {
     home: 'Tổng quan',
     dictionary: 'Tra từ',
     lesson: 'Bài học',
-    writing: 'Viết chữ',
     flashcard: 'Flashcard',
     homework: 'Bài tập được giao',
     practice: 'Luyện tập',
@@ -912,14 +909,6 @@ export default function App() {
     icon: BookOpen,
     onSelect: () => goStudent('/hoc'),
     testId: 'student-tab-lesson',
-  };
-  const navWriting: NavItem = {
-    id: 'writing',
-    label: 'Viết chữ',
-    shortLabel: 'Viết chữ',
-    icon: PenLine,
-    onSelect: () => goStudent('/viet-chu'),
-    testId: 'nav-writing',
   };
   const navFlashcard: NavItem = {
     id: 'flashcard',
@@ -993,7 +982,7 @@ export default function App() {
     {
       id: 'learn',
       label: 'Học tập',
-      items: [navHome, navLesson, navDictionary, navWriting, navFlashcard, navShadowing, navPractice],
+      items: [navHome, navLesson, navDictionary, navFlashcard, navShadowing, navPractice],
     },
     {
       id: 'classroom-group',
@@ -1019,7 +1008,7 @@ export default function App() {
   const tabBarMoreItems: NavItem[] =
     userProfile.role === 'teacher'
       ? []
-      : [navWriting, navShadowing, navPractice, navHomework, navLeaderboard];
+      : [navShadowing, navPractice, navHomework, navLeaderboard];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1351,6 +1340,7 @@ export default function App() {
             path="/hoc"
             element={
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Bài học & Luyện viết.">
+                <LessonSectionTabs active="hoc" onNavigate={goStudent} />
                 <Suspense fallback={<PageSkeleton label="Đang tải bài học…" />}>
                   <SlideDeckStudio
                     slides={slides}
@@ -1390,13 +1380,13 @@ export default function App() {
               path={writingPath}
               element={
                 <LazyErrorBoundary fallbackLabel="Không thể tải trang Luyện viết chữ Hán.">
+                  <LessonSectionTabs active="viet-chu" onNavigate={goStudent} />
                   <Suspense fallback={<PageSkeleton label="Đang tải phòng luyện viết…" />}>
                     <WritingStudioPage
                       slides={slides}
                       activeSlideIndex={activeSlideIndex}
                       onSelectSlideIndex={setActiveSlideIndex}
                       onToggleLearned={handleToggleLearnedSlide}
-                      onOpenLesson={() => goStudent('/hoc')}
                       onOpenFlashcard={() => goStudent('/flashcard')}
                     />
                   </Suspense>
