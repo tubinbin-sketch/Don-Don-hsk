@@ -21,7 +21,7 @@ const DIRECTIVES: Array<[string, string[]]> = [
   // React đặt style nội tuyến (thanh tiến độ, hiệu ứng), nên cần 'unsafe-inline' cho style.
   ['style-src', ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']],
   ['font-src', ["'self'", 'data:', 'https://fonts.gstatic.com']],
-  // Ảnh minh họa Wikipedia, ảnh đại diện Google, SVG tự vẽ (data:), ảnh bài nộp (blob:).
+  // Ảnh minh họa Wikipedia, ảnh bìa video YouTube, ảnh đại diện Google, SVG tự vẽ (data:), ảnh bài nộp (blob:).
   [
     'img-src',
     [
@@ -31,6 +31,7 @@ const DIRECTIVES: Array<[string, string[]]> = [
       'https://upload.wikimedia.org',
       'https://*.googleusercontent.com',
       'https://www.gstatic.com',
+      'https://i.ytimg.com',
     ],
   ],
   // Bản ghi âm của người học phát lại từ blob:.
@@ -50,7 +51,7 @@ const DIRECTIVES: Array<[string, string[]]> = [
       'https://commons.wikimedia.org',
     ],
   ],
-  // Cửa sổ đăng nhập Google của Firebase và khung reCAPTCHA.
+  // Cửa sổ đăng nhập Google của Firebase, khung reCAPTCHA và trình phát YouTube.
   [
     'frame-src',
     [
@@ -59,6 +60,8 @@ const DIRECTIVES: Array<[string, string[]]> = [
       'https://accounts.google.com',
       'https://www.google.com',
       'https://www.recaptcha.net',
+      'https://www.youtube-nocookie.com',
+      'https://www.youtube.com',
     ],
   ],
   // Service worker (PWA) và Web Worker tra từ.

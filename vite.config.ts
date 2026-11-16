@@ -25,7 +25,7 @@ export default defineConfig(() => {
           name: 'Don Don HSK — Học tiếng Trung vui mỗi ngày',
           short_name: 'Don Don HSK',
           description:
-            'Nền tảng học tiếng Trung HSK 1–9, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
+            'Nền tảng học tiếng Trung HSK 1–6, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
           theme_color: '#C2410C',
           background_color: '#FAF7F2',
           display: 'standalone',

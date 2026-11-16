@@ -35,6 +35,29 @@ import {
 
 const videoLessonMemoryCache = new Map<string, { expiresAt: number; payload: VideoLessonPayload }>();
 const VIDEO_LESSON_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const MAX_VIDEO_LESSON_CACHE_ENTRIES = 200;
+
+function setVideoLessonMemoryCache(videoId: string, payload: VideoLessonPayload): void {
+  const now = Date.now();
+  if (videoLessonMemoryCache.has(videoId)) {
+    videoLessonMemoryCache.delete(videoId);
+  } else if (videoLessonMemoryCache.size >= MAX_VIDEO_LESSON_CACHE_ENTRIES) {
+    for (const [key, entry] of videoLessonMemoryCache) {
+      if (entry.expiresAt <= now) {
+        videoLessonMemoryCache.delete(key);
+      }
+    }
+    while (videoLessonMemoryCache.size >= MAX_VIDEO_LESSON_CACHE_ENTRIES) {
+      const oldestKey = videoLessonMemoryCache.keys().next().value;
+      if (!oldestKey) break;
+      videoLessonMemoryCache.delete(oldestKey);
+    }
+  }
+  videoLessonMemoryCache.set(videoId, {
+    expiresAt: now + VIDEO_LESSON_CACHE_TTL_MS,
+    payload,
+  });
+}
 
 async function loadCachedVideoLessonFromFirestore(
   videoId: string
@@ -48,10 +71,7 @@ async function loadCachedVideoLessonFromFirestore(
     if (snap.exists) {
       const data = snap.data() as VideoLessonPayload | undefined;
       if (data && data.videoId === videoId && Array.isArray(data.cues) && data.cues.length > 0) {
-        videoLessonMemoryCache.set(videoId, {
-          expiresAt: Date.now() + VIDEO_LESSON_CACHE_TTL_MS,
-          payload: data,
-        });
+        setVideoLessonMemoryCache(videoId, data);
         return data;
       }
     }
@@ -62,10 +82,7 @@ async function loadCachedVideoLessonFromFirestore(
 }
 
 async function saveVideoLessonToFirestoreCache(payload: VideoLessonPayload): Promise<void> {
-  videoLessonMemoryCache.set(payload.videoId, {
-    expiresAt: Date.now() + VIDEO_LESSON_CACHE_TTL_MS,
-    payload,
-  });
+  setVideoLessonMemoryCache(payload.videoId, payload);
   try {
     await adminDb
       .collection('videoLessons')
@@ -262,10 +279,7 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
       if (canUseAiEnrichment) {
         await saveVideoLessonToFirestoreCache(finalLesson);
       } else {
-        videoLessonMemoryCache.set(finalLesson.videoId, {
-          expiresAt: Date.now() + VIDEO_LESSON_CACHE_TTL_MS,
-          payload: finalLesson,
-        });
+        setVideoLessonMemoryCache(finalLesson.videoId, finalLesson);
       }
       res.json(finalLesson);
     } catch {

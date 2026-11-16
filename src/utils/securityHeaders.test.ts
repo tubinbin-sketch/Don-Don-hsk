@@ -29,6 +29,14 @@ test('CSP: có đủ nguồn mà ứng dụng đang dùng', () => {
   assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self' blob:/);
 });
 
+test('CSP: cho nhúng trình phát YouTube và ảnh bìa video', () => {
+  const directive = (name: string) =>
+    CONTENT_SECURITY_POLICY.split('; ').find((d) => d.startsWith(`${name} `)) || '';
+  assert.ok(directive('frame-src').includes('https://www.youtube-nocookie.com'));
+  assert.ok(directive('img-src').includes('https://i.ytimg.com'));
+  assert.ok(!directive('script-src').includes('youtube'), 'trình phát chạy trong iframe, không cần script YouTube');
+});
+
 test('CSP trong public/_headers khớp với máy chủ', () => {
   const headers = fs.readFileSync(path.resolve(process.cwd(), 'public/_headers'), 'utf8');
   assert.ok(headers.includes(`Content-Security-Policy: ${CONTENT_SECURITY_POLICY}`));
