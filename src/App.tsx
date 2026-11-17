@@ -6,11 +6,16 @@
 import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/HeaderQuickSearch';
 import { READING_PASSAGES } from './data/readingLibrary';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
+import { PomodoroTimer } from './components/layout/PomodoroTimer';
+import { SettingsMenuPanel } from './components/layout/SettingsMenuPanel';
 import {
   DARK_THEME_ID,
   JADE_THEME_ID,
   LIGHT_THEME_ID,
+  SAKURA_THEME_ID,
   SELECTABLE_THEME_IDS,
+  SKY_THEME_ID,
+  isLightThemeId,
   resolveThemeId,
   systemPrefersDark,
 } from './utils/themePreference';
@@ -34,7 +39,6 @@ import {
   Check,
   Cloud,
   CloudOff,
-  Download,
   Drum,
   GraduationCap,
   Home,
@@ -45,7 +49,6 @@ import {
   Presentation,
   RefreshCw,
   Trophy,
-  Users,
   Settings,
 } from 'lucide-react';
 import {
@@ -64,7 +67,6 @@ import {
 import type { UserProfile, UserRole } from './components/AuthModal';
 import { LazyErrorBoundary } from './components/LazyErrorBoundary';
 import { HomeDashboard } from './components/HomeDashboard';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { PageSkeleton } from './components/ui/PageSkeleton';
 import { EmptyState } from './components/ui/EmptyState';
 import { GlassIcon } from './components/ui/GlassIcon';
@@ -75,7 +77,6 @@ import {
   Avatar,
   NavItem,
   NavSection,
-  ThemePicker,
 } from './components/layout/AppShell';
 
 // The login dialog pulls in Firebase; load it only when it's opened.
@@ -146,10 +147,12 @@ import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpe
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
 import { PandaMascot } from './components/brand/PandaMascot';
 
-// Chỉ còn hai chế độ để chọn; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
+// Năm chủ đề chọn được trong Cài đặt; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
 const UI_MODE_LABELS: Record<string, { name: string; subtitle: string }> = {
-  [LIGHT_THEME_ID]: { name: 'Sáng', subtitle: 'nền giấy ấm' },
-  [JADE_THEME_ID]: { name: 'Ngọc bích', subtitle: 'nền trắng, xanh lục' },
+  [LIGHT_THEME_ID]: { name: 'Sáng', subtitle: 'tím nhạt' },
+  [SAKURA_THEME_ID]: { name: 'Hồng dịu', subtitle: 'hồng đào' },
+  [JADE_THEME_ID]: { name: 'Ngọc bích', subtitle: 'xanh lục' },
+  [SKY_THEME_ID]: { name: 'Xanh trời', subtitle: 'xanh dương' },
   [DARK_THEME_ID]: { name: 'Tối', subtitle: 'dịu mắt ban đêm' },
 };
 const UI_MODE_THEMES = SELECTABLE_THEME_IDS.map((id) => TEACHER_THEME_PRESETS.find((t) => t.id === id))
@@ -803,7 +806,7 @@ export default function App() {
     appStore.clearBinBinSlidePayload();
   }, [binbinApplyPayload]);
 
-  const isDarkTheme = selectedTheme.id !== 'daylight-pearl';
+  const isDarkTheme = !isLightThemeId(selectedTheme.id);
   const activeClassIdForUrl = userProfile.classId || 'lop-cua-toi';
   const displayName = userProfile.name.replace(/\s*\(.*?\)\s*/g, '').trim() || 'Học viên';
   const teacherLocked = !hasTeacherAccess();
@@ -1134,6 +1137,8 @@ export default function App() {
                 thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
             <div className="ml-auto" />
 
+            <PomodoroTimer />
+
             <button
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
@@ -1172,136 +1177,35 @@ export default function App() {
               </button>
 
               {settingsMenuOpen && (
-                <div
-                  data-testid="navbar-settings-dropdown"
-                  role="menu"
-                  aria-label="Tài khoản và tiện ích"
-                  className="absolute right-0 mt-2 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-border bg-surface shadow-xl z-50 animate-pop-in overflow-hidden"
-                >
-                  <div className="p-4 flex items-center gap-3 border-b border-border">
-                    <Avatar name={userProfile.name} size={40} />
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-ink truncate">{displayName}</div>
-                      <div className="text-xs text-ink-muted truncate">
-                        {userProfile.email ||
-                          (userProfile.studentCode ? `Mã học viên ${userProfile.studentCode}` : roleLabel)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-4">
-                    <div
-                      data-testid="navbar-sync-status-badge"
-                      className="flex items-center gap-2 text-xs text-ink-muted"
-                    >
-                      <SyncIcon
-                        className={`w-4 h-4 shrink-0 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
-                        aria-hidden="true"
-                      />
-                      <span>{syncLabel}</span>
-                    </div>
-
-                    <div>
-                      <div className="text-xs font-medium text-ink-muted mb-1.5">Giao diện</div>
-                      <ThemePicker
-                        themes={UI_MODE_THEMES}
-                        selectedId={selectedTheme.id}
-                        onSelect={setSelectedTheme}
-                        testId="header-theme-switcher"
-                      />
-                    </div>
-
-                    <PWAInstallButton />
-
-                    <div>
-                      <div className="text-xs font-medium text-ink-muted mb-1.5">Vai trò</div>
-                      <div
-                        className="grid grid-cols-2 p-1 rounded-xl bg-surface-2"
-                        role="group"
-                        aria-label="Chuyển vai trò"
-                      >
-                        <button
-                          type="button"
-                          data-testid="role-switch-student"
-                          aria-pressed={userProfile.role === 'student'}
-                          onClick={() => {
-                            setSettingsMenuOpen(false);
-                            handleQuickSwitchRole('student');
-                          }}
-                          className={`inline-flex items-center justify-center gap-1.5 h-8 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                            userProfile.role === 'student'
-                              ? 'bg-surface text-ink shadow-xs'
-                              : 'text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          <Users className="w-4 h-4" aria-hidden="true" />
-                          Học viên
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="role-switch-teacher"
-                          aria-pressed={userProfile.role === 'teacher'}
-                          onClick={() => {
-                            setSettingsMenuOpen(false);
-                            handleQuickSwitchRole('teacher');
-                          }}
-                          className={`inline-flex items-center justify-center gap-1.5 h-8 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                            userProfile.role === 'teacher'
-                              ? 'bg-surface text-ink shadow-xs'
-                              : 'text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          {teacherLocked ? (
-                            <Lock className="w-4 h-4" aria-hidden="true" />
-                          ) : (
-                            <GraduationCap className="w-4 h-4" aria-hidden="true" />
-                          )}
-                          Giáo viên
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-xs font-medium text-ink-muted mb-2">
-                        Giao diện · <span className="text-ink">{selectedTheme.name}</span>
-                      </div>
-                      <ThemePicker
-                        themes={UI_MODE_THEMES}
-                        selectedId={selectedTheme.id}
-                        onSelect={setSelectedTheme}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="p-1.5 border-t border-border">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setSettingsMenuOpen(false);
-                        setAuthModalOpen(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 h-9 rounded-lg hover:bg-surface-2 text-sm text-ink transition-colors cursor-pointer"
-                    >
-                      <LogIn className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-                      Đăng nhập & tài khoản
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-testid="navbar-full-backup-btn"
-                      onClick={() => {
-                        setSettingsMenuOpen(false);
-                        exportFullSystemBackupToFile(slides, getStoredStudentRoster());
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 h-9 rounded-lg hover:bg-surface-2 text-sm text-ink transition-colors cursor-pointer"
-                    >
-                      <Download className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-                      Tải bản sao lưu (.json)
-                    </button>
-                  </div>
-                  <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-2 text-xs text-ink-subtle">
-                    <span>Don Don HSK · 咚咚汉语 · © 2026</span>
+                <SettingsMenuPanel
+                  displayName={displayName}
+                  subtitle={
+                    userProfile.email ||
+                    (userProfile.studentCode ? `Mã học viên ${userProfile.studentCode}` : roleLabel)
+                  }
+                  avatarName={userProfile.name}
+                  isSignedIn={Boolean(userProfile.email)}
+                  syncLabel={syncLabel}
+                  syncIcon={SyncIcon}
+                  isSyncing={syncStatus === 'syncing'}
+                  themes={UI_MODE_THEMES}
+                  selectedThemeId={selectedTheme.id}
+                  onSelectTheme={setSelectedTheme}
+                  role={userProfile.role}
+                  teacherLocked={teacherLocked}
+                  onSwitchRole={(role) => {
+                    setSettingsMenuOpen(false);
+                    handleQuickSwitchRole(role);
+                  }}
+                  onOpenAccount={() => {
+                    setSettingsMenuOpen(false);
+                    setAuthModalOpen(true);
+                  }}
+                  onBackup={() => {
+                    setSettingsMenuOpen(false);
+                    exportFullSystemBackupToFile(slides, getStoredStudentRoster());
+                  }}
+                  privacyLink={
                     <Link
                       to="/chinh-sach-rieng-tu"
                       onClick={() => setSettingsMenuOpen(false)}
@@ -1309,8 +1213,8 @@ export default function App() {
                     >
                       Quyền riêng tư
                     </Link>
-                  </div>
-                </div>
+                  }
+                />
               )}
             </div>
           </div>

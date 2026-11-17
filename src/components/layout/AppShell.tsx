@@ -352,20 +352,63 @@ export function ThemePicker({
   testId?: string;
   compact?: boolean;
 }) {
+  if (!compact) {
+    // Bản đầy đủ trong Cài đặt: mỗi chủ đề là một ô có mẫu màu và tên, dễ đọc hơn chấm tròn.
+    return (
+      <div
+        role="radiogroup"
+        aria-label="Chủ đề màu sắc giao diện"
+        data-testid={testId}
+        className="grid grid-cols-2 gap-1.5"
+      >
+        {themes.map((t) => {
+          const isSelected = t.id === selectedId;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              data-testid={`theme-option-${t.id}`}
+              onClick={() => onSelect(t)}
+              className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 min-h-11 text-left cursor-pointer transition-colors ${
+                isSelected
+                  ? 'border-primary bg-primary-soft'
+                  : 'border-border-strong hover:bg-surface-2'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="relative h-7 w-7 shrink-0 overflow-hidden rounded-lg ring-1 ring-black/10"
+                style={{ background: t.bgCanvas }}
+              >
+                <span
+                  className="absolute right-0 bottom-0 h-4 w-4 rounded-tl-lg"
+                  style={{ background: t.accentColor }}
+                />
+              </span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[13px] font-semibold text-ink truncate">{t.name}</span>
+                <span className="block text-[11px] text-ink-muted truncate">{t.subtitle}</span>
+              </span>
+              {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div
       role="radiogroup"
       aria-label="Chủ đề màu sắc giao diện"
       data-testid={testId}
-      className={
-        compact
-          ? 'inline-flex items-center gap-1.5 px-2 py-1 rounded-full liquid-glass-bar'
-          : 'flex flex-wrap items-center gap-2'
-      }
+      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full liquid-glass-bar"
     >
       {themes.map((t) => {
         const isSelected = t.id === selectedId;
-        const isLightSwatch = t.id === 'daylight-pearl';
+        const isLightSwatch = t.id !== 'classic';
         return (
           <button
             key={t.id}
@@ -376,9 +419,7 @@ export function ThemePicker({
             title={`${t.name} — ${t.subtitle}`}
             aria-label={`Chủ đề ${t.name}`}
             onClick={() => onSelect(t)}
-            className={`relative ${
-              compact ? 'w-6 h-6' : 'w-8 h-8'
-            } rounded-full grid place-items-center cursor-pointer transition-all ${
+            className={`relative w-6 h-6 rounded-full grid place-items-center cursor-pointer transition-all ${
               isSelected
                 ? 'ring-2 ring-offset-2 ring-offset-surface ring-primary scale-105'
                 : 'ring-1 ring-border-strong opacity-85 hover:opacity-100 hover:scale-105'
@@ -389,7 +430,7 @@ export function ThemePicker({
           >
             {isSelected && (
               <Check
-                className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'}
+                className="w-3 h-3"
                 style={{ color: isLightSwatch ? '#14110F' : '#FFFFFF' }}
                 aria-hidden="true"
               />
