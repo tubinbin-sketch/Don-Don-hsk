@@ -13,7 +13,13 @@ import {
   registerHanziStaticAndHealthRoutes,
 } from './server/routes/hanziAndAiRoutes';
 import { registerYouTubeOpenQuizRoutes } from './server/routes/youtubeRoutes';
-import { HSK_ANALYZE_PATH, hskAnalyzeBodyParser, registerHskExamRoutes } from './server/routes/hskExamRoutes';
+import {
+  HSK_ANALYZE_PATH,
+  HSK_UPLOAD_CHUNK_PATH,
+  hskAnalyzeBodyParser,
+  hskChunkBodyParser,
+  registerHskExamRoutes,
+} from './server/routes/hskExamRoutes';
 
 export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
@@ -47,6 +53,7 @@ app.use((_req, res, next) => {
 });
 // File đề HSK gửi lên để AI đọc lớn hơn 1 MB: đọc riêng trước bộ đọc chung.
 app.use(HSK_ANALYZE_PATH, hskAnalyzeBodyParser);
+app.use(HSK_UPLOAD_CHUNK_PATH, hskChunkBodyParser);
 app.use(express.json({ limit: '1mb' }));
 
 // 1. Health check & self-hosted Hanzi stroke order static/API routes
