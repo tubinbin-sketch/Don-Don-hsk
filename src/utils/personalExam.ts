@@ -2,7 +2,23 @@
  * Đề cá nhân: đề HSK người dùng tự tải lên (PDF/ảnh + MP3).
  * Bài làm dùng một phiếu trả lời theo số câu, giống phiếu tô đáp án khi thi HSK giấy.
  */
-import { normalizeHanzi, type HskLevel } from './hskExam';
+import { normalizeHanzi } from './hskExam';
+
+/**
+ * Dạng đề. HSK 2.0: đề cũ, 6 cấp. HSK 3.0: chuẩn mới, 9 cấp (cấp 7–9 thi chung một đề).
+ * Hai dạng cùng có cấp 1–6, nên chỉ số cấp không đủ để biết dạng đề. '': chưa rõ.
+ */
+export type HskVersion = '2.0' | '3.0' | '';
+/** Cấp của đề cá nhân: 1–9, 0 khi chưa rõ. */
+export type PersonalLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export const PERSONAL_LEVELS: PersonalLevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+export const HSK_VERSIONS: Exclude<HskVersion, ''>[] = ['2.0', '3.0'];
+
+/** Cấp 7–9 chỉ có ở HSK 3.0. */
+export function normalizeVersion(version: unknown, level: number): HskVersion {
+  if (level >= 7) return '3.0';
+  return version === '2.0' || version === '3.0' ? version : '';
+}
 
 export type SheetQuestionType = 'judge' | 'choice' | 'text';
 
@@ -29,7 +45,9 @@ export interface PersonalExam {
   collectionName: string;
   name: string;
   /** 0 khi chưa rõ cấp. */
-  level: HskLevel | 0;
+  level: PersonalLevel;
+  /** Dạng đề HSK 2.0 / 3.0; thiếu ở đề lưu trước khi có phân loại. */
+  version?: HskVersion;
   fileId: string;
   fileName: string;
   fileType: string;
@@ -45,10 +63,18 @@ export interface PersonalExam {
   order?: number;
 }
 
+/**
+ * Khóa cuốn sách trên kệ Đề cá nhân: một bộ đề tách thành nhiều sách khi có cả đề HSK 2.0 và HSK 3.0.
+ */
+export function personalBookKey(exam: Pick<PersonalExam, 'collectionId' | 'version'>): string {
+  return `${exam.collectionId}~${exam.version || 'x'}`;
+}
+
 /** Kết quả AI đọc file: mỗi phần tử là một đề. */
 export interface AnalyzedTest {
   title: string;
-  level: HskLevel | 0;
+  level: PersonalLevel;
+  version: HskVersion;
   startPage: number;
   endPage: number;
   rows: SheetRow[];
@@ -159,10 +185,14 @@ export function gradeSheet(
  * Phiếu trả lời mặc định theo cấu trúc đề HSK 2.0, dùng khi AI không đọc được file.
  * Người dùng vẫn sửa được số câu sau khi lưu.
  */
-export function defaultRowsForLevel(level: HskLevel | 0): SheetRow[] {
+/**
+ * Với HSK 3.0 chưa có cấu trúc cố định ở đây, nên dùng phiếu chung 40 câu A–D.
+ */
+export function defaultRowsForLevel(level: PersonalLevel, version: HskVersion = ''): SheetRow[] {
   const j = (from: number, to: number): SheetRow => ({ from, to, type: 'judge', options: 0 });
   const c = (from: number, to: number, options: number): SheetRow => ({ from, to, type: 'choice', options });
   const t = (from: number, to: number): SheetRow => ({ from, to, type: 'text', options: 0 });
+  if (version === '3.0' || level >= 7) return [c(1, 40, 4)];
   switch (level) {
     case 1:
       return [j(1, 5), c(6, 10, 3), c(11, 15, 6), c(16, 20, 3), j(21, 25), c(26, 30, 6), c(31, 35, 6), c(36, 40, 6)];
@@ -191,7 +221,8 @@ export function sanitizeAnalysis(raw: unknown, pageCount = 999): AnalyzedTest[] 
   const list = Array.isArray((raw as { tests?: unknown })?.tests) ? (raw as { tests: unknown[] }).tests : [];
   return list.slice(0, 12).map((item, index) => {
     const t = (item || {}) as Record<string, unknown>;
-    const level = clampInt(t.level, 0, 6, 0) as HskLevel | 0;
+    const level = clampInt(t.level, 0, 9, 0) as PersonalLevel;
+    const version = normalizeVersion(t.version, level);
     const rows: SheetRow[] = (Array.isArray(t.rows) ? t.rows : [])
       .slice(0, 40)
       .map((r) => {
@@ -206,7 +237,7 @@ export function sanitizeAnalysis(raw: unknown, pageCount = 999): AnalyzedTest[] 
         };
       })
       .filter((r) => r.to >= r.from);
-    const finalRows = rows.length ? rows : defaultRowsForLevel(level);
+    const finalRows = rows.length ? rows : defaultRowsForLevel(level, version);
     const questions = expandRows(finalRows);
     const tokens = String(t.answers ?? '')
       .trim()
@@ -221,6 +252,7 @@ export function sanitizeAnalysis(raw: unknown, pageCount = 999): AnalyzedTest[] 
     return {
       title: String(t.title ?? '').trim().slice(0, 80) || `Đề số ${index + 1}`,
       level,
+      version,
       startPage,
       endPage: clampInt(t.endPage, startPage, pageCount, startPage),
       rows: finalRows,

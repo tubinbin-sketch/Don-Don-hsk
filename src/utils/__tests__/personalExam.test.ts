@@ -5,6 +5,7 @@ import {
   expandRows,
   gradeSheet,
   matchAudioFile,
+  normalizeVersion,
   normalizeSheetAnswer,
   parseAnswerKeyText,
   sanitizeAnalysis,
@@ -72,8 +73,10 @@ test('làm sạch kết quả AI', () => {
   assert.equal(tests[0].rows[1].options, 7);
   assert.deepEqual(tests[0].answers, ['T', 'F', 'T', 'T', 'F', 'A', 'B', 'C']);
   assert.equal(tests[1].title, 'Đề số 2');
-  assert.equal(tests[1].level, 6);
-  assert.equal(expandRows(tests[1].rows).length, 101);
+  assert.equal(tests[1].level, 9);
+  assert.equal(tests[1].version, '3.0');
+  assert.equal(expandRows(tests[1].rows).length, 40);
+  assert.equal(tests[0].version, '');
   assert.deepEqual(sanitizeAnalysis({ nope: 1 }), []);
 });
 
@@ -84,4 +87,16 @@ test('ghép MP3 với đề', () => {
   assert.equal(matchAudioFile(names, 'khong-co.mp3', 0), 'HSK1 de 1.mp3');
   assert.equal(matchAudioFile(['nghe.mp3'], '', 3), 'nghe.mp3');
   assert.equal(matchAudioFile(names, '', 5), '');
+});
+
+test('phân loại dạng đề HSK 2.0 / 3.0', () => {
+  assert.equal(normalizeVersion('2.0', 4), '2.0');
+  assert.equal(normalizeVersion('3.0', 1), '3.0');
+  assert.equal(normalizeVersion('2.0', 8), '3.0');
+  assert.equal(normalizeVersion('khác', 3), '');
+  const [t] = sanitizeAnalysis({ tests: [{ title: 'HSK 3.0 一级', level: 1, version: '3.0', rows: [] }] });
+  assert.equal(t.version, '3.0');
+  assert.equal(expandRows(t.rows).length, 40);
+  assert.equal(expandRows(defaultRowsForLevel(1, '2.0')).length, 40);
+  assert.equal(expandRows(defaultRowsForLevel(4, '2.0')).length, 100);
 });

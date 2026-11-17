@@ -1,8 +1,8 @@
 import React from 'react';
-import type { HskLevel } from '../../utils/hskExam';
+import type { HskVersion, PersonalLevel } from '../../utils/personalExam';
 
 /** Màu bìa từng cấp. Chữ trắng trên các màu này đạt tương phản AA (≥ 4.5:1). 0: chưa rõ cấp. */
-export const BOOK_COLORS: Record<HskLevel | 0, string> = {
+export const BOOK_COLORS: Record<PersonalLevel, string> = {
   0: '#4A5568',
   1: '#C8456B',
   2: '#B85E1E',
@@ -10,20 +10,26 @@ export const BOOK_COLORS: Record<HskLevel | 0, string> = {
   4: '#22679E',
   5: '#4B4BC4',
   6: '#7E3354',
+  7: '#2C6170',
+  8: '#6B4A2E',
+  9: '#27324F',
 };
-export const LEVEL_HANZI = ['', '一', '二', '三', '四', '五', '六'];
+export const LEVEL_HANZI = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
 /**
  * Bìa sách HSK. Sách có sẵn ghi 汉语水平考试; sách Đề cá nhân dán nhãn trắng ghi tên bộ đề.
  */
 export function BookCover({
   level,
+  version = '',
   note,
   ribbon = false,
   label,
   className = '',
 }: {
-  level: HskLevel | 0;
+  level: PersonalLevel;
+  /** Dạng đề in cạnh chữ HSK: "2.0" hoặc "3.0". */
+  version?: HskVersion;
   note?: string;
   /** Dải ruy băng đánh dấu sách đã có đề. */
   ribbon?: boolean;
@@ -45,7 +51,9 @@ export function BookCover({
       )}
 
       <span>
-        <span className="block text-[11px] font-semibold tracking-wide opacity-85">HSK</span>
+        <span className="block text-[11px] font-semibold tracking-wide opacity-85">
+          HSK{version && <span className="ml-1 rounded bg-white/20 px-1">{version}</span>}
+        </span>
         <span className="block text-3xl font-extrabold leading-none">{level || '?'}</span>
       </span>
 
