@@ -96,6 +96,9 @@ const StudentAssignmentArena = React.lazy(() =>
 const PracticeStudio = React.lazy(() =>
   import('./components/PracticeStudio').then((m) => ({ default: m.PracticeStudio }))
 );
+const HskPracticeHub = React.lazy(() =>
+  import('./components/hskExam/HskPracticeHub').then((m) => ({ default: m.HskPracticeHub }))
+);
 const ShadowingStudio = React.lazy(() =>
   import('./components/ShadowingStudio').then((m) => ({ default: m.ShadowingStudio }))
 );
@@ -1484,8 +1487,30 @@ export default function App() {
             }
           />
 
-          {/* /luyen-tap: self-practice (not graded for the class) */}
-          {['/luyen-tap', '/luyen-tap/:tab'].map((routePath) => (
+          {/* /luyen-tap: Đề thi hỗn hợp HSK; /luyen-tap/ky-nang: Luyện kỹ năng Nghe/Đọc/Viết */}
+          {(
+            [
+              ['/luyen-tap', 'exam'],
+              ['/luyen-tap/de-thi/:examId', 'exam'],
+              ['/luyen-tap/ky-nang', 'skill'],
+              ['/luyen-tap/ky-nang/:skill', 'skill'],
+            ] as const
+          ).map(([routePath, hubMode]) => (
+            <Route
+              key={routePath}
+              path={routePath}
+              element={
+                <LazyErrorBoundary fallbackLabel="Không thể tải trang Luyện tập.">
+                  <Suspense fallback={<PageSkeleton label="Đang tải Luyện tập…" />}>
+                    <HskPracticeHub mode={hubMode} />
+                  </Suspense>
+                </LazyErrorBoundary>
+              }
+            />
+          ))}
+
+          {/* /luyen-tap/:tab: các công cụ luyện tập khác (ghép câu, trắc nghiệm…) */}
+          {['/luyen-tap/:tab'].map((routePath) => (
             <Route
               key={routePath}
               path={routePath}

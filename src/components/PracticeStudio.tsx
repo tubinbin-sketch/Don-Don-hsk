@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   Award,
   CheckCircle2,
   Clock,
@@ -723,6 +724,13 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
 
   return (
     <div className="space-y-5 pb-24">
+      <button
+        type="button"
+        onClick={() => navigate('/luyen-tap')}
+        className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Đề thi và luyện kỹ năng HSK
+      </button>
       {/* PRACTICE CENTER — 7 EXERCISE CARDS */}
       <section
         data-testid="practice-center-hub"
@@ -760,7 +768,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 role="tab"
                 aria-selected={isActive}
                 data-testid={`practice-tab-${card.id}`}
-                onClick={() => navigate(card.id === 'ghep-cau' ? '/luyen-tap' : `/luyen-tap/${card.id}`)}
+                onClick={() => navigate(`/luyen-tap/${card.id}`)}
                 className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
                   isActive
                     ? 'bg-primary-soft/90 border-primary shadow-xs ring-1 ring-primary/30'
