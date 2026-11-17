@@ -1,5 +1,5 @@
 /**
- * Bộ component dùng chung của Đôn Đôn HSK.
+ * Bộ component dùng chung của 汉萌羊 HSK.
  *
  * Mọi trang nhập từ đây thay vì tự viết class, nhờ vậy nút, ô nhập, thẻ và
  * tab ở mọi nơi trông và hoạt động giống nhau. Muốn đổi phong cách toàn app

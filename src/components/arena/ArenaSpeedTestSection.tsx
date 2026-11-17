@@ -152,7 +152,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
               </div>
               <div>
                 <div className="text-xs font-semibold text-gold">
-                  DON DON HSK · 咚咚汉语 · KẾT QUẢ LUYỆN TẬP
+                  汉萌羊 HSK · KẾT QUẢ LUYỆN TẬP
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
                   PHIẾU CHỨNG NHẬN HOÀN THÀNH BÀI HỌC CHUẨN HSK 3.0

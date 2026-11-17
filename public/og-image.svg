@@ -3,7 +3,7 @@
   <circle cx="1080" cy="80" r="220" fill="#FFEEDD"/>
   <circle cx="120" cy="590" r="160" fill="#FFEEDD"/>
   <image href="icon.svg" x="96" y="155" width="320" height="320"/>
-  <text x="480" y="270" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="92" font-weight="700" fill="#1F1915">Don Don HSK</text>
-  <text x="482" y="352" font-family="Noto Sans SC, sans-serif" font-size="56" font-weight="700" fill="#C2410C">咚咚汉语</text>
+  <text x="480" y="270" font-family="Noto Sans SC, Be Vietnam Pro, Arial, sans-serif" font-size="92" font-weight="700" fill="#1F1915">汉萌羊 HSK</text>
+  <text x="482" y="352" font-family="Noto Sans SC, sans-serif" font-size="56" font-weight="700" fill="#C2410C">Học tiếng Trung mỗi ngày</text>
   <text x="482" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" fill="#4D433B">Học tiếng Trung vui mỗi ngày · HSK 1–9</text>
 </svg>
