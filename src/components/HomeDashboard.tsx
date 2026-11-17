@@ -84,16 +84,19 @@ interface HomeDashboardProps {
   onToggleLearned?: (slideId: string) => void;
   /** Not signed in to a class: show "Tự học cá nhân" and allow a quick rename. */
   isSelfStudy?: boolean;
+  /** Đã đăng nhập tài khoản (email, Google hoặc lớp học): chào theo tên. */
+  isSignedIn?: boolean;
   onRenameSelf?: (name: string) => void;
   onJoinClass?: () => void;
 }
 
-function greetingForNow(): string {
+/** Lời chào theo buổi, tiếng Việt và tiếng Trung. */
+function greetingForNow(): { vi: string; zh: string; pinyin: string } {
   const h = new Date().getHours();
-  if (h < 11) return 'Chào buổi sáng';
-  if (h < 14) return 'Chào buổi trưa';
-  if (h < 18) return 'Chào buổi chiều';
-  return 'Chào buổi tối';
+  if (h >= 4 && h < 11) return { vi: 'Chào buổi sáng', zh: '早上好', pinyin: 'zǎoshang hǎo' };
+  if (h >= 11 && h < 14) return { vi: 'Chào buổi trưa', zh: '中午好', pinyin: 'zhōngwǔ hǎo' };
+  if (h >= 14 && h < 18) return { vi: 'Chào buổi chiều', zh: '下午好', pinyin: 'xiàwǔ hǎo' };
+  return { vi: 'Chào buổi tối', zh: '晚上好', pinyin: 'wǎnshang hǎo' };
 }
 
 function bannerPeriodForNow(): WelcomeBannerPeriod {
@@ -164,6 +167,7 @@ export function HomeDashboard({
   onOpenDictionary,
   onPickSlide,
   isSelfStudy = false,
+  isSignedIn = false,
   onRenameSelf,
   onJoinClass,
 }: HomeDashboardProps) {
@@ -189,6 +193,7 @@ export function HomeDashboard({
   const isEveningBanner = bannerPeriod === 'evening';
 
   const greetingName = displayGreetingName(userProfile.name, isSelfStudy);
+  const greeting = useMemo(() => greetingForNow(), []);
   const saveName = () => {
     onRenameSelf?.(nameDraft);
     setIsEditingName(false);
@@ -385,8 +390,27 @@ export function HomeDashboard({
         <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-8 sm:py-7">
           <div className={`min-w-0 flex-1 ${isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'}`}>
-            <p className="text-sm font-semibold opacity-85">{greetingForNow()},</p>
-            {isEditingName ? (
+            {isSignedIn ? (
+              <p className="text-sm font-semibold opacity-85">
+                {greeting.vi} · <span lang="zh-CN">{greeting.zh}</span>,
+              </p>
+            ) : (
+              // Chưa đăng nhập: chào theo buổi bằng hai thứ tiếng, không gọi tên.
+              <div data-testid="home-guest-greeting">
+                <h2
+                  className={`text-2xl font-extrabold sm:text-[30px] tracking-tight ${
+                    isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'
+                  }`}
+                >
+                  {greeting.vi}!
+                </h2>
+                <p className="mt-0.5 text-lg font-semibold opacity-90">
+                  <span lang="zh-CN" className="font-hanzi">{greeting.zh}！</span>{' '}
+                  <span className="text-sm font-medium opacity-80">{greeting.pinyin}</span>
+                </p>
+              </div>
+            )}
+            {!isSignedIn ? null : isEditingName ? (
               <form
                 className="mt-1 flex items-center gap-2"
                 onSubmit={(e) => {
@@ -457,9 +481,9 @@ export function HomeDashboard({
 
             <p className="mt-1 text-sm font-medium opacity-90 max-w-xl leading-relaxed">
               {completedQuestsCount === questItems.length
-                ? 'Tuyệt vời! Bạn đã hoàn thành trọn vẹn mục tiêu hôm nay cùng Đôn Đôn.'
+                ? 'Tuyệt vời! Bạn đã hoàn thành trọn vẹn mục tiêu hôm nay.'
                 : effectiveDueReviewCount > 0
-                ? `Hôm nay bạn có ${effectiveDueReviewCount} từ cần ôn tập. Dành 5 phút cùng Đôn Đôn giữ vững trí nhớ nhé!`
+                ? `Hôm nay bạn có ${effectiveDueReviewCount} từ cần ôn tập. Dành 5 phút ôn lại để giữ vững trí nhớ nhé!`
                 : 'Mỗi ngày học thêm vài chữ Hán, hành trình HSK của bạn sẽ tiến rất xa.'}
             </p>
 

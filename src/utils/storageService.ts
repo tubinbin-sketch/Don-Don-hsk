@@ -387,7 +387,7 @@ export function buildFullSystemBackup(
   return {
     version: '4.0.0',
     exportedAt: new Date().toISOString(),
-    platform: 'Don Don HSK (咚咚汉语) — Học tiếng Trung vui mỗi ngày, chuẩn HSK 3.0',
+    platform: '汉萌羊 HSK — Học tiếng Trung vui mỗi ngày, chuẩn HSK 3.0',
     slides,
     roster,
     srsRecords,
@@ -465,7 +465,7 @@ export function parseSystemBackupPayload(rawJson: string): {
 // ---------------------------------------------------------------------------
 const SUBMITTED_ASSIGNMENTS_KEY = 'hanu_submitted_assignments_v1';
 const SELF_STUDY_NAME_KEY = 'hanu_self_study_name_v1';
-export const DEFAULT_SELF_STUDY_NAME = 'Học viên Don Don';
+export const DEFAULT_SELF_STUDY_NAME = 'Học viên';
 
 export function isAssignmentSubmitted(assignmentId: string): boolean {
   if (!assignmentId) return false;

@@ -351,6 +351,19 @@ export default function App() {
           uid: user.uid,
           email: user.email || prev.email,
         }));
+      } else if (!session && !user.isAnonymous) {
+        // Tài khoản email/Google tự học (không có lớp): khôi phục khi tải lại trang.
+        setUserProfile((prev) =>
+          prev.uid === user.uid
+            ? prev
+            : {
+                role: 'student',
+                name: user.displayName || (user.email ? user.email.split('@')[0] : loadSelfStudyName()),
+                uid: user.uid,
+                email: user.email || undefined,
+                isDemo: false,
+              }
+        );
       }
         });
       })
@@ -1155,7 +1168,7 @@ export default function App() {
                 type="button"
                 onClick={navHome.onSelect}
                 className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-2xl bg-tint-violet"
-                aria-label="Đôn Đôn HSK — về trang tổng quan"
+                aria-label="汉萌羊 HSK — về trang tổng quan"
               >
                 <PandaMascot className="h-8 w-8" />
               </button>
@@ -1294,6 +1307,7 @@ export default function App() {
                 }}
                 onToggleLearned={handleToggleLearnedSlide}
                 isSelfStudy={isSelfStudy}
+                isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}
                 onRenameSelf={handleRenameSelf}
                 onJoinClass={() => setAuthModalOpen(true)}
               />
@@ -1576,6 +1590,7 @@ export default function App() {
                       navigate('/hoc');
                     }
                   }}
+                  onSignOut={() => setUserProfile({ role: 'student', name: loadSelfStudyName() })}
                   onClose={() => navigate('/')}
                 />
               </Suspense>
@@ -1653,6 +1668,7 @@ export default function App() {
           <AuthModal
             isOpen={authModalOpen}
             currentUser={userProfile}
+            onSignOut={() => setUserProfile({ role: 'student', name: loadSelfStudyName() })}
             onSelectRoleAndLogin={(nextProfile) => {
               if (nextProfile.role === 'student' && nextProfile.name) {
                 setSelectedStudentName(nextProfile.name);

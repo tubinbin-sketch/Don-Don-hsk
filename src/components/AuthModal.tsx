@@ -9,8 +9,12 @@ import {
   AlertCircle,
   KeyRound,
   LogIn,
+  LogOut,
   Loader2,
   Lock,
+  Eye,
+  EyeOff,
+  ChevronDown,
 } from 'lucide-react';
 import {
   auth,
@@ -18,13 +22,20 @@ import {
   joinClassAsStudent,
   linkAnonymousStudentWithGoogle,
   formatFirebaseAuthClientError,
+  signUpWithEmail,
+  signInWithEmail,
+  signInLearnerWithGoogle,
+  sendPasswordReset,
+  signOutFirebaseUser,
   type ClassroomMetadata,
 } from '../firebase';
 import {
   saveActiveClassroomSession,
   setTeacherSessionUnlocked,
   setActiveStudentStorageId,
+  saveSelfStudyName,
 } from '../utils/storageService';
+import type { User } from 'firebase/auth';
 import { Dialog } from './ui/Dialog';
 
 export type UserRole = 'student' | 'teacher';
@@ -49,7 +60,22 @@ interface AuthModalProps {
   studentName?: string;
   onSelectStudent?: (name: string, studentCode?: string, classId?: string) => void;
   onUnlockTeacher?: (classroom?: ClassroomMetadata) => void;
+  /** Gọi sau khi đăng xuất để App đưa hồ sơ về trạng thái khách. */
+  onSignOut?: () => void;
   standalonePage?: boolean;
+}
+
+type AuthTab = 'login' | 'register';
+
+const inputClass =
+  'w-full h-11 px-3 rounded-xl border border-border-strong bg-surface lg-solid text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z" />
+    </svg>
+  );
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -61,8 +87,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   studentName = currentUser?.name || 'Học viên HSK',
   onSelectStudent,
   onUnlockTeacher,
+  onSignOut,
   standalonePage = false,
 }) => {
+  const [tab, setTab] = useState<AuthTab>('login');
+  const [nameInput, setNameInput] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmInput, setConfirmInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [accountError, setAccountError] = useState('');
+  const [accountNotice, setAccountNotice] = useState('');
+  const [isAccountLoading, setIsAccountLoading] = useState(false);
+  const signedInUser = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser : null;
   const [joinCodeInput, setJoinCodeInput] = useState(
     currentUser?.classCode || ''
   );
@@ -78,7 +115,108 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!isOpen && !standalonePage) return;
     setStudentError('');
     setTeacherError('');
+    setAccountError('');
+    setAccountNotice('');
   }, [isOpen, standalonePage]);
+
+  const finishLearnerLogin = (user: User, fallbackName?: string) => {
+    const name = saveSelfStudyName(
+      user.displayName || fallbackName || (user.email ? user.email.split('@')[0] : '')
+    );
+    // Tài khoản tự học không gắn với lớp nào: bỏ phiên lớp cũ trên máy này.
+    saveActiveClassroomSession(null);
+    setTeacherSessionUnlocked(false);
+    setActiveStudentStorageId(user.uid);
+    onSelectStudent?.(name);
+    onSelectRoleAndLogin?.({
+      role: 'student',
+      name,
+      uid: user.uid,
+      email: user.email || undefined,
+      isDemo: false,
+    });
+    onClose();
+  };
+
+  const handleAccountSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAccountError('');
+    setAccountNotice('');
+    const email = emailInput.trim();
+    if (!email || !passwordInput) {
+      setAccountError('Vui lòng nhập email và mật khẩu.');
+      return;
+    }
+    if (tab === 'register') {
+      if (!nameInput.trim()) {
+        setAccountError('Vui lòng nhập họ và tên.');
+        return;
+      }
+      if (passwordInput.length < 6) {
+        setAccountError('Mật khẩu cần ít nhất 6 ký tự.');
+        return;
+      }
+      if (passwordInput !== confirmInput) {
+        setAccountError('Hai mật khẩu chưa khớp nhau.');
+        return;
+      }
+    }
+    setIsAccountLoading(true);
+    try {
+      const user =
+        tab === 'register'
+          ? await signUpWithEmail({ name: nameInput, email, password: passwordInput })
+          : await signInWithEmail({ email, password: passwordInput });
+      finishLearnerLogin(user, nameInput);
+    } catch (err) {
+      setAccountError(formatFirebaseAuthClientError(err));
+    } finally {
+      setIsAccountLoading(false);
+    }
+  };
+
+  const handleLearnerGoogle = async () => {
+    setAccountError('');
+    setAccountNotice('');
+    setIsAccountLoading(true);
+    try {
+      finishLearnerLogin(await signInLearnerWithGoogle());
+    } catch (err) {
+      setAccountError(formatFirebaseAuthClientError(err));
+    } finally {
+      setIsAccountLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setAccountError('');
+    setAccountNotice('');
+    if (!emailInput.trim()) {
+      setAccountError('Nhập email của bạn vào ô Email, rồi bấm lại "Quên mật khẩu?".');
+      return;
+    }
+    try {
+      await sendPasswordReset(emailInput);
+      setAccountNotice('Đã gửi email đặt lại mật khẩu. Hãy kiểm tra hộp thư (cả mục Thư rác).');
+    } catch (err) {
+      setAccountError(formatFirebaseAuthClientError(err));
+    }
+  };
+
+  const handleSignOut = async () => {
+    setIsAccountLoading(true);
+    try {
+      await signOutFirebaseUser();
+    } catch {
+      // Vẫn xoá phiên trên máy này kể cả khi mạng lỗi.
+    }
+    saveActiveClassroomSession(null);
+    setTeacherSessionUnlocked(false);
+    saveSelfStudyName('');
+    setIsAccountLoading(false);
+    onSignOut?.();
+    onClose();
+  };
 
   if (!isOpen && !standalonePage) return null;
 
@@ -92,7 +230,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       const { user, classroom } = await signInTeacherWithGoogle();
       setTeacherSessionUnlocked(true);
-      const teacherName = user.displayName || user.email || 'Giáo viên Don Don';
+      const teacherName = user.displayName || user.email || 'Giáo viên 汉萌羊';
       saveActiveClassroomSession({
         classId: classroom.id,
         className: classroom.name,
@@ -186,23 +324,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     <div
       role={standalonePage ? 'region' : undefined}
       aria-labelledby="auth-modal-title"
-      className="relative w-full max-w-2xl mx-auto rounded-3xl overflow-hidden shadow-2xl border border-border bg-surface-2 text-ink"
+      className="lg-solid relative w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl border border-border bg-surface text-ink"
     >
-      {/* Top Header Banner */}
-      <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-surface text-ink">
+      <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div
-            lang="zh-CN"
-            className="app-seal !w-10 !h-10"
-          >
-            咚
+          <div lang="zh-CN" className="app-seal !w-10 !h-10">
+            羊
           </div>
           <div>
             <div className="text-xs text-ink-muted">
-              Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
+              <span lang="zh-CN">汉萌羊</span> HSK
             </div>
             <h2 id="auth-modal-title" className="text-lg font-semibold text-ink">
-              Đăng nhập
+              {signedInUser ? 'Tài khoản của bạn' : tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
             </h2>
           </div>
         </div>
@@ -211,37 +345,217 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng cửa sổ đăng nhập"
-            className="w-8 h-8 rounded-full hover:bg-surface-2 flex items-center justify-center text-ink-muted transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary"
+            className="w-9 h-9 rounded-full hover:bg-surface-2 flex items-center justify-center text-ink-muted transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Main Content */}
-      <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Card 1: Student Join via Class Code + Student Code or Google */}
-        <div className="rounded-2xl p-5 bg-surface border border-border shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary">
-                <GraduationCap className="w-3.5 h-3.5" />
-                Học viên
-              </span>
-              {currentRole === 'student' && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-success">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Đang chọn
-                </span>
-              )}
+      <div className="px-6 pb-5 space-y-4">
+        {signedInUser ? (
+          <div className="space-y-3" data-testid="auth-signed-in-panel">
+            <div className="rounded-2xl border border-border bg-surface-2 lg-solid p-4">
+              <div className="text-sm font-semibold text-ink">
+                {signedInUser.displayName || currentUser?.name || 'Học viên'}
+              </div>
+              <div className="text-xs text-ink-muted mt-0.5">{signedInUser.email}</div>
+            </div>
+            <button
+              type="button"
+              data-testid="auth-sign-out-btn"
+              onClick={handleSignOut}
+              disabled={isAccountLoading}
+              className="w-full h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              Đăng xuất
+            </button>
+          </div>
+        ) : (
+          <>
+            <div role="tablist" aria-label="Đăng nhập hoặc đăng ký" className="grid grid-cols-2 rounded-xl bg-surface-2 lg-solid p-1">
+              {(
+                [
+                  ['login', 'Đăng nhập'],
+                  ['register', 'Đăng ký'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === value}
+                  data-testid={`auth-tab-${value}`}
+                  onClick={() => {
+                    setTab(value);
+                    setAccountError('');
+                    setAccountNotice('');
+                  }}
+                  className={`h-9 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                    tab === value ? 'bg-surface lg-solid text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            <h3 className="text-base font-semibold text-ink mb-1">
-              Vào lớp bằng mã
-            </h3>
-            <p className="text-sm text-ink-muted mb-4 leading-relaxed">
-              Nhập mã lớp và mã học viên giáo viên đã gửi cho bạn. Tiến độ và điểm số được lưu riêng cho từng người.
-            </p>
+            <form onSubmit={handleAccountSubmit} className="space-y-3" noValidate>
+              {tab === 'register' && (
+                <div>
+                  <label htmlFor="auth-name" className="block text-xs font-semibold text-ink-muted mb-1">
+                    Họ và tên
+                  </label>
+                  <input
+                    id="auth-name"
+                    autoComplete="name"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    className={inputClass}
+                    placeholder="Nguyễn Văn An"
+                  />
+                </div>
+              )}
+              <div>
+                <label htmlFor="auth-email" className="block text-xs font-semibold text-ink-muted mb-1">
+                  Email
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  data-autofocus="true"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className={inputClass}
+                  placeholder="ban@email.com"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="auth-password" className="block text-xs font-semibold text-ink-muted">
+                    Mật khẩu
+                  </label>
+                  {tab === 'login' && (
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      className="text-xs font-semibold text-primary-text hover:underline cursor-pointer"
+                    >
+                      Quên mật khẩu?
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className={`${inputClass} pr-11`}
+                    placeholder={tab === 'register' ? 'Ít nhất 6 ký tự' : ''}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-lg text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
+              {tab === 'register' && (
+                <div>
+                  <label htmlFor="auth-password-confirm" className="block text-xs font-semibold text-ink-muted mb-1">
+                    Nhập lại mật khẩu
+                  </label>
+                  <input
+                    id="auth-password-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmInput}
+                    onChange={(e) => setConfirmInput(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              )}
 
+              {accountError && (
+                <div role="alert" className="flex items-start gap-1.5 text-xs font-semibold text-danger bg-danger/10 px-3 py-2 rounded-xl border border-danger/30">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{accountError}</span>
+                </div>
+              )}
+              {accountNotice && (
+                <div role="status" className="flex items-start gap-1.5 text-xs font-semibold text-success bg-success/10 px-3 py-2 rounded-xl border border-success/30">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{accountNotice}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                data-testid="auth-submit-btn"
+                disabled={isAccountLoading}
+                className="w-full h-11 rounded-xl font-semibold text-sm text-on-primary bg-primary hover:bg-primary-hover transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {isAccountLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                {tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
+              </button>
+            </form>
+
+            <div className="flex items-center gap-3 text-xs text-ink-subtle" aria-hidden="true">
+              <span className="h-px flex-1 bg-border" />
+              hoặc
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <button
+              type="button"
+              data-testid="auth-google-btn"
+              onClick={handleLearnerGoogle}
+              disabled={isAccountLoading}
+              className="w-full h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <GoogleMark />
+              Tiếp tục với Google
+            </button>
+
+            <p className="text-center text-xs text-ink-muted">
+              {tab === 'login' ? 'Chưa có tài khoản? ' : 'Đã có tài khoản? '}
+              <button
+                type="button"
+                onClick={() => {
+                  setTab(tab === 'login' ? 'register' : 'login');
+                  setAccountError('');
+                  setAccountNotice('');
+                }}
+                className="font-semibold text-primary-text hover:underline cursor-pointer"
+              >
+                {tab === 'login' ? 'Đăng ký' : 'Đăng nhập'}
+              </button>
+            </p>
+          </>
+        )}
+      </div>
+
+      {/* Lối vào lớp học và khu giáo viên: giữ nguyên luồng cũ, gập lại cho gọn. */}
+      <div className="border-t border-border px-6 py-3 space-y-2">
+        <details className="group rounded-xl">
+          <summary className="flex items-center justify-between gap-2 min-h-10 cursor-pointer list-none text-sm font-semibold text-ink">
+            <span className="inline-flex items-center gap-2">
+              <GraduationCap className="w-4 h-4 text-ink-muted" aria-hidden="true" />
+              Có mã lớp từ giáo viên?
+            </span>
+            <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="pt-2">
+            <p className="text-xs text-ink-muted mb-3 leading-relaxed">
+              Nhập mã lớp và mã học viên giáo viên đã gửi. Tiến độ được lưu vào lớp của bạn.
+            </p>
             <form onSubmit={(e) => handleStudentJoinSubmit(e, false)} className="space-y-3">
               <div>
                 <label
@@ -359,35 +673,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
             </form>
           </div>
+        </details>
 
-          <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs text-ink-muted">
-            <span>Học viên hiện tại:</span>
-            <span className="font-semibold text-primary">{studentName}</span>
-          </div>
-        </div>
-
-        {/* Card 2: Teacher Login via Google (Firebase Auth) */}
-        <div className="rounded-2xl p-5 bg-surface border border-border shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-surface-2 text-ink-muted">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Giáo viên
-              </span>
+        <details className="group rounded-xl">
+          <summary className="flex items-center justify-between gap-2 min-h-10 cursor-pointer list-none text-sm font-semibold text-ink">
+            <span className="inline-flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-ink-muted" aria-hidden="true" />
+              Bạn là giáo viên?
               {currentRole === 'teacher' && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-gold">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Đã mở khóa GV
-                </span>
+                <span className="text-xs font-semibold text-success">Đã mở khóa</span>
               )}
-            </div>
-
-            <h3 className="text-base font-semibold text-ink mb-1">
-              Đăng nhập bằng Google
-            </h3>
-            <p className="text-sm text-ink-muted mb-4 leading-relaxed">
-              Tạo lớp, cấp mã cho học viên, soạn bài giảng và giao bài tập — dữ liệu lớp gắn với tài khoản Google của bạn.
+            </span>
+            <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="pt-2">
+            <p className="text-xs text-ink-muted mb-3 leading-relaxed">
+              Đăng nhập Google bằng email giáo viên đã đăng ký để tạo lớp, cấp mã cho học viên và giao bài.
             </p>
-
             {teacherError && (
               <div
                 role="alert"
@@ -414,21 +716,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span>Tiếp tục với Google</span>
             </button>
           </div>
-        </div>
+        </details>
       </div>
 
       {/* Footer Privacy Link */}
-      <div className="px-6 py-3 bg-surface border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+      <div className="px-6 py-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-primary" />
-          <span>Bảo vệ dữ liệu cá nhân học viên theo Nghị định 13/2023/NĐ-CP</span>
+          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+          Dữ liệu cá nhân được bảo vệ theo Nghị định 13/2023/NĐ-CP
         </span>
         <Link
           to="/chinh-sach-rieng-tu"
           onClick={onClose}
-          className="font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          Xem Chính sách quyền riêng tư →
+          Quyền riêng tư
         </Link>
       </div>
     </div>
@@ -447,7 +749,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       labelledBy="auth-modal-title"
-      maxWidthClass="max-w-2xl"
+      maxWidthClass="max-w-md"
       testId="auth-portal-dialog"
     >
       {cardContent}

@@ -14,6 +14,10 @@ import {
   signOut,
   onAuthStateChanged,
   connectAuthEmulator,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import {
@@ -413,6 +417,22 @@ export function formatFirebaseAuthClientError(err: unknown): string {
   ) {
     return 'Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất. Vui lòng bấm lại "Tiếp tục với Google".';
   }
+  const accountMessages: Record<string, string> = {
+    'auth/email-already-in-use': 'Email này đã có tài khoản. Hãy chuyển sang "Đăng nhập".',
+    'auth/invalid-email': 'Email chưa đúng định dạng.',
+    'auth/weak-password': 'Mật khẩu cần ít nhất 6 ký tự.',
+    'auth/missing-password': 'Vui lòng nhập mật khẩu.',
+    'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',
+    'auth/wrong-password': 'Email hoặc mật khẩu không đúng.',
+    'auth/user-not-found': 'Email hoặc mật khẩu không đúng.',
+    'auth/user-disabled': 'Tài khoản này đã bị khóa.',
+    'auth/too-many-requests': 'Bạn thử sai quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.',
+    'auth/network-request-failed': 'Không kết nối được máy chủ đăng nhập. Kiểm tra mạng rồi thử lại.',
+    'auth/operation-not-allowed':
+      'Đăng nhập bằng email chưa được bật. Quản trị viên cần bật "Email/Password" trong Firebase Authentication → Sign-in method.',
+  };
+  if (accountMessages[code]) return accountMessages[code];
+
   if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
     return 'Tên miền hiện tại chưa được thêm vào Authorized Domains trong Firebase Authentication Console.';
   }
@@ -533,7 +553,7 @@ export async function signInTeacherWithGoogle(): Promise<{
   const displayName = (
     user.displayName ||
     user.email?.split('@')[0] ||
-    'Giáo viên Don Don'
+    'Giáo viên 汉萌羊'
   ).slice(0, 120);
 
   // Always force-refresh the token right after Google sign-in and auto-retry on 401
@@ -573,7 +593,7 @@ export async function signInTeacherWithGoogle(): Promise<{
       id: `lop-hsk3-${user.uid.slice(0, 8).toLowerCase()}`,
       teacherUid: user.uid,
       teacherName: displayName,
-      name: 'Lớp HSK Don Don',
+      name: 'Lớp 汉萌羊 HSK',
       hskLevel: 'HSK 3',
       joinCode: generateRandomJoinCode('DD'),
       createdAt: nowIso,
@@ -591,7 +611,7 @@ export async function signInTeacherWithGoogle(): Promise<{
 
 export async function fetchTeacherClasses(
   teacherUid: string,
-  teacherDisplayName = 'Giáo viên Don Don'
+  teacherDisplayName = 'Giáo viên 汉萌羊'
 ): Promise<ClassroomMetadata[]> {
   const classesPath = 'classes';
   try {
@@ -618,7 +638,7 @@ export async function fetchTeacherClasses(
       id: classId,
       teacherUid,
       teacherName: teacherDisplayName.slice(0, 120),
-      name: 'Lớp HSK Don Don',
+      name: 'Lớp 汉萌羊 HSK',
       hskLevel: 'HSK 3',
       joinCode: randomJoinCode,
       createdAt: nowIso,
@@ -897,6 +917,33 @@ export async function resetTeacherStudentSlotInFirestore(
 
 export async function signOutFirebaseUser(): Promise<void> {
   await signOut(auth);
+}
+
+/** Đăng ký tài khoản học viên tự học bằng email và mật khẩu (không cần mã lớp). */
+export async function signUpWithEmail(params: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<User> {
+  const cred = await createUserWithEmailAndPassword(auth, params.email.trim(), params.password);
+  const name = params.name.replace(/\s+/g, ' ').trim();
+  if (name) await updateProfile(cred.user, { displayName: name });
+  await cred.user.getIdToken(true);
+  return cred.user;
+}
+
+export async function signInWithEmail(params: { email: string; password: string }): Promise<User> {
+  const cred = await signInWithEmailAndPassword(auth, params.email.trim(), params.password);
+  return cred.user;
+}
+
+/** Đăng nhập Google cho tài khoản học viên thường (không mở quyền giáo viên). */
+export async function signInLearnerWithGoogle(): Promise<User> {
+  return signInWithGooglePopupResilient();
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function saveTeacherDeckToFirestore(

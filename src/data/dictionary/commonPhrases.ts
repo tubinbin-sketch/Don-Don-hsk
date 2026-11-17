@@ -2,7 +2,7 @@
  * Câu giao tiếp thường ngày không nằm trong danh sách từ HSK 3.0.
  *
  * Danh sách HSK chỉ có từ đơn lẻ ("你", "好") nên tra "你好" hay "ni hao" trước
- * đây không ra gì. Các cụm dưới đây do nhóm Don Don HSK soạn (pinyin, âm Hán
+ * đây không ra gì. Các cụm dưới đây do nhóm 汉萌羊 HSK soạn (pinyin, âm Hán
  * Việt, nghĩa) và được gộp vào chỉ mục tra từ cùng kho HSK.
  * Thứ tự cột giống hskDictionary.json.
  */

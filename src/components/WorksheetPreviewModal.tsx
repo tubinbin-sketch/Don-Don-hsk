@@ -419,7 +419,7 @@ export const WorksheetPreviewModal: React.FC<WorksheetPreviewModalProps> = ({
             <div className="ws-header">
               <div>
                 <div className="ws-brand">
-                  Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
+                  <span lang="zh-CN">汉萌羊</span> HSK
                 </div>
                 <h1 className="ws-title">
                   Phiếu luyện viết chữ Hán A4 <span lang="zh-CN">米字格汉字练习</span>

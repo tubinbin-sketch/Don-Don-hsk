@@ -22,7 +22,7 @@ export const PrivacyPolicyPage: React.FC = () => {
     try {
       const exportedData: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        platform: 'Don Don HSK (咚咚汉语)',
+        platform: '汉萌羊 HSK',
         legalFramework: [
           'Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15',
           'Nghị định 356/2025/NĐ-CP',
@@ -112,7 +112,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           Dữ liệu học tập của bạn được bảo vệ như thế nào?
         </h1>
         <p className="text-sm text-ink-muted leading-relaxed">
-          Áp dụng cho nền tảng học tiếng Trung <strong>Don Don HSK (咚咚汉语)</strong>. Văn bản
+          Áp dụng cho nền tảng học tiếng Trung <strong>汉萌羊 HSK</strong>. Văn bản
           này được xây dựng minh bạch theo <strong>Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</strong>,{' '}
           <strong>Nghị định 356/2025/NĐ-CP</strong> và <strong>Nghị định 13/2023/NĐ-CP</strong>.
         </p>
@@ -240,7 +240,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             <strong>Google Gemini API</strong> để tạo câu trả lời sư phạm.
           </p>
           <p className="text-ink-muted">
-            <strong>Bảo vệ dữ liệu cá nhân trước khi gửi AI</strong>: Máy chủ Don Don HSK tích hợp
+            <strong>Bảo vệ dữ liệu cá nhân trước khi gửi AI</strong>: Máy chủ 汉萌羊 HSK tích hợp
             bộ lọc tự động che (mask) địa chỉ Email và Số điện thoại nếu người dùng vô tình nhập vào
             khung chat, đồng thời không đính kèm Mã học viên hay danh sách lớp vào câu lệnh gửi tới
             Gemini.

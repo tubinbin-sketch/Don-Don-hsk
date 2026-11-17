@@ -472,7 +472,7 @@ export interface Hsk3LessonPlanRow {
 
 export function generateHsk3LessonPlanSummary(
   slides: VocabSlide[],
-  lessonTitle = 'Giáo án Thực chiến HSK 3.0 — Don Don HSK'
+  lessonTitle = 'Giáo án Thực chiến HSK 3.0 — 汉萌羊 HSK'
 ): {
   lessonTitle: string;
   totalWords: number;

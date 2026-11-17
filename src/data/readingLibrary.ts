@@ -6,7 +6,7 @@
  *  - Cao cấp & Văn thơ (HSK 5–6): Thơ Đường, Tống từ, thành ngữ và văn xuôi.
  *
  * Thơ Đường và Tống từ là tác phẩm cổ đã thuộc phạm vi công cộng; phần dịch
- * nghĩa và giải nghĩa ý thơ ở đây là bản dịch xuôi do nhóm Don Don HSK tự viết
+ * nghĩa và giải nghĩa ý thơ ở đây là bản dịch xuôi do nhóm 汉萌羊 HSK tự viết
  * để người học hiểu nghĩa từng câu, không lấy theo bản dịch thơ của dịch giả
  * nào. Truyện thành ngữ và đoạn văn xuôi cũng do nhóm tự viết lại.
  */
@@ -414,7 +414,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     tier: 'cao-cap',
     genre: 'van-xuoi',
     levels: [6],
-    note: 'Đoạn văn xuôi nhẹ do nhóm Don Don HSK viết, dùng để luyện ngắt câu dài và giữ hơi đều.',
+    note: 'Đoạn văn xuôi nhẹ do nhóm 汉萌羊 HSK viết, dùng để luyện ngắt câu dài và giữ hơi đều.',
     lines: [
       {
         hanzi: '秋天的早晨，窗外的树叶慢慢变黄了。',
