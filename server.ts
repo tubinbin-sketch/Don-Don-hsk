@@ -13,6 +13,7 @@ import {
   registerHanziStaticAndHealthRoutes,
 } from './server/routes/hanziAndAiRoutes';
 import { registerYouTubeOpenQuizRoutes } from './server/routes/youtubeRoutes';
+import { HSK_ANALYZE_PATH, hskAnalyzeBodyParser, registerHskExamRoutes } from './server/routes/hskExamRoutes';
 
 export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
@@ -44,6 +45,8 @@ app.use((_req, res, next) => {
   }
   next();
 });
+// File đề HSK gửi lên để AI đọc lớn hơn 1 MB: đọc riêng trước bộ đọc chung.
+app.use(HSK_ANALYZE_PATH, hskAnalyzeBodyParser);
 app.use(express.json({ limit: '1mb' }));
 
 // 1. Health check & self-hosted Hanzi stroke order static/API routes
@@ -60,6 +63,9 @@ registerAiRoutes(app);
 
 // 5. YouTube OpenQuiz video discovery, caption lesson builder, and AI speaking evaluation routes
 registerYouTubeOpenQuizRoutes(app);
+
+// 6. Đề cá nhân: AI đọc file đề HSK, tách đề và đọc đáp án
+registerHskExamRoutes(app);
 
 /**
  * Last-resort error handler: malformed JSON or an unexpected throw returns a
