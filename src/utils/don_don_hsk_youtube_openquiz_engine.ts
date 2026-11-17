@@ -1775,7 +1775,7 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
     videoId: '9bZkp7q19f0',
     title: '高效记忆汉字的三个方法：部首与语境学习法',
     titleVi: 'Ba phương pháp nhớ chữ Hán hiệu quả: Bộ thủ & Ngữ cảnh',
-    channelName: 'Don Don HSK Academy',
+    channelName: '汉萌羊 HSK',
     durationSec: 64,
     isShort: false,
     topicTag: 'Education',

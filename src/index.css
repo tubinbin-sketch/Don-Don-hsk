@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   Don Don HSK — Design system
+   汉萌羊 HSK — Design system
    One semantic token layer. Components only use these names
    (bg-surface, text-ink, border-border, bg-primary …), never raw hex,
    so every theme and dark mode is a single block of variables below.

@@ -97,10 +97,20 @@ async function runE2EFlows() {
     await authHeading.waitFor({ state: 'visible', timeout: 10_000 });
     assert.equal((await authHeading.textContent())?.trim(), 'Đăng nhập');
 
-    // Test form validation when student code is empty
+    // Đăng nhập email: bỏ trống thì báo lỗi ngay, không gọi máy chủ.
+    await page.getByTestId('auth-submit-btn').click();
+    const emailAlert = page.locator('[role="alert"]').first();
+    await emailAlert.waitFor({ state: 'visible', timeout: 5_000 });
+    assert.match((await emailAlert.textContent()) || '', /email và mật khẩu/);
+    await page.getByTestId('auth-tab-register').click();
+    assert.equal((await authHeading.textContent())?.trim(), 'Tạo tài khoản');
+    await page.getByTestId('auth-tab-login').click();
+
+    // Vào lớp bằng mã: mở mục "Có mã lớp từ giáo viên?" rồi để trống mã học sinh.
+    await page.getByText('Có mã lớp từ giáo viên?').click();
     const studentCodeInput = page.locator('#student-code-input');
     await studentCodeInput.fill('');
-    await page.locator('button[type="submit"]').click();
+    await studentCodeInput.press('Enter');
 
     const validationAlert = page.locator('[role="alert"]').first();
     await validationAlert.waitFor({ state: 'visible', timeout: 5_000 });

@@ -29,13 +29,13 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
-      aria-label="Don Don HSK — về trang tổng quan"
+      aria-label="汉萌羊 HSK — về trang tổng quan"
     >
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-violet" aria-hidden="true">
         <PandaMascot className="h-9 w-9" />
       </span>
       <span className="leading-tight text-left">
-        <span className="block text-[17px] font-extrabold text-ink">Đôn Đôn</span>
+        <span lang="zh-CN" className="block text-[17px] font-extrabold text-ink">汉萌羊</span>
         <span className="block text-[17px] font-extrabold leading-tight text-ink">HSK</span>
       </span>
     </button>

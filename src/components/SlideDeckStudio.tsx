@@ -992,7 +992,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const handleExportLessonJson = () => {
     try {
       const payload = {
-        platform: 'Don Don HSK · Giáo án HSK 3.0',
+        platform: '汉萌羊 HSK · Giáo án HSK 3.0',
         exportedAt: new Date().toISOString(),
         slideCount: slides.length,
         slides,

@@ -144,7 +144,7 @@ export function SettingsMenuPanel({
       </section>
 
       <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-2 text-xs text-ink-subtle">
-        <span>Don Don HSK · 咚咚汉语</span>
+        <span lang="zh-CN">汉萌羊 HSK</span>
         {privacyLink}
       </div>
     </div>
