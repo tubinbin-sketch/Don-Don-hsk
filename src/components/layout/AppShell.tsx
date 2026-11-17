@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, Ellipsis, Lock, LucideIcon } from 'lucide-react';
+import { Check, Ellipsis, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
 import { PandaMascot } from '../brand/PandaMascot';
 import { TeacherThemePreset } from '../../data/chineseData';
 
@@ -70,12 +70,35 @@ export function AppSidebar({
   activeId,
   onHome,
   footer,
+  pinned = true,
+  open = true,
+  onOpenChange,
+  onTogglePinned,
 }: {
   sections: NavSection[];
   activeId: string;
   onHome: () => void;
   footer: React.ReactNode;
+  /** Ghim: thanh luôn hiện và đẩy nội dung sang phải. Không ghim: thanh ẩn, trượt ra khi rê chuột sát mép trái. */
+  pinned?: boolean;
+  /** Khi không ghim: thanh đang trượt ra hay không. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onTogglePinned?: () => void;
 }) {
+  const closeTimer = React.useRef<number | undefined>(undefined);
+  const visible = pinned || open;
+  const requestOpen = () => {
+    window.clearTimeout(closeTimer.current);
+    if (!pinned) onOpenChange?.(true);
+  };
+  // Rời chuột thì đợi một nhịp ngắn mới ẩn, để lỡ tay trượt ra mép không làm thanh giật.
+  const requestClose = () => {
+    if (pinned) return;
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => onOpenChange?.(false), 220);
+  };
+  React.useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   const navRef = React.useRef<HTMLElement | null>(null);
   const itemRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
   const [pillRect, setPillRect] = React.useState<{ top: number; height: number } | null>(null);
@@ -101,13 +124,52 @@ export function AppSidebar({
   }, [activeId, sections]);
 
   return (
+    <>
+      {!pinned && (
+        // Vùng cảm ứng sát mép trái: rê chuột tới thì thanh bên trượt ra.
+        <div
+          aria-hidden="true"
+          data-testid="app-sidebar-hot-edge"
+          onMouseEnter={requestOpen}
+          className="hidden lg:block fixed inset-y-0 left-0 z-(--ds-z-nav) w-3"
+        />
+      )}
       <aside
         data-testid="app-sidebar"
-        className="hidden lg:flex fixed inset-y-3 left-3 z-(--ds-z-nav) w-[16.5rem] flex-col overflow-hidden rounded-[1.75rem] lg-pane"
+        data-pinned={pinned ? 'true' : 'false'}
+        data-open={visible ? 'true' : 'false'}
+        onMouseEnter={requestOpen}
+        onMouseLeave={requestClose}
+        onFocusCapture={requestOpen}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) requestClose();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && !pinned) onOpenChange?.(false);
+        }}
+        className={`hidden lg:flex fixed inset-y-3 left-3 z-(--ds-z-nav) w-[16.5rem] flex-col overflow-hidden rounded-[1.75rem] lg-pane transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          visible ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
+        } ${
+          // Khi nổi đè lên nội dung thì nền phải đục, nếu không chữ phía sau lộ qua.
+          !pinned ? 'shadow-(--ds-shadow-overlay) !bg-[var(--token-surface)]' : ''
+        }`}
         aria-label="Điều hướng chính"
       >
-        <div className="px-4 pt-5 pb-4 shrink-0">
+        <div className="px-4 pt-5 pb-4 shrink-0 flex items-start justify-between gap-2">
           <BrandMark onClick={onHome} />
+          {onTogglePinned && (
+            <button
+              type="button"
+              data-testid="app-sidebar-pin-btn"
+              onClick={onTogglePinned}
+              aria-pressed={pinned}
+              aria-label={pinned ? 'Bỏ ghim: tự ẩn thanh bên' : 'Ghim thanh bên'}
+              title={pinned ? 'Bỏ ghim (tự ẩn thanh bên)' : 'Ghim thanh bên'}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink-muted hover:text-ink hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              {pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
+            </button>
+          )}
         </div>
 
         <nav
@@ -146,7 +208,10 @@ export function AppSidebar({
                         type="button"
                         data-testid={item.testId}
                         aria-current={isActive ? 'page' : undefined}
-                        onClick={item.onSelect}
+                        onClick={() => {
+                          item.onSelect();
+                          if (!pinned) onOpenChange?.(false);
+                        }}
                         className={`app-nav-link cursor-pointer ${isActive ? '!bg-transparent' : ''}`}
                       >
                         <Icon aria-hidden="true" />
@@ -170,6 +235,7 @@ export function AppSidebar({
 
         <div className="shrink-0 border-t border-border p-3">{footer}</div>
       </aside>
+    </>
   );
 }
 

@@ -249,7 +249,7 @@ export function HeaderQuickSearch({
         spellCheck={false}
         aria-label="Tìm trong web: từ vựng, bài học, tính năng"
         placeholder="Tìm từ, bài học, tính năng…"
-        className="w-full min-h-12 rounded-full border border-border bg-surface pl-11 pr-14 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+        className="lg-solid w-full min-h-12 rounded-full border border-border bg-surface pl-11 pr-14 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
       />
       {mobileOpen ? (
         <button
@@ -278,7 +278,8 @@ export function HeaderQuickSearch({
         aria-label="Kết quả tìm kiếm"
         data-testid="header-quick-search-results"
         hidden={!showList}
-        className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl"
+        // lg-solid: danh sách nổi trong thanh kính phải đục hẳn, nếu không chữ bị nền phía sau lộ qua.
+        className="lg-solid absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-border-strong bg-surface p-2 shadow-(--ds-shadow-overlay)"
       >
         {options.length === 0 ? (
           <p className="px-3 py-2 text-sm text-ink-muted">
@@ -307,7 +308,7 @@ export function HeaderQuickSearch({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => choose(opt.target)}
                     className={cx(
-                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-surface-2',
+                      'lg-solid flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-surface-2',
                       isActive ? 'bg-surface-2' : ''
                     )}
                   >
@@ -331,7 +332,7 @@ export function HeaderQuickSearch({
   return (
     <>
       {mobileOpen ? (
-        <div className="fixed inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-border bg-surface p-3 md:hidden">
+        <div className="lg-solid fixed inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-border bg-surface p-3 md:hidden">
           {form}
         </div>
       ) : (

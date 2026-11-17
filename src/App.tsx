@@ -33,6 +33,7 @@ import {
 import {
   AlertTriangle,
   AudioLines,
+  Menu,
   BookOpen,
   BookOpenCheck,
   Puzzle,
@@ -119,7 +120,6 @@ import {
 } from './utils/chineseEngine';
 import {
   applyStudentLearnedToSlides,
-  exportFullSystemBackupToFile,
   getCurrentSyncStatus,
   getStudentLearnedSlideIds,
   isAssignmentSubmitted,
@@ -159,6 +159,7 @@ const UI_MODE_THEMES = SELECTABLE_THEME_IDS.map((id) => TEACHER_THEME_PRESETS.fi
   .filter((t): t is TeacherThemePreset => Boolean(t))
   .map((t) => ({ ...t, ...UI_MODE_LABELS[t.id] }));
 const STORAGE_KEY_UI_THEME = 'hanu_ui_theme';
+const STORAGE_KEY_SIDEBAR_PINNED = 'hanu_sidebar_pinned_v1';
 
 function prefersReducedMotion(): boolean {
   try {
@@ -250,6 +251,15 @@ export default function App() {
   const [teacherTab, setTeacherTab] = useState<TeacherTab>('lesson-builder');
   const [studentTab, setStudentTab] = useState<StudentTab>('today-lesson');
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  // Thanh điều hướng trái trên màn hình rộng: mặc định tự ẩn, nội dung dùng hết chiều ngang.
+  const [sidebarPinned, setSidebarPinned] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY_SIDEBAR_PINNED) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [slides, setSlides] = useState<VocabSlide[]>(() =>
@@ -1076,7 +1086,9 @@ export default function App() {
   return (
     <div
       id="top"
-      className="min-h-dvh w-full text-ink lg:pl-[17.75rem]"
+      className={`min-h-dvh w-full text-ink transition-[padding] duration-300 motion-reduce:transition-none ${
+        sidebarPinned ? 'lg:pl-[17.75rem]' : 'lg:pl-0'
+      }`}
       data-theme-dark={isDarkTheme ? 'true' : undefined}
     >
       <a
@@ -1093,6 +1105,21 @@ export default function App() {
         sections={navSections}
         activeId={activeNavId}
         onHome={navHome.onSelect}
+        pinned={sidebarPinned}
+        open={sidebarOpen}
+        onOpenChange={setSidebarOpen}
+        onTogglePinned={() => {
+          setSidebarPinned((v) => {
+            const next = !v;
+            try {
+              localStorage.setItem(STORAGE_KEY_SIDEBAR_PINNED, next ? '1' : '0');
+            } catch {
+              // Không lưu được thì chỉ áp dụng cho lần mở này.
+            }
+            return next;
+          });
+          setSidebarOpen(false);
+        }}
         footer={
           <button
             type="button"
@@ -1121,6 +1148,21 @@ export default function App() {
           className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
         >
           <div className="h-full max-w-[1320px] mx-auto rounded-[1.25rem] lg-pane px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
+            {/* Ba cụm: trái (tiêu đề), giữa (ô tìm kiếm), phải (hành động). Hai cụm bên chia đều phần còn lại
+                để ô tìm kiếm luôn nằm giữa thanh. */}
+            <div className="flex min-w-0 flex-1 md:basis-0 items-center gap-2.5 sm:gap-3">
+            {!sidebarPinned && (
+              <button
+                type="button"
+                data-testid="header-open-sidebar-btn"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Mở thanh điều hướng"
+                title="Mở thanh điều hướng (hoặc rê chuột sát mép trái)"
+                className="hidden lg:inline-grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-muted hover:text-ink hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             <div className="lg:hidden shrink-0">
               <button
                 type="button"
@@ -1138,18 +1180,19 @@ export default function App() {
               </h1>
             )}
 
-            <HeaderQuickSearch
-              hidden={location.pathname.startsWith('/tu-dien')}
-              slides={slides}
-              passages={READING_PASSAGES}
-              includeTeacher={showTeacherSection}
-              onSelect={openSearchTarget}
-            />
+            </div>
 
-            {/* Bảng màu và nút cài app đã chuyển vào bảng Cài đặt ở góc phải —
-                thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
-            <div className="ml-auto" />
+            <div className="flex min-w-0 md:w-full md:max-w-[34rem] md:flex-[0_1_34rem]">
+              <HeaderQuickSearch
+                hidden={location.pathname.startsWith('/tu-dien')}
+                slides={slides}
+                passages={READING_PASSAGES}
+                includeTeacher={showTeacherSection}
+                onSelect={openSearchTarget}
+              />
+            </div>
 
+            <div className="flex md:flex-1 md:basis-0 items-center justify-end gap-2.5 sm:gap-3">
             <PomodoroTimer />
 
             <button
@@ -1214,10 +1257,6 @@ export default function App() {
                     setSettingsMenuOpen(false);
                     setAuthModalOpen(true);
                   }}
-                  onBackup={() => {
-                    setSettingsMenuOpen(false);
-                    exportFullSystemBackupToFile(slides, getStoredStudentRoster());
-                  }}
                   privacyLink={
                     <Link
                       to="/chinh-sach-rieng-tu"
@@ -1229,6 +1268,7 @@ export default function App() {
                   }
                 />
               )}
+            </div>
             </div>
           </div>
         </header>
