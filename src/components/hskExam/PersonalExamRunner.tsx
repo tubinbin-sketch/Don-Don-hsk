@@ -28,7 +28,14 @@ function displayAnswer(q: SheetQuestion, value: string | null | undefined) {
 }
 
 /** /luyen-tap/de-ca-nhan/:id: xem file đề, nghe MP3 và làm phiếu trả lời. */
-export function PersonalExamRunner({ examId, onBack }: { examId: string; onBack: () => void }) {
+export function PersonalExamRunner({
+  examId,
+  onBack,
+}: {
+  examId: string;
+  /** Về cuốn sách của bộ đề (collectionId), hoặc về kệ khi không có. */
+  onBack: (collectionId?: string) => void;
+}) {
   const [exam, setExam] = useState<PersonalExam | null | undefined>(undefined);
   const [file, setFile] = useState<StoredFile | undefined>();
   const [audio, setAudio] = useState<StoredFile | undefined>();
@@ -76,8 +83,8 @@ export function PersonalExamRunner({ examId, onBack }: { examId: string; onBack:
     return (
       <div className="space-y-3 p-6">
         <p className="text-sm text-ink">Không tìm thấy đề này trên máy. Đề cá nhân chỉ lưu trên máy đã tải lên.</p>
-        <button type="button" onClick={onBack} className="h-10 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink cursor-pointer">
-          Về Đề cá nhân
+        <button type="button" onClick={() => onBack()} className="h-10 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink cursor-pointer">
+          Về kệ sách
         </button>
       </div>
     );
@@ -123,8 +130,8 @@ export function PersonalExamRunner({ examId, onBack }: { examId: string; onBack:
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
-            aria-label="Về Đề cá nhân"
+            onClick={() => onBack(exam.collectionId)}
+            aria-label="Về bộ đề"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />

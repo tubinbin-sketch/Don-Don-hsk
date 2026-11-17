@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpenText, ChevronRight, Headphones, PenLine, Wrench } from 'lucide-react';
+import { ArrowLeft, BookOpenText, ChevronRight, Headphones, PenLine, Upload } from 'lucide-react';
 import {
   HSK_LEVELS,
   SKILL_LABELS,
@@ -12,21 +12,12 @@ import {
 } from '../../utils/hskExam';
 import { HSK_EXAMS, HSK_EXTRA_WRITING, examsForLevel, findExam } from '../../data/hskExams';
 import { HskExamRunner } from './HskExamRunner';
+import { BOOK_COLORS, BookCover, LEVEL_HANZI, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 import { PersonalExamRunner } from './PersonalExamRunner';
-import { PersonalExamsPage, PersonalShelfSection } from './PersonalExamsPage';
+import { PersonalBookPage, PersonalExamsPage, PersonalShelfSection } from './PersonalExamsPage';
 
 export type HskHubView = 'shelf' | 'book' | 'exam' | 'skill' | 'personal';
 
-/** Màu bìa từng cấp. Chữ trắng trên các màu này đạt tương phản AA (≥ 4.5:1). */
-const BOOK_COLORS: Record<HskLevel, string> = {
-  1: '#C8456B',
-  2: '#B85E1E',
-  3: '#1F7F60',
-  4: '#22679E',
-  5: '#4B4BC4',
-  6: '#7E3354',
-};
-const LEVEL_HANZI = ['', '一', '二', '三', '四', '五', '六'];
 const SKILLS: { skill: HskSkill; icon: typeof Headphones; note: string }[] = [
   { skill: 'listening', icon: Headphones, note: 'Nghe từ, câu và hội thoại, chọn hình hoặc đáp án.' },
   { skill: 'reading', icon: BookOpenText, note: 'Đọc câu, đoạn văn; chọn hình, điền từ, ghép câu.' },
@@ -45,17 +36,23 @@ function skillSet(level: HskLevel, skill: HskSkill) {
 /** /luyen-tap: kệ sách HSK 1–6. Bấm một cuốn để mở đề thi hỗn hợp và luyện kỹ năng của cấp đó. */
 export function HskPracticeHub({ view }: { view: HskHubView }) {
   const navigate = useNavigate();
-  const { examId, level: levelParam, skill: skillParam, personalId } = useParams<{
+  const { examId, level: levelParam, skill: skillParam, personalId, collectionId } = useParams<{
     examId?: string;
     level?: string;
     skill?: string;
     personalId?: string;
+    collectionId?: string;
   }>();
   const level = parseLevel(levelParam);
 
   if (view === 'personal') {
+    if (collectionId) return <PersonalBookPage key={collectionId} collectionId={collectionId} />;
     return personalId ? (
-      <PersonalExamRunner key={personalId} examId={personalId} onBack={() => navigate('/luyen-tap/de-ca-nhan')} />
+      <PersonalExamRunner
+        key={personalId}
+        examId={personalId}
+        onBack={(col) => navigate(col ? `/luyen-tap/de-ca-nhan/bo/${col}` : '/luyen-tap')}
+      />
     ) : (
       <PersonalExamsPage />
     );
@@ -99,10 +96,11 @@ function Shelf() {
         </div>
         <button
           type="button"
-          onClick={() => navigate('/luyen-tap/ghep-cau')}
-          className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
+          data-testid="personal-upload-open"
+          onClick={() => navigate('/luyen-tap/de-ca-nhan')}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
         >
-          <Wrench className="h-4 w-4" aria-hidden="true" /> Công cụ luyện tập khác
+          <Upload className="h-4 w-4" aria-hidden="true" /> Tải đề cá nhân lên
         </button>
       </div>
 
@@ -110,68 +108,20 @@ function Shelf() {
         {HSK_LEVELS.map((level) => {
           const count = examsForLevel(level).length;
           return (
-            <li key={level} className="flex flex-col">
-              <button
-                type="button"
-                data-testid={`hsk-book-${level}`}
-                onClick={() => navigate(`/luyen-tap/sach/${level}`)}
-                aria-label={`HSK ${level}: ${count > 0 ? `${count} đề` : 'đang soạn đề'}`}
-                className="group flex flex-1 items-end justify-center px-3 pt-4 cursor-pointer focus-visible:outline-none"
-              >
-                <BookCover
-                  level={level}
-                  note={count > 0 ? `${count} đề` : 'Đang soạn'}
-                  className="w-full max-w-[160px] transition-transform duration-200 motion-safe:group-hover:-translate-y-2.5 motion-safe:group-hover:-rotate-2 group-focus-visible:ring-4 group-focus-visible:ring-focus"
-                />
-              </button>
-              {/* Mặt kệ: các đoạn nối liền nhau thành một tấm gỗ mỗi hàng */}
-              <span
-                aria-hidden="true"
-                className="mt-0 block h-3 bg-border-strong shadow-[0_6px_10px_-6px_rgb(0_0_0/0.35)]"
-              />
-            </li>
+            <ShelfSlot
+              key={level}
+              testId={`hsk-book-${level}`}
+              onClick={() => navigate(`/luyen-tap/sach/${level}`)}
+              ariaLabel={`HSK ${level}: ${count > 0 ? `${count} đề` : 'đang soạn đề'}`}
+            >
+              <BookCover level={level} ribbon={count > 0} note={count > 0 ? `${count} đề` : 'Đang soạn'} className={SHELF_BOOK_CLASS} />
+            </ShelfSlot>
           );
         })}
       </ul>
 
       <PersonalShelfSection />
     </div>
-  );
-}
-
-function BookCover({ level, note, className = '' }: { level: HskLevel; note?: string; className?: string }) {
-  const hasExams = examsForLevel(level).length > 0;
-  return (
-    <span
-      aria-hidden="true"
-      style={{ backgroundColor: BOOK_COLORS[level] }}
-      className={`relative flex aspect-[3/4] flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl p-3 pl-5 text-left text-white shadow-(--ds-shadow-raised) ${className}`}
-    >
-      {/* gáy sách */}
-      <span className="absolute inset-y-0 left-0 w-2.5 bg-black/20" />
-      <span className="absolute inset-y-0 left-2.5 w-px bg-white/25" />
-      {/* dải ruy băng đánh dấu cho cấp đã có đề */}
-      {hasExams && <span className="absolute -top-0.5 right-4 h-9 w-3 bg-white/85 [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]" />}
-
-      <span>
-        <span className="block text-[11px] font-semibold tracking-wide opacity-85">HSK</span>
-        <span className="block text-3xl font-extrabold leading-none">{level}</span>
-      </span>
-
-      {/* chữ số Hán trong ô điền chữ 田字格 */}
-      <span className="relative mx-auto grid aspect-square w-[58%] place-items-center rounded-sm border-2 border-white/70">
-        <span className="absolute inset-x-0 top-1/2 border-t border-dashed border-white/45" />
-        <span className="absolute inset-y-0 left-1/2 border-l border-dashed border-white/45" />
-        <span lang="zh-CN" className="relative font-hanzi text-4xl leading-none">
-          {LEVEL_HANZI[level]}
-        </span>
-      </span>
-
-      <span>
-        <span lang="zh-CN" className="block font-hanzi text-xs opacity-90">汉语水平考试</span>
-        {note && <span className="mt-0.5 block text-xs font-semibold">{note}</span>}
-      </span>
-    </span>
   );
 }
 
@@ -198,7 +148,7 @@ function BookPage({ level }: { level: HskLevel }) {
 
       <div className="grid gap-6 md:grid-cols-[200px_1fr]">
         <div className="mx-auto w-40 md:w-full">
-          <BookCover level={level} note={exams.length > 0 ? `${exams.length} đề` : 'Đang soạn'} className="w-full" />
+          <BookCover level={level} ribbon={exams.length > 0} note={exams.length > 0 ? `${exams.length} đề` : 'Đang soạn'} className="w-full" />
           {exams[0] && (
             <p className="mt-3 text-center text-xs text-ink-muted md:text-left">
               Mỗi đề {exams[0].durationMin} phút, đạt từ {exams[0].passScore}/{exams[0].maxScore} điểm.

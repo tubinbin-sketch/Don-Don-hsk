@@ -1496,6 +1496,7 @@ export default function App() {
               ['/luyen-tap/de-thi/:examId', 'exam'],
               ['/luyen-tap/de-ca-nhan', 'personal'],
               ['/luyen-tap/de-ca-nhan/:personalId', 'personal'],
+              ['/luyen-tap/de-ca-nhan/bo/:collectionId', 'personal'],
               ['/luyen-tap/ky-nang', 'shelf'],
               ['/luyen-tap/ky-nang/:skill', 'shelf'],
             ] as const
