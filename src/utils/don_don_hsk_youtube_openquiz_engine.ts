@@ -175,6 +175,8 @@ export interface VideoLessonPayload {
   requiresSourceTrackTranslation?: boolean;
   /** Báo hiệu video hoàn toàn không có lời thoại/lời bài hát công khai để UI hiện nút nhập/dán lời gốc */
   requiresManualTranscript?: boolean;
+  /** Lý do không tự tạo được phụ đề: AI chưa bật trên máy chủ, video quá dài, hoặc AI không chép được. */
+  manualTranscriptReason?: 'ai_unavailable' | 'too_long' | 'ai_failed';
   availableTracks: CaptionTrackInfo[];
   selectedTrack: CaptionTrackInfo | null;
   cues: ParsedSubtitleCue[];

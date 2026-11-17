@@ -101,8 +101,12 @@ export function sanitizeTranscription(raw: unknown, durationSec?: number): Trans
 export async function transcribeYouTubeVideoWithGemini(params: {
   videoId: string;
   durationSec?: number;
+  /** Thời gian chờ tối đa. Phía gọi truyền thời gian còn lại của yêu cầu. */
+  timeoutMs?: number;
 }): Promise<TranscriptionResult | null> {
   const { videoId, durationSec } = params;
+  const timeoutMs = Math.min(params.timeoutMs ?? TRANSCRIBE_TIMEOUT_MS, TRANSCRIBE_TIMEOUT_MS);
+  if (timeoutMs < 8_000) return null;
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
   if (durationSec && durationSec > MAX_TRANSCRIBE_DURATION_SEC) return null;
 
@@ -112,7 +116,7 @@ export async function transcribeYouTubeVideoWithGemini(params: {
   try {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('transcribe_timeout')), TRANSCRIBE_TIMEOUT_MS);
+      timer = setTimeout(() => reject(new Error('transcribe_timeout')), timeoutMs);
     });
     const call = callGeminiModel(client as never, 'chat', {
       contents: [

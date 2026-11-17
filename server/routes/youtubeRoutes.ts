@@ -21,7 +21,13 @@ import {
   verifyRequestAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
 import { callHybridAiModel } from './hanziAndAiRoutes';
-import { transcribeYouTubeVideoWithGemini } from '../services/youtubeVideoTranscriber';
+import {
+  MAX_TRANSCRIBE_DURATION_SEC,
+  transcribeYouTubeVideoWithGemini,
+} from '../services/youtubeVideoTranscriber';
+
+/** Hàm /api trên Vercel dừng sau 60 giây (vercel.json). Giữ lại một khoảng cho phần xử lý sau. */
+const LESSON_ROUTE_BUDGET_MS = 54_000;
 import {
   buildCuesFromCustomTranscript,
   buildSocialVideoLessonFallback,
@@ -732,29 +738,26 @@ Trả về duy nhất một đối tượng JSON hợp lệ theo cấu trúc:
 }
 
 async function checkOptionalAiPermission(req: Request): Promise<boolean> {
+  // Cho phép tạo phụ đề tự động qua rate-limit IP + AppCheck ngay cả khi học viên chưa đăng nhập lớp
+  const anonymousAllowed = Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
   const bearerToken = extractBearerToken(
     typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
   );
-  if (!bearerToken) {
-    // Cho phép tạo phụ đề tự động qua rate-limit IP + AppCheck ngay cả khi học viên chưa đăng nhập lớp
-    return Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
-  }
+  if (!bearerToken) return anonymousAllowed;
   try {
     const verifiedUser = await verifyFirebaseIdToken(bearerToken);
-    if (verifiedUser?.uid) {
-      const authorized = await isUserAuthorizedForAi(verifiedUser);
-      if (authorized) {
-        const quota = await checkAndIncrementAiFirestoreQuota(
-          verifiedUser.uid,
-          getAiDailyLimit()
-        );
-        return quota.allowed;
-      }
+    if (verifiedUser?.uid && (await isUserAuthorizedForAi(verifiedUser))) {
+      const quota = await checkAndIncrementAiFirestoreQuota(
+        verifiedUser.uid,
+        getAiDailyLimit()
+      );
+      return quota.allowed;
     }
   } catch {
-    return false;
+    // Token lỗi: xử lý như người chưa đăng nhập.
   }
-  return false;
+  // Người đã đăng nhập nhưng chưa vào lớp không được ít quyền hơn người chưa đăng nhập.
+  return anonymousAllowed;
 }
 
 export function registerYouTubeOpenQuizRoutes(app: Express): void {
@@ -764,6 +767,7 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
    * or falls back to metadata/AI script so it never fails on videos without public CC.
    */
   app.get('/api/youtube/lesson', async (req: Request, res: Response) => {
+    const routeStartedAt = Date.now();
     try {
       const appCheckValid = await verifyRequestAppCheck(req);
       if (!appCheckValid) {
@@ -861,6 +865,7 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
       let requiresManualTranscript = Boolean(rawLesson.requiresManualTranscript);
       let lessonDurationSec = rawLesson.durationSec;
       let transcribedFromAudioFinal = false;
+      let manualTranscriptReason: VideoLessonPayload['manualTranscriptReason'];
 
       if (rawLesson.requiresSourceTrackTranslation && enrichedCues.length > 0) {
         // Bước 1B: Video có phụ đề CC gốc trên YouTube bằng tiếng Việt (vi) hoặc tiếng Anh (en)
@@ -884,7 +889,12 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
           const transcription = await transcribeYouTubeVideoWithGemini({
             videoId: rawLesson.videoId,
             durationSec: rawLesson.durationSec,
+            timeoutMs: LESSON_ROUTE_BUDGET_MS - (Date.now() - routeStartedAt),
           });
+          if (!transcription) {
+            manualTranscriptReason =
+              (rawLesson.durationSec || 0) > MAX_TRANSCRIBE_DURATION_SEC ? 'too_long' : 'ai_failed';
+          }
           if (transcription) {
             enrichedCues = enrichSubtitleCuesLocally(
               transcription.cues.map((c, idx) => ({
@@ -907,9 +917,10 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
           }
         }
         // Bước 2B: Không chép được từ âm thanh -> Tra cứu lời bài hát thực tế (LRCLIB) + Gemini Google Search Grounding
+        if (!canUseAiEnrichment) manualTranscriptReason = 'ai_unavailable';
         if (transcribedFromAudio) {
           // Đã có phụ đề với mốc thời gian thật, không cần phân bổ lại.
-        } else if (canUseAiEnrichment) {
+        } else if (canUseAiEnrichment && Date.now() - routeStartedAt < LESSON_ROUTE_BUDGET_MS - 10_000) {
           const aiGenerated = await generateSocialLessonCuesWithAi({
             platform: rawLesson.platform || 'youtube',
             title: rawLesson.title,
@@ -968,12 +979,14 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
           ? { transcribedFromAudio: true, isAiGeneratedScript: false, requiresSourceTrackTranslation: false }
           : {}),
         title: finalTitle,
-        titleVi:
-          finalTitleVi ||
-          (requiresManualTranscript
-            ? 'Video này chưa có lời thoại/CC tự động — Hãy dán lời bài hát hoặc lời thoại gốc'
-            : undefined),
+        titleVi: requiresManualTranscript
+          ? finalTitleVi || 'Video này chưa có lời thoại/CC tự động — Hãy dán lời bài hát hoặc lời thoại gốc'
+          : // Bản dựng tạm có thể gắn câu "chưa có lời thoại"; bỏ đi khi đã có phụ đề.
+            finalTitleVi && !finalTitleVi.startsWith('Video này chưa có lời thoại')
+            ? finalTitleVi
+            : undefined,
         requiresManualTranscript,
+        manualTranscriptReason: requiresManualTranscript ? manualTranscriptReason : undefined,
         cues: enrichedCues,
         aiSpeakingPrompts:
           rawLesson.aiSpeakingPrompts && rawLesson.aiSpeakingPrompts.length > 0

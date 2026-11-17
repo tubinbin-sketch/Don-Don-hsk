@@ -93,6 +93,23 @@ import type { UserVideoLibraryDoc } from '../../firebase';
 
 const STORAGE_KEY_VIDEO_LIBRARY = 'hanu_openquiz_video_library_v1';
 
+const PASTE_HINT =
+  'Bấm "Nhập/dán lời thoại" để dán lời gốc (tiếng Trung, tiếng Việt, tiếng Anh hoặc LRC); app sẽ chia câu, dịch sang tiếng Trung và tạo pinyin.';
+
+/** Lý do không tự tạo được phụ đề, kèm cách xử lý. */
+function manualTranscriptNotice(reason: VideoLessonPayload['manualTranscriptReason']): string {
+  if (reason === 'too_long') {
+    return `Video không có phụ đề và dài hơn 10 phút, nên AI không tự chép lời. ${PASTE_HINT}`;
+  }
+  if (reason === 'ai_unavailable') {
+    return `Video không có phụ đề, và máy chủ chưa bật AI (thiếu GEMINI_API_KEY hoặc đã hết lượt AI hôm nay). ${PASTE_HINT}`;
+  }
+  if (reason === 'ai_failed') {
+    return `Video không có phụ đề, và AI không nghe được video này (video riêng tư, giới hạn độ tuổi, không có lời nói, hoặc AI quá thời gian chờ). Thử lại sau ít phút, hoặc: ${PASTE_HINT}`;
+  }
+  return `Video này chưa có phụ đề. ${PASTE_HINT}`;
+}
+
 export type OpenQuizHubTab = 'explore' | 'shorts' | 'saved';
 export type VideoLearningMode = 'shadowing' | 'dictation' | 'wordset';
 
@@ -360,9 +377,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       index: 0,
       startMs: 0,
       endMs: 5000,
-      text: '欢迎来到中文视频课堂！',
-      pinyin: 'Huānyíng láidào Zhōngwén shìpín kètáng!',
-      translationVi: 'Chào mừng bạn đến với lớp học video tiếng Trung!',
+      // Chưa có phụ đề: để trống, không hiện câu mẫu không liên quan đến video.
+      text: '',
+      pinyin: '',
+      translationVi: '',
     };
 
   const currentVideoWordSet = useMemo(
@@ -871,9 +889,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
       if (loadedLesson.cues.length === 0 || loadedLesson.requiresManualTranscript) {
         setShowCustomTranscriptEditor(true);
-        setAddVideoNotice(
-          'Video này chưa có lời thoại/CC tự động — hãy bấm "Nhập/dán lời thoại" để dán lời bài hát hoặc lời thoại gốc (tiếng Việt, tiếng Trung, tiếng Anh hoặc LRC).'
-        );
+        setAddVideoNotice(manualTranscriptNotice(loadedLesson.manualTranscriptReason));
       } else if (loadedLesson.platform === 'douyin' || loadedLesson.platform === 'xiaohongshu') {
         const pName = loadedLesson.platform === 'douyin' ? 'Douyin (抖音)' : 'Xiaohongshu (小红书)';
         setAddVideoNotice(
@@ -1282,10 +1298,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-2 text-left"
         >
           <div className="text-xs font-bold text-ink">
-            Video này chưa có lời thoại/CC tự động
+            Chưa tạo được phụ đề cho video này
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Không tìm thấy phụ đề CC hoặc lời bài hát công khai cho video này. Hãy bấm nút bên dưới để dán lời bài hát hoặc lời thoại gốc (tiếng Việt, tiếng Trung, tiếng Anh hoặc LRC) để hệ thống tự động chia câu, dịch tiếng Trung và tạo Pinyin.
+            {manualTranscriptNotice(activeLesson.manualTranscriptReason)}
           </p>
           <button
             type="button"

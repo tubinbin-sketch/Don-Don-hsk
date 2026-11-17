@@ -91,3 +91,17 @@ test('chép video: bỏ câu không có chữ Hán và câu có mốc thời gia
     ]
   );
 });
+
+test('chép video: còn quá ít thời gian của yêu cầu thì không gọi Gemini', async () => {
+  let called = false;
+  setGeminiCallOverrideForTesting(async () => {
+    called = true;
+    return { model: 'mock', response: { text: '{}' } };
+  });
+  try {
+    assert.equal(await transcribeYouTubeVideoWithGemini({ videoId: VIDEO_ID, timeoutMs: 5_000 }), null);
+    assert.equal(called, false);
+  } finally {
+    setGeminiCallOverrideForTesting(null);
+  }
+});
