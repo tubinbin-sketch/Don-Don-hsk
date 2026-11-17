@@ -51,11 +51,13 @@ const DIRECTIVES: Array<[string, string[]]> = [
       'https://commons.wikimedia.org',
     ],
   ],
-  // Cửa sổ đăng nhập Google của Firebase, khung reCAPTCHA và trình phát YouTube.
+  // Cửa sổ đăng nhập Google của Firebase, khung reCAPTCHA, trình phát YouTube
+  // và file đề PDF người dùng tự tải lên (blob:).
   [
     'frame-src',
     [
       "'self'",
+      'blob:',
       'https://*.firebaseapp.com',
       'https://accounts.google.com',
       'https://www.google.com',

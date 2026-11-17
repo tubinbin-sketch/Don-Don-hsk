@@ -1487,22 +1487,26 @@ export default function App() {
             }
           />
 
-          {/* /luyen-tap: Đề thi hỗn hợp HSK; /luyen-tap/ky-nang: Luyện kỹ năng Nghe/Đọc/Viết */}
+          {/* /luyen-tap: kệ sách HSK 1–6; /luyen-tap/sach/:level: đề thi hỗn hợp và luyện kỹ năng của một cấp */}
           {(
             [
-              ['/luyen-tap', 'exam'],
+              ['/luyen-tap', 'shelf'],
+              ['/luyen-tap/sach/:level', 'book'],
+              ['/luyen-tap/sach/:level/:skill', 'skill'],
               ['/luyen-tap/de-thi/:examId', 'exam'],
-              ['/luyen-tap/ky-nang', 'skill'],
-              ['/luyen-tap/ky-nang/:skill', 'skill'],
+              ['/luyen-tap/de-ca-nhan', 'personal'],
+              ['/luyen-tap/de-ca-nhan/:personalId', 'personal'],
+              ['/luyen-tap/ky-nang', 'shelf'],
+              ['/luyen-tap/ky-nang/:skill', 'shelf'],
             ] as const
-          ).map(([routePath, hubMode]) => (
+          ).map(([routePath, hubView]) => (
             <Route
               key={routePath}
               path={routePath}
               element={
                 <LazyErrorBoundary fallbackLabel="Không thể tải trang Luyện tập.">
                   <Suspense fallback={<PageSkeleton label="Đang tải Luyện tập…" />}>
-                    <HskPracticeHub mode={hubMode} />
+                    <HskPracticeHub view={hubView} />
                   </Suspense>
                 </LazyErrorBoundary>
               }
