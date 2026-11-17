@@ -1148,9 +1148,6 @@ export default function App() {
           className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
         >
           <div className="h-full max-w-[1320px] mx-auto rounded-[1.25rem] lg-pane px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
-            {/* Ba cụm: trái (tiêu đề), giữa (ô tìm kiếm), phải (hành động). Hai cụm bên chia đều phần còn lại
-                để ô tìm kiếm luôn nằm giữa thanh. */}
-            <div className="flex min-w-0 flex-1 md:basis-0 items-center gap-2.5 sm:gap-3">
             {!sidebarPinned && (
               <button
                 type="button"
@@ -1180,19 +1177,18 @@ export default function App() {
               </h1>
             )}
 
-            </div>
+            <HeaderQuickSearch
+              hidden={location.pathname.startsWith('/tu-dien')}
+              slides={slides}
+              passages={READING_PASSAGES}
+              includeTeacher={showTeacherSection}
+              onSelect={openSearchTarget}
+            />
 
-            <div className="flex min-w-0 md:w-full md:max-w-[34rem] md:flex-[0_1_34rem]">
-              <HeaderQuickSearch
-                hidden={location.pathname.startsWith('/tu-dien')}
-                slides={slides}
-                passages={READING_PASSAGES}
-                includeTeacher={showTeacherSection}
-                onSelect={openSearchTarget}
-              />
-            </div>
+            {/* Bảng màu và nút cài app đã chuyển vào bảng Cài đặt ở góc phải —
+                thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
+            <div className="ml-auto" />
 
-            <div className="flex md:flex-1 md:basis-0 items-center justify-end gap-2.5 sm:gap-3">
             <PomodoroTimer />
 
             <button
@@ -1268,7 +1264,6 @@ export default function App() {
                   }
                 />
               )}
-            </div>
             </div>
           </div>
         </header>
