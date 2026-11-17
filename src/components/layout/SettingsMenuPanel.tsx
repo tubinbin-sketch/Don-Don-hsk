@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, GraduationCap, Lock, LogIn, Users, type LucideIcon } from 'lucide-react';
+import { GraduationCap, Lock, LogIn, Users, type LucideIcon } from 'lucide-react';
 import type { TeacherThemePreset } from '../../data/chineseData';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { Avatar, ThemePicker } from './AppShell';
@@ -7,7 +7,7 @@ import { Avatar, ThemePicker } from './AppShell';
 type Role = 'student' | 'teacher';
 
 /**
- * Bảng Cài đặt ở góc phải thanh trên: tài khoản, bảng màu, vai trò, dữ liệu.
+ * Bảng Cài đặt ở góc phải thanh trên: tài khoản, bảng màu, vai trò, cài ứng dụng.
  * `lg-solid` giữ bảng đục hẳn: bảng nằm trong thanh kính, nếu trong suốt thì chữ
  * bị nền phía sau lộ qua.
  */
@@ -26,7 +26,6 @@ export function SettingsMenuPanel({
   teacherLocked,
   onSwitchRole,
   onOpenAccount,
-  onBackup,
   privacyLink,
 }: {
   displayName: string;
@@ -43,7 +42,6 @@ export function SettingsMenuPanel({
   teacherLocked: boolean;
   onSwitchRole: (role: Role) => void;
   onOpenAccount: () => void;
-  onBackup: () => void;
   privacyLink: React.ReactNode;
 }) {
   const roleButton = (value: Role, label: string, icon: React.ReactNode, testId: string) => (
@@ -125,23 +123,10 @@ export function SettingsMenuPanel({
         </div>
       </section>
 
-      {/* 4. Dữ liệu và ứng dụng */}
-      <section className="border-t border-border px-2 py-2" aria-label="Dữ liệu và ứng dụng">
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="navbar-full-backup-btn"
-          onClick={onBackup}
-          className="w-full flex items-center gap-2.5 px-2.5 min-h-10 rounded-lg hover:bg-surface-2 text-sm text-ink transition-colors cursor-pointer text-left"
-        >
-          <Download className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
-          <span className="flex-1">Tải bản sao lưu dữ liệu</span>
-          <span className="text-[11px] text-ink-subtle">.json</span>
-        </button>
-        <div className="px-0.5 pt-1 empty:hidden">
-          <PWAInstallButton />
-        </div>
-      </section>
+      {/* 4. Cài ứng dụng: chỉ hiện khi trình duyệt cho phép cài. */}
+      <div className="border-t border-border px-4 py-3 empty:hidden">
+        <PWAInstallButton />
+      </div>
 
       <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-2 text-xs text-ink-subtle">
         <span>Don Don HSK · 咚咚汉语</span>
