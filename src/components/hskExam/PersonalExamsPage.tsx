@@ -24,7 +24,41 @@ import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngin
 import { extractAudioFromZip, isAudioName, isZipFile } from '../../utils/zipReader';
 import { BOOK_COLORS, BookCover, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 
-const ANALYZE_MAX_BYTES = 14 * 1024 * 1024;
+/** Đến 14 MB: gửi kèm thẳng trong yêu cầu. Lớn hơn (đến 128 MB): tải lên Gemini từng phần 8 MB. */
+const INLINE_MAX_BYTES = 14 * 1024 * 1024;
+const UPLOAD_MAX_BYTES = 128 * 1024 * 1024;
+
+/** Tải file lớn lên AI qua máy chủ theo từng phần; trả về chuỗi niêm phong để gọi đọc đề. */
+async function uploadLargeFile(
+  file: File,
+  mimeType: string,
+  headers: Record<string, string>,
+  onProgress: (percent: number) => void
+): Promise<string> {
+  const startRes = await fetch('/api/hsk-exams/upload/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ name: file.name, mimeType, size: file.size }),
+  });
+  const start = (await startRes.json().catch(() => ({}))) as { session?: string; chunkSize?: number; error?: string };
+  if (!startRes.ok || !start.session || !start.chunkSize) throw new Error(start.error || 'Chưa mở được phiên tải file lên AI.');
+  for (let offset = 0; offset < file.size; offset += start.chunkSize) {
+    const chunk = file.slice(offset, Math.min(file.size, offset + start.chunkSize));
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 2 && !res?.ok; attempt++) {
+      res = await fetch(`/api/hsk-exams/upload/chunk?offset=${offset}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Session': start.session },
+        body: chunk,
+      });
+    }
+    const data = (await res!.json().catch(() => ({}))) as { done?: boolean; fileToken?: string; error?: string };
+    if (!res!.ok) throw new Error(data.error || 'Gửi file lên AI bị gián đoạn.');
+    onProgress(Math.round(((offset + chunk.size) / file.size) * 100));
+    if (data.done && data.fileToken) return data.fileToken;
+  }
+  throw new Error('Gửi file lên AI chưa xong.');
+}
 const FILE_ACCEPT = '.pdf,application/pdf,image/png,image/jpeg,image/webp,.txt,text/plain';
 
 /** Đọc danh sách Đề cá nhân, gom theo bộ đề. */
@@ -270,6 +304,8 @@ export function PersonalExamsPage() {
   const [drafts, setDrafts] = useState<DraftTest[] | null>(null);
   const [collectionName, setCollectionName] = useState('');
   const [audioBusy, setAudioBusy] = useState(false);
+  /** Tiến độ gửi file lớn lên AI (%); null khi không gửi. */
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
   const audioNames = audioFiles.map((f) => f.name);
 
@@ -305,8 +341,8 @@ export function PersonalExamsPage() {
     setNotice('');
     setCollectionName(baseName(examFile.name));
     const mimeType = guessMime(examFile);
-    if (examFile.size > ANALYZE_MAX_BYTES) {
-      setNotice('File lớn hơn 14 MB nên AI không đọc được. Bạn vẫn lưu được đề với phiếu trả lời mặc định, hoặc tách file nhỏ hơn.');
+    if (examFile.size > UPLOAD_MAX_BYTES) {
+      setNotice('File lớn hơn 128 MB nên AI không đọc được. Bạn vẫn lưu được đề với phiếu trả lời mặc định, hoặc tách file nhỏ hơn.');
       manualDraft();
       return;
     }
@@ -317,12 +353,20 @@ export function PersonalExamsPage() {
       return;
     }
     setBusy(true);
+    setUploadPercent(null);
     try {
+      const large = examFile.size > INLINE_MAX_BYTES;
+      const fileToken = large
+        ? await uploadLargeFile(examFile, mimeType, headers, setUploadPercent)
+        : undefined;
+      setUploadPercent(null);
       const res = await fetch('/api/hsk-exams/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({
-          file: { name: examFile.name, mimeType, dataBase64: await readAsBase64(examFile) },
+          ...(fileToken
+            ? { fileToken }
+            : { file: { name: examFile.name, mimeType, dataBase64: await readAsBase64(examFile) } }),
           mode,
           levelHint,
           versionHint,
@@ -338,6 +382,7 @@ export function PersonalExamsPage() {
       manualDraft();
     } finally {
       setBusy(false);
+      setUploadPercent(null);
     }
   };
 
@@ -456,7 +501,7 @@ export function PersonalExamsPage() {
                 onChange={(e) => setExamFile(e.target.files?.[0] || null)}
                 className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
               />
-              <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT. AI đọc được file đến 14 MB.</span>
+              <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT. AI đọc được file đến 128 MB.</span>
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
               File nghe (MP3 hoặc ZIP, không bắt buộc)
@@ -550,7 +595,13 @@ export function PersonalExamsPage() {
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
-              {busy ? 'AI đang đọc đề…' : mode === 'multi' ? 'Đọc và tách đề bằng AI' : 'Đọc đề bằng AI'}
+              {busy
+                ? uploadPercent !== null
+                  ? `Đang gửi file cho AI… ${uploadPercent}%`
+                  : 'AI đang đọc đề…'
+                : mode === 'multi'
+                  ? 'Đọc và tách đề bằng AI'
+                  : 'Đọc đề bằng AI'}
             </button>
             <button
               type="button"
@@ -564,6 +615,18 @@ export function PersonalExamsPage() {
               Lưu không cần AI
             </button>
           </div>
+          {uploadPercent !== null && (
+            <div
+              role="progressbar"
+              aria-label="Tiến độ gửi file cho AI"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={uploadPercent}
+              className="lg-solid h-2 w-full overflow-hidden rounded-full bg-surface-2"
+            >
+              <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${uploadPercent}%` }} />
+            </div>
+          )}
         </div>
       )}
 
