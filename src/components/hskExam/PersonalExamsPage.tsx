@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileText, Headphones, Loader2, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Headphones, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { HSK_LEVELS, type HskLevel } from '../../utils/hskExam';
 import {
   defaultRowsForLevel,
@@ -17,6 +17,8 @@ import {
   type StoredFile,
 } from '../../services/personalExamStore';
 import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngine';
+import { extractAudioFromZip, isAudioName, isZipFile } from '../../utils/zipReader';
+import { BOOK_COLORS, BookCover, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 
 const ANALYZE_MAX_BYTES = 14 * 1024 * 1024;
 const FILE_ACCEPT = '.pdf,application/pdf,image/png,image/jpeg,image/webp,.txt,text/plain';
@@ -40,66 +42,156 @@ export function usePersonalExams() {
   return { exams, error, reload };
 }
 
-function groupByCollection(exams: PersonalExam[]) {
-  const groups = new Map<string, { name: string; exams: PersonalExam[] }>();
+interface Collection {
+  id: string;
+  name: string;
+  /** Cấp xuất hiện nhiều nhất trong bộ đề; 0 khi chưa rõ. */
+  level: HskLevel | 0;
+  exams: PersonalExam[];
+}
+
+function groupByCollection(exams: PersonalExam[]): Collection[] {
+  const groups = new Map<string, Collection>();
   for (const e of exams) {
-    const g = groups.get(e.collectionId) || { name: e.collectionName, exams: [] };
+    const g = groups.get(e.collectionId) || { id: e.collectionId, name: e.collectionName, level: 0, exams: [] };
     g.exams.push(e);
     groups.set(e.collectionId, g);
   }
-  for (const g of groups.values()) g.exams.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'vi', { numeric: true }));
-  return [...groups.entries()];
+  for (const g of groups.values()) {
+    g.exams.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'vi', { numeric: true }));
+    const counts = new Map<number, number>();
+    for (const e of g.exams) if (e.level) counts.set(e.level, (counts.get(e.level) || 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    g.level = (top?.[0] ?? 0) as HskLevel | 0;
+  }
+  return [...groups.values()];
 }
 
-/** Khu Đề cá nhân trên kệ sách: xem nhanh các bộ đề đã tải lên. */
+/** Khu Đề cá nhân trên kệ sách: mỗi bộ đề đã tải lên là một cuốn sách. */
 export function PersonalShelfSection() {
   const navigate = useNavigate();
   const { exams } = usePersonalExams();
   const groups = exams ? groupByCollection(exams) : [];
   return (
-    <section aria-labelledby="personal-exams-heading" className="space-y-3" data-testid="personal-shelf">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="personal-exams-heading" className="text-lg font-bold text-ink">Đề cá nhân</h2>
-          <p className="text-sm text-ink-muted">Đề và file nghe bạn tự tải lên. Chỉ lưu trên máy này.</p>
-        </div>
-        <button
-          type="button"
-          data-testid="personal-upload-open"
-          onClick={() => navigate('/luyen-tap/de-ca-nhan')}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
-        >
-          <Upload className="h-4 w-4" aria-hidden="true" /> Tải đề lên
-        </button>
+    <section aria-labelledby="personal-exams-heading" className="space-y-2" data-testid="personal-shelf">
+      <div>
+        <h2 id="personal-exams-heading" className="text-lg font-bold text-ink">Đề cá nhân</h2>
+        <p className="text-sm text-ink-muted">Bộ đề và file nghe bạn tự tải lên. Chỉ lưu trên máy này.</p>
       </div>
-      {groups.length === 0 ? (
-        <p className="lg-solid rounded-2xl border border-dashed border-border-strong bg-surface p-5 text-sm text-ink-muted">
-          Chưa có đề nào. Tải file đề PDF hoặc ảnh, kèm file MP3 phần nghe nếu có.
-        </p>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {groups.map(([id, g]) => (
-            <li key={id} className="lg-solid rounded-2xl border border-border bg-surface p-4">
-              <p className="font-semibold text-ink">{g.name}</p>
-              <p className="text-xs text-ink-muted">{g.exams.length} đề</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {g.exams.map((e) => (
-                  <button
-                    key={e.id}
-                    type="button"
-                    onClick={() => navigate(`/luyen-tap/de-ca-nhan/${e.id}`)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-strong px-3 text-sm text-ink hover:bg-surface-2 cursor-pointer"
-                  >
-                    {e.audioFileId && <Headphones className="h-3.5 w-3.5 text-primary" aria-label="Có file nghe" />}
-                    {e.name}
-                  </button>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Các bộ đề cá nhân">
+        {groups.map((g) => (
+          <ShelfSlot
+            key={g.id}
+            testId={`personal-book-${g.id}`}
+            onClick={() => navigate(`/luyen-tap/de-ca-nhan/bo/${g.id}`)}
+            ariaLabel={`${g.name}, ${g.level ? `HSK ${g.level}` : 'chưa rõ cấp'}, ${g.exams.length} đề`}
+          >
+            <BookCover level={g.level} label={g.name} note={`${g.exams.length} đề`} className={SHELF_BOOK_CLASS} />
+          </ShelfSlot>
+        ))}
+        <ShelfSlot
+          testId="personal-add-book"
+          onClick={() => navigate('/luyen-tap/de-ca-nhan')}
+          ariaLabel="Tải đề cá nhân lên"
+        >
+          <span
+            aria-hidden="true"
+            className={`flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-l-md rounded-r-xl border-2 border-dashed border-border-strong text-sm font-semibold text-ink-muted group-hover:border-primary group-hover:text-primary-text ${SHELF_BOOK_CLASS}`}
+          >
+            <Plus className="h-7 w-7" aria-hidden="true" />
+            {groups.length ? 'Thêm bộ đề' : 'Tải đề lên'}
+          </span>
+        </ShelfSlot>
+      </ul>
     </section>
+  );
+}
+
+/** /luyen-tap/de-ca-nhan/bo/:collectionId: mở một bộ đề cá nhân như mở sách. */
+export function PersonalBookPage({ collectionId }: { collectionId: string }) {
+  const navigate = useNavigate();
+  const { exams, reload } = usePersonalExams();
+  const group = exams ? groupByCollection(exams).find((g) => g.id === collectionId) : undefined;
+
+  if (!exams) return <p className="p-6 text-sm text-ink-muted">Đang mở bộ đề…</p>;
+
+  const remove = async (exam: PersonalExam) => {
+    if (!window.confirm(`Xóa "${exam.name}" khỏi bộ đề?`)) return;
+    await deletePersonalExam(exam.id);
+    reload();
+  };
+  const removeAll = async () => {
+    if (!group || !window.confirm(`Xóa cả bộ "${group.name}" (${group.exams.length} đề và file nghe)?`)) return;
+    for (const e of group.exams) await deletePersonalExam(e.id);
+    navigate('/luyen-tap');
+  };
+
+  return (
+    <div className="space-y-4 pb-16" data-testid="personal-book-page">
+      <button
+        type="button"
+        onClick={() => navigate('/luyen-tap')}
+        className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kệ sách
+      </button>
+      {!group ? (
+        <p className="text-sm text-ink">Không tìm thấy bộ đề này trên máy. Đề cá nhân chỉ lưu trên máy đã tải lên.</p>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-[200px_1fr]">
+          <div className="mx-auto w-40 md:w-full">
+            <BookCover level={group.level} label={group.name} note={`${group.exams.length} đề`} className="w-full" />
+          </div>
+          <div
+            className="lg-solid rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
+            style={{ borderTop: `4px solid ${BOOK_COLORS[group.level]}` }}
+          >
+            <h1 className="text-xl font-extrabold text-ink">{group.name}</h1>
+            <p className="text-sm text-ink-muted">
+              Đề cá nhân{group.level ? ` · HSK ${group.level}` : ''} · {group.exams.length} đề
+            </p>
+            <ol className="mt-3 divide-y divide-border">
+              {group.exams.map((e) => {
+                const total = expandRows(e.rows).length;
+                return (
+                  <li key={e.id} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/luyen-tap/de-ca-nhan/${e.id}`)}
+                      className="group flex min-w-0 flex-1 items-baseline gap-3 rounded-lg px-1 py-3 text-left hover:bg-surface-2 cursor-pointer"
+                    >
+                      <span className="truncate text-base font-semibold text-ink">{e.name}</span>
+                      <span aria-hidden="true" className="flex-1 translate-y-[-3px] border-b-2 border-dotted border-border-strong" />
+                      <span className="shrink-0 text-sm text-ink-muted">
+                        {e.level ? `HSK ${e.level} · ` : ''}
+                        {total} câu
+                      </span>
+                      {e.audioFileId && <Headphones className="h-4 w-4 shrink-0 self-center text-primary" aria-label="Có file nghe" />}
+                      <ChevronRight className="h-4 w-4 shrink-0 self-center text-ink-subtle group-hover:text-primary" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Xóa ${e.name}`}
+                      onClick={() => remove(e)}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-surface-2 hover:text-danger cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <button
+              type="button"
+              onClick={removeAll}
+              className="mt-4 inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-danger cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Xóa cả bộ đề
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -130,7 +222,6 @@ function baseName(name: string) {
 /** /luyen-tap/de-ca-nhan: tải đề lên, AI tách đề, đặt tên và lưu; danh sách đề đã lưu. */
 export function PersonalExamsPage() {
   const navigate = useNavigate();
-  const { exams, error: listError, reload } = usePersonalExams();
   const [examFile, setExamFile] = useState<File | null>(null);
   const [audioFiles, setAudioFiles] = useState<File[]>([]);
   const [mode, setMode] = useState<'single' | 'multi'>('single');
@@ -139,6 +230,7 @@ export function PersonalExamsPage() {
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<DraftTest[] | null>(null);
   const [collectionName, setCollectionName] = useState('');
+  const [audioBusy, setAudioBusy] = useState(false);
 
   const audioNames = audioFiles.map((f) => f.name);
 
@@ -252,11 +344,7 @@ export function PersonalExamsPage() {
         };
       });
       await savePersonalExams([fileRecord, ...usedAudio.values()], records);
-      setDrafts(null);
-      setExamFile(null);
-      setAudioFiles([]);
-      setNotice(`Đã lưu ${records.length} đề vào Đề cá nhân.`);
-      reload();
+      navigate(`/luyen-tap/de-ca-nhan/bo/${collectionId}`);
     } catch (e) {
       setNotice(e instanceof Error ? `Không lưu được: ${e.message}` : 'Không lưu được đề.');
     } finally {
@@ -264,10 +352,32 @@ export function PersonalExamsPage() {
     }
   };
 
-  const remove = async (exam: PersonalExam) => {
-    if (!window.confirm(`Xóa "${exam.name}" khỏi Đề cá nhân?`)) return;
-    await deletePersonalExam(exam.id);
-    reload();
+  /** Nhận file nghe và file ZIP: giải nén ZIP ngay trên máy, lấy các file nghe bên trong. */
+  const pickAudio = async (list: FileList | null) => {
+    const picked = Array.from(list || []);
+    setAudioBusy(true);
+    try {
+      const out: File[] = [];
+      for (const f of picked) {
+        if (isZipFile(f)) out.push(...(await extractAudioFromZip(f)));
+        else if (isAudioName(f.name) || f.type.startsWith('audio/')) out.push(f);
+      }
+      const unique = [...new Map(out.map((f) => [f.name, f])).values()];
+      setAudioFiles(unique);
+      const zips = picked.filter(isZipFile).length;
+      setNotice(
+        zips && unique.length === 0
+          ? 'Không tìm thấy file nghe (MP3…) trong file ZIP.'
+          : zips
+            ? `Đã giải nén ${unique.length} file nghe.`
+            : ''
+      );
+    } catch (e) {
+      setAudioFiles([]);
+      setNotice(e instanceof Error ? `Không giải nén được: ${e.message}` : 'Không giải nén được file ZIP.');
+    } finally {
+      setAudioBusy(false);
+    }
   };
 
   const inputClass =
@@ -284,9 +394,9 @@ export function PersonalExamsPage() {
       </button>
 
       <div>
-        <h1 className="text-2xl font-extrabold text-ink">Đề cá nhân</h1>
+        <h1 className="text-2xl font-extrabold text-ink">Tải đề cá nhân lên</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Tải file đề (PDF hoặc ảnh) và file nghe MP3. File nằm trên máy này; AI chỉ đọc file đề để tách đề và lấy đáp án.
+          Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; AI chỉ đọc file đề để tách đề và lấy đáp án.
         </p>
       </div>
 
@@ -306,16 +416,22 @@ export function PersonalExamsPage() {
               <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT. AI đọc được file đến 14 MB.</span>
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
-              File nghe (MP3, không bắt buộc)
+              File nghe (MP3 hoặc ZIP, không bắt buộc)
               <input
                 type="file"
-                accept="audio/*,.mp3"
+                accept="audio/*,.mp3,.zip,application/zip"
                 multiple
                 data-testid="personal-audio-files"
-                onChange={(e) => setAudioFiles(Array.from(e.target.files || []))}
+                onChange={(e) => pickAudio(e.target.files)}
                 className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
               />
-              <span className="text-xs font-normal text-ink-muted">Chọn được nhiều file, mỗi đề một file.</span>
+              <span className="text-xs font-normal text-ink-muted">
+                {audioBusy
+                  ? 'Đang giải nén…'
+                  : audioFiles.length
+                    ? `${audioFiles.length} file nghe: ${audioFiles.slice(0, 3).map((f) => f.name).join(', ')}${audioFiles.length > 3 ? '…' : ''}`
+                    : 'Chọn nhiều file MP3, hoặc một file ZIP chứa các file MP3.'}
+              </span>
             </label>
           </div>
 
@@ -368,7 +484,7 @@ export function PersonalExamsPage() {
             <button
               type="button"
               data-testid="personal-analyze-btn"
-              disabled={!examFile || busy}
+              disabled={!examFile || busy || audioBusy}
               onClick={analyze}
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
@@ -514,45 +630,6 @@ export function PersonalExamsPage() {
         </div>
       )}
 
-      {/* Danh sách đã lưu */}
-      <section aria-labelledby="saved-personal-heading" className="space-y-3">
-        <h2 id="saved-personal-heading" className="text-lg font-bold text-ink">Đề đã lưu</h2>
-        {listError && <p className="text-sm text-danger">{listError}</p>}
-        {exams && exams.length === 0 && <p className="text-sm text-ink-muted">Chưa có đề nào.</p>}
-        {exams &&
-          groupByCollection(exams).map(([id, g]) => (
-            <div key={id} className="lg-solid rounded-2xl border border-border bg-surface p-4">
-              <p className="font-semibold text-ink">{g.name}</p>
-              <ul className="mt-2 divide-y divide-border">
-                {g.exams.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 py-2">
-                    <FileText className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/luyen-tap/de-ca-nhan/${e.id}`)}
-                      className="min-w-0 flex-1 truncate text-left text-sm font-medium text-ink hover:text-primary-text cursor-pointer"
-                    >
-                      {e.name}
-                      <span className="ml-2 text-xs font-normal text-ink-muted">
-                        {e.level ? `HSK ${e.level} · ` : ''}
-                        {expandRows(e.rows).length} câu
-                        {e.audioName ? ' · có file nghe' : ''}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Xóa ${e.name}`}
-                      onClick={() => remove(e)}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-surface-2 hover:text-danger cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-      </section>
     </div>
   );
 }
