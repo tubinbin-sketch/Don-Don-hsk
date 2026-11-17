@@ -5,7 +5,7 @@
 import type { VocabSlide } from '../data/chineseData';
 import { CHAR_META_DICTIONARY, SMART_HANZI_DICTIONARY } from './chineseEngine';
 import { alignPinyinToChars, getPinyinTone, splitPinyinSyllables } from './lessonInsights';
-import { getContextualPinyin } from './polyphonicTts';
+import { getContextualPinyin, getPinyinSyllableArrayForHanzi } from './polyphonicTts';
 import { scoreBestAlternative, type SentenceScore, type SyllableScore, toneless } from './pronunciationScoring';
 import { parseHskLevel, type HskLevel } from './shadowing';
 
@@ -307,13 +307,15 @@ export function analyzeToneSandhiAndProsody(hanzi: string, pinyin: string): Pros
       hanziRawPositions.push(rawIdx);
     }
   });
-  const ContextualPinyin = pinyin || getContextualPinyin(hanzi);
+  const autoSyls = getPinyinSyllableArrayForHanzi(hanzi);
+  const alignedCandidate = pinyin ? alignPinyinToChars(pinyin, hanziChars.length) : null;
   const alignedSyls =
-    alignPinyinToChars(ContextualPinyin, hanziChars.length) ||
-    splitPinyinSyllables(ContextualPinyin);
+    alignedCandidate && alignedCandidate.length === hanziChars.length
+      ? alignedCandidate
+      : autoSyls;
 
   const citationSyls = hanziChars.map((ch, idx) => {
-    const rawSyl = alignedSyls[idx] || CHAR_META_DICTIONARY[ch]?.pinyin || '';
+    const rawSyl = alignedSyls[idx] || autoSyls[idx] || CHAR_META_DICTIONARY[ch]?.pinyin || '';
     return rawSyl;
   });
 
@@ -588,6 +590,52 @@ const CORE_WORD_META: Record<
   深入浅出: { pinyin: 'shēnrù qiǎnchū', sinoViet: 'thâm nhập thiển xuất', meaningVi: 'sâu sắc mà dễ hiểu', hsk: 6 },
   城市化: { pinyin: 'chéngshìhuà', sinoViet: 'thành thị hóa', meaningVi: 'đô thị hóa', hsk: 6 },
   取决于: { pinyin: 'qǔjué yú', sinoViet: 'thủ quyết vu', meaningVi: 'phụ thuộc vào', hsk: 6 },
+  音乐: { pinyin: 'yīnyuè', sinoViet: 'âm nhạc', meaningVi: 'âm nhạc', hsk: 2 },
+  乐器: { pinyin: 'yuèqì', sinoViet: 'nhạc khí', meaningVi: 'nhạc cụ', hsk: 3 },
+  快乐: { pinyin: 'kuàilè', sinoViet: 'khoái lạc', meaningVi: 'vui vẻ, hạnh phúc', hsk: 2 },
+  觉得: { pinyin: 'juéde', sinoViet: 'giác đắc', meaningVi: 'cảm thấy', hsk: 2 },
+  银行: { pinyin: 'yínháng', sinoViet: 'ngân hàng', meaningVi: 'ngân hàng', hsk: 3 },
+  旅行: { pinyin: 'lǚxíng', sinoViet: 'lữ hành', meaningVi: 'du lịch', hsk: 2 },
+  长大: { pinyin: 'zhǎngdà', sinoViet: 'trưởng đại', meaningVi: 'lớn lên, trưởng thành', hsk: 3 },
+  睡觉: { pinyin: 'shuìjiào', sinoViet: 'thụy giáo', meaningVi: 'đi ngủ', hsk: 1 },
+  视频: { pinyin: 'shìpín', sinoViet: 'thị tần', meaningVi: 'video', hsk: 2 },
+  主题: { pinyin: 'zhǔtí', sinoViet: 'chủ đề', meaningVi: 'chủ đề', hsk: 3 },
+  分享: { pinyin: 'fēnxiǎng', sinoViet: 'phân hưởng', meaningVi: 'chia sẻ', hsk: 3 },
+  内容: { pinyin: 'nèiróng', sinoViet: 'nội dung', meaningVi: 'nội dung', hsk: 3 },
+  表达: { pinyin: 'biǎodá', sinoViet: 'biểu đạt', meaningVi: 'diễn đạt, bày tỏ', hsk: 3 },
+  方式: { pinyin: 'fāngshì', sinoViet: 'phương thức', meaningVi: 'cách thức, phương thức', hsk: 3 },
+  生活: { pinyin: 'shēnghuó', sinoViet: 'sinh hoạt', meaningVi: 'cuộc sống, đời sống', hsk: 2 },
+  美食: { pinyin: 'měishí', sinoViet: 'mỹ thực', meaningVi: 'ẩm thực, món ngon', hsk: 3 },
+  电影: { pinyin: 'diànyǐng', sinoViet: 'điện ảnh', meaningVi: 'bộ phim, điện ảnh', hsk: 2 },
+  故事: { pinyin: 'gùshi', sinoViet: 'cố sự', meaningVi: 'câu chuyện', hsk: 3 },
+  细节: { pinyin: 'xìjié', sinoViet: 'tế tiết', meaningVi: 'chi tiết', hsk: 4 },
+  场景: { pinyin: 'chǎngjǐng', sinoViet: 'trường cảnh', meaningVi: 'bối cảnh, khung cảnh', hsk: 4 },
+  看点: { pinyin: 'kàndiǎn', sinoViet: 'khán điểm', meaningVi: 'điểm đáng chú ý', hsk: 4 },
+  画面: { pinyin: 'huàmiàn', sinoViet: 'họa diện', meaningVi: 'hình ảnh, khung hình', hsk: 4 },
+  展示: { pinyin: 'zhǎnshì', sinoViet: 'triển thị', meaningVi: 'thể hiện, trình bày', hsk: 4 },
+  观察: { pinyin: 'guānchá', sinoViet: 'quan sát', meaningVi: 'quan sát', hsk: 4 },
+  理解: { pinyin: 'lǐjiě', sinoViet: 'lý giải', meaningVi: 'hiểu, thông cảm', hsk: 3 },
+  核心: { pinyin: 'héxīn', sinoViet: 'hạch tâm', meaningVi: 'cốt lõi, trọng tâm', hsk: 4 },
+  意思: { pinyin: 'yìsi', sinoViet: 'ý tứ', meaningVi: 'ý nghĩa', hsk: 2 },
+  总结: { pinyin: 'zǒngjié', sinoViet: 'tổng kết', meaningVi: 'tổng kết, tóm lại', hsk: 4 },
+  关键: { pinyin: 'guānjiàn', sinoViet: 'quan kiện', meaningVi: 'mấu chốt, chìa khóa', hsk: 4 },
+  印象: { pinyin: 'yìnxiàng', sinoViet: 'ấn tượng', meaningVi: 'ấn tượng', hsk: 4 },
+  话题: { pinyin: 'huàtí', sinoViet: 'thoại đề', meaningVi: 'chủ đề trò chuyện', hsk: 3 },
+  运动: { pinyin: 'yùndòng', sinoViet: 'vận động', meaningVi: 'vận động, thể thao', hsk: 2 },
+  健康: { pinyin: 'jiànkāng', sinoViet: 'kiện khang', meaningVi: 'khỏe mạnh, sức khỏe', hsk: 3 },
+  大脑: { pinyin: 'dànǎo', sinoViet: 'đại não', meaningVi: 'não bộ', hsk: 4 },
+  跑步: { pinyin: 'pǎobù', sinoViet: 'bào bộ', meaningVi: 'chạy bộ', hsk: 2 },
+  散步: { pinyin: 'sànbù', sinoViet: 'tản bộ', meaningVi: 'đi dạo', hsk: 4 },
+  身体: { pinyin: 'shēntǐ', sinoViet: 'thân thể', meaningVi: 'cơ thể, sức khỏe', hsk: 2 },
+  压力: { pinyin: 'yālì', sinoViet: 'áp lực', meaningVi: 'áp lực', hsk: 4 },
+  医生: { pinyin: 'yīshēng', sinoViet: 'y sinh', meaningVi: 'bác sĩ', hsk: 1 },
+  建议: { pinyin: 'jiànyì', sinoViet: 'kiến nghị', meaningVi: 'khuyên, đề xuất', hsk: 4 },
+  年轻人: { pinyin: 'niánqīngrén', sinoViet: 'niên khinh nhân', meaningVi: 'người trẻ tuổi', hsk: 3 },
+  睡眠: { pinyin: 'shuìmián', sinoViet: 'thụy miên', meaningVi: 'giấc ngủ', hsk: 4 },
+  心情: { pinyin: 'xīnqíng', sinoViet: 'tâm tình', meaningVi: 'tâm trạng', hsk: 4 },
+  创作者: { pinyin: 'chuàngzuòzhě', sinoViet: 'sáng tác giả', meaningVi: 'nhà sáng tạo nội dung', hsk: 4 },
+  华语: { pinyin: 'Huáyǔ', sinoViet: 'Hoa ngữ', meaningVi: 'tiếng Hoa, Hoa ngữ', hsk: 3 },
+  歌词: { pinyin: 'gēcí', sinoViet: 'ca từ', meaningVi: 'lời bài hát', hsk: 3 },
 };
 
 export function lookupWordMeta(
@@ -644,7 +692,7 @@ export function lookupWordMeta(
     return {
       hanzi: clean,
       traditional: toTraditionalHanzi(clean),
-      pinyin: chMeta.pinyin,
+      pinyin: getContextualPinyin(clean) || chMeta.pinyin,
       sinoViet: chMeta.hanViet || '',
       meaningVi: chMeta.meaning || 'Chữ Hán thông dụng',
       classifier: undefined,
@@ -727,6 +775,7 @@ export function getHskBadgeClass(wordHskLevel: number): string {
 /**
  * Greedy maximum-matching word tokenizer for Shadowing sentences with full HSK level,
  * Simplified/Traditional script, Tone Sandhi, and Prosody alignment.
+ * Always guarantees 100% character Pinyin coverage via `pinyin-pro` (`{ toneType: 'symbol', type: 'array' }`).
  */
 export function tokenizeShadowSentenceWithHsk(
   hanzi: string,
@@ -736,12 +785,16 @@ export function tokenizeShadowSentenceWithHsk(
   words: TokenizedShadowWord[];
   prosody: ProsodyAnalysis;
 } {
-  const prosody = analyzeToneSandhiAndProsody(hanzi, pinyin);
+  const autoSyls = getPinyinSyllableArrayForHanzi(hanzi);
   const rawChars = Array.from(hanzi || '');
   const hanziOnly = rawChars.filter((c) => HANZI_RE.test(c));
+  const alignedCandidate = pinyin ? alignPinyinToChars(pinyin, hanziOnly.length) : null;
   const alignedCitationSyls =
-    alignPinyinToChars(pinyin || getContextualPinyin(hanzi), hanziOnly.length) ||
-    splitPinyinSyllables(pinyin || getContextualPinyin(hanzi));
+    alignedCandidate && alignedCandidate.length === hanziOnly.length
+      ? alignedCandidate
+      : autoSyls;
+  const resolvedFullPinyin = alignedCitationSyls.join(' ');
+  const prosody = analyzeToneSandhiAndProsody(hanzi, resolvedFullPinyin);
   const alignedSpokenSyls = splitPinyinSyllables(prosody.spokenPinyinLine);
 
   const knownVocabSet = new Set<string>([
@@ -796,15 +849,18 @@ export function tokenizeShadowSentenceWithHsk(
     const endH = hanziIdx + matchedLen - 1;
     const charItems = Array.from(wordStr).map((c, offset) => {
       const hIndex = startH + offset;
+      const charPy =
+        autoSyls[hIndex] ||
+        alignedCitationSyls[hIndex] ||
+        CHAR_META_DICTIONARY[c]?.pinyin ||
+        getContextualPinyin(c);
       return {
         char: c,
         traditionalChar: toTraditionalHanzi(c),
-        pinyin: alignedCitationSyls[hIndex] || CHAR_META_DICTIONARY[c]?.pinyin || '',
+        pinyin: charPy,
         spokenPinyin:
           alignedSpokenSyls[hIndex] ||
-          alignedCitationSyls[hIndex] ||
-          CHAR_META_DICTIONARY[c]?.pinyin ||
-          '',
+          charPy,
         hanziIndex: hIndex,
       };
     });
@@ -818,12 +874,21 @@ export function tokenizeShadowSentenceWithHsk(
     );
     const pauseMarkerAfter = prosody.pauseAfterHanziIndices[endH];
 
+    const tokenPinyin = charItems
+      .map((c) => c.pinyin)
+      .filter(Boolean)
+      .join(' ') || meta.pinyin || getContextualPinyin(wordStr);
+    const tokenSpokenPinyin = charItems
+      .map((c) => c.spokenPinyin)
+      .filter(Boolean)
+      .join(' ') || tokenPinyin;
+
     words.push({
       id: `word-${cursor}-${wordStr}`,
       hanzi: wordStr,
       traditional: meta.traditional,
-      pinyin: charItems.map((c) => c.pinyin).join(' ') || meta.pinyin,
-      spokenPinyin: charItems.map((c) => c.spokenPinyin).join(' ') || meta.pinyin,
+      pinyin: tokenPinyin,
+      spokenPinyin: tokenSpokenPinyin,
       sinoViet: meta.sinoViet,
       meaningVi: meta.meaningVi,
       classifier: meta.classifier,

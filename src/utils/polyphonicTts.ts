@@ -5,6 +5,7 @@
  * are always pronounced and annotated with their exact contextual reading in compounds and sentences.
  */
 
+import { pinyin } from 'pinyin-pro';
 import type { PolyphonicReading } from '../types/vocabulary';
 
 export interface PolyphonicCharacterSpec {
@@ -289,49 +290,106 @@ export function analyzePolyphonicWord(hanzi: string): {
   };
 }
 
-/**
- * Resolves the context-aware Pinyin string for a Chinese word or sentence,
- * respecting polyphonic compound overrides (`银行 -> yínháng`, `觉得 -> juéde`, etc.).
- */
-export function getContextualPinyin(text: string): string {
-  const clean = (text || '').trim();
-  if (!clean) return '';
-  const poly = analyzePolyphonicWord(clean);
-  if (poly.contextualPinyin) return poly.contextualPinyin;
+const HANZI_SEGMENT_RE = /[\u3400-\u9fff]+/g;
+const SINGLE_HANZI_RE = /[\u3400-\u9fff]/;
 
-  // Replace known polyphonic compounds with their contextual reading
-  let working = clean;
-  const overrides = new Map<number, { len: number; pinyin: string }>();
-  const chars = Array.from(working);
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i];
+/**
+ * Returns an array of toned Pinyin syllables (1-to-1 with every Chinese character in `text`),
+ * evaluated in full phrase/sentence context via `pinyin-pro` (`{ toneType: 'symbol', type: 'array' }`)
+ * plus explicit polyphonic compound overrides (e.g., 音乐 -> ['yīn', 'yuè'], 银行 -> ['yín', 'háng']).
+ */
+export function getPinyinSyllableArrayForHanzi(text: string): string[] {
+  const clean = (text || '').trim();
+  if (!clean) return [];
+
+  // Precompute explicit compound override syllables per Hanzi character index
+  const hanziChars = Array.from(clean).filter((ch) => SINGLE_HANZI_RE.test(ch));
+  if (hanziChars.length === 0) return [];
+
+  const syllables: string[] = [];
+  const matches = clean.matchAll(HANZI_SEGMENT_RE);
+  for (const match of matches) {
+    const segment = match[0];
+    if (!segment) continue;
+    const segArray = pinyin(segment, {
+      toneType: 'symbol',
+      type: 'array',
+    });
+    const segChars = Array.from(segment);
+    for (let i = 0; i < segChars.length; i++) {
+      const syl = (segArray[i] || '').trim();
+      syllables.push(syl || segChars[i]);
+    }
+  }
+
+  // Apply explicit POLYPHONIC_DICTIONARY compound overrides if matched in the pure-Hanzi stream
+  const joinedHanzi = hanziChars.join('');
+  for (let i = 0; i < hanziChars.length; i++) {
+    const ch = hanziChars[i];
     const spec = POLYPHONIC_DICTIONARY[ch];
     if (!spec) continue;
     for (const [compound, info] of Object.entries(spec.compoundOverrides)) {
-      if (working.slice(i).startsWith(compound)) {
-        overrides.set(i, { len: Array.from(compound).length, pinyin: info.compoundPinyin });
+      if (joinedHanzi.slice(i).startsWith(compound)) {
+        const charIdxInCompound = Array.from(compound).indexOf(ch);
+        if (charIdxInCompound >= 0 && i + charIdxInCompound < syllables.length) {
+          syllables[i + charIdxInCompound] = info.charPinyin;
+        }
         break;
       }
     }
   }
 
-  const out: string[] = [];
-  let idx = 0;
-  while (idx < chars.length) {
-    const ov = overrides.get(idx);
-    if (ov) {
-      out.push(ov.pinyin);
-      idx += ov.len;
-      continue;
+  return syllables;
+}
+
+/**
+ * Resolves the complete context-aware Pinyin string for a Chinese word or sentence
+ * using `pinyin-pro` (`{ toneType: 'symbol', type: 'array' }`), ensuring 100% of Chinese
+ * characters are converted to accurate contextual Pinyin (e.g. `音乐 -> yīn yuè`, `银行 -> yín háng`).
+ */
+export function getContextualPinyin(text: string): string {
+  const clean = (text || '').trim();
+  if (!clean) return '';
+
+  const hanziSyllables = getPinyinSyllableArrayForHanzi(clean);
+  if (hanziSyllables.length === 0) return '';
+
+  const chars = Array.from(clean);
+  const tokens: string[] = [];
+  let hanziCursor = 0;
+  let latinBuffer = '';
+
+  const flushLatin = () => {
+    const trimmed = latinBuffer.trim();
+    if (trimmed) tokens.push(trimmed);
+    latinBuffer = '';
+  };
+
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (SINGLE_HANZI_RE.test(ch)) {
+      flushLatin();
+      const syl = hanziSyllables[hanziCursor] || '';
+      if (syl) tokens.push(syl);
+      hanziCursor += 1;
+    } else if (/[A-Za-z0-9]/.test(ch)) {
+      latinBuffer += ch;
+    } else {
+      flushLatin();
+      if (/[，,、]/.test(ch) && tokens.length > 0 && !tokens[tokens.length - 1].endsWith(',')) {
+        tokens[tokens.length - 1] = `${tokens[tokens.length - 1]},`;
+      } else if (/[。.]/.test(ch) && tokens.length > 0 && !/[.!?]$/.test(tokens[tokens.length - 1])) {
+        tokens[tokens.length - 1] = `${tokens[tokens.length - 1]}.`;
+      } else if (/[？?]/.test(ch) && tokens.length > 0 && !/[.!?]$/.test(tokens[tokens.length - 1])) {
+        tokens[tokens.length - 1] = `${tokens[tokens.length - 1]}?`;
+      } else if (/[！!]/.test(ch) && tokens.length > 0 && !/[.!?]$/.test(tokens[tokens.length - 1])) {
+        tokens[tokens.length - 1] = `${tokens[tokens.length - 1]}!`;
+      }
     }
-    const ch = chars[idx];
-    const spec = POLYPHONIC_DICTIONARY[ch];
-    if (spec) {
-      out.push(spec.defaultPinyin);
-    }
-    idx += 1;
   }
-  return out.join(' ');
+  flushLatin();
+
+  return tokens.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 /**

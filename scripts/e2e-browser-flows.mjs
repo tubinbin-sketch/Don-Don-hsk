@@ -337,23 +337,100 @@ async function runE2EFlows() {
     await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 10_000 });
     console.log(`   ✓ Thơ Đường: ${poemLine} — bấm chữ mở thẳng từ điển.`);
 
-    // Video & Shorts Hub (OpenQuiz + Todaii Style): Add Video, Dictation, AI Active Speaking & Shorts Feed.
+    // Video & Shorts Hub (Trancy Theater Overlay + OpenQuiz Full-Video Transcript & Cloze Practice).
     await page.getByTestId('shadowing-mode-video').click();
     await page.getByTestId('youtube-openquiz-hub').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByTestId('openquiz-add-video-input').fill('https://youtu.be/oRdxUFDoQe0');
     await page.getByTestId('openquiz-add-video-btn').click();
     await page.getByTestId('openquiz-youtube-iframe').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('openquiz-theater-subtitle-overlay').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('openquiz-mode-dictation').click();
     await page.getByTestId('openquiz-dictation-workspace').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-cloze-card').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('openquiz-dictation-input').fill('今天早上我去咖啡店买了一杯热美式咖啡');
     await page.getByTestId('openquiz-dictation-check-btn').click();
     await page.getByTestId('openquiz-dictation-result').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('openquiz-mode-wordset').click();
     await page.getByTestId('openquiz-wordset-workspace').waitFor({ state: 'visible', timeout: 5_000 });
-    // Bản gọn: không còn nút ngẫu nhiên, đổi khung dọc, lặp A-B, AI phản xạ.
+    await page.getByTestId('openquiz-mode-shadowing').click();
+    // Bản gọn: không còn nút ngẫu nhiên, đổi khung dọc, lặp A-B, AI phản xạ, và đã xóa nút "Màu thanh".
     assert.equal(await page.getByTestId('openquiz-lucky-btn').count(), 0);
     assert.equal(await page.getByTestId('openquiz-frame-shorts').count(), 0);
     assert.equal(await page.getByTestId('openquiz-mode-ai-speaking').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-layer-tone-colors').count(), 0);
+
+    // Kiểm tra 4 nút bật/tắt phụ đề độc lập & đồng bộ giữa Overlay trên video, khung chính và danh sách bên phải: Chữ Hán · Pinyin · Tiếng Việt · Che phụ đề
+    await page.getByTestId('openquiz-layer-han').click();
+    assert.equal(await page.getByTestId('openquiz-layer-han').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.getByTestId('openquiz-cue-hanzi-0').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-word-hanzi-0').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-overlay-hanzi-0').count(), 0);
+    await page.getByTestId('openquiz-layer-han').click();
+    assert.equal(await page.getByTestId('openquiz-layer-han').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByTestId('openquiz-cue-hanzi-0').count(), 1);
+    assert.equal(await page.getByTestId('openquiz-overlay-hanzi-0').count(), 1);
+
+    await page.getByTestId('openquiz-layer-viet').click();
+    assert.equal(await page.getByTestId('openquiz-layer-viet').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.getByTestId('openquiz-active-cue-viet').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-cue-viet-0').count(), 0);
+    assert.equal(await page.getByTestId('openquiz-overlay-viet').count(), 0);
+    await page.getByTestId('openquiz-layer-viet').click();
+    assert.equal(await page.getByTestId('openquiz-layer-viet').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByTestId('openquiz-overlay-viet').count(), 1);
+
+    await page.getByTestId('openquiz-layer-mask').click();
+    assert.equal(await page.getByTestId('openquiz-layer-mask').getAttribute('aria-pressed'), 'true');
+    assert.match((await page.getByTestId('openquiz-active-cue-mask-box').getAttribute('class')) || '', /blur-md/);
+    assert.match((await page.getByTestId('openquiz-cue-content-0').getAttribute('class')) || '', /blur-md/);
+    assert.match((await page.getByTestId('openquiz-theater-subtitle-overlay').getAttribute('class')) || '', /blur-md/);
+    await page.getByTestId('openquiz-layer-mask').click();
+
+    // Bấm vào bất kỳ từ Hán nào ở cột phụ đề bên phải (hoặc trên video) để tra nghĩa + nghe phát âm + Lưu vào Flashcard (Trancy Word Lookup)
+    await page.getByTestId('openquiz-cue-word-0-0').click();
+    await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('dictionary-word-example').waitFor({ state: 'visible', timeout: 5_000 });
+    const saveFlashcardBtnText = (await page.getByTestId('dictionary-add-deck-btn').textContent()) || '';
+    assert.match(
+      saveFlashcardBtnText,
+      /Lưu vào Flashcard|Đã lưu vào Flashcard/,
+      `Expected Flashcard save button in word lookup popover, got: ${saveFlashcardBtnText}`
+    );
+
+    // Đề xuất theo chủ đề + cấp HSK + Làm mới đề xuất + Dán link đa nền tảng (Douyin / Xiaohongshu)
+    await page.getByTestId('openquiz-topic-Travel').click();
+    await page.getByTestId('openquiz-hsk-filter-2').click();
+    await page.getByTestId('openquiz-refresh-recommendations-btn').click();
+    await page.getByTestId('openquiz-add-video-input').fill(
+      '7.43 复制打开抖音，看看【今天去上海喝咖啡太开心了！我们一起练习汉语口语吧！】 https://v.douyin.com/iYE2EDemo/'
+    );
+    await page.getByTestId('openquiz-add-video-btn').click();
+    await page.getByTestId('openquiz-social-player-card').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('openquiz-cue-item-0').waitFor({ state: 'visible', timeout: 5_000 });
+    const firstCueHanzi = ((await page.getByTestId('openquiz-cue-hanzi-0').textContent()) || '').trim();
+    assert.equal(
+      /前奏轻轻响起|音乐没有国界|注意歌词里的连读/.test(firstCueHanzi),
+      false,
+      `Expected no fake template lyrics, got: ${firstCueHanzi}`
+    );
+    await page.getByTestId('openquiz-custom-transcript-btn').click();
+    await page.getByTestId('openquiz-custom-transcript-drawer').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.getByTestId('openquiz-custom-transcript-textarea').fill(
+      '这段视频的主题是华语音乐，音乐让我觉得很快乐。\nCó ai hẹn hò cùng em chưa?'
+    );
+    await page.getByTestId('openquiz-apply-custom-transcript-btn').click();
+
+    // Kiểm tra Pinyin đầy đủ 100% theo ngữ cảnh (音乐 -> yīn yuè, 快乐 -> kuài lè) & dịch lời bài hát tiếng Việt ("Có ai hẹn hò cùng em chưa?" -> "有人和你约会了吗？")
+    const rightCuePinyin = ((await page.getByTestId('openquiz-cue-pinyin-0').textContent()) || '').toLowerCase();
+    assert.match(rightCuePinyin, /yīn\s*yuè/, `Expected 音乐 -> yīn yuè in right transcript column, got: ${rightCuePinyin}`);
+    assert.match(rightCuePinyin, /kuài\s*lè/, `Expected 快乐 -> kuài lè in right transcript column, got: ${rightCuePinyin}`);
+    const secondCueHanzi = ((await page.getByTestId('openquiz-cue-hanzi-1').textContent()) || '').trim();
+    assert.match(secondCueHanzi, /有人和你约会了吗/, `Expected translated Chinese lyric 有人和你约会了吗？, got: ${secondCueHanzi}`);
+    const mainViet = ((await page.getByTestId('openquiz-active-cue-viet').textContent()) || '').trim();
+    const rightViet = ((await page.getByTestId('openquiz-cue-viet-0').textContent()) || '').trim();
+    assert.ok(mainViet.length > 5, `Expected main Vietnamese translation to be non-empty, got: ${mainViet}`);
+    assert.ok(rightViet.length > 5, `Expected right panel Vietnamese translation to be non-empty, got: ${rightViet}`);
+
     await page.getByTestId('openquiz-tab-shorts').click();
     await page.getByTestId('openquiz-shorts-feed').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('shorts-bilingual-subtitle').waitFor({ state: 'visible', timeout: 5_000 });
@@ -362,7 +439,7 @@ async function runE2EFlows() {
     await page.getByTestId('shorts-dictation-panel').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('openquiz-tab-saved').click();
     await page.getByTestId('openquiz-list-saved').waitFor({ state: 'visible', timeout: 5_000 });
-    console.log('   ✓ Video & Shorts Hub (OpenQuiz): + Add Video, Chép chính tả (Dictation), AI Active Speaking & Shorts Feed hoạt động mượt.');
+    console.log('   ✓ Video & Shorts Hub (Trancy + OpenQuiz): Phụ đề song ngữ nổi trên video, lời thật chuẩn xác (không câu mẫu bịa), Tra từ 1-chạm trên từng từ Hán, Điền từ Cloze & Pinyin-pro 100% chuẩn ngữ cảnh.');
 
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
     await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });
@@ -494,6 +571,20 @@ async function runE2EFlows() {
     const youtubeApiCheck = await page.evaluate(async () => {
       const feedRes = await fetch('/api/youtube/feed?topic=All');
       const lessonRes = await fetch('/api/youtube/lesson?urlOrId=9bZkp7q19f0');
+      const scriptRes = await fetch('/api/ai/generate-video-script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          videoId: 'dy_e2etest',
+          platform: 'douyin',
+          title: '成都街头小吃：正宗麻辣烫制作秘诀',
+          description: '今天带大家去成都夜市尝一尝最地道的四川麻辣烫，香辣过瘾！',
+          channelName: '四川美食探店',
+          durationSec: 36,
+          hskLevel: 3,
+        }),
+      });
+      const scriptJson = await scriptRes.json();
       const unauthSpeakRes = await fetch('/api/youtube/ai-speaking-eval', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -506,11 +597,20 @@ async function runE2EFlows() {
       return {
         feedStatus: feedRes.status,
         lessonStatus: lessonRes.status,
+        scriptStatus: scriptRes.status,
+        scriptCueCount: Array.isArray(scriptJson?.cues) ? scriptJson.cues.length : 0,
+        scriptLastEndMs:
+          Array.isArray(scriptJson?.cues) && scriptJson.cues.length > 0
+            ? scriptJson.cues[scriptJson.cues.length - 1].endMs
+            : 0,
         unauthSpeakStatus: unauthSpeakRes.status,
       };
     });
     assert.equal(youtubeApiCheck.feedStatus, 200);
     assert.equal(youtubeApiCheck.lessonStatus, 200);
+    assert.equal(youtubeApiCheck.scriptStatus, 200);
+    assert.equal(youtubeApiCheck.scriptCueCount >= 3, true);
+    assert.equal(youtubeApiCheck.scriptLastEndMs, 36000);
     assert.equal(youtubeApiCheck.unauthSpeakStatus, 401);
 
     assert.deepEqual(

@@ -555,6 +555,18 @@ export const InlineWordLookupPopover: React.FC<{
         Nghĩa: {word.meaningVi}
       </p>
 
+      {sentenceContext && (
+        <div
+          data-testid="dictionary-word-example"
+          className="rounded-xl bg-surface-2/80 border border-border/70 px-3 py-2 text-xs space-y-0.5"
+        >
+          <span className="font-semibold text-ink-muted">Ví dụ trong video:</span>
+          <p lang="zh-CN" className="font-hanzi text-sm font-semibold text-ink">
+            {sentenceContext}
+          </p>
+        </div>
+      )}
+
       {word.classifier && (
         <p className="text-xs text-ink-muted">
           Lượng từ đi kèm (<span lang="zh-CN">量词</span>):{' '}
@@ -602,12 +614,12 @@ export const InlineWordLookupPopover: React.FC<{
           {savedNotebook || savedSrs ? (
             <>
               <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {savedNotebook ? 'Đã lưu Sổ tay & SRS' : 'Đã có trong danh sách học (Lưu thêm vào Sổ tay)'}
+              {savedNotebook ? 'Đã lưu vào Flashcard & Sổ tay' : 'Lưu vào Flashcard (Đã có trong bộ thẻ)'}
             </>
           ) : (
             <>
               <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              + Thêm vào Sổ tay / Flashcard SRS
+              Lưu vào Flashcard
             </>
           )}
         </button>

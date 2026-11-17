@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
+  FileText,
   HelpCircle,
   Keyboard,
   Library,
@@ -13,6 +15,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Repeat,
   RotateCcw,
   PenLine,
@@ -29,7 +32,7 @@ import {
   saveStoredSrsRecords,
 } from '../../utils/hskStudyHelpers';
 import { recordDailyQuestProgress } from '../../utils/storageService';
-import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngine';
+import { getAuthBearerHeaders } from '../../utils/chineseEngine';
 import { executeOptimizedGeminiCall, fetchWithGeminiRetryBackoff } from '../../utils/geminiClientOptimizer';
 import { getContextualPinyin, speakWordWithContext } from '../../utils/polyphonicTts';
 import {
@@ -55,16 +58,25 @@ import {
   toTraditionalHanzi,
   UNKNOWN_WORD_MEANING_VI,
 } from '../../utils/shadowingAdvancedEngine';
+import { pinyin } from 'pinyin-pro';
 import {
+  buildCuesFromCustomTranscript,
+  buildSocialVideoLessonFallback,
+  buildYouTubeVideoLesson,
   CURATED_OPENQUIZ_LESSONS,
   CURATED_OPENQUIZ_VIDEOS,
   type DictationCheckSummary,
+  distributeCueTimestamps,
+  enrichSubtitleCuesLocally,
   evaluateChineseDictation,
   extractVideoWordSet,
-  extractYouTubeVideoId,
+  generateSentencePinyinWithPinyinPro,
+  isPlaceholderOrMissingTranslationVi,
   OPENQUIZ_VIDEO_TOPICS,
   type OpenQuizTopicId,
   type ParsedSubtitleCue,
+  parseVideoUrl,
+  synthesizeVietnameseSentenceLocally,
   type VideoHskWordItem,
   type VideoLessonPayload,
   type YouTubeVideoItem,
@@ -144,15 +156,24 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   // Navigation sub-tabs: Explore | Shorts Feed | Practicing | My Videos
   const [hubTab, setHubTab] = useState<OpenQuizHubTab>(initialHubTab || 'explore');
   const [selectedTopic, setSelectedTopic] = useState<OpenQuizTopicId>('All');
+  const [selectedHskFilter, setSelectedHskFilter] = useState<'all' | 1 | 2 | 3 | 4 | 5 | 6>('all');
+  const [refreshSeed, setRefreshSeed] = useState<number>(0);
+  const [feedLoading, setFeedLoading] = useState<boolean>(false);
+  const [customAddedVideos, setCustomAddedVideos] = useState<YouTubeVideoItem[]>([]);
   const [videoCatalog, setVideoCatalog] = useState<YouTubeVideoItem[]>(CURATED_OPENQUIZ_VIDEOS);
   const [libraryMap, setLibraryMap] = useState<Record<string, UserVideoLibraryDoc>>(() =>
     loadLocalVideoLibrary()
   );
 
-  // "+ Add Video" bar state
+  // "+ Add Video" bar state (YouTube / Shorts / Douyin / Xiaohongshu)
   const [addUrlInput, setAddUrlInput] = useState('');
   const [addVideoLoading, setAddVideoLoading] = useState(false);
   const [addVideoError, setAddVideoError] = useState<string | null>(null);
+  const [addVideoNotice, setAddVideoNotice] = useState<string | null>(null);
+
+  // Inline custom transcript editor for Douyin / Xiaohongshu / YouTube without CC
+  const [showCustomTranscriptEditor, setShowCustomTranscriptEditor] = useState(false);
+  const [customTranscriptDraft, setCustomTranscriptDraft] = useState('');
 
   // Active video lesson & learning mode (Shadowing | Dictation | AI Speaking)
   const [activeLesson, setActiveLesson] = useState<VideoLessonPayload>(
@@ -162,16 +183,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [activeCueIdx, setActiveCueIdx] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
-  // Khung hình thích ứng: Theatre 16:9 cho video ngang, Shorts 9:16 cho video dọc.
-  // Lớp hiển thị phụ đề bật/tắt nhanh: Hán · Pinyin · Việt · Che phụ đề (nghe chép).
+  // 4 lớp hiển thị phụ đề bật/tắt độc lập & đồng bộ: Chữ Hán · Pinyin · Tiếng Việt · Che phụ đề
   const [showHanziLayer, setShowHanziLayer] = useState(true);
-  const [toneColorPinyin, setToneColorPinyin] = useState(true);
   const [maskSubtitles, setMaskSubtitles] = useState(false);
   // Bảng transcript dạng bottom-sheet trên điện thoại.
   const [isTranscriptSheetOpen, setIsTranscriptSheetOpen] = useState(false);
   const transcriptListRef = useRef<HTMLDivElement | null>(null);
   const [loopCurrentCue, setLoopCurrentCue] = useState(false);
   const [skippedNotice, setSkippedNotice] = useState<string | null>(null);
+  const currentPlayMsRef = useRef<number>(0);
+  const [currentPlayMs, setCurrentPlayMs] = useState<number>(0);
 
   // 1-Tap Inline Word Lookup Popover state
   const [lookupToken, setLookupToken] = useState<{
@@ -190,10 +211,11 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const stopRecRef = useRef<(() => void) | null>(null);
   const recTimerRef = useRef<number | null>(null);
 
-  // Mode 2: Dictation state
+  // Mode 2: Dictation & Cloze (Điền từ khuyết) state
   const [dictationInput, setDictationInput] = useState('');
   const [dictationResult, setDictationResult] = useState<DictationCheckSummary | null>(null);
   const [revealedHintCount, setRevealedHintCount] = useState(0);
+  const [clozeSelectedWord, setClozeSelectedWord] = useState<string | null>(null);
 
   // Mode 3: Word Set & AI Active Speaking state
   const shortsList = useMemo(
@@ -231,6 +253,65 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     };
   }, []);
 
+  // Tự động tải danh sách đề xuất video theo chủ đề & cấp độ HSK (kèm hỗ trợ nút "Làm mới đề xuất")
+  useEffect(() => {
+    let cancelled = false;
+    const fetchRecommendedFeed = async () => {
+      setFeedLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set('topic', selectedTopic);
+        if (selectedHskFilter !== 'all') {
+          params.set('hskLevel', String(selectedHskFilter));
+        }
+        if (refreshSeed > 0) {
+          params.set('refresh', String(refreshSeed));
+          params.set('liveSearch', 'true');
+        }
+        const authHeaders = await getAuthBearerHeaders();
+        const res = await fetch(`/api/youtube/feed?${params.toString()}`, {
+          headers: authHeaders,
+        });
+        if (!res.ok) throw new Error('feed_fetch_failed');
+        const data = (await res.json()) as { items?: YouTubeVideoItem[] };
+        if (!cancelled && Array.isArray(data?.items) && data.items.length > 0) {
+          const seen = new Set<string>();
+          const merged: YouTubeVideoItem[] = [];
+          for (const item of [...customAddedVideos, ...data.items]) {
+            if (seen.has(item.id)) continue;
+            seen.add(item.id);
+            merged.push(item);
+          }
+          setVideoCatalog(merged);
+          return;
+        }
+      } catch {
+        // Fallback deterministically to local curated videos when offline
+      } finally {
+        if (!cancelled) {
+          setFeedLoading(false);
+        }
+      }
+
+      if (!cancelled) {
+        const basePool = [...customAddedVideos, ...CURATED_OPENQUIZ_VIDEOS];
+        const rotated =
+          refreshSeed > 0 && basePool.length > 1
+            ? [
+                ...basePool.slice(refreshSeed % basePool.length),
+                ...basePool.slice(0, refreshSeed % basePool.length),
+              ]
+            : basePool;
+        setVideoCatalog(rotated);
+      }
+    };
+
+    void fetchRecommendedFeed();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTopic, selectedHskFilter, refreshSeed, customAddedVideos]);
+
   const persistVideoProgress = (
     lesson: VideoLessonPayload,
     updates: Partial<UserVideoLibraryDoc>
@@ -241,7 +322,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         videoId: lesson.videoId,
         title: lesson.title,
         channelName: lesson.channelName,
-        thumbnail: `https://i.ytimg.com/vi/${lesson.videoId}/hqdefault.jpg`,
+        thumbnail:
+          lesson.thumbnailUrl ||
+          `https://i.ytimg.com/vi/${lesson.videoId}/hqdefault.jpg`,
         durationSec: lesson.durationSec || 45,
         isShort: Boolean(lesson.isShort),
         topicTag: lesson.topicTag || 'Education',
@@ -319,10 +402,176 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         }),
         '*'
       );
+      win.postMessage(
+        JSON.stringify({
+          event: 'listening',
+          id: 1,
+          channel: 'widget',
+        }),
+        '*'
+      );
     } catch {
       // ignore cross-origin postMessage errors
     }
   };
+
+  // Tính toán vị trí từ đang đọc (Karaoke word-by-word highlight) theo tiến độ thời gian thực trong câu
+  const activeKaraokeTokenIdx = useMemo(() => {
+    const nonPunctIndices = currentCueTokens
+      .map((t, idx) => (t.isPunctuation ? -1 : idx))
+      .filter((idx) => idx !== -1);
+    if (nonPunctIndices.length === 0) return -1;
+    const cueDur = Math.max(400, currentCue.endMs - currentCue.startMs);
+    const relMs = Math.max(0, Math.min(cueDur - 1, currentPlayMs - currentCue.startMs));
+    const ratio = relMs / cueDur;
+    const pickedPos = Math.min(
+      nonPunctIndices.length - 1,
+      Math.floor(ratio * nonPunctIndices.length)
+    );
+    return nonPunctIndices[pickedPos] ?? nonPunctIndices[0];
+  }, [currentCueTokens, currentCue.startMs, currentCue.endMs, currentPlayMs]);
+
+  // Bài tập Điền từ khuyết (Cloze Practice — phong cách Trancy & OpenQuiz Video) cho câu hiện tại
+  const currentCueCloze = useMemo(() => {
+    const candidates = currentCueTokens
+      .map((tok, idx) => ({ tok, idx }))
+      .filter(({ tok }) => !tok.isPunctuation && tok.hanzi.trim().length >= 1);
+    if (candidates.length === 0) return null;
+    // Ưu tiên từ ghép >= 2 chữ Hán hoặc cấp HSK cao nhất trong câu
+    const sorted = [...candidates].sort((a, b) => {
+      const lenDiff = Array.from(b.tok.hanzi).length - Array.from(a.tok.hanzi).length;
+      if (lenDiff !== 0) return lenDiff;
+      return b.tok.hskLevel - a.tok.hskLevel;
+    });
+    const target = sorted[0];
+    const distractorPool = [
+      ...currentVideoWordSet.map((w) => w.word),
+      '学习',
+      '朋友',
+      '生活',
+      '非常',
+      '喜欢',
+      '音乐',
+    ].filter((w) => w && w !== target.tok.hanzi);
+    const uniqueDistractors = Array.from(new Set(distractorPool)).slice(0, 3);
+    const rawOptions = [target.tok.hanzi, ...uniqueDistractors];
+    // Sắp xếp ổn định theo mã ký tự để không bị nhảy thứ tự khi re-render
+    const options = rawOptions.sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    return {
+      targetTokenIdx: target.idx,
+      targetWord: target.tok.hanzi,
+      targetPinyin: target.tok.pinyin,
+      targetMeaningVi: target.tok.meaningVi,
+      options,
+    };
+  }, [currentCueTokens, currentVideoWordSet]);
+
+  // Đồng bộ thời gian thực mỗi 150ms (real-time highlight & duration sync) khi phát video qua YouTube IFrame
+  useEffect(() => {
+    const handleYouTubeMessage = (event: MessageEvent) => {
+      if (typeof event.data !== 'string') return;
+      try {
+        const data = JSON.parse(event.data);
+        if (data?.event === 'infoDelivery' && data?.info) {
+          if (typeof data.info.playerState === 'number') {
+            if (data.info.playerState === 1) {
+              setIsVideoPlaying(true);
+            } else if (data.info.playerState === 2 || data.info.playerState === 0) {
+              setIsVideoPlaying(false);
+            }
+          }
+          // Tự động cập nhật tổng thời lượng thật (getDuration) từ trình phát YouTube và giãn khớp mốc thời gian
+          if (
+            typeof data.info.duration === 'number' &&
+            Number.isFinite(data.info.duration) &&
+            data.info.duration > 4
+          ) {
+            const realDurationSec = Math.round(data.info.duration);
+            setActiveLesson((prev) => {
+              if (Math.abs((prev.durationSec || 0) - realDurationSec) <= 3) return prev;
+              const rescaledCues = prev.isAiGeneratedScript
+                ? enrichSubtitleCuesLocally(distributeCueTimestamps(prev.cues, realDurationSec))
+                : prev.cues;
+              return {
+                ...prev,
+                durationSec: realDurationSec,
+                cues: rescaledCues,
+              };
+            });
+          }
+          if (typeof data.info.currentTime === 'number' && Number.isFinite(data.info.currentTime)) {
+            const nowMs = Math.round(data.info.currentTime * 1000);
+            currentPlayMsRef.current = nowMs;
+            setCurrentPlayMs(nowMs);
+            const matchedIdx = activeLesson.cues.findIndex(
+              (c) => nowMs >= c.startMs && nowMs < c.endMs
+            );
+            if (matchedIdx !== -1) {
+              setActiveCueIdx((prev) => (prev === matchedIdx ? prev : matchedIdx));
+            }
+          }
+        }
+      } catch {
+        // Ignore non-JSON messages
+      }
+    };
+
+    window.addEventListener('message', handleYouTubeMessage);
+    return () => window.removeEventListener('message', handleYouTubeMessage);
+  }, [activeLesson.cues]);
+
+  // Bộ đếm thời gian thực mỗi 150ms để tự động nhảy câu, cuộn transcript và highlight Karaoke từng từ
+  useEffect(() => {
+    if (!isVideoPlaying || learningMode === 'dictation') return;
+    const stepMs = 150;
+    const timer = window.setInterval(() => {
+      try {
+        iframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }),
+          '*'
+        );
+      } catch {
+        // ignore cross-origin postMessage errors
+      }
+      const totalMs = Math.max(
+        activeLesson.durationSec * 1000,
+        activeLesson.cues[activeLesson.cues.length - 1]?.endMs || 30000
+      );
+      const nextMs = currentPlayMsRef.current + Math.round(stepMs * playbackSpeed);
+      if (nextMs >= totalMs) {
+        if (loopCurrentCue) {
+          const cur = activeLesson.cues[activeCueIdx];
+          const resetMs = cur ? cur.startMs : 0;
+          currentPlayMsRef.current = resetMs;
+          setCurrentPlayMs(resetMs);
+        } else {
+          currentPlayMsRef.current = 0;
+          setCurrentPlayMs(0);
+        }
+        return;
+      }
+      currentPlayMsRef.current = nextMs;
+      setCurrentPlayMs(nextMs);
+      if (!loopCurrentCue) {
+        const matchedIdx = activeLesson.cues.findIndex(
+          (c) => nextMs >= c.startMs && nextMs < c.endMs
+        );
+        if (matchedIdx !== -1) {
+          setActiveCueIdx((prev) => (prev === matchedIdx ? prev : matchedIdx));
+        }
+      }
+    }, stepMs);
+
+    return () => window.clearInterval(timer);
+  }, [
+    isVideoPlaying,
+    learningMode,
+    playbackSpeed,
+    loopCurrentCue,
+    activeCueIdx,
+    activeLesson.durationSec,
+    activeLesson.cues,
+  ]);
 
   const pauseVideoPlayback = () => {
     setIsVideoPlaying(false);
@@ -332,6 +581,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   const playCueSegment = (cue: ParsedSubtitleCue, autoPauseForDictation = false) => {
     cancelChineseSpeech();
+    currentPlayMsRef.current = cue.startMs;
+    setCurrentPlayMs(cue.startMs);
     setIsVideoPlaying(true);
 
     // Check SponsorBlock skip segment overlap
@@ -350,11 +601,13 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       );
     }
 
-    sendYouTubePlayerCommand('seekTo', [targetStartSec, true]);
-    sendYouTubePlayerCommand('setPlaybackRate', [playbackSpeed]);
-    sendYouTubePlayerCommand('playVideo');
+    if (!activeLesson.platform || activeLesson.platform === 'youtube') {
+      sendYouTubePlayerCommand('seekTo', [targetStartSec, true]);
+      sendYouTubePlayerCommand('setPlaybackRate', [playbackSpeed]);
+      sendYouTubePlayerCommand('playVideo');
+    }
 
-    // Also speak via contextual TTS so headless/offline learners hear crisp Mandarin audio synchronized with the cue
+    // Also speak via contextual TTS so headless/offline/social learners hear crisp Mandarin audio synchronized with the cue
     void speakChineseAsync(
       cue.text,
       Math.min(1.2, Math.max(0.5, playbackSpeed * 0.92))
@@ -369,48 +622,238 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     });
   };
 
-  // Load any YouTube video by URL or ID
-  const handleLoadVideoLesson = async (urlOrId: string, markSaved = false) => {
-    const extractedId = extractYouTubeVideoId(urlOrId);
-    if (!extractedId) {
+  // Load any YouTube, Shorts, Douyin (抖音), or Xiaohongshu (小红书) video by URL, share text, or ID
+  const loadReqIdRef = useRef(0);
+  const handleLoadVideoLesson = async (
+    rawUrlOrId: string,
+    markSaved = false,
+    customTranscriptOverride?: string
+  ) => {
+    const parsed = parseVideoUrl(rawUrlOrId);
+    if (!parsed) {
       setAddVideoError(
-        'Vui lòng nhập đúng link YouTube (watch?v=, youtu.be/, /shorts/) hoặc mã Video 11 ký tự.'
+        'Vui lòng dán đúng link YouTube, Shorts, Douyin (v.douyin.com / douyin.com) hoặc Xiaohongshu (xiaohongshu.com / xhslink.com).'
       );
       return;
     }
 
+    const reqId = ++loadReqIdRef.current;
     setAddVideoError(null);
+    setAddVideoNotice(null);
     setAddVideoLoading(true);
     pauseVideoPlayback();
 
-    try {
-      let loadedLesson: VideoLessonPayload | null = CURATED_OPENQUIZ_LESSONS[extractedId] || null;
-      if (!loadedLesson) {
-        loadedLesson = await executeOptimizedGeminiCall<VideoLessonPayload | null>(
-          `yt_lesson:${extractedId}`,
-          async () => {
-            const authHeaders = await getAuthBearerHeaders();
-            const res = await fetchWithGeminiRetryBackoff(
-              `/api/youtube/lesson?urlOrId=${encodeURIComponent(extractedId)}`,
-              { headers: authHeaders }
-            );
-            if (!res.ok) {
-              const body = (await res.json().catch(() => null)) as { error?: string } | null;
-              throw new Error(
-                body?.error
-                  ? `${body.error} (mã ${res.status})`
-                  : `Không thể tải phụ đề cho video này (mã ${res.status}).`
-              );
-            }
-            return (await res.json()) as VideoLessonPayload;
+    const targetHsk =
+      selectedHskFilter === 'all' ? defaultHskLevel : selectedHskFilter;
+    const targetTopic =
+      selectedTopic === 'All' ? 'Education' : selectedTopic;
+
+    // Hiển thị tức thì khung phát và phụ đề sơ bộ từ link/caption trong khi chờ server/AI làm giàu
+    const optimisticLesson: VideoLessonPayload =
+      parsed.platform === 'youtube' &&
+      !customTranscriptOverride &&
+      CURATED_OPENQUIZ_LESSONS[parsed.videoId]
+        ? {
+            ...CURATED_OPENQUIZ_LESSONS[parsed.videoId],
+            platform: 'youtube',
+            sourceUrl: `https://www.youtube.com/watch?v=${parsed.videoId}`,
+            thumbnailUrl: `https://i.ytimg.com/vi/${parsed.videoId}/hqdefault.jpg`,
           }
-        );
+        : buildSocialVideoLessonFallback({
+            platform: parsed.platform,
+            videoId: parsed.videoId,
+            sourceUrl: parsed.normalizedUrl,
+            title: parsed.extractedCaptionText,
+            description: parsed.extractedCaptionText,
+            customTranscriptText: customTranscriptOverride,
+            hskLevel: targetHsk,
+            topicTag: targetTopic,
+          });
+
+    currentPlayMsRef.current = 0;
+    setActiveLesson(optimisticLesson);
+    setActiveCueIdx(0);
+    setShadowScore(null);
+    setDictationInput('');
+    setDictationResult(null);
+    setRevealedHintCount(0);
+    setSkippedNotice(null);
+    setCustomTranscriptDraft(optimisticLesson.cues.map((c) => c.text).join('\n'));
+    if (markSaved) {
+      setAddUrlInput('');
+    }
+
+    try {
+      let loadedLesson: VideoLessonPayload | null = null;
+      let cameFromServer = false;
+
+      if (parsed.platform === 'douyin' || parsed.platform === 'xiaohongshu') {
+        try {
+          const authHeaders = await getAuthBearerHeaders();
+          const res = await fetch('/api/video/extract-social', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...authHeaders,
+            },
+            body: JSON.stringify({
+              rawInput: rawUrlOrId,
+              url: parsed.normalizedUrl,
+              customTranscriptText: customTranscriptOverride,
+              hskLevel: targetHsk,
+              topicTag: targetTopic,
+            }),
+          });
+          if (res.ok) {
+            loadedLesson = (await res.json()) as VideoLessonPayload;
+            cameFromServer = true;
+          }
+        } catch {
+          // Offline / network fallback handled below
+        }
+
+        if (!loadedLesson) {
+          loadedLesson = optimisticLesson;
+        }
+      } else {
+        // YouTube / Shorts
+        const extractedId = parsed.videoId;
+        if (!customTranscriptOverride && CURATED_OPENQUIZ_LESSONS[extractedId]) {
+          loadedLesson = optimisticLesson;
+          cameFromServer = true;
+        } else {
+          try {
+            loadedLesson = await executeOptimizedGeminiCall<VideoLessonPayload | null>(
+              `yt_lesson:${extractedId}:${customTranscriptOverride ? 'custom' : 'default'}`,
+              async () => {
+                const authHeaders = await getAuthBearerHeaders();
+                const q = new URLSearchParams({
+                  urlOrId: rawUrlOrId,
+                  hskLevel: String(targetHsk),
+                  topic: targetTopic,
+                });
+                if (customTranscriptOverride) {
+                  q.set('customTranscript', customTranscriptOverride);
+                }
+                const res = await fetchWithGeminiRetryBackoff(
+                  `/api/youtube/lesson?${q.toString()}`,
+                  { headers: authHeaders }
+                );
+                if (!res.ok) {
+                  throw new Error(`status_${res.status}`);
+                }
+                cameFromServer = true;
+                return (await res.json()) as VideoLessonPayload;
+              }
+            );
+          } catch {
+            // Zero-Error Client Fallback if server or YouTube captions are unreachable
+            loadedLesson = await buildYouTubeVideoLesson(rawUrlOrId, {
+              strictCaptions: false,
+              customTranscriptText: customTranscriptOverride,
+              hskLevel: targetHsk,
+              topicTag: targetTopic,
+            });
+          }
+        }
       }
+
+      if (reqId !== loadReqIdRef.current) return;
 
       if (!loadedLesson) {
-        throw new Error('Không thể tải phụ đề cho video này.');
+        loadedLesson = await buildYouTubeVideoLesson(rawUrlOrId, {
+          strictCaptions: false,
+          customTranscriptText: customTranscriptOverride,
+          hskLevel: targetHsk,
+          topicTag: targetTopic,
+        });
       }
 
+      if (reqId !== loadReqIdRef.current) return;
+
+      // Đảm bảo mọi câu phụ đề đều được chuẩn hóa 100% Pinyin qua pinyin-pro ngay lập tức
+      loadedLesson = {
+        ...loadedLesson,
+        cues: enrichSubtitleCuesLocally(loadedLesson.cues),
+      };
+
+      const hasSourceTrackToTranslate = Boolean(
+        loadedLesson.requiresSourceTrackTranslation ||
+          loadedLesson.cues.some((c) => Boolean(c.sourceText))
+      );
+      const needsAiVietnameseTranslation = loadedLesson.cues.some(
+        (c) => c.isAutoTranslatedLocally || isPlaceholderOrMissingTranslationVi(c.translationVi)
+      );
+      const needsAiScriptGeneration =
+        !cameFromServer &&
+        (loadedLesson.isAiGeneratedScript ||
+          loadedLesson.requiresManualTranscript ||
+          loadedLesson.cues.length === 0) &&
+        !customTranscriptOverride;
+
+      // Khi video chưa có phụ đề CC, hoặc có CC gốc tiếng Việt/Anh cần dịch sang tiếng Trung,
+      // hoặc cần dịch nghĩa tiếng Việt chuẩn xác: gọi /api/ai/generate-video-script
+      if (hasSourceTrackToTranslate || needsAiScriptGeneration || needsAiVietnameseTranslation) {
+        try {
+          const authHeaders = await getAuthBearerHeaders();
+          const hasExistingCcCues = loadedLesson.cues.length > 0;
+          const scriptRes = await fetch('/api/ai/generate-video-script', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...authHeaders,
+            },
+            body: JSON.stringify({
+              videoId: loadedLesson.videoId,
+              url: loadedLesson.sourceUrl || parsed.normalizedUrl,
+              platform: loadedLesson.platform || parsed.platform,
+              title: loadedLesson.title,
+              titleVi: loadedLesson.titleVi,
+              description: loadedLesson.description || parsed.extractedCaptionText || '',
+              channelName: loadedLesson.channelName,
+              caption: parsed.extractedCaptionText || '',
+              durationSec: loadedLesson.durationSec || 45,
+              hskLevel: targetHsk,
+              topicTag: targetTopic,
+              isAiGeneratedScript: loadedLesson.isAiGeneratedScript,
+              requiresSourceTrackTranslation: hasSourceTrackToTranslate,
+              cues: hasExistingCcCues ? loadedLesson.cues : undefined,
+            }),
+          });
+          if (scriptRes.ok) {
+            const scriptData = (await scriptRes.json()) as {
+              title?: string;
+              titleVi?: string;
+              durationSec?: number;
+              requiresManualTranscript?: boolean;
+              cues?: ParsedSubtitleCue[];
+            };
+            if (Array.isArray(scriptData?.cues) && scriptData.cues.length > 0) {
+              loadedLesson = {
+                ...loadedLesson,
+                title: scriptData.title || loadedLesson.title,
+                titleVi: scriptData.titleVi || loadedLesson.titleVi,
+                durationSec: scriptData.durationSec || loadedLesson.durationSec,
+                requiresManualTranscript: false,
+                requiresSourceTrackTranslation: false,
+                cues: enrichSubtitleCuesLocally(scriptData.cues),
+              };
+            } else if (scriptData?.requiresManualTranscript && loadedLesson.cues.length === 0) {
+              loadedLesson = {
+                ...loadedLesson,
+                requiresManualTranscript: true,
+                cues: [],
+              };
+            }
+          }
+        } catch {
+          // Giữ nguyên bộ phụ đề & bản dịch cục bộ nếu offline
+        }
+      }
+
+      if (reqId !== loadReqIdRef.current) return;
+
+      currentPlayMsRef.current = 0;
       setActiveLesson(loadedLesson);
       setActiveCueIdx(0);
       setShadowScore(null);
@@ -418,44 +861,140 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       setDictationResult(null);
       setRevealedHintCount(0);
       setSkippedNotice(null);
+      setCustomTranscriptDraft(loadedLesson.cues.map((c) => c.text).join('\n'));
 
-      // Add to catalog if not already present
+      if (loadedLesson.cues.length === 0 || loadedLesson.requiresManualTranscript) {
+        setShowCustomTranscriptEditor(true);
+        setAddVideoNotice(
+          'Video này chưa có lời thoại/CC tự động — hãy bấm "Nhập/dán lời thoại" để dán lời bài hát hoặc lời thoại gốc (tiếng Việt, tiếng Trung, tiếng Anh hoặc LRC).'
+        );
+      } else if (loadedLesson.platform === 'douyin' || loadedLesson.platform === 'xiaohongshu') {
+        const pName = loadedLesson.platform === 'douyin' ? 'Douyin (抖音)' : 'Xiaohongshu (小红书)';
+        setAddVideoNotice(
+          `Đã tách và dịch phụ đề tiếng Trung, Pinyin và nghĩa tiếng Việt sát với nội dung thực của video ${pName}!`
+        );
+      } else if (loadedLesson.isAiGeneratedScript) {
+        setAddVideoNotice(
+          'Đã tìm và dịch lời thật của bài hát/video sang tiếng Trung + Pinyin + Nghĩa tiếng Việt khớp với thời lượng video.'
+        );
+      }
+
+      const newItem: YouTubeVideoItem = {
+        id: loadedLesson.videoId,
+        title: loadedLesson.title,
+        titleVi: loadedLesson.titleVi,
+        uploaderName: loadedLesson.channelName,
+        uploaderAvatar:
+          loadedLesson.thumbnailUrl ||
+          `https://i.ytimg.com/vi/${loadedLesson.videoId}/default.jpg`,
+        thumbnail:
+          loadedLesson.thumbnailUrl ||
+          `https://i.ytimg.com/vi/${loadedLesson.videoId}/hqdefault.jpg`,
+        durationSec: loadedLesson.durationSec || 45,
+        durationFormatted: YouTubeDiscoveryService.formatDuration(
+          loadedLesson.durationSec || 45
+        ),
+        viewsFormatted: 'New Lesson',
+        uploadedDate: 'Vừa thêm',
+        isShort: Boolean(loadedLesson.isShort),
+        topicTag: loadedLesson.topicTag || targetTopic,
+        estimatedHskLevel: loadedLesson.estimatedHskLevel || targetHsk,
+        wordCount: extractVideoWordSet(loadedLesson.cues).length,
+      };
+
+      setCustomAddedVideos((prev) => {
+        const filtered = prev.filter((v) => v.id !== newItem.id);
+        return [newItem, ...filtered];
+      });
+
       setVideoCatalog((prev) => {
-        if (prev.some((v) => v.id === loadedLesson!.videoId)) return prev;
-        const newItem: YouTubeVideoItem = {
-          id: loadedLesson!.videoId,
-          title: loadedLesson!.title,
-          titleVi: loadedLesson!.titleVi,
-          uploaderName: loadedLesson!.channelName,
-          uploaderAvatar: `https://i.ytimg.com/vi/${loadedLesson!.videoId}/default.jpg`,
-          thumbnail: `https://i.ytimg.com/vi/${loadedLesson!.videoId}/hqdefault.jpg`,
-          durationSec: loadedLesson!.durationSec || 45,
-          durationFormatted: YouTubeDiscoveryService.formatDuration(
-            loadedLesson!.durationSec || 45
-          ),
-          viewsFormatted: 'New Lesson',
-          uploadedDate: 'Vừa thêm',
-          isShort: Boolean(loadedLesson!.isShort),
-          topicTag: loadedLesson!.topicTag || 'Education',
-          estimatedHskLevel: loadedLesson!.estimatedHskLevel || defaultHskLevel,
-          wordCount: extractVideoWordSet(loadedLesson!.cues).length,
-        };
-        return [newItem, ...prev];
+        const filtered = prev.filter((v) => v.id !== newItem.id);
+        return [newItem, ...filtered];
       });
 
       persistVideoProgress(loadedLesson, {
         status: markSaved ? 'saved' : 'practicing',
         lastCueIndex: 0,
       });
-
-      if (markSaved) {
-        setAddUrlInput('');
-      }
     } catch (err: any) {
-      setAddVideoError(err?.message || 'Không thể tạo bài học từ link YouTube này.');
+      if (reqId === loadReqIdRef.current) {
+        setAddVideoError(err?.message || 'Không thể tạo bài học từ đường dẫn này.');
+      }
     } finally {
-      setAddVideoLoading(false);
+      if (reqId === loadReqIdRef.current) {
+        setAddVideoLoading(false);
+      }
     }
+  };
+
+  const handleApplyCustomTranscript = () => {
+    const trimmed = customTranscriptDraft.trim();
+    if (!trimmed) return;
+    const targetDuration = activeLesson.durationSec || 40;
+    const newCues = buildCuesFromCustomTranscript(trimmed, {
+      fallbackTitle: activeLesson.title,
+      description: activeLesson.description,
+      channelName: activeLesson.channelName,
+      topicTag: activeLesson.topicTag || 'Education',
+      hskLevel: activeLesson.estimatedHskLevel || defaultHskLevel,
+      durationSec: targetDuration,
+      exactUserLinesOnly: true,
+    });
+    const hasNonChineseLines = newCues.some((c) => Boolean(c.sourceText));
+    const updatedLesson: VideoLessonPayload = {
+      ...activeLesson,
+      cues: newCues,
+      durationSec: targetDuration,
+      requiresManualTranscript: false,
+      requiresSourceTrackTranslation: hasNonChineseLines,
+    };
+    setActiveLesson(updatedLesson);
+    setActiveCueIdx(0);
+    setShowCustomTranscriptEditor(false);
+    setAddVideoNotice(
+      'Đã cập nhật phụ đề song ngữ, Pinyin chuẩn ngữ cảnh và nghĩa tiếng Việt từ lời thoại/lời bài hát bạn nhập!'
+    );
+
+    // Tự động gọi AI dịch chuẩn xác sang tiếng Trung + Pinyin + nghĩa tiếng Việt cho các câu vừa nhập nếu có kết nối
+    void (async () => {
+      try {
+        const authHeaders = await getAuthBearerHeaders();
+        const res = await fetch('/api/ai/generate-video-script', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
+          body: JSON.stringify({
+            videoId: updatedLesson.videoId,
+            platform: updatedLesson.platform || 'youtube',
+            title: updatedLesson.title,
+            channelName: updatedLesson.channelName,
+            durationSec: targetDuration,
+            hskLevel: updatedLesson.estimatedHskLevel || defaultHskLevel,
+            requiresSourceTrackTranslation: hasNonChineseLines,
+            cues: newCues,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { cues?: ParsedSubtitleCue[] };
+          if (Array.isArray(data?.cues) && data.cues.length > 0) {
+            setActiveLesson((prev) =>
+              prev.videoId === updatedLesson.videoId
+                ? {
+                    ...prev,
+                    requiresManualTranscript: false,
+                    requiresSourceTrackTranslation: false,
+                    cues: enrichSubtitleCuesLocally(data.cues!),
+                  }
+                : prev
+            );
+          }
+        }
+      } catch {
+        // Giữ nguyên bản dịch cục bộ nếu ngoại tuyến
+      }
+    })();
   };
 
   useEffect(() => {
@@ -619,18 +1158,38 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     }
   };
 
-  // Filtered Explore videos
+  // Filtered Explore videos (by Topic + HSK level, with non-empty fallback)
   const filteredExploreVideos = useMemo(() => {
-    return videoCatalog.filter((v) => {
+    const strict = videoCatalog.filter((v) => {
       if (
         selectedTopic !== 'All' &&
         v.topicTag?.toLowerCase() !== selectedTopic.toLowerCase()
       ) {
         return false;
       }
+      if (
+        selectedHskFilter !== 'all' &&
+        v.estimatedHskLevel &&
+        v.estimatedHskLevel !== selectedHskFilter
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [videoCatalog, selectedTopic]);
+    if (strict.length > 0) return strict;
+
+    const relaxed = videoCatalog.filter((v) => {
+      const topicOk =
+        selectedTopic === 'All' ||
+        v.topicTag?.toLowerCase() === selectedTopic.toLowerCase();
+      const levelOk =
+        selectedHskFilter === 'all' ||
+        !v.estimatedHskLevel ||
+        Math.abs(v.estimatedHskLevel - selectedHskFilter) <= 1;
+      return topicOk || levelOk;
+    });
+    return relaxed.length > 0 ? relaxed : videoCatalog;
+  }, [videoCatalog, selectedTopic, selectedHskFilter]);
 
   // Một danh sách "Đã lưu": video đang luyện hoặc đã xong lên trước.
   const savedVideosList = useMemo(
@@ -680,76 +1239,183 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     setDictationInput('');
     setDictationResult(null);
     setRevealedHintCount(0);
+    setClozeSelectedWord(null);
     playCueSegment(activeLesson.cues[clamped], learningMode === 'dictation');
   };
 
-  // Transcript tự cuộn để câu đang phát luôn nằm giữa khung nhìn của bảng.
+  // Transcript tự cuộn mượt (scrollIntoView center) để câu đang phát luôn nằm giữa khung nhìn của bảng.
   useEffect(() => {
+    setClozeSelectedWord(null);
     const list = transcriptListRef.current;
     if (!list) return;
     const row = list.querySelector(`[data-testid="openquiz-cue-item-${activeCueIdx}"]`);
     if (row instanceof HTMLElement) {
-      row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }, [activeCueIdx]);
 
   const renderTranscriptPanel = (prefix: string) => (
-      <div
-        data-testid={`${prefix}-transcript-panel`}
-        ref={prefix === 'openquiz' ? transcriptListRef : undefined}
-        className="rounded-2xl liquid-glass-card border border-border p-3 space-y-2 max-h-[min(60vh,32rem)] overflow-y-auto"
-      >
-        <div className="sticky top-0 z-10 -mx-3 -mt-3 mb-1 bg-surface/95 px-4 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted backdrop-blur">
-          Phụ đề song ngữ đồng bộ ({activeLesson.cues.length} câu)
+    <div
+      data-testid={`${prefix}-transcript-panel`}
+      ref={prefix === 'openquiz' ? transcriptListRef : undefined}
+      className="rounded-2xl liquid-glass-card border border-border p-3 space-y-2 max-h-[min(68vh,36rem)] overflow-y-auto"
+    >
+      <div className="sticky top-0 z-10 -mx-3 -mt-3 mb-1 bg-surface/95 px-4 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted backdrop-blur flex items-center justify-between gap-2">
+        <span>Phụ đề song ngữ đồng bộ ({activeLesson.cues.length} câu)</span>
+        <span className="text-[10px] font-medium normal-case text-primary">
+          Bấm chữ Hán để tra từ · Bấm câu để tua
+        </span>
+      </div>
+      {(activeLesson.cues.length === 0 || activeLesson.requiresManualTranscript) && (
+        <div
+          data-testid={`${prefix}-empty-transcript-banner`}
+          className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-2 text-left"
+        >
+          <div className="text-xs font-bold text-ink">
+            Video này chưa có lời thoại/CC tự động
+          </div>
+          <p className="text-xs text-ink-muted leading-relaxed">
+            Không tìm thấy phụ đề CC hoặc lời bài hát công khai cho video này. Hãy bấm nút bên dưới để dán lời bài hát hoặc lời thoại gốc (tiếng Việt, tiếng Trung, tiếng Anh hoặc LRC) để hệ thống tự động chia câu, dịch tiếng Trung và tạo Pinyin.
+          </p>
+          <button
+            type="button"
+            data-testid={`${prefix}-open-paste-lyrics-btn`}
+            onClick={() => {
+              setIsTranscriptSheetOpen(false);
+              setShowCustomTranscriptEditor(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-on-primary cursor-pointer"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            Nhập/dán lời thoại hoặc lời bài hát
+          </button>
         </div>
-                {activeLesson.cues.map((cue, idx) => {
-                  const active = idx === activeCueIdx;
-                  return (
-                    <button
-                      key={cue.id}
-                      type="button"
-                      data-testid={`${prefix}-cue-item-${idx}`}
-                      onClick={() => {
-                        setActiveCueIdx(idx);
-                        setShadowScore(null);
-                        setDictationInput('');
-                        setDictationResult(null);
-                        setRevealedHintCount(0);
-                        playCueSegment(cue, learningMode === 'dictation');
-                      }}
-                      className={`w-full rounded-xl p-2.5 text-left transition cursor-pointer flex items-start gap-2.5 ${
-                        active
-                          ? 'bg-primary-soft/55 border border-primary/40'
-                          : 'hover:bg-surface-2 border border-transparent'
-                      }`}
-                    >
-                      <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
-                        {formatMsTimestamp(cue.startMs)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div
-                          lang="zh-CN"
-                          className={`font-hanzi text-sm font-semibold text-ink ${
-                            maskSubtitles ? 'blur-[5px] select-none' : ''
-                          }`}
-                        >
-                          {scriptMode === 'traditional' ? toTraditionalHanzi(cue.text) : cue.text}
-                        </div>
-                        {pinyinFilter !== 'none' && cue.pinyin && (
-                          <PinyinText
-                            pinyin={cue.pinyin}
-                            toneColors={toneColorPinyin}
-                            className="block font-mono text-[11px]"
-                          />
-                        )}
-                        {showMeaning && cue.translationVi && (
-                          <div className="text-xs text-ink-subtle">{cue.translationVi}</div>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+      )}
+      {activeLesson.cues.map((cue, idx) => {
+        const active = idx === activeCueIdx;
+        const fullCuePinyin =
+          generateSentencePinyinWithPinyinPro(cue.text).fullPinyin ||
+          pinyin(cue.text || '', { toneType: 'symbol', type: 'array' }).join(' ') ||
+          cue.pinyin ||
+          '';
+        const cueWords = tokenizeShadowSentenceWithHsk(cue.text, fullCuePinyin, slides).words;
+        const fullCueViet = !isPlaceholderOrMissingTranslationVi(cue.translationVi)
+          ? cue.translationVi!
+          : synthesizeVietnameseSentenceLocally(cue.text, cueWords);
+
+        const handleSeekAndPlayRow = () => {
+          setActiveCueIdx(idx);
+          setShadowScore(null);
+          setDictationInput('');
+          setDictationResult(null);
+          setRevealedHintCount(0);
+          setClozeSelectedWord(null);
+          playCueSegment(cue, learningMode === 'dictation');
+        };
+
+        return (
+          <div
+            key={cue.id}
+            role="button"
+            tabIndex={0}
+            data-testid={`${prefix}-cue-item-${idx}`}
+            onClick={handleSeekAndPlayRow}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleSeekAndPlayRow();
+              }
+            }}
+            className={`group w-full rounded-xl p-2.5 text-left transition cursor-pointer flex items-start gap-2.5 ${
+              active
+                ? 'bg-primary-soft/65 border border-primary/50 shadow-sm ring-1 ring-primary/25'
+                : 'hover:bg-surface-2 border border-transparent'
+            }`}
+          >
+            <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
+              {formatMsTimestamp(cue.startMs)}
+            </span>
+            <div
+              data-testid={`${prefix}-cue-content-${idx}`}
+              className={`min-w-0 flex-1 space-y-0.5 transition-all duration-200 ${
+                maskSubtitles
+                  ? 'blur-md group-hover:blur-none hover:blur-none select-none'
+                  : ''
+              }`}
+            >
+              {showHanziLayer && (
+                <div
+                  lang="zh-CN"
+                  data-testid={`${prefix}-cue-hanzi-${idx}`}
+                  className="font-hanzi text-sm font-semibold text-ink flex flex-wrap items-baseline"
+                >
+                  {cueWords.map((wTok, wIdx) => {
+                    const dispHz =
+                      scriptMode === 'traditional' ? wTok.traditional : wTok.hanzi;
+                    if (wTok.isPunctuation) {
+                      return <span key={wIdx}>{dispHz}</span>;
+                    }
+                    const isKaraokeWord =
+                      active && isVideoPlaying && wIdx === activeKaraokeTokenIdx;
+                    return (
+                      <button
+                        key={wIdx}
+                        type="button"
+                        data-testid={`${prefix}-cue-word-${idx}-${wIdx}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const wasPlaying = isVideoPlaying;
+                          pauseVideoPlayback();
+                          setActiveCueIdx(idx);
+                          currentPlayMsRef.current = cue.startMs;
+                          setCurrentPlayMs(cue.startMs);
+                          void speakWordWithContext(wTok.hanzi, cue.text, 'normal');
+                          setLookupToken({
+                            token: wTok,
+                            sentenceContext: cue.text,
+                            wasPlayingBeforeLookup: wasPlaying,
+                          });
+                        }}
+                        title="Bấm để tra từ điển & phát âm"
+                        className={`rounded px-0.5 transition cursor-pointer hover:bg-primary/20 hover:text-primary ${
+                          isKaraokeWord
+                            ? 'bg-primary/25 text-primary font-bold underline decoration-primary decoration-2'
+                            : ''
+                        }`}
+                      >
+                        {dispHz}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {pinyinFilter !== 'none' && fullCuePinyin && (
+                <div data-testid={`${prefix}-cue-pinyin-${idx}`}>
+                  <PinyinText
+                    pinyin={fullCuePinyin}
+                    toneColors={false}
+                    className="block font-mono text-[11px] text-ink-muted"
+                  />
+                </div>
+              )}
+              {showMeaning && fullCueViet && (
+                <div
+                  data-testid={`${prefix}-cue-viet-${idx}`}
+                  className="text-xs text-ink-subtle"
+                >
+                  {fullCueViet}
+                </div>
+              )}
+              {!showHanziLayer && pinyinFilter === 'none' && !showMeaning && (
+                <div className="text-xs italic text-ink-subtle">
+                  Đã ẩn các dòng phụ đề — bấm để nghe câu này
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 
   return (
@@ -765,10 +1431,15 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         </div>
       )}
 
-      {/* Thanh trên: 3 tab và ô dán link YouTube */}
+      {/* Thanh trên: 3 tab và ô dán link đa nền tảng (YouTube · Shorts · Douyin · Xiaohongshu) */}
       <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-[15px] font-semibold text-ink">Học qua video</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-[15px] font-semibold text-ink">Học qua video</h3>
+            <span className="text-[11px] font-medium text-ink-muted bg-surface-2 px-2 py-0.5 rounded-md">
+              YouTube · Shorts · Douyin 抖音 · Xiaohongshu 小红书
+            </span>
+          </div>
           <div role="tablist" aria-label="Video và Shorts" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
               [
@@ -798,7 +1469,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           </div>
         </div>
 
-        {/* Ô dán link YouTube */}
+        {/* Ô dán link đa nền tảng: YouTube / Shorts / Douyin / Xiaohongshu */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -816,22 +1487,20 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               value={addUrlInput}
               onChange={(e) => setAddUrlInput(e.target.value)}
               data-testid="openquiz-add-video-input"
-                      aria-label="Link video YouTube"
-              placeholder="Dán link YouTube hoặc Shorts có phụ đề tiếng Trung"
+              aria-label="Link video YouTube, Douyin hoặc Xiaohongshu"
+              placeholder="Dán link YouTube, Shorts, Douyin (抖音) hoặc Xiaohongshu (小红书)..."
               className="w-full min-h-10 rounded-xl border border-border bg-surface/90 pl-9 pr-3 text-xs sm:text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary"
             />
           </div>
 
           <button
             type="submit"
-            disabled={addVideoLoading}
             data-testid="openquiz-add-video-btn"
-            className="inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary px-4 text-xs sm:text-sm font-semibold text-on-primary hover:opacity-95 disabled:opacity-60 transition cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary px-4 text-xs sm:text-sm font-semibold text-on-primary hover:opacity-95 transition cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             {addVideoLoading ? 'Đang tách phụ đề…' : 'Tạo bài học'}
           </button>
-
         </form>
 
         {addVideoError && (
@@ -841,6 +1510,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             className="text-xs font-medium text-rose-600 dark:text-rose-400"
           >
             {addVideoError}
+          </p>
+        )}
+
+        {addVideoNotice && !addVideoError && (
+          <p
+            role="status"
+            data-testid="openquiz-add-video-notice"
+            className="text-xs font-medium text-emerald-700 dark:text-emerald-300"
+          >
+            {addVideoNotice}
           </p>
         )}
       </div>
@@ -1030,7 +1709,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     value={shortDictationInput}
                     onChange={(e) => setShortDictationInput(e.target.value)}
                     data-testid="shorts-dictation-input"
-                      aria-label="Chép lại câu vừa nghe"
+                    aria-label="Chép lại câu vừa nghe"
                     placeholder="Gõ lại câu chữ Hán vừa nghe..."
                     className="flex-1 min-h-10 rounded-xl border border-border bg-surface px-3 text-sm font-hanzi text-ink"
                   />
@@ -1127,7 +1806,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
           {savedVideosList.length === 0 ? (
             <p className="text-xs text-ink-muted py-4">
-              Chưa có video nào. Bấm “Lưu video” dưới trình phát, hoặc dán link YouTube vào ô phía trên.
+              Chưa có video nào. Bấm “Lưu video” dưới trình phát, hoặc dán link YouTube, Douyin, Xiaohongshu vào ô phía trên.
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1166,11 +1845,11 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 1 (DEFAULT): EXPLORE 16 OPENQUIZ TOPICS + 3-MODE VIDEO STUDIO      */}
+      {/* TAB 1 (DEFAULT): EXPLORE 16 OPENQUIZ TOPICS + HSK FILTER + 3-MODE     */}
       {/* ===================================================================== */}
       {hubTab === 'explore' && (
         <>
-          {/* 16 OpenQuiz Topic Filter Strip */}
+          {/* 16 OpenQuiz Topic Filter Strip + HSK 1-6 Level Filter + Refresh Recommendations */}
           <div className="space-y-2.5">
             <div
               role="group"
@@ -1198,7 +1877,50 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               })}
             </div>
 
-            {/* Horizontal Catalog Cards of Curated + Added Videos */}
+            {/* HSK Level Filter Pills + "Làm mới đề xuất" button */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="group"
+                aria-label="Lọc theo cấp độ HSK"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {(['all', 1, 2, 3, 4, 5, 6] as const).map((lv) => {
+                  const active = selectedHskFilter === lv;
+                  return (
+                    <button
+                      key={String(lv)}
+                      type="button"
+                      data-testid={`openquiz-hsk-filter-${lv}`}
+                      aria-pressed={active}
+                      onClick={() => setSelectedHskFilter(lv)}
+                      className={`min-h-7 rounded-lg px-2.5 text-[11px] font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-surface-2 text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {lv === 'all' ? 'Mọi cấp HSK' : `HSK ${lv}`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                data-testid="openquiz-refresh-recommendations-btn"
+                onClick={() => setRefreshSeed((s) => s + 1)}
+                disabled={feedLoading}
+                className="inline-flex items-center gap-1.5 min-h-8 rounded-xl liquid-glass-bar px-3 text-xs font-semibold text-primary hover:opacity-90 disabled:opacity-60 transition cursor-pointer shrink-0"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                {feedLoading ? 'Đang gợi ý…' : 'Làm mới đề xuất'}
+              </button>
+            </div>
+
+            {/* Horizontal Catalog Cards of Recommended + Added Videos with Thumbnail */}
             <ul className="flex gap-2.5 overflow-x-auto pb-1.5">
               {filteredExploreVideos.map((vid) => {
                 const isSelected = activeLesson.videoId === vid.id;
@@ -1209,32 +1931,49 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       data-testid={`openquiz-video-card-${vid.id}`}
                       aria-pressed={isSelected}
                       onClick={() => void handleLoadVideoLesson(vid.id, false)}
-                      className={`w-full h-full rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                      className={`w-full h-full rounded-2xl border p-2.5 text-left transition-all cursor-pointer flex gap-2.5 items-center ${
                         isSelected
                           ? 'border-primary bg-primary-soft/45 shadow-sm'
                           : 'border-border bg-surface/80 hover:bg-surface-2'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${getHskBadgeClass(
-                            vid.estimatedHskLevel || 2
-                          )}`}
+                      <div className="relative w-20 h-14 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-border/60">
+                        <img
+                          src={vid.thumbnail || `https://i.ytimg.com/vi/${vid.id}/hqdefault.jpg`}
+                          alt=""
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                        <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[9px] font-bold text-white">
+                          {vid.durationFormatted}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${getHskBadgeClass(
+                              vid.estimatedHskLevel || 2
+                            )}`}
+                          >
+                            HSK {vid.estimatedHskLevel || 2} · {vid.topicTag}
+                          </span>
+                          <span className="text-[10px] font-mono text-ink-muted">
+                            {vid.isShort ? 'SHORT' : 'VIDEO'}
+                          </span>
+                        </div>
+                        <div
+                          lang="zh-CN"
+                          className="mt-1 font-hanzi text-sm font-bold text-ink truncate"
                         >
-                          HSK {vid.estimatedHskLevel || 2} · {vid.topicTag}
-                        </span>
-                        <span className="text-[11px] font-mono text-ink-muted">
-                          {vid.isShort ? 'SHORT' : 'VIDEO'} · {vid.durationFormatted}
-                        </span>
-                      </div>
-                      <div
-                        lang="zh-CN"
-                        className="mt-1.5 font-hanzi text-sm font-bold text-ink truncate"
-                      >
-                        {scriptMode === 'traditional' ? toTraditionalHanzi(vid.title) : vid.title}
-                      </div>
-                      <div className="text-xs text-ink-muted truncate">
-                        {vid.titleVi || vid.uploaderName}
+                          {scriptMode === 'traditional' ? toTraditionalHanzi(vid.title) : vid.title}
+                        </div>
+                        <div className="text-xs text-ink-muted truncate">
+                          {vid.titleVi || vid.uploaderName}
+                        </div>
                       </div>
                     </button>
                   </li>
@@ -1272,7 +2011,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             })}
           </div>
 
-          {/* Main Split View: YouTube-NoCookie Player + Interactive Synchronized Subtitle & Mode Workspace */}
+          {/* Main Split View: Multi-Platform Player + Interactive Synchronized Subtitle & Mode Workspace */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Cột trái: trình phát + câu đang học + các chế độ luyện */}
             <div className="lg:col-span-8 space-y-3">
@@ -1281,18 +2020,149 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   data-testid="openquiz-player-frame"
                   className="relative w-full aspect-video"
                 >
-                  <iframe
-                    ref={iframeRef}
-                    data-testid="openquiz-youtube-iframe"
-                    title={activeLesson.title}
-                    src={`https://www.youtube-nocookie.com/embed/${activeLesson.videoId}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
+                  {activeLesson.platform === 'douyin' || activeLesson.platform === 'xiaohongshu' ? (
+                    <div
+                      data-testid="openquiz-social-player-card"
+                      className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white space-y-3"
+                    >
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
+                        {activeLesson.platform === 'douyin' ? 'Douyin · 抖音短视频' : 'Xiaohongshu · 小红书笔记'}
+                      </span>
+                      <h4 lang="zh-CN" className="font-hanzi text-lg sm:text-xl font-bold max-w-lg line-clamp-2">
+                        {scriptMode === 'traditional'
+                          ? toTraditionalHanzi(activeLesson.title)
+                          : activeLesson.title}
+                      </h4>
+                      <p className="text-xs text-slate-300 max-w-md">
+                        {activeLesson.titleVi || 'Đã tách kịch bản tiếng Trung + Pinyin + Từ vựng HSK. Bấm Phát câu này bên dưới để nghe giọng chuẩn và nhại theo!'}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => playCueSegment(currentCue, false)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary cursor-pointer"
+                        >
+                          <Volume2 className="h-4 w-4" aria-hidden="true" />
+                          Nghe câu đang chọn ({activeCueIdx + 1}/{activeLesson.cues.length})
+                        </button>
+                        {activeLesson.sourceUrl && (
+                          <a
+                            href={activeLesson.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid="openquiz-open-original-social-link"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-semibold text-white transition"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            Mở video gốc
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <iframe
+                      ref={iframeRef}
+                      data-testid="openquiz-youtube-iframe"
+                      title={activeLesson.title}
+                      src={`https://www.youtube-nocookie.com/embed/${activeLesson.videoId}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  )}
+
+                  {/* Trancy Theater Mode Bilingual Subtitle Overlay đè trực tiếp lên cạnh dưới video */}
+                  <div
+                    data-testid="openquiz-theater-subtitle-overlay"
+                    className={`absolute inset-x-2.5 bottom-2.5 z-20 rounded-2xl bg-slate-950/82 backdrop-blur-md border border-white/15 px-3.5 py-2 text-center text-white shadow-2xl transition-all duration-200 ${
+                      maskSubtitles
+                        ? 'blur-md hover:blur-none focus-within:blur-none select-none'
+                        : ''
+                    }`}
+                  >
+                    <div
+                      lang="zh-CN"
+                      data-testid="openquiz-overlay-tokens"
+                      className="flex flex-wrap items-end justify-center gap-x-2 gap-y-1"
+                    >
+                      {currentCueTokens.map((tok, idx) => {
+                        if (tok.isPunctuation) {
+                          if (!showHanziLayer) return null;
+                          return (
+                            <span
+                              key={idx}
+                              className="font-hanzi text-base sm:text-lg font-bold text-white/80"
+                            >
+                              {tok.hanzi}
+                            </span>
+                          );
+                        }
+                        const showPy = shouldDisplayTokenPinyin(tok.hskLevel, pinyinFilter);
+                        const dispHz =
+                          scriptMode === 'traditional' ? tok.traditional : tok.hanzi;
+                        const resolvedTokenPinyin =
+                          tok.pinyin ||
+                          pinyin(tok.hanzi, { toneType: 'symbol', type: 'array' }).join(' ');
+                        const isKaraokeActive = idx === activeKaraokeTokenIdx;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            data-testid={`openquiz-overlay-word-${idx}`}
+                            onClick={() => {
+                              const wasPlaying = isVideoPlaying;
+                              pauseVideoPlayback();
+                              void speakWordWithContext(tok.hanzi, currentCue.text, 'normal');
+                              setLookupToken({
+                                token: tok,
+                                sentenceContext: currentCue.text,
+                                wasPlayingBeforeLookup: wasPlaying,
+                              });
+                            }}
+                            title="Bấm để tra từ điển tức thì & tạm dừng video"
+                            className={`inline-flex flex-col items-center rounded-lg px-1.5 py-0.5 transition cursor-pointer ${
+                              isKaraokeActive
+                                ? 'bg-amber-400/25 text-amber-300 ring-1 ring-amber-300/50 scale-105'
+                                : 'hover:bg-white/15 text-white'
+                            }`}
+                          >
+                            {showPy && (
+                              <span
+                                data-testid={`openquiz-overlay-pinyin-${idx}`}
+                                className={`font-mono text-[11px] leading-tight ${
+                                  isKaraokeActive ? 'text-amber-200 font-bold' : 'text-amber-300/90'
+                                }`}
+                              >
+                                {resolvedTokenPinyin}
+                              </span>
+                            )}
+                            {showHanziLayer && (
+                              <span
+                                data-testid={`openquiz-overlay-hanzi-${idx}`}
+                                className="font-hanzi text-base sm:text-lg font-bold leading-snug"
+                              >
+                                {dispHz}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {showMeaning && (
+                      <p
+                        data-testid="openquiz-overlay-viet"
+                        className="mt-1 text-xs sm:text-[13px] font-medium text-slate-200/95 line-clamp-2"
+                      >
+                        {!isPlaceholderOrMissingTranslationVi(currentCue.translationVi)
+                          ? currentCue.translationVi
+                          : synthesizeVietnameseSentenceLocally(currentCue.text, currentCueTokens)}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="p-3 bg-surface/95 border-t border-border space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-ink truncate">
                         {scriptMode === 'traditional'
@@ -1303,21 +2173,78 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         {activeLesson.titleVi || activeLesson.channelName}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      data-testid="openquiz-bookmark-video-btn"
-                      onClick={() =>
-                        persistVideoProgress(activeLesson, {
-                          status: 'saved',
-                          lastCueIndex: activeCueIdx,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-xl liquid-glass-bar px-2.5 py-1.5 text-xs font-semibold text-primary cursor-pointer shrink-0"
-                    >
-                      <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                      Lưu video
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        data-testid="openquiz-custom-transcript-btn"
+                        aria-expanded={showCustomTranscriptEditor}
+                        onClick={() => {
+                          setCustomTranscriptDraft(
+                            activeLesson.cues.map((c) => c.text).join('\n')
+                          );
+                          setShowCustomTranscriptEditor((v) => !v);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-ink hover:text-primary cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        Nhập/dán lời thoại
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="openquiz-bookmark-video-btn"
+                        onClick={() =>
+                          persistVideoProgress(activeLesson, {
+                            status: 'saved',
+                            lastCueIndex: activeCueIdx,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl liquid-glass-bar px-2.5 py-1.5 text-xs font-semibold text-primary cursor-pointer"
+                      >
+                        <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                        Lưu video
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Khung nhập/dán lời thoại hoặc lời bài hát tùy chỉnh (hỗ trợ tiếng Trung, tiếng Việt, tiếng Anh hoặc LRC) */}
+                  {showCustomTranscriptEditor && (
+                    <div
+                      data-testid="openquiz-custom-transcript-drawer"
+                      className="rounded-xl border border-primary/35 bg-surface-2/80 p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-ink">
+                          Dán lời bài hát hoặc lời thoại gốc (tiếng Trung, tiếng Việt, tiếng Anh hoặc LRC [mm:ss.xx]):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomTranscriptEditor(false)}
+                          className="text-xs text-ink-muted hover:text-ink cursor-pointer"
+                        >
+                          Đóng
+                        </button>
+                      </div>
+                      <textarea
+                        rows={4}
+                        value={customTranscriptDraft}
+                        onChange={(e) => setCustomTranscriptDraft(e.target.value)}
+                        data-testid="openquiz-custom-transcript-textarea"
+                        placeholder="Ví dụ: Có ai hẹn hò cùng em chưa... hoặc dán lời tiếng Trung / LRC vào đây..."
+                        className="w-full rounded-xl border border-border bg-surface p-2.5 text-xs sm:text-sm font-hanzi text-ink focus:outline-none focus:border-primary"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          data-testid="openquiz-apply-custom-transcript-btn"
+                          onClick={handleApplyCustomTranscript}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-on-primary cursor-pointer"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          Cập nhật phụ đề & Pinyin
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Thanh điều khiển học thuật: khung hình · lùi/tiến câu · lớp phụ đề */}
                   <div
@@ -1357,14 +2284,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     >
                       {(
                         [
-                          ['han', 'Hán', showHanziLayer, () => setShowHanziLayer((v) => !v)],
+                          ['han', 'Chữ Hán', showHanziLayer, () => setShowHanziLayer((v) => !v)],
                           [
                             'pinyin',
                             'Pinyin',
                             pinyinFilter !== 'none',
                             () => onChangePinyinFilter(pinyinFilter === 'none' ? 'all' : 'none'),
                           ],
-                          ['viet', 'Việt', showMeaning, onToggleMeaning],
+                          ['viet', 'Tiếng Việt', showMeaning, onToggleMeaning],
                           [
                             'mask',
                             'Che phụ đề',
@@ -1386,18 +2313,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                           {label}
                         </button>
                       ))}
-                      <button
-                        type="button"
-                        aria-pressed={toneColorPinyin}
-                        data-testid="openquiz-layer-tone-colors"
-                        onClick={() => setToneColorPinyin((v) => !v)}
-                        title="Tô màu pinyin theo thanh điệu"
-                        className={`inline-flex min-h-9 items-center rounded-lg px-2.5 font-semibold cursor-pointer ${
-                          toneColorPinyin ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted'
-                        }`}
-                      >
-                        Màu thanh
-                      </button>
                     </div>
                   </div>
 
@@ -1477,79 +2392,112 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   </div>
                 </div>
 
-                {/* Clickable Segmented Words with Adaptive Pinyin & HSK Underline */}
+                {/* Khối phụ đề chính đồng bộ với 4 nút: Chữ Hán · Pinyin · Tiếng Việt · Che phụ đề (rê chuột vào tự hiện rõ) */}
                 <div
-                  lang="zh-CN"
-                  data-testid="openquiz-active-cue-tokens"
-                  className={`flex flex-wrap items-end gap-x-2.5 gap-y-2 py-2 transition-all ${
+                  data-testid="openquiz-active-cue-mask-box"
+                  className={`space-y-2 transition-all duration-200 ${
                     maskSubtitles
-                      ? 'blur-md select-none'
+                      ? 'blur-md hover:blur-none focus-within:blur-none select-none'
                       : ''
                   }`}
                 >
-                  {currentCueTokens.map((tok, idx) => {
-                    if (tok.isPunctuation) {
+                  {/* Clickable Segmented Words with Uniform Crisp Hanzi & Clean Pinyin */}
+                  <div
+                    lang="zh-CN"
+                    data-testid="openquiz-active-cue-tokens"
+                    className={`flex flex-wrap items-end gap-x-2.5 gap-y-2 py-2 transition-all ${
+                      maskSubtitles
+                        ? 'blur-md hover:blur-none focus-within:blur-none select-none'
+                        : ''
+                    }`}
+                  >
+                    {currentCueTokens.map((tok, idx) => {
+                      if (tok.isPunctuation) {
+                        if (!showHanziLayer) return null;
+                        return (
+                          <span
+                            key={idx}
+                            style={{ fontSize: `${fontSizePx}px` }}
+                            className="font-hanzi font-bold text-ink-muted"
+                          >
+                            {tok.hanzi}
+                          </span>
+                        );
+                      }
+                      const showPy = shouldDisplayTokenPinyin(tok.hskLevel, pinyinFilter);
+                      const dispHz =
+                        scriptMode === 'traditional' ? tok.traditional : tok.hanzi;
+                      const resolvedTokenPinyin =
+                        tok.pinyin ||
+                        pinyin(tok.hanzi, { toneType: 'symbol', type: 'array' }).join(' ');
+                      const isKaraokeActive = idx === activeKaraokeTokenIdx;
                       return (
-                        <span
+                        <button
                           key={idx}
-                          style={{ fontSize: `${fontSizePx}px` }}
-                          className="font-hanzi font-bold text-ink-muted"
+                          type="button"
+                          data-testid={`openquiz-word-token-${idx}`}
+                          onClick={() => {
+                            const wasPlaying = isVideoPlaying;
+                            pauseVideoPlayback();
+                            void speakWordWithContext(tok.hanzi, currentCue.text, 'normal');
+                            setLookupToken({
+                              token: tok,
+                              sentenceContext: currentCue.text,
+                              wasPlayingBeforeLookup: wasPlaying,
+                            });
+                          }}
+                          className={`group inline-flex flex-col items-center rounded-xl px-1.5 py-1 transition cursor-pointer ${
+                            isKaraokeActive
+                              ? 'bg-primary/20 ring-1 ring-primary/45 scale-105'
+                              : 'hover:bg-primary-soft/50'
+                          }`}
+                          title="Bấm để tra từ 1 chạm & tạm dừng video"
                         >
-                          {tok.hanzi}
-                        </span>
+                          {showPy && (
+                            <span data-testid={`openquiz-word-pinyin-${idx}`}>
+                              <PinyinText
+                                pinyin={resolvedTokenPinyin}
+                                toneColors={false}
+                                className="mb-0.5 font-mono text-xs font-semibold text-ink-muted"
+                              />
+                            </span>
+                          )}
+                          {showHanziLayer ? (
+                            <span
+                              data-testid={`openquiz-word-hanzi-${idx}`}
+                              style={{ fontSize: `${fontSizePx}px` }}
+                              className={`font-hanzi font-bold text-ink leading-snug ${getHskUnderlineClass(
+                                tok.hskLevel,
+                                underlineMode,
+                                defaultHskLevel
+                              )}`}
+                            >
+                              {dispHz}
+                            </span>
+                          ) : !showPy ? (
+                            <span
+                              aria-hidden="true"
+                              style={{ fontSize: `${fontSizePx}px` }}
+                              className="font-hanzi leading-snug text-ink-subtle/40"
+                            >
+                              {'▁'.repeat(Math.max(1, dispHz.length))}
+                            </span>
+                          ) : null}
+                        </button>
                       );
-                    }
-                    const showPy = shouldDisplayTokenPinyin(tok.hskLevel, pinyinFilter);
-                    const dispHz =
-                      scriptMode === 'traditional' ? tok.traditional : tok.hanzi;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        data-testid={`openquiz-word-token-${idx}`}
-                        onClick={() => {
-                          const wasPlaying = isVideoPlaying;
-                          pauseVideoPlayback();
-                          void speakWordWithContext(tok.hanzi, currentCue.text, 'normal');
-                          setLookupToken({
-                            token: tok,
-                            sentenceContext: currentCue.text,
-                            wasPlayingBeforeLookup: wasPlaying,
-                          });
-                        }}
-                        className="group inline-flex flex-col items-center rounded-xl px-1.5 py-1 hover:bg-primary-soft/50 transition cursor-pointer"
-                        title="Bấm để tra từ 1 chạm & tạm dừng video"
-                      >
-                        {showPy && (
-                          <PinyinText
-                            pinyin={tok.pinyin}
-                            toneColors={toneColorPinyin}
-                            className="mb-0.5 font-mono text-xs font-semibold"
-                          />
-                        )}
-                        {showHanziLayer ? (
-                          <span
-                            style={{ fontSize: `${fontSizePx}px` }}
-                            className={`font-hanzi font-bold text-ink leading-snug ${getHskUnderlineClass(
-                              tok.hskLevel,
-                              underlineMode,
-                              defaultHskLevel
-                            )}`}
-                          >
-                            {dispHz}
-                          </span>
-                        ) : (
-                          <span
-                            aria-hidden="true"
-                            style={{ fontSize: `${fontSizePx}px` }}
-                            className="font-hanzi leading-snug text-ink-subtle/40"
-                          >
-                            {'▁'.repeat(Math.max(1, dispHz.length))}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                    })}
+                  </div>
+
+                  {showMeaning && (
+                    <p
+                      data-testid="openquiz-active-cue-viet"
+                      className="text-sm text-ink-muted border-t border-border/60 pt-2"
+                    >
+                      {!isPlaceholderOrMissingTranslationVi(currentCue.translationVi)
+                        ? currentCue.translationVi
+                        : synthesizeVietnameseSentenceLocally(currentCue.text, currentCueTokens)}
+                    </p>
+                  )}
                 </div>
 
                 {/* Mini-popover tra từ hiện ngay dưới câu phụ đề; đóng lại là video phát tiếp. */}
@@ -1568,12 +2516,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     }}
                     onOpenFullDictionary={onLookupWordInDictionary}
                   />
-                )}
-
-                {showMeaning && currentCue.translationVi && (
-                  <p className="text-sm text-ink-muted border-t border-border/60 pt-2">
-                    {currentCue.translationVi}
-                  </p>
                 )}
 
                 {showSandhiNotes && currentCueSandhi.sandhiRules.length > 0 && (
@@ -1673,11 +2615,11 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                        <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Luyện nghe chép chính tả
+                        <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Luyện nghe chép & Điền từ khuyết ({activeCueIdx + 1}/{activeLesson.cues.length})
                       </span>
                       <p className="text-xs text-ink-muted mt-0.5">
                         Hệ thống tự phát câu ({formatMsTimestamp(currentCue.startMs)} →{' '}
-                        {formatMsTimestamp(currentCue.endMs)}) rồi tạm dừng. Gõ{' '}
+                        {formatMsTimestamp(currentCue.endMs)}) rồi tạm dừng. Chọn từ còn khuyết hoặc gõ{' '}
                         <strong>{expectedCleanChars.length} chữ Hán</strong> tương ứng.
                       </p>
                     </div>
@@ -1706,6 +2648,101 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  {/* Thanh nhảy nhanh giữa toàn bộ các câu trong video */}
+                  <div
+                    data-testid="openquiz-dictation-cue-selector"
+                    className="flex items-center gap-1.5 overflow-x-auto pb-1"
+                  >
+                    {activeLesson.cues.map((c, cIdx) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        data-testid={`openquiz-dictation-cue-btn-${cIdx}`}
+                        onClick={() => goToCue(cIdx)}
+                        className={`min-h-7 rounded-lg px-2.5 text-xs font-bold shrink-0 cursor-pointer transition ${
+                          cIdx === activeCueIdx
+                            ? 'bg-primary text-on-primary'
+                            : 'bg-surface-2 text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        Câu {cIdx + 1}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Bài tập Điền từ khuyết nhanh (Cloze Fill-in-the-blank — chuẩn OpenQuiz & Trancy) */}
+                  {currentCueCloze && (
+                    <div
+                      data-testid="openquiz-cloze-card"
+                      className="rounded-2xl bg-surface-2/80 border border-primary/25 p-3.5 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-primary">
+                          Điền từ khuyết theo câu đang phát:
+                        </span>
+                        <span className="text-ink-muted">
+                          Gợi ý nghĩa: <strong>{currentCueCloze.targetMeaningVi}</strong> ({currentCueCloze.targetPinyin})
+                        </span>
+                      </div>
+                      <div lang="zh-CN" className="font-hanzi text-base font-bold text-ink flex flex-wrap items-center gap-1">
+                        {currentCueTokens.map((tok, tIdx) => {
+                          if (tIdx === currentCueCloze.targetTokenIdx) {
+                            const isCorrect = clozeSelectedWord === currentCueCloze.targetWord;
+                            return (
+                              <span
+                                key={tIdx}
+                                data-testid="openquiz-cloze-blank"
+                                className={`inline-flex items-center justify-center min-w-14 px-2 py-0.5 rounded-lg border-2 border-dashed font-hanzi text-base font-bold ${
+                                  clozeSelectedWord
+                                    ? isCorrect
+                                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    : 'border-primary/60 bg-primary-soft/30 text-primary'
+                                }`}
+                              >
+                                {clozeSelectedWord || '___'}
+                              </span>
+                            );
+                          }
+                          return (
+                            <span key={tIdx}>
+                              {scriptMode === 'traditional' ? tok.traditional : tok.hanzi}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {currentCueCloze.options.map((opt, oIdx) => {
+                          const selected = clozeSelectedWord === opt;
+                          const isCorrect = opt === currentCueCloze.targetWord;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              data-testid={`openquiz-cloze-option-${oIdx}`}
+                              onClick={() => {
+                                setClozeSelectedWord(opt);
+                                void speakWordWithContext(opt, currentCue.text, 'normal');
+                                if (opt === currentCueCloze.targetWord && !dictationInput) {
+                                  setDictationInput(currentCue.text);
+                                }
+                              }}
+                              className={`min-h-8 rounded-xl px-3 py-1 font-hanzi text-sm font-bold border transition cursor-pointer ${
+                                selected
+                                  ? isCorrect
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-rose-600 text-white border-rose-600'
+                                  : 'bg-surface border-border text-ink hover:border-primary'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Character Slot Boxes Preview */}
                   <div className="flex flex-wrap gap-1.5">

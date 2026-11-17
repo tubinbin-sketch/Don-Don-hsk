@@ -8,11 +8,14 @@
  * - web/app.js -> Tìm kiếm video, lấy luồng gợi ý theo chủ đề HSK (OpenQuiz Video & Shorts Feed) và điều khiển YT.Player IFrame.
  */
 
+import { pinyin } from 'pinyin-pro';
 import {
   analyzeToneSandhiAndProsody,
   tokenizeShadowSentenceWithHsk,
+  type TokenizedShadowWord,
+  UNKNOWN_WORD_MEANING_VI,
 } from './shadowingAdvancedEngine';
-import { getContextualPinyin } from './polyphonicTts';
+import { getContextualPinyin, getPinyinSyllableArrayForHanzi } from './polyphonicTts';
 
 // ============================================================================
 // 1. DATA INTERFACES (CHUẨN OPENQUIZ VIDEO + TODAII + HANZII)
@@ -38,9 +41,14 @@ export interface ParsedSubtitleCue {
   index: number;
   startMs: number;
   endMs: number;
+  startTime?: number;
+  endTime?: number;
   text: string;
+  /** Câu gốc từ phụ đề hoặc lời bài hát (ví dụ tiếng Việt hoặc tiếng Anh) trước khi dịch sang tiếng Trung */
+  sourceText?: string;
   pinyin?: string;
   translationVi?: string;
+  isAutoTranslatedLocally?: boolean;
   hskWords?: VideoHskWordItem[];
   toneSandhiHints?: string[];
 }
@@ -135,15 +143,36 @@ export interface AiSpeakingPromptItem {
   sampleAnswerVi: string;
 }
 
+export type VideoPlatform = 'youtube' | 'douyin' | 'xiaohongshu';
+
+export interface ParsedVideoUrlResult {
+  platform: VideoPlatform;
+  videoId: string;
+  normalizedUrl: string;
+  isShort: boolean;
+  extractedCaptionText?: string;
+}
+
 export interface VideoLessonPayload {
   videoId: string;
   title: string;
   titleVi?: string;
+  description?: string;
   channelName: string;
   durationSec: number;
   isShort?: boolean;
   topicTag?: string;
   estimatedHskLevel?: number;
+  platform?: VideoPlatform;
+  sourceUrl?: string;
+  thumbnailUrl?: string;
+  isAiGeneratedScript?: boolean;
+  /** Ngôn ngữ gốc của track phụ đề hoặc lời bài hát (ví dụ: zh-CN, vi, en) */
+  sourceLanguageTag?: string;
+  /** Báo hiệu các câu trong cues được trích từ CC gốc phi tiếng Trung (vi/en) và cần AI dịch sang chữ Hán */
+  requiresSourceTrackTranslation?: boolean;
+  /** Báo hiệu video hoàn toàn không có lời thoại/lời bài hát công khai để UI hiện nút nhập/dán lời gốc */
+  requiresManualTranscript?: boolean;
   availableTracks: CaptionTrackInfo[];
   selectedTrack: CaptionTrackInfo | null;
   cues: ParsedSubtitleCue[];
@@ -234,24 +263,140 @@ export function sha256HexPrefix4(ascii: string): string {
 }
 
 // ============================================================================
-// 2. YOUTUBE URL & VIDEO ID EXTRACTOR (TỪ PlayerFallback.kt & web/app.js)
+// 2. MULTI-PLATFORM URL & VIDEO ID EXTRACTOR (YOUTUBE / DOUYIN / XIAOHONGSHU)
 // ============================================================================
 
-export function extractYouTubeVideoId(inputUrlOrId: string): string | null {
-  const trimmed = (inputUrlOrId || '').trim();
+function cleanMobileShareCaption(rawInput: string, matchedUrl: string): string {
+  const withoutUrl = rawInput.replace(matchedUrl, ' ');
+  return withoutUrl
+    .replace(/\b\d+\.\d+\s*[A-Za-z@#*:/]+/g, ' ')
+    .replace(
+      /复制打开抖音[，,、\s]*看看|复制此链接[，,、\s]*打开[^\s，。！？]*|打开抖音搜索|直接打开|长按复制此条消息|打开小红书|小红书分享|来自小红书|发布了一篇小红书笔记|快来看吧/g,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Chuẩn hóa bộ phân tích URL đa nền tảng (`parseVideoUrl`):
+ * - Hỗ trợ mọi định dạng link YouTube (watch, youtu.be, shorts, embed, live, ?si=..., hoặc ID 11 ký tự).
+ * - Hỗ trợ Douyin (v.douyin.com/..., douyin.com/video/..., iesdouyin.com/...) &
+ *   Xiaohongshu (xiaohongshu.com/explore/..., xiaohongshu.com/discovery/item/..., xhslink.com/...).
+ * - Tự động bóc tách URL nằm lẫn trong đoạn văn bản chia sẻ (share text) từ ứng dụng điện thoại.
+ */
+export function parseVideoUrl(rawInput: string): ParsedVideoUrlResult | null {
+  const trimmed = (rawInput || '').trim();
+  if (!trimmed) return null;
+
+  // 1. Bare 11-char YouTube ID
   if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) {
-    return trimmed;
+    return {
+      platform: 'youtube',
+      videoId: trimmed,
+      normalizedUrl: `https://www.youtube.com/watch?v=${trimmed}`,
+      isShort: false,
+    };
   }
 
-  const queryMatch = /[?&]v=([A-Za-z0-9_-]{11})/.exec(trimmed);
-  if (queryMatch?.[1]) return queryMatch[1];
+  // 2. Bóc tách URL đầu tiên từ chuỗi (kể cả khi dán kèm chữ tiếng Trung từ Douyin / Xiaohongshu)
+  const urlMatch =
+    /(https?:\/\/[^\s"'<>]+|(?:(?:www\.|m\.|v\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|douyin\.com|iesdouyin\.com|xiaohongshu\.com|xhslink\.com)\/[^\s"'<>]+))/i.exec(
+      trimmed
+    );
 
-  const pathMatch = /\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/.exec(trimmed);
-  if (pathMatch?.[1]) return pathMatch[1];
+  const candidateRaw = urlMatch ? urlMatch[1] : trimmed;
+  // Loại bỏ dấu câu tiếng Trung/Latinh dính ở cuối link
+  const cleanedUrl = candidateRaw.replace(/[，。！？、；：.!?,;:)】》"'`]+$/g, '');
+  const withProtocol = /^https?:\/\//i.test(cleanedUrl) ? cleanedUrl : `https://${cleanedUrl}`;
+  const extractedCaptionText = urlMatch ? cleanMobileShareCaption(trimmed, urlMatch[1]) : '';
 
-  const shortLinkMatch = /youtu\.be\/([A-Za-z0-9_-]{11})/.exec(trimmed);
-  if (shortLinkMatch?.[1]) return shortLinkMatch[1];
+  // 2A. Kiểm tra YouTube (watch?v=, youtu.be/, /shorts/, /embed/, /live/, ?si=...)
+  const ytQueryMatch = /[?&]v=([A-Za-z0-9_-]{11})/.exec(withProtocol);
+  if (ytQueryMatch?.[1]) {
+    const videoId = ytQueryMatch[1];
+    return {
+      platform: 'youtube',
+      videoId,
+      normalizedUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      isShort: /\/shorts\//i.test(withProtocol),
+      extractedCaptionText: extractedCaptionText || undefined,
+    };
+  }
 
+  const ytPathMatch = /\/(shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/.exec(withProtocol);
+  if (ytPathMatch?.[2]) {
+    const kind = ytPathMatch[1].toLowerCase();
+    const videoId = ytPathMatch[2];
+    const isShort = kind === 'shorts';
+    return {
+      platform: 'youtube',
+      videoId,
+      normalizedUrl: isShort
+        ? `https://www.youtube.com/shorts/${videoId}`
+        : `https://www.youtube.com/watch?v=${videoId}`,
+      isShort,
+      extractedCaptionText: extractedCaptionText || undefined,
+    };
+  }
+
+  const ytShortLinkMatch = /youtu\.be\/([A-Za-z0-9_-]{11})/.exec(withProtocol);
+  if (ytShortLinkMatch?.[1]) {
+    const videoId = ytShortLinkMatch[1];
+    return {
+      platform: 'youtube',
+      videoId,
+      normalizedUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      isShort: false,
+      extractedCaptionText: extractedCaptionText || undefined,
+    };
+  }
+
+  // 2B. Kiểm tra Douyin (v.douyin.com/..., www.douyin.com/video/..., iesdouyin.com/...)
+  if (/(?:^|\/\/|\.)(?:v\.douyin\.com|douyin\.com|iesdouyin\.com)\//i.test(withProtocol)) {
+    const videoNumMatch =
+      /\/(?:video|note)\/(\d{8,24})/i.exec(withProtocol) ||
+      /[?&]modal_id=(\d{8,24})/i.exec(withProtocol);
+    const shortSlugMatch = /v\.douyin\.com\/([A-Za-z0-9_-]+)/i.exec(withProtocol);
+    const rawId =
+      videoNumMatch?.[1] ||
+      shortSlugMatch?.[1] ||
+      sha256HexPrefix4(withProtocol) + Math.abs(withProtocol.length);
+    return {
+      platform: 'douyin',
+      videoId: `dy_${rawId}`,
+      normalizedUrl: withProtocol,
+      isShort: true,
+      extractedCaptionText: extractedCaptionText || undefined,
+    };
+  }
+
+  // 2C. Kiểm tra Xiaohongshu (xiaohongshu.com/explore/..., discovery/item/..., xhslink.com/...)
+  if (/(?:^|\/\/|\.)(?:xiaohongshu\.com|xhslink\.com)\//i.test(withProtocol)) {
+    const exploreMatch =
+      /\/(?:explore|discovery\/item|items)\/([A-Za-z0-9_-]{6,32})/i.exec(withProtocol);
+    const xhsShortMatch = /xhslink\.com\/(?:a\/)?([A-Za-z0-9_-]+)/i.exec(withProtocol);
+    const rawId =
+      exploreMatch?.[1] ||
+      xhsShortMatch?.[1] ||
+      sha256HexPrefix4(withProtocol) + Math.abs(withProtocol.length);
+    return {
+      platform: 'xiaohongshu',
+      videoId: `xhs_${rawId}`,
+      normalizedUrl: withProtocol,
+      isShort: true,
+      extractedCaptionText: extractedCaptionText || undefined,
+    };
+  }
+
+  return null;
+}
+
+export function extractYouTubeVideoId(inputUrlOrId: string): string | null {
+  const parsed = parseVideoUrl(inputUrlOrId);
+  if (parsed && parsed.platform === 'youtube') {
+    return parsed.videoId;
+  }
   return null;
 }
 
@@ -314,7 +459,54 @@ export class SubtitleParser {
     if (trimmed.includes('<text ')) {
       return this.parseXml(trimmed);
     }
+    if (/\[\d{1,2}:\d{2}(?:[.,]\d{1,3})?\]/.test(trimmed)) {
+      return this.parseLrc(trimmed);
+    }
     return [];
+  }
+
+  static parseLrc(lrcText: string): ParsedSubtitleCue[] {
+    const rawLines = lrcText.split(/\r?\n/);
+    const timedEntries: Array<{ startMs: number; text: string }> = [];
+    const lrcRegex = /^\[(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?\](.*)$/;
+
+    for (const rawLine of rawLines) {
+      const m = lrcRegex.exec(rawLine.trim());
+      if (!m) continue;
+      const mins = parseInt(m[1], 10);
+      const secs = parseInt(m[2], 10);
+      const fracRaw = m[3] || '0';
+      const ms =
+        fracRaw.length === 1
+          ? parseInt(fracRaw, 10) * 100
+          : fracRaw.length === 2
+          ? parseInt(fracRaw, 10) * 10
+          : parseInt(fracRaw.slice(0, 3), 10);
+      const text = this.cleanText(m[4] || '');
+      if (!text || /^(?:作词|作曲|编曲|演唱|词|曲|LRC|Lyrics)\s*[:：]/i.test(text)) continue;
+      timedEntries.push({
+        startMs: mins * 60000 + secs * 1000 + ms,
+        text,
+      });
+    }
+
+    timedEntries.sort((a, b) => a.startMs - b.startMs);
+    return timedEntries.map((item, idx) => {
+      const nextStart = timedEntries[idx + 1]?.startMs;
+      const endMs =
+        typeof nextStart === 'number' && nextStart > item.startMs
+          ? nextStart
+          : item.startMs + 4500;
+      return {
+        id: `cue-${idx}`,
+        index: idx,
+        startMs: item.startMs,
+        endMs,
+        startTime: Number((item.startMs / 1000).toFixed(2)),
+        endTime: Number((endMs / 1000).toFixed(2)),
+        text: item.text,
+      };
+    });
   }
 
   static parseVtt(vtt: string): ParsedSubtitleCue[] {
@@ -612,11 +804,19 @@ export class YouTubeCaptionExtractor {
   }
 
   /**
+   * Kiểm tra xem một mã ngôn ngữ phụ đề có phải là tiếng Trung hay không
+   */
+  static isChineseLanguageTag(languageTag?: string): boolean {
+    if (!languageTag) return false;
+    return /^(?:zh|cmn|yue)(?:[-_]|$)/i.test(languageTag.trim());
+  }
+
+  /**
    * Ưu tiên chọn phụ đề tiếng Trung (zh-Hans, zh-CN, zh, zh-Hant, zh-TW) cho việc học HSK
    */
   static pickBestChineseTrack(tracks: CaptionTrackInfo[]): CaptionTrackInfo | null {
     if (tracks.length === 0) return null;
-    const priorityPrefixes = ['zh-Hans', 'zh-CN', 'zh-SG', 'zh', 'zh-Hant', 'zh-TW', 'zh-HK'];
+    const priorityPrefixes = ['zh-Hans', 'zh-CN', 'zh-SG', 'zh', 'zh-Hant', 'zh-TW', 'zh-HK', 'cmn'];
 
     for (const allowAuto of [false, true]) {
       for (const prefix of priorityPrefixes) {
@@ -629,6 +829,34 @@ export class YouTubeCaptionExtractor {
       }
     }
     return null;
+  }
+
+  /**
+   * Bước 1: Chọn track phụ đề gốc của video trên YouTube:
+   * - Ưu tiên 1: Phụ đề tiếng Trung (zh, zh-Hans, zh-Hant, kể cả tự động asr).
+   * - Ưu tiên 2: Nếu không có tiếng Trung, lấy phụ đề gốc của video như tiếng Việt (vi), tiếng Anh (en),
+   *   hoặc ngôn ngữ gốc khác của video (ưu tiên phụ đề thủ công trước, sau đó đến phụ đề tự động asr).
+   */
+  static pickBestOriginalTrack(tracks: CaptionTrackInfo[]): CaptionTrackInfo | null {
+    if (tracks.length === 0) return null;
+    const zhTrack = this.pickBestChineseTrack(tracks);
+    if (zhTrack) return zhTrack;
+
+    const fallbackPrefixes = ['vi', 'en', 'ko', 'ja', 'th', 'id', 'fr', 'es'];
+    for (const allowAuto of [false, true]) {
+      for (const prefix of fallbackPrefixes) {
+        const match = tracks.find(
+          (t) =>
+            t.autoGenerated === allowAuto &&
+            t.languageTag.toLowerCase().startsWith(prefix.toLowerCase())
+        );
+        if (match) return match;
+      }
+      const anyTrack = tracks.find((t) => t.autoGenerated === allowAuto);
+      if (anyTrack) return anyTrack;
+    }
+
+    return tracks[0] || null;
   }
 
   static async fetchAndParseTrack(trackUrl: string): Promise<ParsedSubtitleCue[]> {
@@ -806,13 +1034,356 @@ export class YouTubeDiscoveryService {
 // 7. LOCAL LINGUISTIC ENRICHER & WORD SET EXTRACTOR
 // ============================================================================
 
+/**
+ * Chia mốc thời gian (startMs/endMs và startTime/endTime tính bằng giây) khớp với tổng thời lượng video
+ * theo tỷ lệ độ dài từng câu chữ Hán để phụ đề chạy song song và tự động highlight theo thời gian thực.
+ */
+export function distributeCueTimestamps<
+  T extends { text: string; startMs?: number; endMs?: number; startTime?: number; endTime?: number }
+>(
+  cues: T[],
+  durationSec?: number
+): Array<T & { startMs: number; endMs: number; startTime: number; endTime: number }> {
+  if (cues.length === 0) return [];
+  const resolvedDurationSec =
+    typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 4
+      ? Math.round(durationSec)
+      : Math.max(20, cues.length * 6);
+  const totalMs = resolvedDurationSec * 1000;
+
+  const weights = cues.map((c) => {
+    const cleanLen = Array.from((c.text || '').replace(/\s+/g, '')).length;
+    return Math.max(4, cleanLen);
+  });
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0) || cues.length;
+
+  let cursorMs = 0;
+  return cues.map((cue, idx) => {
+    const isLast = idx === cues.length - 1;
+    const rawSliceMs = Math.round((weights[idx] / totalWeight) * totalMs);
+    const minSliceMs = Math.min(1200, Math.floor(totalMs / Math.max(1, cues.length)));
+    const startMs = cursorMs;
+    const endMs = isLast
+      ? totalMs
+      : Math.min(totalMs - minSliceMs * (cues.length - 1 - idx), startMs + Math.max(minSliceMs, rawSliceMs));
+    cursorMs = endMs;
+    return {
+      ...cue,
+      startMs,
+      endMs,
+      startTime: Number((startMs / 1000).toFixed(2)),
+      endTime: Number((endMs / 1000).toFixed(2)),
+    };
+  });
+}
+
+const SINGLE_HANZI_MATCH_RE = /[\u3400-\u9fff]/;
+
+/**
+ * Sử dụng trực tiếp `pinyin-pro` với `{ toneType: 'symbol', type: 'array' }`
+ * để sinh Pinyin chuẩn ngữ cảnh cho 100% chữ Hán trong câu (ví dụ: 音乐 -> yīn yuè).
+ */
+export function generateSentencePinyinWithPinyinPro(text: string): {
+  fullPinyin: string;
+  syllableArray: string[];
+} {
+  const clean = (text || '').trim();
+  if (!clean) return { fullPinyin: '', syllableArray: [] };
+
+  const rawProArray = pinyin(clean, {
+    toneType: 'symbol',
+    type: 'array',
+  });
+  const syllableArray = getPinyinSyllableArrayForHanzi(clean);
+  const fullPinyin =
+    getContextualPinyin(clean) ||
+    rawProArray
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' ');
+
+  return { fullPinyin, syllableArray };
+}
+
+/**
+ * Kiểm tra xem bản dịch tiếng Việt của câu phụ đề có đang bị trống hoặc là chuỗi tạm thời hay không.
+ */
+export function isPlaceholderOrMissingTranslationVi(translationVi?: string): boolean {
+  const trimmed = (translationVi || '').trim();
+  if (!trimmed) return true;
+  if (trimmed === 'Câu hội thoại trong video') return true;
+  if (trimmed.includes(UNKNOWN_WORD_MEANING_VI)) return true;
+  if (/^[^\s()]+\s*\([^)]+\)\s*·/.test(trimmed)) return true;
+  return false;
+}
+
+/**
+ * Danh sách các mẫu câu chung chung bị cấm tuyệt đối (không bao giờ được sinh ra hoặc lưu cache).
+ */
+const FORBIDDEN_GENERIC_TEMPLATE_PATTERNS: RegExp[] = [
+  /大家好，欢迎来到今天的中文视频/,
+  /前奏轻轻响起/,
+  /微风吹过安静的街道，耳边回荡着熟悉的音乐/,
+  /每一句歌词都写满了故事，让人忍不住轻轻跟唱/,
+  /音乐没有国界，它让我们在快乐的氛围中爱上学习汉语/,
+  /注意歌词里的连读和轻声，会让你的中文更加自然好听/,
+  /大声把这句歌词唱出来，感受汉语声调的起伏变化/,
+  /闭上眼睛再听一次副歌，看看自己能不能听懂每一句的意思/,
+  /希望这首歌能带给你快乐，我们下一首中文歌再见/,
+  /今天我们一起来了解关于.*的真实故事与日常表达/,
+  /画面一开始展示了.*的真实生活场景/,
+  /在日常生活中，人们经常使用这些地道的汉语句子来交流/,
+  /通过观看原声视频，我们不仅能学到新词，还能了解中国文化/,
+  /每天坚持跟读十五分钟，你的汉语发音一定会越来越地道/,
+  /这段视频的主题是《/,
+  /画面中展示了关于.*的真实场景与具体细节/,
+  /最后总结一下：每天坚持用这样的真实视频/,
+];
+
+export function isForbiddenGenericTemplateSentence(text?: string): boolean {
+  const clean = (text || '').trim();
+  if (!clean) return false;
+  return FORBIDDEN_GENERIC_TEMPLATE_PATTERNS.some((re) => re.test(clean));
+}
+
+const PHRASE_TRANSLATION_MAP: Array<[RegExp, string]> = [
+  [/大家好/g, 'Chào mọi người'],
+  [/欢迎来到/g, 'chào mừng đến với'],
+  [/有人和你约会了吗/g, 'Có ai hẹn hò cùng em chưa'],
+  [/通过观察“?([^”"]+)”?的表达方式/g, 'Qua việc quan sát cách diễn đạt về "$1"'],
+  [/我们可以理解这段内容的核心意思/g, 'chúng ta có thể hiểu được ý chính cốt lõi của nội dung này'],
+];
+
+const VIET_OR_EN_TO_CHINESE_EXACT_MAP: Array<[RegExp, { zh: string; vi: string }]> = [
+  [
+    /có ai hẹn hò cùng em chưa/i,
+    { zh: '有人和你约会了吗？', vi: 'Có ai hẹn hò cùng em chưa?' },
+  ],
+  [
+    /ngoài trời mưa rơi nhiều quá/i,
+    { zh: '外面雨下得太大了。', vi: 'Ngoài trời mưa rơi nhiều quá.' },
+  ],
+  [
+    /đường về nhà em có xa không/i,
+    { zh: '你回家的路远吗？', vi: 'Đường về nhà em có xa không?' },
+  ],
+  [
+    /anh nhớ em nhiều lắm/i,
+    { zh: '我非常想念你。', vi: 'Anh nhớ em nhiều lắm.' },
+  ],
+  [
+    /anh yêu em/i,
+    { zh: '我爱你。', vi: 'Anh yêu em.' },
+  ],
+  [
+    /em yêu anh/i,
+    { zh: '我爱你。', vi: 'Em yêu anh.' },
+  ],
+  [
+    /chúng ta của hiện tại/i,
+    { zh: '现在的我们。', vi: 'Chúng ta của hiện tại.' },
+  ],
+  [
+    /nơi này có anh/i,
+    { zh: '这里有我陪着你。', vi: 'Nơi này có anh.' },
+  ],
+  [
+    /hãy trao cho anh/i,
+    { zh: '请把爱交给我。', vi: 'Hãy trao cho anh.' },
+  ],
+];
+
+const VIET_WORD_TO_ZH_LEXICON: Array<[RegExp, string]> = [
+  [/\bcó ai\b/gi, '有人'],
+  [/\bhẹn hò\b/gi, '约会'],
+  [/\bcùng em\b/gi, '和你'],
+  [/\bcùng anh\b/gi, '和你'],
+  [/\bchưa\s*\??$/gi, '了吗？'],
+  [/\bngoài trời\b/gi, '外面'],
+  [/\bmưa rơi\b/gi, '下雨'],
+  [/\bcơn mưa\b/gi, '雨'],
+  [/\bnhiều quá\b/gi, '太多了'],
+  [/\btrái tim\b/gi, '心'],
+  [/\bcô đơn\b/gi, '孤单'],
+  [/\bnỗi nhớ\b/gi, '思念'],
+  [/\bnhớ em\b/gi, '想你'],
+  [/\bnhớ anh\b/gi, '想你'],
+  [/\byêu em\b/gi, '爱你'],
+  [/\byêu anh\b/gi, '爱你'],
+  [/\bngười yêu\b/gi, '恋人'],
+  [/\bhạnh phúc\b/gi, '幸福'],
+  [/\bvui vẻ\b/gi, '快乐'],
+  [/\bbuồn\b/gi, '难过'],
+  [/\bđợi chờ\b|\bchờ đợi\b/gi, '等待'],
+  [/\bthanh xuân\b|\btuổi trẻ\b/gi, '青春'],
+  [/\bước mơ\b|\bgiấc mơ\b/gi, '梦想'],
+  [/\bthời gian\b/gi, '时间'],
+  [/\bhoàng hôn\b/gi, '黄昏'],
+  [/\bbình minh\b/gi, '黎明'],
+  [/\bánh nắng\b|\bmặt trời\b/gi, '阳光'],
+  [/\bbầu trời\b/gi, '天空'],
+  [/\bđêm nay\b/gi, '今晚'],
+  [/\bhôm nay\b/gi, '今天'],
+  [/\bngày mai\b/gi, '明天'],
+  [/\bchúng ta\b|\bchúng mình\b/gi, '我们'],
+  [/\bxin chào\b/gi, '你好'],
+  [/\bcảm ơn\b/gi, '谢谢'],
+  [/\bxin lỗi\b/gi, '对不起'],
+  [/\btạm biệt\b/gi, '再见'],
+];
+
+/**
+ * Làm sạch tiêu đề bài hát / MV (loại bỏ tên ca sĩ sau dấu gạch ngang, hậu tố Official MV, Lyrics Video...)
+ */
+export function cleanSongOrVideoTitleCore(rawTitle: string): string {
+  return (rawTitle || '')
+    .replace(/\[[^\]]*(?:mv|official|lyric|audio|video|4k|hd|vietsub|pinyin|karaoke)[^\]]*\]/gi, '')
+    .replace(/\([^)]*(?:mv|official|lyric|audio|video|4k|hd|vietsub|pinyin|karaoke)[^)]*\)/gi, '')
+    .replace(/\s*[|｜]\s*.*$/g, '')
+    .replace(/\s+(?:[-–—])\s+[^-–—]+$/g, '')
+    .trim();
+}
+
+/**
+ * Dịch cục bộ một câu gốc tiếng Việt hoặc tiếng Anh sang chữ Hán sát nghĩa câu gốc
+ * (dùng làm bản hiển thị tức thì trước khi Gemini API hoàn tất dịch ngữ cảnh, hoặc khi chạy offline).
+ */
+export function translateSourceLineToChineseLocally(rawLine: string): {
+  textZh: string;
+  translationVi: string;
+} | null {
+  const cleaned = cleanSongOrVideoTitleCore(rawLine).trim();
+  if (!cleaned) return null;
+
+  if (SINGLE_HANZI_MATCH_RE.test(cleaned)) {
+    return {
+      textZh: /[。！？!?]$/.test(cleaned) ? cleaned : `${cleaned}。`,
+      translationVi: '',
+    };
+  }
+
+  for (const [regex, pair] of VIET_OR_EN_TO_CHINESE_EXACT_MAP) {
+    if (regex.test(cleaned)) {
+      return {
+        textZh: pair.zh,
+        translationVi: cleaned,
+      };
+    }
+  }
+
+  const matchedZhPieces: string[] = [];
+  for (const [regex, zhPiece] of VIET_WORD_TO_ZH_LEXICON) {
+    if (regex.test(cleaned) && !matchedZhPieces.includes(zhPiece)) {
+      matchedZhPieces.push(zhPiece);
+    }
+  }
+
+  if (matchedZhPieces.length > 0) {
+    const joinedZh = matchedZhPieces.join('');
+    return {
+      textZh: /[。！？!?]$/.test(joinedZh) ? joinedZh : `${joinedZh}。`,
+      translationVi: cleaned,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Tạo câu dịch nghĩa tiếng Việt tự nhiên, đầy đủ từ ngữ cảnh và từ vựng của câu chữ Hán
+ * khi chưa có kết quả dịch từ Gemini AI (hoặc khi ngoại tuyến).
+ */
+export function synthesizeVietnameseSentenceLocally(
+  cleanText: string,
+  words: TokenizedShadowWord[]
+): string {
+  const text = (cleanText || '').trim();
+  if (!text) return '';
+
+  // 1. Kiểm tra mẫu câu khớp hoàn toàn hoặc bán phần
+  let patternTranslated = text;
+  let matchedPatternCount = 0;
+  for (const [regex, replacement] of PHRASE_TRANSLATION_MAP) {
+    if (regex.test(patternTranslated)) {
+      patternTranslated = patternTranslated.replace(regex, replacement);
+      matchedPatternCount += 1;
+    }
+  }
+  if (matchedPatternCount > 0 && !SINGLE_HANZI_MATCH_RE.test(patternTranslated)) {
+    return patternTranslated;
+  }
+
+  // 2. Ghép nghĩa tiếng Việt tự nhiên từ các từ vựng đã phân tách trong câu
+  const meaningfulParts: string[] = [];
+  for (const w of words) {
+    if (w.isPunctuation) {
+      if (/[，,、]/.test(w.hanzi) && meaningfulParts.length > 0) {
+        const last = meaningfulParts[meaningfulParts.length - 1];
+        if (!last.endsWith(',')) meaningfulParts[meaningfulParts.length - 1] = `${last},`;
+      } else if (/[？?]/.test(w.hanzi) && meaningfulParts.length > 0) {
+        const last = meaningfulParts[meaningfulParts.length - 1];
+        if (!last.endsWith('?')) meaningfulParts[meaningfulParts.length - 1] = `${last}?`;
+      }
+      continue;
+    }
+    const rawMeaning = (w.meaningVi || '').trim();
+    if (
+      rawMeaning &&
+      rawMeaning !== UNKNOWN_WORD_MEANING_VI &&
+      rawMeaning !== 'Chữ Hán thông dụng' &&
+      rawMeaning !== 'Từ vựng tiếng Trung trong câu'
+    ) {
+      // Lấy nghĩa đầu tiên ngắn gọn, tự nhiên nhất (trước dấu phẩy hoặc chấm phẩy)
+      const primaryMeaning = rawMeaning
+        .split(/[,;·/]/)[0]
+        .replace(/\(.*?\)/g, '')
+        .trim();
+      if (primaryMeaning && meaningfulParts[meaningfulParts.length - 1] !== primaryMeaning) {
+        meaningfulParts.push(primaryMeaning);
+      }
+    }
+  }
+
+  if (meaningfulParts.length >= 2) {
+    const joined = meaningfulParts.join(' ').replace(/\s+,/g, ',').replace(/\s+\?/g, '?').trim();
+    const capitalized = joined.charAt(0).toUpperCase() + joined.slice(1);
+    return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+  }
+
+  if (meaningfulParts.length === 1) {
+    const single = meaningfulParts[0];
+    return `Nội dung câu nói về ${single.toLowerCase()}.`;
+  }
+
+  return `Nội dung lời thoại tiếng Trung: “${text.replace(/[。！？!?]+$/, '')}”.`;
+}
+
 export function enrichSubtitleCuesLocally(cues: ParsedSubtitleCue[]): ParsedSubtitleCue[] {
   return cues.map((cue, idx) => {
     const cleanText = (cue.text || '').trim();
-    const resolvedPinyin =
-      cue.pinyin && cue.pinyin.trim().length > 0
-        ? cue.pinyin.trim()
-        : getContextualPinyin(cleanText);
+    const { fullPinyin, syllableArray } = generateSentencePinyinWithPinyinPro(cleanText);
+
+    // Kiểm tra xem cue.pinyin đã có đủ âm tiết cho 100% chữ Hán chưa; nếu thiếu hoặc chứa chữ Hán thì dùng fullPinyin từ pinyin-pro
+    const existingPinyin = (cue.pinyin || '').trim();
+    const existingSylCount = existingPinyin
+      ? existingPinyin
+          .replace(/[,.;!?，。！？、：；“”‘’（）()\[\]\-…]/g, ' ')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length
+      : 0;
+
+    const hasPolyphonicRisk = /[乐行长得着重还觉发为都弹传正教省]/.test(cleanText);
+    const isExistingPinyinComplete =
+      existingPinyin.length > 0 &&
+      !SINGLE_HANZI_MATCH_RE.test(existingPinyin) &&
+      existingSylCount >= syllableArray.length &&
+      !hasPolyphonicRisk;
+
+    const resolvedPinyin = isExistingPinyinComplete
+      ? existingPinyin
+      : fullPinyin || existingPinyin || cleanText;
+
     const { words } = tokenizeShadowSentenceWithHsk(cleanText, resolvedPinyin);
     const sandhi = analyzeToneSandhiAndProsody(cleanText, resolvedPinyin);
 
@@ -822,11 +1393,18 @@ export function enrichSubtitleCuesLocally(cues: ParsedSubtitleCue[]): ParsedSubt
       if (w.isPunctuation || !w.hanzi.trim()) continue;
       if (seenWords.has(w.hanzi)) continue;
       seenWords.add(w.hanzi);
+      const wordPinyin =
+        w.pinyin && !SINGLE_HANZI_MATCH_RE.test(w.pinyin)
+          ? w.pinyin
+          : generateSentencePinyinWithPinyinPro(w.hanzi).fullPinyin;
       extractedWords.push({
         word: w.hanzi,
-        pinyin: w.pinyin || getContextualPinyin(w.hanzi),
+        pinyin: wordPinyin,
         sinoViet: w.sinoViet || '',
-        meaningVi: w.meaningVi || 'Từ vựng tiếng Trung trong câu',
+        meaningVi:
+          w.meaningVi && w.meaningVi !== UNKNOWN_WORD_MEANING_VI
+            ? w.meaningVi
+            : 'Từ vựng trong ngữ cảnh video',
         hskLevel: w.hskLevel || 1,
       });
     }
@@ -838,18 +1416,31 @@ export function enrichSubtitleCuesLocally(cues: ParsedSubtitleCue[]): ParsedSubt
             (r) => `${r.phrase}: ${r.originalPinyin} → ${r.spokenPinyin} (${r.explanationVi})`
           );
 
+    const startMs = typeof cue.startMs === 'number' ? cue.startMs : idx * 6000;
+    const endMs = typeof cue.endMs === 'number' && cue.endMs > startMs ? cue.endMs : startMs + 6000;
+
+    const wasMissingVi = isPlaceholderOrMissingTranslationVi(cue.translationVi);
+    const resolvedTranslationVi = !wasMissingVi
+      ? cue.translationVi!.trim()
+      : synthesizeVietnameseSentenceLocally(cleanText, words);
+
     return {
       ...cue,
       id: cue.id || `cue-${idx}`,
       index: idx,
+      startMs,
+      endMs,
+      startTime:
+        typeof cue.startTime === 'number'
+          ? cue.startTime
+          : Number((startMs / 1000).toFixed(2)),
+      endTime:
+        typeof cue.endTime === 'number'
+          ? cue.endTime
+          : Number((endMs / 1000).toFixed(2)),
       pinyin: resolvedPinyin,
-      translationVi:
-        cue.translationVi && cue.translationVi.trim().length > 0
-          ? cue.translationVi
-          : extractedWords
-              .slice(0, 4)
-              .map((w) => `${w.word} (${w.meaningVi})`)
-              .join(' · ') || 'Câu hội thoại trong video',
+      translationVi: resolvedTranslationVi,
+      isAutoTranslatedLocally: wasMissingVi ? true : Boolean(cue.isAutoTranslatedLocally),
       hskWords: cue.hskWords && cue.hskWords.length > 0 ? cue.hskWords : extractedWords,
       toneSandhiHints: hints,
     };
@@ -1175,13 +1766,13 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
     ],
   },
 
-  // 5. HSK 3 Full Video - Education / How to Remember Chinese Characters Fast
+  // 5. HSK 3 Full Video - Education / How to Remember Chinese Characters Fast (Full 16-Cue Transcript)
   '9bZkp7q19f0': {
     videoId: '9bZkp7q19f0',
     title: '高效记忆汉字的三个方法：部首与语境学习法',
     titleVi: 'Ba phương pháp nhớ chữ Hán hiệu quả: Bộ thủ & Ngữ cảnh',
     channelName: 'Don Don HSK Academy',
-    durationSec: 52,
+    durationSec: 64,
     isShort: false,
     topicTag: 'Education',
     estimatedHskLevel: 3,
@@ -1199,15 +1790,15 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
         uuid: 'intro-9bZkp7q19f0',
         category: 'intro',
         startMs: 0,
-        endMs: 3000,
+        endMs: 2500,
       },
     ],
     cues: enrichSubtitleCuesLocally([
       {
         id: 'cue-0',
         index: 0,
-        startMs: 3000,
-        endMs: 12000,
+        startMs: 0,
+        endMs: 4500,
         text: '很多越南同学觉得汉字很难写，也很容易忘记。',
         pinyin: 'Hěn duō Yuènán tóngxué juéde Hànzì hěn nán xiě, yě hěn róngyì wàngjì.',
         translationVi: 'Rất nhiều bạn học Việt Nam thấy chữ Hán khó viết và cũng rất dễ quên.',
@@ -1215,8 +1806,8 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
       {
         id: 'cue-1',
         index: 1,
-        startMs: 12000,
-        endMs: 22000,
+        startMs: 4500,
+        endMs: 9000,
         text: '其实，只要你先理解部首的意思，记汉字就会快得多。',
         pinyin: 'Qíshí, zhǐyào nǐ xiān lǐjiě bùshǒu de yìsi, jì Hànzì jiù huì kuài de duō.',
         translationVi: 'Thực ra, chỉ cần bạn hiểu ý nghĩa bộ thủ trước thì nhớ chữ Hán sẽ nhanh hơn nhiều.',
@@ -1224,8 +1815,8 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
       {
         id: 'cue-2',
         index: 2,
-        startMs: 22000,
-        endMs: 34000,
+        startMs: 9000,
+        endMs: 14000,
         text: '比如“温暖”的“温”有水字旁，“暖”有日字旁，跟太阳有关。',
         pinyin: 'Bǐrú “wēnnuǎn” de “wēn” yǒu shuǐzìpáng, “nuǎn” yǒu rìzìpáng, gēn tàiyáng yǒuguān.',
         translationVi: 'Ví dụ chữ Ôn trong Ấm áp có bộ Thủy, chữ Noãn có bộ Nhật liên quan tới mặt trời.',
@@ -1233,20 +1824,101 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
       {
         id: 'cue-3',
         index: 3,
-        startMs: 34000,
-        endMs: 44000,
-        text: '第二，把生词放在完整的句子和视频里大声跟读。',
-        pinyin: 'Dì èr, bǎ shēngcí fàng zài wánzhěng de jùzi hé shìpín lǐ dàshēng gēndú.',
-        translationVi: 'Thứ hai, hãy đặt từ mới vào câu hoàn chỉnh và video rồi đọc nhại lớn tiếng.',
+        startMs: 14000,
+        endMs: 18500,
+        text: '看到三点水，我们就能联想到水、河、湖或者洗衣服。',
+        pinyin: 'Kàndào sāndiǎnshuǐ, wǒmen jiù néng liánxiǎng dào shuǐ, hé, hú huòzhě xǐ yīfu.',
+        translationVi: 'Khi nhìn thấy bộ Thủy 3 chấm, chúng ta có thể liên tưởng ngay tới nước, sông, hồ hoặc giặt quần áo.',
       },
       {
         id: 'cue-4',
         index: 4,
-        startMs: 44000,
-        endMs: 52000,
-        text: '今天学到一个新词，今天就开口说出来！',
-        pinyin: 'Jīntiān xuédào yī gè xīncí, jīntiān jiù kāikǒu shuō chūlái!',
-        translationVi: 'Hôm nay học được một từ mới, hôm nay hãy mở lời nói ra ngay!',
+        startMs: 18500,
+        endMs: 23000,
+        text: '看到心字底或者竖心旁，往往跟心情、感情和思考有关系。',
+        pinyin: 'Kàndào xīnzìdǐ huòzhě shùxīnpáng, wǎngwǎng gēn xīnqíng, gǎnqíng hé sīkǎo yǒu guānxi.',
+        translationVi: 'Khi thấy bộ Tâm đứng hoặc Tâm dưới, thường liên quan tới tâm trạng, tình cảm và suy nghĩ.',
+      },
+      {
+        id: 'cue-5',
+        index: 5,
+        startMs: 23000,
+        endMs: 27500,
+        text: '第二个方法，不要只背单个汉字，要把生词放进真实的句子里。',
+        pinyin: 'Dì èr gè fāngfǎ, bùyào zhǐ bèi dāngè Hànzì, yào bǎ shēngcí fàng jìn zhēnshí de jùzi lǐ.',
+        translationVi: 'Phương pháp thứ hai, đừng chỉ học vẹt từng chữ lẻ mà hãy đặt từ mới vào câu thực tế.',
+      },
+      {
+        id: 'cue-6',
+        index: 6,
+        startMs: 27500,
+        endMs: 32000,
+        text: '当你一边看视频画面，一边听发音，大脑会留下更深的印象。',
+        pinyin: 'Dāng nǐ yībiān kàn shìpín huàmiàn, yībiān tīng fāyīn, dànǎo huì liúxià gèng shēn de yìnxiàng.',
+        translationVi: 'Khi bạn vừa xem hình ảnh video vừa nghe phát âm, não bộ sẽ lưu lại ấn tượng sâu sắc hơn.',
+      },
+      {
+        id: 'cue-7',
+        index: 7,
+        startMs: 32000,
+        endMs: 36500,
+        text: '遇到不认识的生词时，只要点一下汉字就能马上查词典。',
+        pinyin: 'Yùdào bù rènshi de shēngcí shí, zhǐyào diǎn yīxià Hànzì jiù néng mǎshàng chá cídiǎn.',
+        translationVi: 'Khi gặp từ mới chưa biết, chỉ cần bấm vào chữ Hán là có thể tra từ điển ngay lập tức.',
+      },
+      {
+        id: 'cue-8',
+        index: 8,
+        startMs: 36500,
+        endMs: 41000,
+        text: '然后把重点词汇加入闪卡本，利用间隔重复法每天复习十分钟。',
+        pinyin: 'Ránhòu bǎ zhòngdiǎn cíhuì jiārù shǎnkǎběn, lìyòng jiàngé chóngfù fǎ měitiān fùxí shí fēnzhōng.',
+        translationVi: 'Sau đó thêm từ vựng trọng tâm vào sổ Flashcard, dùng phương pháp lặp lại ngắt quãng ôn 10 phút mỗi ngày.',
+      },
+      {
+        id: 'cue-9',
+        index: 9,
+        startMs: 41000,
+        endMs: 45500,
+        text: '第三个方法，就是跟着视频原声大声做影子跟读练习。',
+        pinyin: 'Dì sān gè fāngfǎ, jiùshì gēnzhe shìpín yuánshēng dàshēng zuò yǐngzi gēndú liànxí.',
+        translationVi: 'Phương pháp thứ ba chính là đọc nhại Shadowing lớn tiếng theo âm thanh gốc của video.',
+      },
+      {
+        id: 'cue-10',
+        index: 10,
+        startMs: 45500,
+        endMs: 50000,
+        text: '模仿母语者的声调、停顿和语速，你的口语会越来越自然。',
+        pinyin: 'Mófǎng mǔyǔzhě de shēngdiào, tíngdùn hé yǔsù, nǐ de kǒuyǔ huì yuèláiyuè zìrán.',
+        translationVi: 'Bắt chước thanh điệu, nhịp ngắt và tốc độ nói của người bản xứ, khẩu ngữ của bạn sẽ ngày càng tự nhiên.',
+      },
+      {
+        id: 'cue-11',
+        index: 11,
+        startMs: 50000,
+        endMs: 54500,
+        text: '跟读完以后，再切换到听写模式，亲手把听到的句子打出来。',
+        pinyin: 'Gēndú wán yǐhòu, zài qiēhuàn dào tīngxiě móshì, qīnshǒu bǎ tīngdào de jùzi dǎ chūlái.',
+        translationVi: 'Sau khi đọc nhại xong, hãy chuyển sang chế độ nghe chép để tự tay gõ lại câu vừa nghe được.',
+      },
+      {
+        id: 'cue-12',
+        index: 12,
+        startMs: 54500,
+        endMs: 59000,
+        text: '只要每天坚持看一部短视频，三个月后你的听力一定会突飞猛进。',
+        pinyin: 'Zhǐyào měitiān jiānchí kàn yī bù duǎnshìpín, sān gè yuè hòu nǐ de tīnglì yīdìng huì tūfēi-měngjìn.',
+        translationVi: 'Chỉ cần mỗi ngày kiên trì xem một video ngắn, sau ba tháng kỹ năng nghe của bạn chắc chắn sẽ tiến bộ vượt bậc.',
+      },
+      {
+        id: 'cue-13',
+        index: 13,
+        startMs: 59000,
+        endMs: 64000,
+        text: '今天学到一个新词，今天就开口说出来，我们下期视频见！',
+        pinyin: 'Jīntiān xuédào yī gè xīncí, jīntiān jiù kāikǒu shuō chūlái, wǒmen xià qī shìpín jiàn!',
+        translationVi: 'Hôm nay học được một từ mới, hôm nay hãy mở lời nói ra ngay, hẹn gặp lại ở video kỳ sau!',
       },
     ]),
     aiSpeakingPrompts: [
@@ -1481,6 +2153,186 @@ export const CURATED_OPENQUIZ_LESSONS: Record<string, VideoLessonPayload> = {
       },
     ],
   },
+
+  // 9. HSK 1 Short - Vlog / Daily Morning Routine in Beijing
+  'LXb3EKWsInQ': {
+    videoId: 'LXb3EKWsInQ',
+    title: '早安北京！留学生的一天日常Vlog',
+    titleVi: 'Chào buổi sáng Bắc Kinh! Vlog một ngày của du học sinh',
+    channelName: 'Daily Mandarin Vlog',
+    durationSec: 40,
+    isShort: true,
+    topicTag: 'Vlog',
+    estimatedHskLevel: 1,
+    availableTracks: [
+      { languageTag: 'zh-CN', label: '中文 (简体)', url: 'curated://LXb3EKWsInQ', autoGenerated: false },
+    ],
+    selectedTrack: {
+      languageTag: 'zh-CN',
+      label: '中文 (简体)',
+      url: 'curated://LXb3EKWsInQ',
+      autoGenerated: false,
+    },
+    skipSegments: [],
+    cues: enrichSubtitleCuesLocally([
+      {
+        id: 'cue-0',
+        index: 0,
+        startMs: 0,
+        endMs: 9000,
+        text: '大家早上好！今天天气很好，我现在去学校上课。',
+        pinyin: 'Dàjiā zǎoshang hǎo! Jīntiān tiānqì hěn hǎo, wǒ xiànzài qù xuéxiào shàngkè.',
+        translationVi: 'Chào buổi sáng mọi người! Hôm nay thời tiết rất đẹp, bây giờ mình đi đến trường học.',
+      },
+      {
+        id: 'cue-1',
+        index: 1,
+        startMs: 9000,
+        endMs: 19000,
+        text: '出门以前，我先喝一杯热牛奶，吃一个鸡蛋。',
+        pinyin: 'Chūmén yǐqián, wǒ xiān hē yī bēi rè niúnǎi, chī yī gè jīdàn.',
+        translationVi: 'Trước khi ra ngoài, mình uống một cốc sữa nóng và ăn một quả trứng gà trước.',
+      },
+      {
+        id: 'cue-2',
+        index: 2,
+        startMs: 19000,
+        endMs: 30000,
+        text: '上午我们有两节汉语课，老师教我们写汉字。',
+        pinyin: 'Shàngwǔ wǒmen yǒu liǎng jié Hànyǔ kè, lǎoshī jiāo wǒmen xiě Hànzì.',
+        translationVi: 'Buổi sáng chúng mình có hai tiết tiếng Trung, thầy giáo dạy chúng mình viết chữ Hán.',
+      },
+      {
+        id: 'cue-3',
+        index: 3,
+        startMs: 30000,
+        endMs: 40000,
+        text: '下课以后，我和朋友一起去图书馆看书。',
+        pinyin: 'Xiàkè yǐhòu, wǒ hé péngyou yīqǐ qù túshūguǎn kànshū.',
+        translationVi: 'Sau khi tan học, mình cùng bạn bè đi thư viện đọc sách.',
+      },
+    ]),
+  },
+
+  // 10. HSK 2 Short - Music / Learn Chinese with Catchy Pinyin Lyrics
+  'C0DPdy98e4c': {
+    videoId: 'C0DPdy98e4c',
+    title: '听中文歌学发音：最美的期待与日常高频词',
+    titleVi: 'Nghe nhạc Hoa học phát âm: Giai điệu dễ nhớ & từ vựng thông dụng',
+    channelName: 'Mandarin Melodies 华语音乐',
+    durationSec: 44,
+    isShort: true,
+    topicTag: 'Music',
+    estimatedHskLevel: 2,
+    availableTracks: [
+      { languageTag: 'zh-CN', label: '中文 (简体)', url: 'curated://C0DPdy98e4c', autoGenerated: false },
+    ],
+    selectedTrack: {
+      languageTag: 'zh-CN',
+      label: '中文 (简体)',
+      url: 'curated://C0DPdy98e4c',
+      autoGenerated: false,
+    },
+    skipSegments: [],
+    cues: enrichSubtitleCuesLocally([
+      {
+        id: 'cue-0',
+        index: 0,
+        startMs: 0,
+        endMs: 11000,
+        text: '很多人喜欢通过听中文歌来练习发音和声调。',
+        pinyin: 'Hěn duō rén xǐhuan tōngguò tīng Zhōngwén gē lái liànxí fāyīn hé shēngdiào.',
+        translationVi: 'Rất nhiều người thích luyện phát âm và thanh điệu thông qua việc nghe nhạc tiếng Trung.',
+      },
+      {
+        id: 'cue-1',
+        index: 1,
+        startMs: 11000,
+        endMs: 22000,
+        text: '唱歌的时候，你可以感受到句子的节奏和连读。',
+        pinyin: 'Chànggē de shíhou, nǐ kěyǐ gǎnshòu dào jùzi de jiézòu hé liándú.',
+        translationVi: 'Khi hát, bạn có thể cảm nhận được nhịp điệu và cách đọc nối của câu.',
+      },
+      {
+        id: 'cue-2',
+        index: 2,
+        startMs: 22000,
+        endMs: 33000,
+        text: '如果你每天听一首喜欢的歌，生词很快就能记住。',
+        pinyin: 'Rúguǒ nǐ měitiān tīng yī shǒu xǐhuan de gē, shēngcí hěn kuài jiù néng jìzhù.',
+        translationVi: 'Nếu mỗi ngày bạn nghe một bài hát yêu thích, từ mới sẽ nhớ được rất nhanh.',
+      },
+      {
+        id: 'cue-3',
+        index: 3,
+        startMs: 33000,
+        endMs: 44000,
+        text: '现在就跟着音乐，大声把歌词唱出来吧！',
+        pinyin: 'Xiànzài jiù gēnzhe yīnyuè, dàshēng bǎ gēcí chàng chūlái ba!',
+        translationVi: 'Bây giờ hãy theo điệu âm nhạc, hát vang lời bài hát lên nhé!',
+      },
+    ]),
+  },
+
+  // 11. HSK 3 Video - News & Health / Healthy Habits & Sports
+  'ScMzIvxBSi4': {
+    videoId: 'ScMzIvxBSi4',
+    title: '慢速中文新闻：每天运动三十分钟如何改变大脑？',
+    titleVi: 'Bản tin tiếng Trung chậm: Tập thể dục 30 phút mỗi ngày thay đổi não bộ thế nào?',
+    channelName: 'Slow Chinese News 慢速新闻',
+    durationSec: 48,
+    isShort: false,
+    topicTag: 'News',
+    estimatedHskLevel: 3,
+    availableTracks: [
+      { languageTag: 'zh-CN', label: '中文 (简体)', url: 'curated://ScMzIvxBSi4', autoGenerated: false },
+    ],
+    selectedTrack: {
+      languageTag: 'zh-CN',
+      label: '中文 (简体)',
+      url: 'curated://ScMzIvxBSi4',
+      autoGenerated: false,
+    },
+    skipSegments: [],
+    cues: enrichSubtitleCuesLocally([
+      {
+        id: 'cue-0',
+        index: 0,
+        startMs: 0,
+        endMs: 12000,
+        text: '最近的一项健康研究发现，每天坚持跑步或者散步对大脑非常有好处。',
+        pinyin: 'Zuìjìn de yī xiàng jiànkāng yánjiū fāxiàn, měitiān jiānchí pǎobù huòzhě sànbù duì dànǎo fēicháng yǒu hǎochu.',
+        translationVi: 'Một nghiên cứu sức khỏe gần đây phát hiện, kiên trì chạy bộ hoặc đi dạo mỗi ngày rất có lợi cho não bộ.',
+      },
+      {
+        id: 'cue-1',
+        index: 1,
+        startMs: 12000,
+        endMs: 24000,
+        text: '运动不仅能让身体更健康，还能帮助我们减轻工作和学习的压力。',
+        pinyin: 'Yùndòng bùjǐn néng ràng shēntǐ gèng jiànkāng, hái néng bāngzhù wǒmen jiǎnqīng gōngzuò hé xuéxí de yālì.',
+        translationVi: 'Vận động không những giúp cơ thể khỏe mạnh hơn mà còn giúp giảm áp lực công việc và học tập.',
+      },
+      {
+        id: 'cue-2',
+        index: 2,
+        startMs: 24000,
+        endMs: 36000,
+        text: '医生建议年轻人每周至少参加三次体育锻炼。',
+        pinyin: 'Yīshēng jiànyì niánqīngrén měi zhōu zhìshǎo cānjiā sān cì tǐyù duànliàn.',
+        translationVi: 'Bác sĩ khuyên người trẻ mỗi tuần ít nhất tham gia rèn luyện thể thao ba lần.',
+      },
+      {
+        id: 'cue-3',
+        index: 3,
+        startMs: 36000,
+        endMs: 48000,
+        text: '保持充足的睡眠和良好的心情，也是健康生活的关键。',
+        pinyin: 'Bǎochí chōngzú de shuìmián hé liánghǎo de xīnqíng, yě shì jiànkāng shēnghuó de guānjiàn.',
+        translationVi: 'Duy trì giấc ngủ đầy đủ và tâm trạng tốt cũng là chìa khóa của cuộc sống khỏe mạnh.',
+      },
+    ]),
+  },
 };
 
 export const CURATED_OPENQUIZ_VIDEOS: YouTubeVideoItem[] = Object.values(
@@ -1506,20 +2358,412 @@ export const CURATED_OPENQUIZ_VIDEOS: YouTubeVideoItem[] = Object.values(
 });
 
 // ============================================================================
-// 9. TRÌNH TỔNG HỢP BÀI HỌC VIDEO (DÙNG TRONG `server.ts` CỦA DON DON HSK)
+// 9. TRÌNH TỔNG HỢP BÀI HỌC VIDEO & FULL-VIDEO TRANSCRIPT / LYRICS ENGINE
 // ============================================================================
 
+const HANZI_CHAR_REGEX = /[\u4e00-\u9fff]/;
+
+function stripSocialShareBoilerplate(input: string): string {
+  return (input || '')
+    .replace(/https?:\/\/[^\s]+/g, ' ')
+    .replace(/\d+\.\d+\s*复制打开抖音，看看/g, ' ')
+    .replace(/复制此链接，打开Dou音搜索，直接观看视频[！!]?/gi, ' ')
+    .replace(/，?复制本条信息打开【小红书】App查看精彩内容[！!]?/gi, ' ')
+    .replace(/小红书分享[:：]?/g, ' ')
+    .replace(/[【】]/g, ' ')
+    .replace(/#([^\s#]+)/g, (_, tag) => `${tag}。`)
+    .trim();
+}
+
+/**
+ * Tách một đoạn văn bản lời thoại / lời bài hát thực tế (từ mô tả video, caption Douyin/Xiaohongshu,
+ * hoặc lời gốc người dùng dán vào — hỗ trợ cả tiếng Trung, tiếng Việt, tiếng Anh và định dạng LRC)
+ * thành các câu phụ đề `ParsedSubtitleCue` đã gắn sẵn Pinyin chuẩn `pinyin-pro` và nghĩa tiếng Việt.
+ * TUYỆT ĐỐI KHÔNG tự bịa câu mẫu theo chủ đề.
+ */
+export function buildCuesFromCustomTranscript(
+  rawText: string,
+  options?: {
+    fallbackTitle?: string;
+    description?: string;
+    channelName?: string;
+    topicTag?: string;
+    hskLevel?: number;
+    durationSec?: number;
+    /** Nếu true, xử lý mọi dòng người dùng vừa gõ/dán (kể cả lời tiếng Việt/Anh hoặc LRC) */
+    exactUserLinesOnly?: boolean;
+  }
+): ParsedSubtitleCue[] {
+  const combinedInput = options?.exactUserLinesOnly
+    ? rawText
+    : [rawText, options?.description, options?.fallbackTitle].filter(Boolean).join('\n');
+
+  // 1. Nếu văn bản có chứa định dạng LRC ([mm:ss.xx]), phân tích trực tiếp mốc thời gian thật
+  if (/\[\d{1,2}:\d{2}(?:[.,]\d{1,3})?\]/.test(combinedInput)) {
+    const lrcCues = SubtitleParser.parseLrc(combinedInput).filter(
+      (c) => !isForbiddenGenericTemplateSentence(c.text)
+    );
+    if (lrcCues.length > 0) {
+      const convertedLrcCues = lrcCues
+        .map((c, idx) => {
+          if (HANZI_CHAR_REGEX.test(c.text)) {
+            return { ...c, id: `cue-${idx}`, index: idx };
+          }
+          const translated = translateSourceLineToChineseLocally(c.text);
+          if (translated) {
+            return {
+              ...c,
+              id: `cue-${idx}`,
+              index: idx,
+              text: translated.textZh,
+              sourceText: c.text,
+              translationVi: translated.translationVi || c.text,
+              isAutoTranslatedLocally: true,
+            };
+          }
+          return null;
+        })
+        .filter((c): c is NonNullable<typeof c> => Boolean(c));
+      if (convertedLrcCues.length > 0) {
+        return enrichSubtitleCuesLocally(convertedLrcCues);
+      }
+    }
+  }
+
+  const cleaned = stripSocialShareBoilerplate(combinedInput);
+  if (!cleaned) return [];
+
+  // 2. Tách các câu/mệnh đề thực tế có chữ Hán
+  const rawParts = cleaned
+    .split(/(?<=[。！？!?；;\n])\s*|\r?\n+|\s*[|｜·•—–]\s*/)
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s.length >= 2 &&
+        HANZI_CHAR_REGEX.test(s) &&
+        !isForbiddenGenericTemplateSentence(s) &&
+        !/^YouTube\s+中文视频/i.test(s)
+    );
+
+  const uniqueChineseSentences: string[] = [];
+  for (const part of rawParts) {
+    if (part.length > 18 && /[，,、：:]/.test(part)) {
+      const subParts = part
+        .split(/(?<=[，,、：:])\s*/)
+        .map((s) => s.replace(/[，,、：:]+$/, '').trim())
+        .filter(
+          (s) =>
+            s.length >= 2 &&
+            HANZI_CHAR_REGEX.test(s) &&
+            !isForbiddenGenericTemplateSentence(s)
+        );
+      for (const sp of subParts) {
+        if (!uniqueChineseSentences.includes(sp)) uniqueChineseSentences.push(sp);
+      }
+    } else {
+      const normalizedPart = part.replace(/[，,、：:]+$/, '').trim();
+      if (normalizedPart.length >= 2 && !uniqueChineseSentences.includes(normalizedPart)) {
+        uniqueChineseSentences.push(normalizedPart);
+      }
+    }
+    if (uniqueChineseSentences.length >= 150) break;
+  }
+
+  if (uniqueChineseSentences.length > 0) {
+    const realItems = uniqueChineseSentences.map((sentence, idx) => ({
+      id: `cue-${idx}`,
+      index: idx,
+      text: /[。！？!?]$/.test(sentence) ? sentence : `${sentence}。`,
+    }));
+    return enrichSubtitleCuesLocally(distributeCueTimestamps(realItems, options?.durationSec));
+  }
+
+  // 3. Nếu văn bản không có chữ Hán (ví dụ lời bài hát tiếng Việt như "Có ai hẹn hò cùng em chưa" hoặc người dùng dán lời Việt/Anh)
+  const nonZhLines = cleaned
+    .split(/\r?\n+|(?<=[.!?！？])\s+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 3 && !/^https?:/i.test(l));
+
+  const translatedItems: Array<{
+    id: string;
+    index: number;
+    text: string;
+    sourceText: string;
+    translationVi: string;
+    isAutoTranslatedLocally: boolean;
+  }> = [];
+
+  for (const line of nonZhLines) {
+    const localTrans = translateSourceLineToChineseLocally(line);
+    if (localTrans) {
+      translatedItems.push({
+        id: `cue-${translatedItems.length}`,
+        index: translatedItems.length,
+        text: localTrans.textZh,
+        sourceText: line,
+        translationVi: localTrans.translationVi || line,
+        isAutoTranslatedLocally: true,
+      });
+    }
+    if (translatedItems.length >= 120) break;
+  }
+
+  if (translatedItems.length > 0) {
+    return enrichSubtitleCuesLocally(
+      distributeCueTimestamps(translatedItems, options?.durationSec)
+    );
+  }
+
+  // Bước 3: Hoàn toàn không có lời thoại hay lời bài hát thực tế -> Trả về mảng rỗng, tuyệt đối không tự bịa lời giả
+  return [];
+}
+
+/**
+ * Tạo bài học từ link Douyin (抖音) / Xiaohongshu (小红书) hoặc YouTube khi chưa có track CC tiếng Trung
+ */
+export function buildSocialVideoLessonFallback(params: {
+  platform: VideoPlatform;
+  videoId: string;
+  sourceUrl: string;
+  title?: string;
+  titleVi?: string;
+  description?: string;
+  author?: string;
+  durationSec?: number;
+  thumbnailUrl?: string;
+  customTranscriptText?: string;
+  hskLevel?: number;
+  topicTag?: string;
+  aiCues?: Array<{
+    text: string;
+    sourceText?: string;
+    pinyin?: string;
+    translationVi?: string;
+    startMs?: number;
+    endMs?: number;
+    startTime?: number;
+    endTime?: number;
+  }>;
+}): VideoLessonPayload {
+  const platformLabel =
+    params.platform === 'douyin'
+      ? 'Douyin 抖音'
+      : params.platform === 'xiaohongshu'
+      ? 'Xiaohongshu 小红书'
+      : 'YouTube';
+
+  const combinedSourceText = [
+    params.customTranscriptText,
+    params.description,
+    params.title,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const estimatedDurationSec =
+    typeof params.durationSec === 'number' && params.durationSec > 4
+      ? Math.round(params.durationSec)
+      : params.aiCues && params.aiCues.length > 0
+      ? Math.max(24, params.aiCues.length * 5)
+      : 36;
+
+  const validAiCues = (params.aiCues || []).filter(
+    (c) =>
+      typeof c?.text === 'string' &&
+      c.text.trim().length > 0 &&
+      !isForbiddenGenericTemplateSentence(c.text)
+  );
+
+  let cues: ParsedSubtitleCue[];
+  if (validAiCues.length > 0) {
+    const timedAiCues = distributeCueTimestamps(
+      validAiCues.map((c, idx) => ({
+        id: `cue-${idx}`,
+        index: idx,
+        startMs:
+          typeof c.startMs === 'number'
+            ? c.startMs
+            : typeof c.startTime === 'number'
+            ? Math.round(c.startTime * 1000)
+            : undefined,
+        endMs:
+          typeof c.endMs === 'number'
+            ? c.endMs
+            : typeof c.endTime === 'number'
+            ? Math.round(c.endTime * 1000)
+            : undefined,
+        text: c.text,
+        sourceText: c.sourceText,
+        pinyin: c.pinyin,
+        translationVi: c.translationVi,
+      })),
+      estimatedDurationSec
+    );
+    cues = enrichSubtitleCuesLocally(timedAiCues);
+  } else {
+    cues = buildCuesFromCustomTranscript(combinedSourceText, {
+      fallbackTitle: params.title,
+      description: params.description,
+      channelName: params.author,
+      topicTag: params.topicTag || 'Lifestyle',
+      hskLevel: params.hskLevel || 2,
+      durationSec: estimatedDurationSec,
+      exactUserLinesOnly: Boolean(params.customTranscriptText),
+    });
+  }
+
+  const firstCueText = cues[0]?.text || '';
+  const cleanTitle =
+    params.title?.trim() ||
+    (firstCueText
+      ? firstCueText.replace(/[。！？!?]+$/, '')
+      : `${platformLabel} Video (${params.videoId})`);
+
+  const wordSet = extractVideoWordSet(cues);
+  const topWords = wordSet.slice(0, 4).map((w) => w.word);
+  const durationSec =
+    typeof params.durationSec === 'number' && params.durationSec > 4
+      ? Math.round(params.durationSec)
+      : Math.max(24, Math.round((cues[cues.length - 1]?.endMs || Math.max(1, cues.length) * 5000) / 1000));
+
+  const requiresManualTranscript = cues.length === 0;
+
+  return {
+    videoId: params.videoId,
+    title: cleanTitle,
+    titleVi:
+      params.titleVi ||
+      (requiresManualTranscript
+        ? 'Video này chưa có lời thoại/CC tự động — Hãy dán lời bài hát hoặc lời thoại gốc'
+        : `Phụ đề song ngữ theo nội dung thực của video (${platformLabel})`),
+    description: params.description,
+    channelName: params.author || `${platformLabel} Creator`,
+    durationSec,
+    isShort: params.platform !== 'youtube' || durationSec <= 90,
+    topicTag: params.topicTag || 'Lifestyle',
+    estimatedHskLevel: params.hskLevel || 2,
+    platform: params.platform,
+    sourceUrl: params.sourceUrl,
+    thumbnailUrl: params.thumbnailUrl,
+    isAiGeneratedScript: true,
+    requiresManualTranscript,
+    availableTracks:
+      cues.length > 0
+        ? [
+            {
+              languageTag: 'zh-CN',
+              label: `中文 (${platformLabel} 真实歌词/台词)`,
+              url: `social://${params.platform}/${params.videoId}`,
+              autoGenerated: true,
+            },
+          ]
+        : [],
+    selectedTrack:
+      cues.length > 0
+        ? {
+            languageTag: 'zh-CN',
+            label: `中文 (${platformLabel} 真实歌词/台词)`,
+            url: `social://${params.platform}/${params.videoId}`,
+            autoGenerated: true,
+          }
+        : null,
+    cues,
+    skipSegments: [],
+    aiSpeakingPrompts: [
+      {
+        id: 'social-q1',
+        questionZh: '看完这段视频以后，你学到了哪些实用的汉语表达？',
+        questionPinyin:
+          'Kànwán zhè duàn shìpín yǐhòu, nǐ xuédàole nǎxiē shíyòng de Hànyǔ biǎodá?',
+        questionVi:
+          'Sau khi xem xong video này, bạn đã học được những cách diễn đạt tiếng Trung thực tế nào?',
+        targetWords: topWords.length > 0 ? topWords : ['喜欢', '生活', '学习'],
+        sampleAnswerZh: `我觉得这段视频很有意思，我学会了“${topWords.slice(0, 2).join('”和“') || '汉语'}”。`,
+        sampleAnswerVi: 'Mình thấy đoạn video này rất thú vị, mình đã học được các từ vựng mới trong bài.',
+      },
+    ],
+  };
+}
+
+export interface BuildYouTubeLessonOptions {
+  /** Nếu bật strictCaptions = true, ném VideoCaptionError khi thiếu phụ đề tiếng Trung. */
+  strictCaptions?: boolean;
+  customTranscriptText?: string;
+  hskLevel?: number;
+  topicTag?: string;
+}
+
 export async function buildYouTubeVideoLesson(
-  videoUrlOrId: string
+  videoUrlOrId: string,
+  options?: BuildYouTubeLessonOptions
 ): Promise<VideoLessonPayload> {
-  const videoId = extractYouTubeVideoId(videoUrlOrId);
+  const parsed = parseVideoUrl(videoUrlOrId);
+  if (parsed && (parsed.platform === 'douyin' || parsed.platform === 'xiaohongshu')) {
+    return buildSocialVideoLessonFallback({
+      platform: parsed.platform,
+      videoId: parsed.videoId,
+      sourceUrl: parsed.normalizedUrl,
+      title: parsed.extractedCaptionText,
+      description: parsed.extractedCaptionText,
+      customTranscriptText: options?.customTranscriptText,
+      hskLevel: options?.hskLevel,
+      topicTag: options?.topicTag,
+    });
+  }
+
+  const videoId = parsed?.videoId || extractYouTubeVideoId(videoUrlOrId);
   if (!videoId) {
-    throw new Error('URL hoặc mã Video YouTube không hợp lệ.');
+    throw new Error('URL hoặc mã Video không hợp lệ.');
+  }
+
+  // Nếu người dùng truyền customTranscriptText, ưu tiên tạo bài học từ lời thoại đó
+  if (options?.customTranscriptText && options.customTranscriptText.trim().length > 0) {
+    const baseCurated = CURATED_OPENQUIZ_LESSONS[videoId];
+    const targetDurationSec = baseCurated?.durationSec || 40;
+    const customCues = buildCuesFromCustomTranscript(options.customTranscriptText, {
+      fallbackTitle: baseCurated?.title,
+      channelName: baseCurated?.channelName,
+      topicTag: options.topicTag || baseCurated?.topicTag || 'Education',
+      hskLevel: options.hskLevel || baseCurated?.estimatedHskLevel || 3,
+      durationSec: targetDurationSec,
+      exactUserLinesOnly: true,
+    });
+    return {
+      videoId,
+      title: baseCurated?.title || `YouTube Chinese Lesson (${videoId})`,
+      titleVi: baseCurated?.titleVi || 'Bài học tiếng Trung từ lời thoại gốc',
+      channelName: baseCurated?.channelName || 'YouTube Creator',
+      durationSec: targetDurationSec,
+      isShort: baseCurated?.isShort ?? Boolean(parsed?.isShort),
+      topicTag: options.topicTag || baseCurated?.topicTag || 'Education',
+      estimatedHskLevel: options.hskLevel || baseCurated?.estimatedHskLevel || 3,
+      platform: 'youtube',
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      isAiGeneratedScript: false,
+      requiresManualTranscript: customCues.length === 0,
+      availableTracks: [
+        { languageTag: 'zh-CN', label: '中文 (Tùy chỉnh)', url: `custom://${videoId}`, autoGenerated: false },
+      ],
+      selectedTrack: {
+        languageTag: 'zh-CN',
+        label: '中文 (Tùy chỉnh)',
+        url: `custom://${videoId}`,
+        autoGenerated: false,
+      },
+      cues: customCues,
+      skipSegments: baseCurated?.skipSegments || [],
+    };
   }
 
   // Nếu là video mẫu có sẵn trong kho học liệu HSK, trả về bản giàu ngữ nghĩa ngay lập tức
   if (CURATED_OPENQUIZ_LESSONS[videoId]) {
-    return CURATED_OPENQUIZ_LESSONS[videoId];
+    return {
+      ...CURATED_OPENQUIZ_LESSONS[videoId],
+      platform: 'youtube',
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    };
   }
 
   const [playerData, skipSegments] = await Promise.all([
@@ -1527,48 +2771,189 @@ export async function buildYouTubeVideoLesson(
     SponsorBlockService.fetchSkipSegments(videoId),
   ]);
 
-  const title = playerData?.videoDetails?.title || `YouTube Chinese Lesson (${videoId})`;
-  const channelName = playerData?.videoDetails?.author || 'YouTube Creator';
-  const durationSec = Number(playerData?.videoDetails?.lengthSeconds || 45);
+  let title = playerData?.videoDetails?.title || '';
+  let channelName = playerData?.videoDetails?.author || '';
+  let shortDescription = String(playerData?.videoDetails?.shortDescription || '');
+  let durationSec = Number(playerData?.videoDetails?.lengthSeconds || 0);
+
+  // Thử lấy tiêu đề & tên kênh thực qua YouTube oEmbed / noembed nếu InnerTube player bị chặn
+  if (!title && !options?.strictCaptions) {
+    try {
+      const oembedRes = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(
+          `https://www.youtube.com/watch?v=${videoId}`
+        )}&format=json`,
+        { signal: AbortSignal.timeout(1500) }
+      );
+      if (oembedRes.ok) {
+        const oembedData = (await oembedRes.json()) as { title?: string; author_name?: string };
+        if (oembedData.title) title = oembedData.title;
+        if (oembedData.author_name) channelName = oembedData.author_name;
+      }
+    } catch {
+      // Ignore oembed network error
+    }
+  }
+
+  // Nếu chưa có tiêu đề, thử lấy nhanh từ trang watch HTML (tối đa 1.2s)
+  if (!title && !options?.strictCaptions) {
+    try {
+      const watchRes = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
+        headers: {
+          'Accept-Language': 'zh-CN,zh;q=0.9,vi;q=0.8,en;q=0.7',
+        },
+        signal: AbortSignal.timeout(1200),
+      });
+      if (watchRes.ok) {
+        const watchHtml = (await watchRes.text()).slice(0, 220_000);
+        if (!title) {
+          const ogTitleMatch = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(watchHtml);
+          if (ogTitleMatch?.[1]) title = ogTitleMatch[1];
+        }
+        if (!shortDescription) {
+          const ogDescMatch = /<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i.exec(watchHtml);
+          if (ogDescMatch?.[1]) shortDescription = ogDescMatch[1];
+        }
+        if (!durationSec) {
+          const lenMatch = /"lengthSeconds"\s*:\s*"(\d+)"/.exec(watchHtml);
+          if (lenMatch?.[1]) durationSec = Number(lenMatch[1]);
+        }
+      }
+    } catch {
+      // Ignore watch page scrape error
+    }
+  }
+
+  if (!durationSec || durationSec <= 0) {
+    durationSec = parsed?.isShort ? 36 : 48;
+  }
+
+  const finalTitle = title || parsed?.extractedCaptionText || `YouTube Video (${videoId})`;
+  const finalChannel = channelName || 'YouTube Creator';
+  const finalDescription = [shortDescription, parsed?.extractedCaptionText, title]
+    .filter(Boolean)
+    .join('\n');
 
   const availableTracks = playerData
     ? YouTubeCaptionExtractor.extractCaptionTracksFromPlayer(playerData)
     : [];
-  const selectedTrack = YouTubeCaptionExtractor.pickBestChineseTrack(availableTracks);
+
+  // Bước 1: Khi strictCaptions = true thì chỉ lấy track tiếng Trung;
+  // Khi strictCaptions = false thì ưu tiên tiếng Trung (zh*), nếu không có thì lấy track phụ đề gốc (vi, en, kể cả asr)
+  const selectedTrack = options?.strictCaptions
+    ? YouTubeCaptionExtractor.pickBestChineseTrack(availableTracks)
+    : YouTubeCaptionExtractor.pickBestOriginalTrack(availableTracks);
 
   if (!playerData) {
-    throw new VideoCaptionError(
-      'youtube_unreachable',
-      'YouTube không trả thông tin cho video này. Video có thể ở chế độ riêng tư, giới hạn độ tuổi, hoặc YouTube đang chặn máy chủ. Hãy thử một video khác.'
-    );
+    if (options?.strictCaptions) {
+      throw new VideoCaptionError(
+        'youtube_unreachable',
+        'YouTube không trả thông tin cho video này. Video có thể ở chế độ riêng tư, giới hạn độ tuổi, hoặc YouTube đang chặn máy chủ. Hãy thử một video khác.'
+      );
+    }
+    return buildSocialVideoLessonFallback({
+      platform: 'youtube',
+      videoId,
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      title: finalTitle,
+      description: finalDescription,
+      author: finalChannel,
+      durationSec,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      hskLevel: options?.hskLevel || 3,
+      topicTag: options?.topicTag || 'Education',
+    });
   }
+
   if (!selectedTrack) {
-    throw new VideoCaptionError(
-      'no_chinese_captions',
-      'Video này không có phụ đề tiếng Trung (kể cả phụ đề tự động). Hãy chọn video có phụ đề tiếng Trung.'
-    );
+    if (options?.strictCaptions) {
+      throw new VideoCaptionError(
+        'no_chinese_captions',
+        'Video này không có phụ đề tiếng Trung (kể cả phụ đề tự động). Hãy chọn video có phụ đề tiếng Trung.'
+      );
+    }
+    return buildSocialVideoLessonFallback({
+      platform: 'youtube',
+      videoId,
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      title: finalTitle,
+      description: finalDescription,
+      author: finalChannel,
+      durationSec,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      hskLevel: options?.hskLevel || 3,
+      topicTag: options?.topicTag || 'Education',
+    });
   }
 
   const fetchedCues = await YouTubeCaptionExtractor.fetchAndParseTrack(selectedTrack.url);
   if (fetchedCues.length === 0) {
-    throw new VideoCaptionError(
-      'caption_fetch_failed',
-      'Video có phụ đề tiếng Trung, nhưng máy chủ không tải được nội dung phụ đề. Hãy thử lại sau ít phút.'
-    );
+    if (options?.strictCaptions) {
+      throw new VideoCaptionError(
+        'caption_fetch_failed',
+        'Video có phụ đề tiếng Trung, nhưng máy chủ không tải được nội dung phụ đề. Hãy thử lại sau ít phút.'
+      );
+    }
+    return buildSocialVideoLessonFallback({
+      platform: 'youtube',
+      videoId,
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      title: finalTitle,
+      description: finalDescription,
+      author: finalChannel,
+      durationSec,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      hskLevel: options?.hskLevel || 3,
+      topicTag: options?.topicTag || 'Education',
+    });
   }
-  const cues = enrichSubtitleCuesLocally(fetchedCues);
+
+  const isChineseTrack =
+    YouTubeCaptionExtractor.isChineseLanguageTag(selectedTrack.languageTag) ||
+    fetchedCues.some((c) => HANZI_CHAR_REGEX.test(c.text));
+
+  let cues: ParsedSubtitleCue[];
+  let requiresSourceTrackTranslation = false;
+
+  if (isChineseTrack) {
+    cues = enrichSubtitleCuesLocally(fetchedCues);
+  } else {
+    // Phụ đề gốc từ YouTube là tiếng Việt (vi) hoặc tiếng Anh (en) -> Giữ nguyên mốc thời gian thật,
+    // lưu câu gốc vào sourceText & translationVi để Gemini dịch sát nghĩa từng câu sang chữ Hán
+    requiresSourceTrackTranslation = true;
+    const isVietTrack = /^vi/i.test(selectedTrack.languageTag);
+    const converted = fetchedCues.map((c, idx) => {
+      const localTrans = translateSourceLineToChineseLocally(c.text);
+      return {
+        ...c,
+        id: `cue-${idx}`,
+        index: idx,
+        text: localTrans?.textZh || c.text,
+        sourceText: c.text,
+        translationVi: isVietTrack ? c.text : localTrans?.translationVi || c.text,
+        isAutoTranslatedLocally: true,
+      };
+    });
+    cues = enrichSubtitleCuesLocally(converted);
+  }
 
   const wordSet = extractVideoWordSet(cues);
   const topWords = wordSet.slice(0, 4).map((w) => w.word);
 
   return {
     videoId,
-    title,
-    channelName,
+    title: finalTitle,
+    description: shortDescription || undefined,
+    channelName: finalChannel,
     durationSec,
-    isShort: durationSec > 0 && durationSec <= 90,
-    topicTag: 'Education',
-    estimatedHskLevel: 3,
+    isShort: (durationSec > 0 && durationSec <= 90) || Boolean(parsed?.isShort),
+    topicTag: options?.topicTag || 'Education',
+    estimatedHskLevel: options?.hskLevel || 3,
+    platform: 'youtube',
+    sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    sourceLanguageTag: selectedTrack.languageTag,
+    requiresSourceTrackTranslation,
     availableTracks,
     selectedTrack,
     cues,

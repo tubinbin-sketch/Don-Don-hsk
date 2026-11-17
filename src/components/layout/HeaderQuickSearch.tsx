@@ -234,6 +234,7 @@ export function HeaderQuickSearch({
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
+          setActiveIdx(-1);
           setOpen(true);
         }}
         onFocus={() => {
@@ -304,10 +305,9 @@ export function HeaderQuickSearch({
                     data-testid={`header-quick-search-option-${opt.key}`}
                     // Giữ con trỏ trong ô để onBlur không đóng danh sách trước khi chọn.
                     onMouseDown={(e) => e.preventDefault()}
-                    onMouseEnter={() => setActiveIdx(i)}
                     onClick={() => choose(opt.target)}
                     className={cx(
-                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2',
+                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-surface-2',
                       isActive ? 'bg-surface-2' : ''
                     )}
                   >
