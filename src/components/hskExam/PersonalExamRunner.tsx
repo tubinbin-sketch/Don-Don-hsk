@@ -5,6 +5,7 @@ import {
   gradeSheet,
   normalizeSheetAnswer,
   parseAnswerKeyText,
+  personalBookKey,
   type PersonalExam,
   type SheetQuestion,
   type SheetResult,
@@ -33,8 +34,8 @@ export function PersonalExamRunner({
   onBack,
 }: {
   examId: string;
-  /** Về cuốn sách của bộ đề (collectionId), hoặc về kệ khi không có. */
-  onBack: (collectionId?: string) => void;
+  /** Về cuốn sách chứa đề (khóa sách), hoặc về kệ khi không có. */
+  onBack: (bookKey?: string) => void;
 }) {
   const [exam, setExam] = useState<PersonalExam | null | undefined>(undefined);
   const [file, setFile] = useState<StoredFile | undefined>();
@@ -130,7 +131,7 @@ export function PersonalExamRunner({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => onBack(exam.collectionId)}
+            onClick={() => onBack(personalBookKey(exam))}
             aria-label="Về bộ đề"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
           >
@@ -138,7 +139,8 @@ export function PersonalExamRunner({
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-base font-bold text-ink">
-              {exam.level ? `HSK ${exam.level} · ` : ''}
+              {exam.version ? `HSK ${exam.version} · ` : ''}
+              {exam.level ? `Cấp ${exam.level} · ` : ''}
               {exam.name}
             </h2>
             <p className="text-xs text-ink-muted">

@@ -91,7 +91,7 @@ function Shelf() {
         <div>
           <h1 className="text-2xl font-extrabold text-ink">Kệ sách luyện thi HSK</h1>
           <p className="mt-1 max-w-xl text-sm text-ink-muted">
-            Mỗi cuốn là một cấp. Mở sách để làm đề thi hỗn hợp hoặc luyện riêng Nghe, Đọc, Viết.
+            Mỗi cuốn là một cấp, đề theo dạng HSK 2.0. Mở sách để làm đề thi hỗn hợp hoặc luyện riêng Nghe, Đọc, Viết.
           </p>
         </div>
         <button
@@ -114,7 +114,7 @@ function Shelf() {
               onClick={() => navigate(`/luyen-tap/sach/${level}`)}
               ariaLabel={`HSK ${level}: ${count > 0 ? `${count} đề` : 'đang soạn đề'}`}
             >
-              <BookCover level={level} ribbon={count > 0} note={count > 0 ? `${count} đề` : 'Đang soạn'} className={SHELF_BOOK_CLASS} />
+              <BookCover level={level} version="2.0" ribbon={count > 0} note={count > 0 ? `${count} đề` : 'Đang soạn'} className={SHELF_BOOK_CLASS} />
             </ShelfSlot>
           );
         })}
@@ -148,7 +148,7 @@ function BookPage({ level }: { level: HskLevel }) {
 
       <div className="grid gap-6 md:grid-cols-[200px_1fr]">
         <div className="mx-auto w-40 md:w-full">
-          <BookCover level={level} ribbon={exams.length > 0} note={exams.length > 0 ? `${exams.length} đề` : 'Đang soạn'} className="w-full" />
+          <BookCover level={level} version="2.0" ribbon={exams.length > 0} note={exams.length > 0 ? `${exams.length} đề` : 'Đang soạn'} className="w-full" />
           {exams[0] && (
             <p className="mt-3 text-center text-xs text-ink-muted md:text-left">
               Mỗi đề {exams[0].durationMin} phút, đạt từ {exams[0].passScore}/{exams[0].maxScore} điểm.

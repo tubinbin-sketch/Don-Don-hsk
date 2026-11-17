@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Headphones, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { HSK_LEVELS, type HskLevel } from '../../utils/hskExam';
 import {
+  HSK_VERSIONS,
+  PERSONAL_LEVELS,
   defaultRowsForLevel,
   expandRows,
   matchAudioFile,
+  personalBookKey,
+  type HskVersion,
+  type PersonalLevel,
   type AnalyzedTest,
   type PersonalExam,
 } from '../../utils/personalExam';
@@ -43,26 +47,40 @@ export function usePersonalExams() {
 }
 
 interface Collection {
+  /** Khóa sách: bộ đề + dạng đề (xem personalBookKey). */
   id: string;
   name: string;
-  /** Cấp xuất hiện nhiều nhất trong bộ đề; 0 khi chưa rõ. */
-  level: HskLevel | 0;
+  version: HskVersion;
+  /** Cấp xuất hiện nhiều nhất trong sách; 0 khi chưa rõ. */
+  level: PersonalLevel;
   exams: PersonalExam[];
 }
 
+const VERSION_SHELVES: { version: HskVersion; title: string }[] = [
+  { version: '2.0', title: 'HSK 2.0' },
+  { version: '3.0', title: 'HSK 3.0' },
+  { version: '', title: 'Chưa rõ dạng đề' },
+];
+
+function levelLabel(level: PersonalLevel) {
+  return level ? `cấp ${level}` : 'chưa rõ cấp';
+}
+
+/** Gom đề thành sách: mỗi bộ đề tải lên, tách theo dạng HSK 2.0 / 3.0. */
 function groupByCollection(exams: PersonalExam[]): Collection[] {
   const groups = new Map<string, Collection>();
   for (const e of exams) {
-    const g = groups.get(e.collectionId) || { id: e.collectionId, name: e.collectionName, level: 0, exams: [] };
+    const key = personalBookKey(e);
+    const g = groups.get(key) || { id: key, name: e.collectionName, version: e.version || '', level: 0, exams: [] };
     g.exams.push(e);
-    groups.set(e.collectionId, g);
+    groups.set(key, g);
   }
   for (const g of groups.values()) {
     g.exams.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'vi', { numeric: true }));
     const counts = new Map<number, number>();
     for (const e of g.exams) if (e.level) counts.set(e.level, (counts.get(e.level) || 0) + 1);
     const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-    g.level = (top?.[0] ?? 0) as HskLevel | 0;
+    g.level = (top?.[0] ?? 0) as PersonalLevel;
   }
   return [...groups.values()];
 }
@@ -76,19 +94,36 @@ export function PersonalShelfSection() {
     <section aria-labelledby="personal-exams-heading" className="space-y-2" data-testid="personal-shelf">
       <div>
         <h2 id="personal-exams-heading" className="text-lg font-bold text-ink">Đề cá nhân</h2>
-        <p className="text-sm text-ink-muted">Bộ đề và file nghe bạn tự tải lên. Chỉ lưu trên máy này.</p>
+        <p className="text-sm text-ink-muted">Bộ đề và file nghe bạn tự tải lên, AI xếp theo dạng HSK 2.0 hoặc HSK 3.0. Chỉ lưu trên máy này.</p>
       </div>
-      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Các bộ đề cá nhân">
-        {groups.map((g) => (
-          <ShelfSlot
-            key={g.id}
-            testId={`personal-book-${g.id}`}
-            onClick={() => navigate(`/luyen-tap/de-ca-nhan/bo/${g.id}`)}
-            ariaLabel={`${g.name}, ${g.level ? `HSK ${g.level}` : 'chưa rõ cấp'}, ${g.exams.length} đề`}
-          >
-            <BookCover level={g.level} label={g.name} note={`${g.exams.length} đề`} className={SHELF_BOOK_CLASS} />
-          </ShelfSlot>
-        ))}
+      {VERSION_SHELVES.map(({ version, title }) => {
+        const books = groups.filter((g) => g.version === version);
+        if (books.length === 0) return null;
+        return (
+          <div key={title} className="pt-2">
+            <h3 className="text-sm font-bold text-ink-muted">{title}</h3>
+            <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" aria-label={`Đề cá nhân ${title}`}>
+              {books.map((g) => (
+                <ShelfSlot
+                  key={g.id}
+                  testId={`personal-book-${g.id}`}
+                  onClick={() => navigate(`/luyen-tap/de-ca-nhan/bo/${g.id}`)}
+                  ariaLabel={`${g.name}, ${title}, ${levelLabel(g.level)}, ${g.exams.length} đề`}
+                >
+                  <BookCover
+                    level={g.level}
+                    version={g.version}
+                    label={g.name}
+                    note={`${g.exams.length} đề`}
+                    className={SHELF_BOOK_CLASS}
+                  />
+                </ShelfSlot>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 pt-2" aria-label="Thêm bộ đề cá nhân">
         <ShelfSlot
           testId="personal-add-book"
           onClick={() => navigate('/luyen-tap/de-ca-nhan')}
@@ -111,7 +146,9 @@ export function PersonalShelfSection() {
 export function PersonalBookPage({ collectionId }: { collectionId: string }) {
   const navigate = useNavigate();
   const { exams, reload } = usePersonalExams();
-  const group = exams ? groupByCollection(exams).find((g) => g.id === collectionId) : undefined;
+  // Liên kết cũ chỉ có mã bộ đề (trước khi tách sách theo dạng đề): mở cuốn đầu tiên của bộ đó.
+  const books = exams ? groupByCollection(exams) : [];
+  const group = books.find((g) => g.id === collectionId) || books.find((g) => g.id.startsWith(`${collectionId}~`));
 
   if (!exams) return <p className="p-6 text-sm text-ink-muted">Đang mở bộ đề…</p>;
 
@@ -121,7 +158,7 @@ export function PersonalBookPage({ collectionId }: { collectionId: string }) {
     reload();
   };
   const removeAll = async () => {
-    if (!group || !window.confirm(`Xóa cả bộ "${group.name}" (${group.exams.length} đề và file nghe)?`)) return;
+    if (!group || !window.confirm(`Xóa cả cuốn "${group.name}" (${group.exams.length} đề và file nghe)?`)) return;
     for (const e of group.exams) await deletePersonalExam(e.id);
     navigate('/luyen-tap');
   };
@@ -140,7 +177,7 @@ export function PersonalBookPage({ collectionId }: { collectionId: string }) {
       ) : (
         <div className="grid gap-6 md:grid-cols-[200px_1fr]">
           <div className="mx-auto w-40 md:w-full">
-            <BookCover level={group.level} label={group.name} note={`${group.exams.length} đề`} className="w-full" />
+            <BookCover level={group.level} version={group.version} label={group.name} note={`${group.exams.length} đề`} className="w-full" />
           </div>
           <div
             className="lg-solid rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
@@ -148,7 +185,8 @@ export function PersonalBookPage({ collectionId }: { collectionId: string }) {
           >
             <h1 className="text-xl font-extrabold text-ink">{group.name}</h1>
             <p className="text-sm text-ink-muted">
-              Đề cá nhân{group.level ? ` · HSK ${group.level}` : ''} · {group.exams.length} đề
+              Đề cá nhân · {group.version ? `HSK ${group.version}` : 'chưa rõ dạng đề'}
+              {group.level ? ` · cấp ${group.level}` : ''} · {group.exams.length} đề
             </p>
             <ol className="mt-3 divide-y divide-border">
               {group.exams.map((e) => {
@@ -163,7 +201,7 @@ export function PersonalBookPage({ collectionId }: { collectionId: string }) {
                       <span className="truncate text-base font-semibold text-ink">{e.name}</span>
                       <span aria-hidden="true" className="flex-1 translate-y-[-3px] border-b-2 border-dotted border-border-strong" />
                       <span className="shrink-0 text-sm text-ink-muted">
-                        {e.level ? `HSK ${e.level} · ` : ''}
+                        {e.level ? `Cấp ${e.level} · ` : ''}
                         {total} câu
                       </span>
                       {e.audioFileId && <Headphones className="h-4 w-4 shrink-0 self-center text-primary" aria-label="Có file nghe" />}
@@ -186,7 +224,7 @@ export function PersonalBookPage({ collectionId }: { collectionId: string }) {
               onClick={removeAll}
               className="mt-4 inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-danger cursor-pointer"
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" /> Xóa cả bộ đề
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Xóa cả cuốn này
             </button>
           </div>
         </div>
@@ -225,7 +263,8 @@ export function PersonalExamsPage() {
   const [examFile, setExamFile] = useState<File | null>(null);
   const [audioFiles, setAudioFiles] = useState<File[]>([]);
   const [mode, setMode] = useState<'single' | 'multi'>('single');
-  const [levelHint, setLevelHint] = useState<HskLevel | 0>(0);
+  const [levelHint, setLevelHint] = useState<PersonalLevel>(0);
+  const [versionHint, setVersionHint] = useState<HskVersion>('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<DraftTest[] | null>(null);
@@ -236,18 +275,20 @@ export function PersonalExamsPage() {
 
   const makeDraft = (t: AnalyzedTest, i: number): DraftTest => ({
     ...t,
+    version: t.version || versionHint,
     key: `${i}-${t.title}`,
     audioName: matchAudioFile(audioNames, t.audioFile, i),
   });
 
   const manualDraft = () => {
-    const rows = defaultRowsForLevel(levelHint);
+    const rows = defaultRowsForLevel(levelHint, versionHint);
     const count = expandRows(rows).length;
     setDrafts([
       makeDraft(
         {
           title: examFile ? baseName(examFile.name) : 'Đề số 1',
           level: levelHint,
+          version: levelHint >= 7 ? '3.0' : versionHint,
           startPage: 1,
           endPage: 1,
           rows,
@@ -284,6 +325,7 @@ export function PersonalExamsPage() {
           file: { name: examFile.name, mimeType, dataBase64: await readAsBase64(examFile) },
           mode,
           levelHint,
+          versionHint,
           audioNames,
         }),
       });
@@ -330,6 +372,7 @@ export function PersonalExamsPage() {
           collectionName: collectionName.trim() || baseName(examFile.name),
           name: d.title.trim() || `Đề số ${i + 1}`,
           level: d.level,
+          version: d.level >= 7 ? '3.0' : d.version,
           fileId: fileRecord.id,
           fileName: fileRecord.name,
           fileType: fileRecord.type,
@@ -344,7 +387,7 @@ export function PersonalExamsPage() {
         };
       });
       await savePersonalExams([fileRecord, ...usedAudio.values()], records);
-      navigate(`/luyen-tap/de-ca-nhan/bo/${collectionId}`);
+      navigate(`/luyen-tap/de-ca-nhan/bo/${personalBookKey(records[0])}`);
     } catch (e) {
       setNotice(e instanceof Error ? `Không lưu được: ${e.message}` : 'Không lưu được đề.');
     } finally {
@@ -464,21 +507,39 @@ export function PersonalExamsPage() {
             </div>
           </fieldset>
 
-          <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
-            Cấp HSK
-            <select
-              value={levelHint}
-              onChange={(e) => setLevelHint(Number(e.target.value) as HskLevel | 0)}
-              className={inputClass}
-            >
-              <option value={0}>Để AI nhận ra</option>
-              {HSK_LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  HSK {l}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap gap-4">
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
+              Dạng đề
+              <select
+                value={versionHint}
+                onChange={(e) => setVersionHint(e.target.value as HskVersion)}
+                className={inputClass}
+              >
+                <option value="">Để AI nhận ra</option>
+                {HSK_VERSIONS.map((v) => (
+                  <option key={v} value={v}>
+                    HSK {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
+              Cấp
+              <select
+                value={levelHint}
+                onChange={(e) => setLevelHint(Number(e.target.value) as PersonalLevel)}
+                className={inputClass}
+              >
+                <option value={0}>Để AI nhận ra</option>
+                {PERSONAL_LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    Cấp {l}
+                    {l >= 7 ? ' (HSK 3.0)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <button
@@ -540,16 +601,33 @@ export function PersonalExamsPage() {
                       />
                     </label>
                     <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
+                      Dạng đề
+                      <select
+                        value={d.level >= 7 ? '3.0' : d.version}
+                        disabled={d.level >= 7}
+                        data-testid={`personal-draft-version-${i}`}
+                        onChange={(e) => updateDraft(d.key, { version: e.target.value as HskVersion })}
+                        className={inputClass}
+                      >
+                        <option value="">Chưa rõ</option>
+                        {HSK_VERSIONS.map((v) => (
+                          <option key={v} value={v}>
+                            HSK {v}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
                       Cấp
                       <select
                         value={d.level}
-                        onChange={(e) => updateDraft(d.key, { level: Number(e.target.value) as HskLevel | 0 })}
+                        onChange={(e) => updateDraft(d.key, { level: Number(e.target.value) as PersonalLevel })}
                         className={inputClass}
                       >
                         <option value={0}>Chưa rõ</option>
-                        {HSK_LEVELS.map((l) => (
+                        {PERSONAL_LEVELS.map((l) => (
                           <option key={l} value={l}>
-                            HSK {l}
+                            Cấp {l}
                           </option>
                         ))}
                       </select>
