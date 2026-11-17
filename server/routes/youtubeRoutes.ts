@@ -21,6 +21,7 @@ import {
   verifyRequestAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
 import { callHybridAiModel } from './hanziAndAiRoutes';
+import { transcribeYouTubeVideoWithGemini } from '../services/youtubeVideoTranscriber';
 import {
   buildCuesFromCustomTranscript,
   buildSocialVideoLessonFallback,
@@ -858,6 +859,8 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
       let finalTitle = rawLesson.title;
       let finalTitleVi = rawLesson.titleVi;
       let requiresManualTranscript = Boolean(rawLesson.requiresManualTranscript);
+      let lessonDurationSec = rawLesson.durationSec;
+      let transcribedFromAudioFinal = false;
 
       if (rawLesson.requiresSourceTrackTranslation && enrichedCues.length > 0) {
         // Bước 1B: Video có phụ đề CC gốc trên YouTube bằng tiếng Việt (vi) hoặc tiếng Anh (en)
@@ -870,8 +873,43 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
         );
         requiresManualTranscript = enrichedCues.length === 0;
       } else if (rawLesson.isAiGeneratedScript) {
-        // Bước 2: Video không có CC -> Tra cứu lời bài hát thực tế (LRCLIB) + Gemini Google Search Grounding
-        if (canUseAiEnrichment) {
+        // Bước 2A: Video YouTube không có CC (hoặc máy chủ không tải được CC)
+        // -> Gemini nghe chính video và chép lời kèm mốc thời gian thật.
+        let transcribedFromAudio = false;
+        if (
+          canUseAiEnrichment &&
+          (rawLesson.platform || 'youtube') === 'youtube' &&
+          !customTranscriptText
+        ) {
+          const transcription = await transcribeYouTubeVideoWithGemini({
+            videoId: rawLesson.videoId,
+            durationSec: rawLesson.durationSec,
+          });
+          if (transcription) {
+            enrichedCues = enrichSubtitleCuesLocally(
+              transcription.cues.map((c, idx) => ({
+                id: `cue-${idx}`,
+                index: idx,
+                startMs: Math.round(c.startTime * 1000),
+                endMs: Math.round(c.endTime * 1000),
+                startTime: c.startTime,
+                endTime: c.endTime,
+                text: c.text,
+                sourceText: c.sourceText,
+                translationVi: c.translationVi,
+              }))
+            );
+            transcribedFromAudio = true;
+            transcribedFromAudioFinal = true;
+            requiresManualTranscript = false;
+            const lastEnd = transcription.cues[transcription.cues.length - 1].endTime;
+            if (lastEnd > (rawLesson.durationSec || 0)) lessonDurationSec = Math.ceil(lastEnd);
+          }
+        }
+        // Bước 2B: Không chép được từ âm thanh -> Tra cứu lời bài hát thực tế (LRCLIB) + Gemini Google Search Grounding
+        if (transcribedFromAudio) {
+          // Đã có phụ đề với mốc thời gian thật, không cần phân bổ lại.
+        } else if (canUseAiEnrichment) {
           const aiGenerated = await generateSocialLessonCuesWithAi({
             platform: rawLesson.platform || 'youtube',
             title: rawLesson.title,
@@ -904,7 +942,9 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
             requiresManualTranscript = true;
           }
         }
-        if (enrichedCues.length > 0) {
+        if (transcribedFromAudio) {
+          // Giữ mốc thời gian từ âm thanh.
+        } else if (enrichedCues.length > 0) {
           enrichedCues = enrichSubtitleCuesLocally(
             distributeCueTimestamps(enrichedCues, rawLesson.durationSec)
           );
@@ -923,6 +963,10 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
 
       const finalLesson: VideoLessonPayload = {
         ...rawLesson,
+        durationSec: lessonDurationSec,
+        ...(transcribedFromAudioFinal
+          ? { transcribedFromAudio: true, isAiGeneratedScript: false, requiresSourceTrackTranslation: false }
+          : {}),
         title: finalTitle,
         titleVi:
           finalTitleVi ||

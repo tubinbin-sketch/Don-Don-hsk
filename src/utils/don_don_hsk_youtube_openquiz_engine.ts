@@ -167,6 +167,8 @@ export interface VideoLessonPayload {
   sourceUrl?: string;
   thumbnailUrl?: string;
   isAiGeneratedScript?: boolean;
+  /** Phụ đề do Gemini chép từ âm thanh của video, có mốc thời gian thật (không phân bổ lại). */
+  transcribedFromAudio?: boolean;
   /** Ngôn ngữ gốc của track phụ đề hoặc lời bài hát (ví dụ: zh-CN, vi, en) */
   sourceLanguageTag?: string;
   /** Báo hiệu các câu trong cues được trích từ CC gốc phi tiếng Trung (vi/en) và cần AI dịch sang chữ Hán */

@@ -777,13 +777,19 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         cues: enrichSubtitleCuesLocally(loadedLesson.cues),
       };
 
-      const hasSourceTrackToTranslate = Boolean(
-        loadedLesson.requiresSourceTrackTranslation ||
-          loadedLesson.cues.some((c) => Boolean(c.sourceText))
-      );
-      const needsAiVietnameseTranslation = loadedLesson.cues.some(
-        (c) => c.isAutoTranslatedLocally || isPlaceholderOrMissingTranslationVi(c.translationVi)
-      );
+      // Phụ đề chép từ âm thanh đã có chữ Hán, nghĩa tiếng Việt và mốc thời gian thật: không dịch lại.
+      const alreadyTranscribed = Boolean(loadedLesson.transcribedFromAudio);
+      const hasSourceTrackToTranslate =
+        !alreadyTranscribed &&
+        Boolean(
+          loadedLesson.requiresSourceTrackTranslation ||
+            loadedLesson.cues.some((c) => Boolean(c.sourceText))
+        );
+      const needsAiVietnameseTranslation =
+        !alreadyTranscribed &&
+        loadedLesson.cues.some(
+          (c) => c.isAutoTranslatedLocally || isPlaceholderOrMissingTranslationVi(c.translationVi)
+        );
       const needsAiScriptGeneration =
         !cameFromServer &&
         (loadedLesson.isAiGeneratedScript ||
@@ -872,6 +878,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         const pName = loadedLesson.platform === 'douyin' ? 'Douyin (抖音)' : 'Xiaohongshu (小红书)';
         setAddVideoNotice(
           `Đã tách và dịch phụ đề tiếng Trung, Pinyin và nghĩa tiếng Việt sát với nội dung thực của video ${pName}!`
+        );
+      } else if (loadedLesson.transcribedFromAudio) {
+        setAddVideoNotice(
+          'Video không có phụ đề. AI đã nghe video và chép lời kèm chữ Hán, pinyin, nghĩa tiếng Việt. AI có thể nghe sai: nếu thấy sai, bấm "Nhập/dán lời thoại" để sửa.'
         );
       } else if (loadedLesson.isAiGeneratedScript) {
         setAddVideoNotice(
