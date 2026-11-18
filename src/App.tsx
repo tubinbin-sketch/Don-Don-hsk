@@ -21,6 +21,7 @@ import {
 } from './utils/themePreference';
 import { usePageEnterAnimation } from './hooks/usePageEnterAnimation';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { usePersistentSlideIndex } from './hooks/usePersistentSlideIndex';
 import {
   Routes,
   Route,
@@ -164,6 +165,7 @@ const UI_MODE_THEMES = SELECTABLE_THEME_IDS.map((id) => TEACHER_THEME_PRESETS.fi
 const STORAGE_KEY_UI_THEME = 'hanu_ui_theme';
 const STORAGE_KEY_SIDEBAR_PINNED = 'hanu_sidebar_pinned_v1';
 
+
 function prefersReducedMotion(): boolean {
   try {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -268,7 +270,8 @@ export default function App() {
   const [slides, setSlides] = useState<VocabSlide[]>(() =>
     runStorageMigrations(INITIAL_VOCAB_SLIDES)
   );
-  const [activeSlideIndex, setActiveSlideIndex] = useState(10); // Default to 温暖 (wēn nuǎn)
+  // Từ đang học: nhớ theo mã từ để tải lại trang vẫn mở đúng từ (mặc định: 温暖, vị trí 10).
+  const [activeSlideIndex, setActiveSlideIndex] = usePersistentSlideIndex(slides, 10);
   const [writingModalSlide, setWritingModalSlide] = useState<VocabSlide | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<TeacherThemePreset>(() => {
     let stored: string | null = null;

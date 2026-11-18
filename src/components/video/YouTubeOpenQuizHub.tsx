@@ -28,7 +28,7 @@ import {
 import type { VocabSlide } from '../../data/chineseData';
 import {
   loadStoredSrsRecords,
-  recordDailyWordReview,
+  recordStudyActivity,
   saveStoredSrsRecords,
 } from '../../utils/hskStudyHelpers';
 import { recordDailyQuestProgress } from '../../utils/storageService';
@@ -1060,7 +1060,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       updatedAt: 'Từ Video OpenQuiz',
     };
     saveStoredSrsRecords(records);
-    recordDailyWordReview(id, slides);
+    // Lưu từ để ôn sau chưa phải là ôn từ đó.
+    recordStudyActivity(slides);
     setSavedToastWord(wordObj.word);
     window.setTimeout(() => setSavedToastWord(null), 2200);
   };

@@ -1524,15 +1524,19 @@ export function getDailyStudyProgress(
   }
 }
 
-export function recordDailyWordReview(
-  wordIdOrHanzi: string,
-  slides: VocabSlide[] = [],
-  nowDate: Date = new Date()
+/**
+ * Ghi một ngày học: cập nhật chuỗi ngày học (streak) và, khi có `wordId`, thêm từ đó vào số từ đã ôn hôm nay.
+ * Không tự cộng nhiệm vụ hằng ngày: mỗi loại hoạt động gọi đúng nhiệm vụ của nó.
+ */
+function updateDailyStudy(
+  wordId: string | null,
+  slides: VocabSlide[],
+  nowDate: Date
 ): DailyStudyProgress {
   const current = getDailyStudyProgress(slides, nowDate);
   const todayKey = getLocalDateKey(nowDate);
   const yesterdayKey = getYesterdayDateKey(nowDate);
-  const cleanId = String(wordIdOrHanzi || '').trim();
+  const cleanId = String(wordId || '').trim();
 
   let nextStreak = current.streakDays;
   let nextFreezeCards = current.freezeCards ?? 0;
@@ -1545,8 +1549,9 @@ export function recordDailyWordReview(
     }
   }
 
+  // Chỉ một từ vựng thật mới làm tăng số từ đã ôn; hoạt động không gắn với từ chỉ giữ chuỗi ngày học.
   const nextSet = new Set(current.reviewedWordIdsToday);
-  const wasNewWordToday = cleanId ? !nextSet.has(cleanId) : true;
+  const wasNewWordToday = cleanId ? !nextSet.has(cleanId) : false;
   if (cleanId) {
     nextSet.add(cleanId);
   }
@@ -1576,12 +1581,48 @@ export function recordDailyWordReview(
     try {
       localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('hanu_daily_progress_updated', { detail: updated }));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return updated;
+}
+
+/** Người học vừa ôn hoặc luyện một từ vựng (mã từ hoặc chữ Hán). Tính vào số từ đã ôn hôm nay. */
+export function recordDailyWordReview(
+  wordIdOrHanzi: string,
+  slides: VocabSlide[] = [],
+  nowDate: Date = new Date()
+): DailyStudyProgress {
+  return updateDailyStudy(wordIdOrHanzi, slides, nowDate);
+}
+
+/**
+ * Người học vừa chấm một thẻ Flashcard (SRS). Tính vào số từ đã ôn và nhiệm vụ Flashcard hằng ngày.
+ * Đây là chỗ duy nhất cộng nhiệm vụ Flashcard.
+ */
+export function recordFlashcardReview(
+  wordId: string,
+  slides: VocabSlide[] = [],
+  nowDate: Date = new Date()
+): DailyStudyProgress {
+  const updated = updateDailyStudy(wordId, slides, nowDate);
+  if (typeof window !== 'undefined') {
+    try {
       recordDailyQuestProgress('flashcard', 1, nowDate.getTime());
     } catch {
       // ignore storage errors
     }
   }
   return updated;
+}
+
+/**
+ * Người học hoàn thành một hoạt động không phải ôn một từ cụ thể (nộp bài tập, luyện một câu shadowing,
+ * lưu từ từ video). Chỉ giữ chuỗi ngày học; không tăng số từ đã ôn và không cộng nhiệm vụ.
+ */
+export function recordStudyActivity(slides: VocabSlide[] = [], nowDate: Date = new Date()): DailyStudyProgress {
+  return updateDailyStudy(null, slides, nowDate);
 }
 
 export function setDailyStudyGoal(

@@ -15,7 +15,7 @@ import { applyStudentSubmissionToRoster, SMART_HANZI_DICTIONARY } from '../utils
 import {
   applySrsRatingToRecords,
   loadStoredSrsRecords,
-  recordDailyWordReview,
+  recordStudyActivity,
   saveStoredSrsRecords,
 } from '../utils/hskStudyHelpers';
 import {
@@ -244,7 +244,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     if (local.source === 'local' && !selfPractice) {
       saveToLocalRoster(local.score ?? 0, local.correctCount ?? 0, local.totalQuestions, local.reviewWords, seconds);
     }
-    recordDailyWordReview(`assignment-${assignmentPackage.id}`, slides);
+    recordStudyActivity(slides);
     playGentleChime(659.25, 0.2);
     setTimeout(() => resultRef.current?.focus({ preventScroll: false }), 60);
 
