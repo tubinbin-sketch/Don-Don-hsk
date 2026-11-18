@@ -30,6 +30,7 @@ import {
   HSK3_SENTENCE_BUILDER_CHALLENGES,
   loadStoredSrsRecords,
   recordDailyWordReview,
+  recordFlashcardReview,
   saveStoredSrsRecords,
   type SentenceBuilderEvaluation,
   type SrsRating,
@@ -611,7 +612,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       const srsMap = loadStoredSrsRecords(slides);
       const updatedMap = applySrsRatingToRecords(srsMap, activeBlindSlide, rating);
       saveStoredSrsRecords(updatedMap);
-      recordDailyWordReview(activeBlindSlide.id, slides);
+      recordFlashcardReview(activeBlindSlide.id, slides);
       playGentleChime(rating === 'mastered' ? 880 : rating === 'good' ? 659.25 : 440, 0.2);
     }
   };

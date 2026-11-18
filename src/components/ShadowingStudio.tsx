@@ -37,7 +37,7 @@ import {
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import { getStoredAssignment, hasAssignmentQuestions } from '../utils/assignmentParser';
 import { SMART_HANZI_DICTIONARY } from '../utils/chineseEngine';
-import { recordDailyWordReview } from '../utils/hskStudyHelpers';
+import { recordStudyActivity } from '../utils/hskStudyHelpers';
 import { alignPinyinToChars } from '../utils/lessonInsights';
 import {
   classifyMicError,
@@ -682,7 +682,8 @@ export const ShadowingStudio: React.FC<{
 
   const saveAttempt = (sentence: ShadowSentence, score: number | null) => {
     setProgress((prev) => recordShadowAttempt(prev, sentence.id, score));
-    recordDailyWordReview(`shadow-${sentence.id}`, slides);
+    // recordShadowAttempt đã cộng nhiệm vụ Shadowing; câu shadowing không phải một từ vựng.
+    recordStudyActivity(slides);
   };
 
   const listenOnce = async (

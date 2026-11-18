@@ -100,7 +100,7 @@ import {
   getMistakeNotebookList,
   isSrsDueToday,
   loadStoredSrsRecords,
-  recordDailyWordReview,
+  recordFlashcardReview,
   saveStoredSrsRecords,
   SrsRating,
   SrsWordRecord,
@@ -418,7 +418,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       saveStoredSrsRecords(nextRecords);
       window.dispatchEvent(new CustomEvent('hanu_srs_updated'));
       appStore.notifySrsUpdated();
-      recordDailyWordReview(currentSlide.id, slides);
+      recordFlashcardReview(currentSlide.id, slides);
 
       const signedInUid = currentFirebaseUid();
       if (signedInUid && nextRecords[currentSlide.id]) {
