@@ -527,10 +527,10 @@ textarea:focus-visible,
  * "Lật thẻ"… không bao giờ nằm dưới thanh điều hướng.
  */
 :root {
-  /* Thanh dưới nay là đảo nổi, cách mép 10px — phải cộng khoảng nổi đó vào,
-     nếu không nút cuối trang sẽ chui xuống dưới thanh. */
-  --bottom-nav-height: 66px;
-  --page-bottom-gap: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 24px);
+  /* Thanh dưới nay là đảo nổi, cách mép 10px — cộng thêm khoảng thoáng lớn
+     để nút cuối trang (Phát âm, Luyện viết, Chấm bài...) không bao giờ bị che trên mobile 375px. */
+  --bottom-nav-height: 72px;
+  --page-bottom-gap: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 48px);
   /* Thanh trên dạng sticky: h-14 trên mobile, h-16 từ lg. */
   --app-topbar-height: 56px;
   --page-top-gap: 20px;
@@ -546,6 +546,7 @@ textarea:focus-visible,
   :root {
     /* Màn hình lớn dùng thanh bên, không có thanh dưới. */
     --bottom-nav-height: 0px;
+    --page-bottom-gap: 48px;
     --app-topbar-height: 64px;
   }
 }

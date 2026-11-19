@@ -16,6 +16,8 @@ import {
   type DictSearchHit,
   type RawDictRow,
 } from './dictionarySearch';
+import { getDictionaryV2Client } from './dictionaryV2Client';
+import { pinyinNoSpaceKey } from './dictionaryV2Types';
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
@@ -111,16 +113,95 @@ async function getLocalIndex(): Promise<DictionaryIndex> {
   return localLoading;
 }
 
-/** Nạp sẵn kho từ (gọi khi người học sắp tra, ví dụ lúc focus ô tìm kiếm). */
+/** Hợp nhất metadata phong phú từ v2 (wordId, nghĩa Anh, lượng từ CL:, see also, HSK 2.0/3.0) vào mục từ HSK. */
+function enrichEntryWithV2(primary: DictEntry, v2?: DictEntry | null): DictEntry {
+  if (!v2) return primary;
+  return {
+    ...primary,
+    traditional: primary.traditional || v2.traditional,
+    hanViet: primary.hanViet || v2.hanViet,
+    radical: primary.radical || v2.radical,
+    wordId: primary.wordId || v2.wordId,
+    numericPinyin: primary.numericPinyin || v2.numericPinyin,
+    meaningsVi: primary.meaningsVi?.length ? primary.meaningsVi : v2.meaningsVi,
+    meaningsEn: primary.meaningsEn?.length ? primary.meaningsEn : v2.meaningsEn,
+    classifiers: primary.classifiers?.length ? primary.classifiers : v2.classifiers,
+    seeAlso: primary.seeAlso?.length ? primary.seeAlso : v2.seeAlso,
+    hsk2: primary.hsk2 ?? v2.hsk2,
+    hsk3: primary.hsk3 ?? v2.hsk3,
+  };
+}
+
+/**
+ * Gộp kết quả từ kho HSK (nhanh, offline, ưu tiên chuẩn sư phạm) với kho v2 (>120.000 mục từ).
+ * Chống trùng mục từ dựa trên cặp `(hanzi, pinyin không dấu)` để không lặp kết quả.
+ */
+export function mergeHskAndV2Hits(
+  hskHits: DictSearchHit[],
+  v2Hits: DictSearchHit[],
+  limit = 30
+): DictSearchHit[] {
+  const byKey = new Map<string, DictSearchHit>();
+  const keyOf = (e: DictEntry) => `${e.hanzi}|${pinyinNoSpaceKey(e.numericPinyin || e.pinyin)}`;
+
+  // Đưa v2 vào map trước để có thể làm giàu metadata cho bản HSK
+  const v2ByKey = new Map<string, DictSearchHit>();
+  const v2ByHanzi = new Map<string, DictEntry>();
+  for (const hit of v2Hits) {
+    const k = keyOf(hit.entry);
+    if (!v2ByKey.has(k)) v2ByKey.set(k, hit);
+    if (!v2ByHanzi.has(hit.entry.hanzi)) v2ByHanzi.set(hit.entry.hanzi, hit.entry);
+  }
+
+  for (const hit of hskHits) {
+    const k = keyOf(hit.entry);
+    const matchedV2 = v2ByKey.get(k)?.entry || v2ByHanzi.get(hit.entry.hanzi);
+    const enriched = enrichEntryWithV2({ ...hit.entry, source: hit.entry.source || 'hsk' }, matchedV2);
+    // Nếu v2 có điểm khớp rất cao (vd khớp chính xác cụm Việt→Trung), giữ mức điểm tốt nhất
+    const v2Score = v2ByKey.get(k)?.score ?? 0;
+    const normalizedScore = Math.max(hit.score * 10, v2Score);
+    byKey.set(k, {
+      entry: enriched,
+      score: normalizedScore,
+      matchedOn: hit.matchedOn,
+    });
+  }
+
+  for (const hit of v2Hits) {
+    const k = keyOf(hit.entry);
+    if (byKey.has(k)) continue;
+    byKey.set(k, hit);
+  }
+
+  return Array.from(byKey.values())
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.entry.hanzi.length !== b.entry.hanzi.length) {
+        return a.entry.hanzi.length - b.entry.hanzi.length;
+      }
+      return a.entry.hanzi.localeCompare(b.entry.hanzi);
+    })
+    .slice(0, limit);
+}
+
+/** Nạp sẵn kho từ (chỉ nạp worker HSK và manifest.json nhỏ gọn của v2, không tải shard). */
 export function prefetchDictionary(): void {
   const instance = ensureWorker();
   if (instance) {
     void askWorker({ kind: 'frequent', level: 1, limit: 1 }).catch(() => {
       void getLocalIndex().catch(() => undefined);
     });
-    return;
+  } else {
+    void getLocalIndex().catch(() => undefined);
   }
-  void getLocalIndex().catch(() => undefined);
+  void getDictionaryV2Client()
+    .getManifest()
+    .then((manifest) => {
+      if (manifest && manifest.entryCount > entryCount) {
+        entryCount = manifest.entryCount;
+      }
+    })
+    .catch(() => undefined);
 }
 
 /** Số từ đã nạp (0 khi chưa nạp xong). */
@@ -132,21 +213,35 @@ export async function lookupSearch(
   query: string,
   options: { levels?: number[]; limit?: number } = {}
 ): Promise<DictSearchHit[]> {
-  try {
-    return await askWorker<DictSearchHit[]>({ kind: 'search', query, ...options });
-  } catch {
-    const index = await getLocalIndex();
-    return searchDictionary(index, query, options);
-  }
+  const limit = options.limit ?? 30;
+  const hskPromise = askWorker<DictSearchHit[]>({ kind: 'search', query, ...options }).catch(
+    async () => {
+      const index = await getLocalIndex();
+      return searchDictionary(index, query, options);
+    }
+  );
+  const v2Promise = getDictionaryV2Client()
+    .search(query, { levels: options.levels, limit })
+    .catch(() => [] as DictSearchHit[]);
+
+  const [hskHits, v2Hits] = await Promise.all([hskPromise, v2Promise]);
+  if (v2Hits.length === 0) return hskHits;
+  if (hskHits.length === 0) return v2Hits.slice(0, limit);
+  return mergeHskAndV2Hits(hskHits, v2Hits, limit);
 }
 
 export async function lookupEntry(hanzi: string): Promise<DictEntry | null> {
-  try {
-    return await askWorker<DictEntry | null>({ kind: 'entry', hanzi });
-  } catch {
+  const hskPromise = askWorker<DictEntry | null>({ kind: 'entry', hanzi }).catch(async () => {
     const index = await getLocalIndex();
     return index.byHanzi.get(hanzi) || null;
-  }
+  });
+  const v2Promise = getDictionaryV2Client()
+    .lookupExactByHanzi(hanzi)
+    .catch(() => null);
+
+  const [hskEntry, v2Entry] = await Promise.all([hskPromise, v2Promise]);
+  if (hskEntry) return enrichEntryWithV2({ ...hskEntry, source: 'hsk' }, v2Entry);
+  return v2Entry;
 }
 
 export async function lookupRelated(hanzi: string, limit = 12): Promise<DictEntry[]> {

@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookMarked,
   BookmarkPlus,
   BookOpen,
   Check,
   Compass,
+  ExternalLink,
   Feather,
   History,
   Layers,
@@ -19,6 +21,12 @@ import {
   type DictEntry,
 } from '../../utils/dictionarySearch';
 import { decomposeHanzi } from '../../utils/hanziSignals';
+import {
+  describeIdsStructure,
+  getHanziDecompClient,
+  type HanziCharInfo,
+} from '../../utils/hanziDecompClient';
+import { findGrammarForWord } from '../../utils/grammarSearch';
 import { speakChinese } from '../../utils/speech';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { MiZiGeBackdrop } from '../ui/MiZiGe';
@@ -34,6 +42,8 @@ import {
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
 import { getAuthBearerHeaders } from '../../utils/chineseEngine';
+import { WordLearningActionBar } from '../ui/WordLearningActionBar';
+import { getCanonicalHanzi, getCanonicalWordId, type UnifiedWordStatus } from '../../utils/unifiedVocab';
 
 import type { VocabSlide } from '../../data/chineseData';
 
@@ -42,6 +52,8 @@ export interface WordExample {
   pinyin: string;
   meaning: string;
   source?: string;
+  sourceUrl?: string;
+  tatoebaId?: number;
 }
 
 export type DictExample = WordExample;
@@ -54,11 +66,15 @@ interface WordDetailCardProps {
   examples: WordExample[];
   related: DictEntry[];
   alreadyInDeck?: boolean;
+  wordStatus?: UnifiedWordStatus;
+  onQuickAddToFlashcards?: () => void;
   onAddToDeck?: () => void;
   onAddToFlashcards?: () => void;
   onPracticeWriting?: (hanzi: string) => void;
   onPractiseWriting?: () => void;
+  onPracticeSpeaking?: () => void;
   onSelectWord: (hanzi: string) => void;
+  onOpenGrammarLibrary?: () => void;
   toneColors?: boolean;
 }
 
@@ -75,11 +91,15 @@ export function WordDetailCard({
   examples,
   related,
   alreadyInDeck,
+  wordStatus,
+  onQuickAddToFlashcards,
   onAddToDeck,
   onAddToFlashcards,
   onSelectWord,
   onPracticeWriting,
   onPractiseWriting,
+  onPracticeSpeaking,
+  onOpenGrammarLibrary,
   toneColors = true,
 }: WordDetailCardProps) {
   const [activeTab, setActiveTab] = useState<WordDetailTabId>('vocab');
@@ -90,6 +110,7 @@ export function WordDetailCard({
   );
   const [customMnemonicDraft, setCustomMnemonicDraft] = useState('');
   const [isGeneratingAiMnemonic, setIsGeneratingAiMnemonic] = useState(false);
+  const [decompMap, setDecompMap] = useState<Map<string, HanziCharInfo>>(() => new Map());
 
   const lexicon = useMemo(
     () => getLexiconEntrySync(entry.hanzi, entry),
@@ -101,16 +122,39 @@ export function WordDetailCard({
     [entry.hanzi]
   );
 
+  const matchedGrammar = useMemo(
+    () => findGrammarForWord(entry.hanzi, 4),
+    [entry.hanzi]
+  );
+
   useEffect(() => {
     setMnemonics(getMnemonicsForWord(entry.hanzi));
     setSavedToast('');
+    let active = true;
+    getHanziDecompClient()
+      .getCharsInfo(entry.hanzi)
+      .then((map) => {
+        if (active) setDecompMap(map);
+      })
+      .catch(() => {
+        if (active) setDecompMap(new Map());
+      });
+    return () => {
+      active = false;
+    };
   }, [entry.hanzi]);
 
   const pos = posLabels(entry.pos);
-  const meanings = entry.meaning
-    .split(';')
-    .map((m) => m.trim())
-    .filter(Boolean);
+  const meanings =
+    entry.meaningsVi && entry.meaningsVi.length > 0
+      ? entry.meaningsVi
+      : entry.meaning
+          .split(';')
+          .map((m) => m.trim())
+          .filter(Boolean);
+  const englishMeanings = entry.meaningsEn || [];
+  const v2Classifiers = entry.classifiers || [];
+  const seeAlsoRefs = entry.seeAlso || [];
 
   const chars = Array.from(entry.hanzi);
 
@@ -251,9 +295,22 @@ export function WordDetailCard({
 
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
+                {entry.source === 'lesson' && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                    Từ bài học
+                  </span>
+                )}
                 <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary text-xs font-semibold">
-                  {levelLabel(entry.level)}
+                  {entry.hsk3 ? `HSK 3.0 · ${levelLabel(entry.hsk3)}` : levelLabel(entry.level)}
                 </span>
+                {entry.hsk2 && entry.hsk2 >= 1 && entry.hsk2 <= 6 && (
+                  <span
+                    data-testid="dict-detail-hsk2-badge"
+                    className="px-2.5 py-0.5 rounded-full bg-surface-2 text-ink-muted text-xs font-medium"
+                  >
+                    HSK 2.0 · Cấp {entry.hsk2}
+                  </span>
+                )}
                 {lexicon?.tocflLevel && (
                   <span className="px-2.5 py-0.5 rounded-full bg-surface-2 text-ink-muted text-xs font-medium">
                     TOCFL {lexicon.tocflLevel}
@@ -317,69 +374,39 @@ export function WordDetailCard({
           </div>
         </div>
 
-        {/* 5. Quick Actions: Thêm vào bộ từ, Tạo Flashcard, Luyện viết, Luyện phát âm, Thêm vào sổ tay */}
-        <div
-          data-testid="dictionary-quick-actions"
-          className="flex flex-wrap items-center justify-between gap-2.5 pt-2"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {onAddToDeck && (
-              <button
-                type="button"
-                data-testid="dictionary-add-deck-btn"
-                disabled={alreadyInDeck}
-                onClick={onAddToDeck}
-                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-60 text-xs font-semibold transition cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                {alreadyInDeck ? 'Đã có trong danh sách học' : 'Thêm vào bộ từ'}
-              </button>
-            )}
-            {onAddToFlashcards && (
-              <button
-                type="button"
-                data-testid="dictionary-add-flashcard-btn"
-                onClick={onAddToFlashcards}
-                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface-2 hover:bg-primary-soft text-ink text-xs font-semibold border border-border transition cursor-pointer"
-              >
-                <Layers className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                Tạo Flashcard
-              </button>
-            )}
-            {(onPracticeWriting || onPractiseWriting) && (
-              <button
-                type="button"
-                data-testid="dictionary-practice-writing-btn"
-                onClick={() => {
-                  if (onPractiseWriting) onPractiseWriting();
-                  else if (onPracticeWriting) onPracticeWriting(entry.hanzi);
-                }}
-                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface-2 hover:bg-primary-soft text-ink text-xs font-semibold border border-border transition cursor-pointer"
-              >
-                <PenTool className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                Luyện viết
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="dictionary-speak-btn"
-              onClick={() => speakChinese(entry.hanzi, 1.0)}
-              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface-2 hover:bg-primary-soft text-ink text-xs font-semibold border border-border active:scale-95 transition cursor-pointer"
-            >
-              <Volume2 className="w-4 h-4 text-primary" aria-hidden="true" />
-              Luyện phát âm (1.0x)
-            </button>
-            <button
-              type="button"
-              data-testid="dictionary-speak-slow-btn"
-              onClick={() => speakChinese(entry.hanzi, 0.75)}
-              className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-surface-2 hover:bg-primary-soft text-ink text-xs font-semibold border border-border transition cursor-pointer"
-              title="Nghe chậm 0.75x rõ từng thanh điệu"
-            >
-              <Volume2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-              0.75x
-            </button>
-          </div>
+        {/* 5. Word Learning Action System: 1 chạm Nghe, Luyện viết, Luyện nói, Lưu nhanh Flashcard, Kiểm tra SRS */}
+        <div data-testid="dictionary-quick-actions" className="space-y-3 pt-2">
+          <WordLearningActionBar
+            hanzi={entry.hanzi}
+            status={
+              wordStatus || {
+                wordId: getCanonicalWordId(entry.hanzi),
+                canonicalHanzi: getCanonicalHanzi(entry.hanzi),
+                inDeck: Boolean(alreadyInDeck),
+                deckSlide: null,
+                learned: false,
+                inFlashcards: false,
+                inMistakeBook: false,
+                isDueNow: false,
+                reviewCount: 0,
+                stage: alreadyInDeck ? 'learning' : 'unseen',
+                stageLabel: alreadyInDeck ? 'Trong danh sách học' : 'Chưa học',
+                srsRecord: null,
+              }
+            }
+            onQuickAddToFlashcards={onQuickAddToFlashcards}
+            onAddToDeck={onAddToDeck}
+            onOpenFlashcards={onAddToFlashcards}
+            onPracticeWriting={
+              onPractiseWriting || onPracticeWriting
+                ? () => {
+                    if (onPractiseWriting) onPractiseWriting();
+                    else if (onPracticeWriting) onPracticeWriting(entry.hanzi);
+                  }
+                : undefined
+            }
+            onPracticeSpeaking={onPracticeSpeaking}
+          />
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="inline-flex items-center gap-1 font-semibold text-ink-muted">
@@ -421,7 +448,7 @@ export function WordDetailCard({
           { id: 'vocab' as const, label: 'Giải nghĩa & Ví dụ', icon: BookOpen },
           { id: 'hanzi' as const, label: `Hán tự & Lục thư (${chars.length})`, icon: Compass },
           { id: 'examples' as const, label: `Tất cả câu ví dụ (${mergedExamples.length})`, icon: Layers },
-          { id: 'mnemonics' as const, label: `Ngữ pháp & Mẹo nhớ (${mnemonics.length})`, icon: Lightbulb },
+          { id: 'mnemonics' as const, label: `Ngữ pháp & Mẹo nhớ (${matchedGrammar.length + mnemonics.length})`, icon: Lightbulb },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -464,6 +491,42 @@ export function WordDetailCard({
                   </li>
                 ))}
               </ol>
+            )}
+
+            {englishMeanings.length > 0 && (
+              <div
+                data-testid="dict-english-meanings"
+                className="rounded-2xl bg-surface-2/60 p-3 border border-border/80 space-y-1"
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                  Nghĩa tiếng Anh (CC-CEDICT)
+                </span>
+                <p className="text-sm text-ink-muted leading-relaxed">
+                  {englishMeanings.slice(0, 6).join(' · ')}
+                </p>
+              </div>
+            )}
+
+            {seeAlsoRefs.length > 0 && (
+              <div
+                data-testid="dict-seealso-section"
+                className="flex flex-wrap items-center gap-1.5 pt-1"
+              >
+                <span className="text-xs font-semibold text-ink-subtle">
+                  Xem thêm / Biến thể:
+                </span>
+                {seeAlsoRefs.map((refWord) => (
+                  <button
+                    key={refWord}
+                    type="button"
+                    onClick={() => onSelectWord(refWord)}
+                    lang="zh-CN"
+                    className="px-2.5 py-0.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary border border-border font-hanzi text-sm font-medium text-ink transition cursor-pointer"
+                  >
+                    {refWord}
+                  </button>
+                ))}
+              </div>
             )}
 
             {lexicon?.meanings?.[0]?.chineseDefinition && (
@@ -520,6 +583,20 @@ export function WordDetailCard({
                       </p>
                       {ex.pinyin && <p className="text-xs font-semibold text-primary">{ex.pinyin}</p>}
                       {ex.meaning && <p className="text-xs sm:text-sm text-ink-muted">{ex.meaning}</p>}
+                      {ex.sourceUrl ? (
+                        <a
+                          href={ex.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid={ex.tatoebaId ? `tatoeba-preview-link-${ex.tatoebaId}` : undefined}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                        >
+                          <span>{ex.source || `Tatoeba #${ex.tatoebaId} (CC BY 2.0 FR)`}</span>
+                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
+                      ) : ex.source ? (
+                        <span className="inline-block text-[10px] text-ink-subtle">{ex.source}</span>
+                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -536,7 +613,7 @@ export function WordDetailCard({
           )}
 
           {/* Classifiers (Lượng từ đi kèm - 量词) */}
-          {lexicon && lexicon.classifiers.length > 0 && (
+          {lexicon && lexicon.classifiers.length > 0 ? (
             <div
               data-testid="dict-classifiers-section"
               className="rounded-2xl bg-surface-2/70 p-4 border border-border space-y-2.5"
@@ -579,7 +656,34 @@ export function WordDetailCard({
                 ))}
               </div>
             </div>
-          )}
+          ) : v2Classifiers.length > 0 ? (
+            <div
+              data-testid="dict-classifiers-section"
+              className="rounded-2xl bg-surface-2/70 p-4 border border-border space-y-2.5"
+            >
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
+                Lượng từ đi kèm (量词 · CC-CEDICT)
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {v2Classifiers.map((cl) => (
+                  <button
+                    key={`${cl.hanzi}-${cl.pinyin}`}
+                    type="button"
+                    data-testid={`dict-classifier-${cl.hanzi}`}
+                    onClick={() => onSelectWord(cl.hanzi)}
+                    className="inline-flex items-baseline gap-1.5 rounded-xl bg-surface hover:border-primary px-3 py-1.5 border border-border transition cursor-pointer"
+                  >
+                    <span lang="zh-CN" className="font-hanzi text-lg font-bold text-primary">
+                      {cl.hanzi}
+                    </span>
+                    {cl.pinyin && (
+                      <span className="text-xs font-semibold text-ink-muted">{cl.pinyin}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {/* Polyphonic Readings (Đa âm 多音字) */}
           {(lexicon?.polyphonicReadings?.length || polyphonicInfo.matchedChars.length > 0) && (
@@ -737,31 +841,58 @@ export function WordDetailCard({
               ? lexicon.characters
               : chars.map((ch) => {
                   const sig = decomposeHanzi(ch);
+                  const mmah = decompMap.get(ch);
+                  const mmahComponents: Array<{
+                    char: string;
+                    sinoViet: string;
+                    role: 'semantic' | 'phonetic';
+                    meaning: string;
+                  }> = [];
+                  if (mmah?.semanticPart) {
+                    mmahComponents.push({
+                      char: mmah.semanticPart,
+                      sinoViet: '',
+                      role: 'semantic',
+                      meaning: mmah.hint || 'Thành phần biểu ý (Make Me a Hanzi)',
+                    });
+                  }
+                  if (mmah?.phoneticPart) {
+                    mmahComponents.push({
+                      char: mmah.phoneticPart,
+                      sinoViet: '',
+                      role: 'phonetic',
+                      meaning: 'Thành phần gợi âm (Make Me a Hanzi)',
+                    });
+                  }
                   return {
                     char: ch,
                     traditionalChar: ch,
-                    pinyin: [entry.pinyin],
+                    pinyin: mmah?.pinyin?.length ? mmah.pinyin : [entry.pinyin],
                     sinoVietnamese: entry.hanViet ? [entry.hanViet] : [],
                     radical: {
-                      char: sig?.radical || entry.radical || ch,
-                      name: sig?.radicalName || 'Bộ thủ',
+                      char: mmah?.radical || sig?.radical || entry.radical || ch,
+                      name: sig?.radicalName || (mmah?.radical ? `Bộ ${mmah.radical}` : 'Bộ thủ'),
                       pinyin: '',
-                      meaning: sig?.radicalMeaning || '',
+                      meaning: sig?.radicalMeaning || mmah?.definition || '',
                     },
-                    decomposition: sig?.structure || `⿰${ch}`,
+                    decomposition: mmah?.decomposition || sig?.structure || '',
                     components:
                       sig?.components.map((c) => ({
                         char: c.part,
                         sinoViet: c.name,
                         role: 'semantic' as const,
                         meaning: c.meaning,
-                      })) || [],
-                    sixWritings: 'hình thanh' as const,
-                    strokeCount: sig?.strokeCount || 8,
-                    strokeOrderCode: '45251251',
+                      })) || mmahComponents,
+                    sixWritings: (mmah?.etymologyTypeVi || 'hình thanh') as
+                      | 'tượng hình'
+                      | 'chỉ sự'
+                      | 'hội ý'
+                      | 'hình thanh',
+                    strokeCount: mmah?.strokeCount || sig?.strokeCount || 0,
+                    strokeOrderCode: '',
                     classicalCitations: [] as string[],
                     historicalForms: [],
-                    defaultMnemonic: sig?.mnemonic,
+                    defaultMnemonic: sig?.mnemonic || mmah?.hint,
                   };
                 })
             ).map((charItem, idx) => (
@@ -790,24 +921,40 @@ export function WordDetailCard({
                         <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-semibold">
                           Lục thư: {charItem.sixWritings.toUpperCase()}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-surface text-ink-muted text-xs font-semibold">
-                          {charItem.strokeCount} nét
-                        </span>
+                        {charItem.strokeCount > 0 && (
+                          <span
+                            data-testid={`dict-char-strokes-${charItem.char}`}
+                            className="px-2 py-0.5 rounded-md bg-surface text-ink-muted text-xs font-semibold"
+                          >
+                            {charItem.strokeCount} nét
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-ink-muted mt-1">
                         Bộ thủ:{' '}
-                        <strong className="font-hanzi text-ink">{charItem.radical.char}</strong> (Bộ{' '}
-                        {charItem.radical.name} — {charItem.radical.meaning}) · Cấu trúc:{' '}
-                        <code className="font-mono text-primary">{charItem.decomposition}</code>
+                        <strong className="font-hanzi text-ink">{charItem.radical.char}</strong> (
+                        {charItem.radical.name}
+                        {charItem.radical.meaning ? ` — ${charItem.radical.meaning}` : ''})
+                        {charItem.decomposition && (
+                          <>
+                            {' '}· Cấu trúc:{' '}
+                            <code className="font-mono text-primary">{charItem.decomposition}</code>{' '}
+                            <span className="text-ink-subtle">
+                              ({describeIdsStructure(charItem.decomposition)})
+                            </span>
+                          </>
+                        )}
                       </p>
-                      <p className="text-xs text-ink-subtle mt-0.5">
-                        Mã thứ tự nét (<code className="font-mono">{charItem.strokeOrderCode}</code>
-                        ):{' '}
-                        {Array.from(charItem.strokeOrderCode)
-                          .slice(0, 6)
-                          .map((d) => STROKE_DIGIT_NAMES[d] || 'Nét')
-                          .join(' → ')}
-                      </p>
+                      {charItem.strokeOrderCode && (
+                        <p className="text-xs text-ink-subtle mt-0.5">
+                          Mã thứ tự nét (<code className="font-mono">{charItem.strokeOrderCode}</code>
+                          ):{' '}
+                          {Array.from(charItem.strokeOrderCode)
+                            .slice(0, 6)
+                            .map((d) => STROKE_DIGIT_NAMES[d] || 'Nét')
+                            .join(' → ')}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -917,9 +1064,20 @@ export function WordDetailCard({
                 </p>
                 {ex.pinyin && <p className="text-xs font-medium text-primary">{ex.pinyin}</p>}
                 {ex.meaning && <p className="text-sm text-ink-muted">{ex.meaning}</p>}
-                {ex.source && (
+                {ex.sourceUrl ? (
+                  <a
+                    href={ex.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid={ex.tatoebaId ? `tatoeba-link-${ex.tatoebaId}` : undefined}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                  >
+                    <span>{ex.source || `Tatoeba #${ex.tatoebaId} (CC BY 2.0 FR)`}</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                ) : ex.source ? (
                   <span className="inline-block text-[10px] text-ink-subtle">{ex.source}</span>
-                )}
+                ) : null}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -947,6 +1105,70 @@ export function WordDetailCard({
       {/* TAB 4: NGỮ PHÁP, KẾT HỢP TỪ & MẸO NHỚ CỘNG ĐỒNG + AI */}
       {activeTab === 'mnemonics' && (
         <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-mnemonics">
+          {/* Liên kết 2 chiều: Thư viện Ngữ pháp HSK 1–6 */}
+          {matchedGrammar.length > 0 && (
+            <div
+              data-testid="dict-linked-grammar-section"
+              className="rounded-2xl bg-surface-2/80 border border-border p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+                  <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
+                  Ngữ pháp HSK 1–6 liên quan ({matchedGrammar.length})
+                </h3>
+                {onOpenGrammarLibrary && (
+                  <button
+                    type="button"
+                    data-testid="dict-open-grammar-library-btn"
+                    onClick={onOpenGrammarLibrary}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Mở Thư viện Ngữ pháp →
+                  </button>
+                )}
+              </div>
+              <div className="grid gap-2.5">
+                {matchedGrammar.map((gp) => (
+                  <div
+                    key={gp.id}
+                    data-testid={`dict-linked-grammar-${gp.id}`}
+                    className="rounded-xl bg-surface border border-border p-3 space-y-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary font-semibold">
+                        HSK {gp.level}
+                      </span>
+                      <span className="font-bold text-ink">{gp.title}</span>
+                    </div>
+                    <p className="font-mono text-xs text-primary bg-surface-2/80 rounded-lg px-2.5 py-1">
+                      {gp.pattern}
+                    </p>
+                    <p className="text-ink-muted leading-relaxed">{gp.explanationVi}</p>
+                    {gp.examples[0] && (
+                      <div className="flex items-start justify-between gap-2 pt-1 border-t border-border/60">
+                        <div className="min-w-0">
+                          <p lang="zh-CN" className="font-hanzi text-sm text-ink">
+                            {gp.examples[0].zh}
+                          </p>
+                          <p className="text-[11px] text-primary">{gp.examples[0].pinyin}</p>
+                          <p className="text-[11px] text-ink-muted">{gp.examples[0].vi}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakChinese(gp.examples[0].zh)}
+                          aria-label={`Nghe ví dụ ngữ pháp ${gp.title}`}
+                          className="w-8 h-8 rounded-full bg-primary-soft text-primary hover:bg-primary hover:text-on-primary grid place-items-center shrink-0 cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Grammar Notes & Collocations */}
           {lexicon?.grammarNotes && lexicon.grammarNotes.length > 0 && (
             <div className="rounded-2xl bg-surface-2/80 border border-border p-4 space-y-2">

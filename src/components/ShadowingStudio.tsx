@@ -249,17 +249,47 @@ function MicButton({
 /* Studio                                                                      */
 /* -------------------------------------------------------------------------- */
 
+export interface ShadowingReturnMeta {
+  mode: StudioTabMode;
+  itemId?: string;
+  sentenceIndex?: number;
+  timestamp?: number;
+}
+
 export const ShadowingStudio: React.FC<{
   slides: VocabSlide[];
   /** Bấm vào một chữ để mở sang trang Từ điển chi tiết nếu cần. */
-  onLookupWord?: (word: string) => void;
-  /** Tab mở sẵn (từ ô tìm kiếm): level, todaii, video, passage. Giá trị lạ bị bỏ qua. */
+  onLookupWord?: (word: string, context?: ShadowingReturnMeta) => void;
+  /** Bấm Luyện viết trực tiếp từ popover tra từ nhanh. */
+  onPracticeWriting?: (hanzi: string, context?: ShadowingReturnMeta) => void;
+  /** Đồng bộ slide mới khi lưu Flashcard nhanh từ popover. */
+  onAddSlides?: (newSlides: VocabSlide[]) => void;
+  /** Tab mở sẵn (từ ô tìm kiếm hoặc quay lại bài học): level, todaii, video, passage. */
   initialMode?: string;
-  /** Bài đọc mở sẵn (từ ô tìm kiếm). Mã lạ bị bỏ qua. */
+  /** Bài đọc mở sẵn (từ ô tìm kiếm hoặc quay lại bài học). */
   initialPassageId?: string;
-}> = ({ slides, onLookupWord, initialMode, initialPassageId }) => {
+  /** Chỉ số câu mở sẵn (0-based) khi quay lại từ Từ điển / Luyện viết. */
+  initialSentenceIndex?: number;
+  /** Mã video YouTube mở sẵn khi quay lại chế độ Video. */
+  initialVideoId?: string;
+  /** Mốc thời gian video (giây) khi quay lại chế độ Video. */
+  initialVideoTimestamp?: number;
+}> = ({
+  slides,
+  onLookupWord,
+  onPracticeWriting,
+  onAddSlides,
+  initialMode,
+  initialPassageId,
+  initialSentenceIndex,
+  initialVideoId,
+  initialVideoTimestamp,
+}) => {
   const initialPassage = initialPassageId
     ? READING_PASSAGES.find((item) => item.id === initialPassageId) || null
+    : null;
+  const initialTodaiiArticle = initialPassageId
+    ? TODAII_GRADED_SHADOWING_ARTICLES.find((item) => item.id === initialPassageId) || null
     : null;
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
   const assignment = useMemo(() => {
@@ -319,7 +349,7 @@ export const ShadowingStudio: React.FC<{
   );
   const [selectedTopic, setSelectedTopic] = useState<ShadowingTopicCategory>('all');
   const [selectedArticleId, setSelectedArticleId] = useState<string>(
-    () => TODAII_GRADED_SHADOWING_ARTICLES[0].id
+    () => initialTodaiiArticle?.id || TODAII_GRADED_SHADOWING_ARTICLES[0].id
   );
   const [rolePlayTargetRole, setRolePlayTargetRole] = useState<'ALL' | 'B'>('ALL');
   const [showAiGenerator, setShowAiGenerator] = useState<boolean>(false);
@@ -391,7 +421,11 @@ export const ShadowingStudio: React.FC<{
     return library.filter((s) => s.level === level);
   }, [mode, activeTodaiiArticle, passage, library, level]);
 
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    typeof initialSentenceIndex === 'number' && initialSentenceIndex >= 0
+      ? initialSentenceIndex
+      : 0
+  );
   const safeIndex = sentences.length ? Math.min(index, sentences.length - 1) : 0;
   const current: (ShadowSentence & { speaker?: string; speakerName?: string; startTimeSec?: number; endTimeSec?: number }) | undefined =
     sentences[safeIndex];
@@ -682,8 +716,11 @@ export const ShadowingStudio: React.FC<{
 
   const saveAttempt = (sentence: ShadowSentence, score: number | null) => {
     setProgress((prev) => recordShadowAttempt(prev, sentence.id, score));
-    // recordShadowAttempt đã cộng nhiệm vụ Shadowing; câu shadowing không phải một từ vựng.
-    recordStudyActivity(slides);
+    // recordShadowAttempt đã cộng nhiệm vụ Shadowing; ghi riêng vào completedActivities (không phải từ vựng).
+    recordStudyActivity(slides, new Date(), {
+      id: `shadowing:${sentence.id}`,
+      type: 'shadowing',
+    });
   };
 
   const listenOnce = async (
@@ -1033,10 +1070,33 @@ export const ShadowingStudio: React.FC<{
     }
   };
 
-  // Mở từ ô tìm kiếm: chọn tab như khi người học tự bấm. App dựng lại trang khi đường dẫn đổi.
+  const buildCurrentShadowContext = (): ShadowingReturnMeta => ({
+    mode,
+    itemId:
+      mode === 'passage'
+        ? passageId || undefined
+        : mode === 'todaii'
+        ? activeTodaiiArticle?.id
+        : undefined,
+    sentenceIndex: safeIndex,
+  });
+
+  // Mở từ ô tìm kiếm hoặc nút Quay lại bài học: chọn đúng tab & khôi phục đúng vị trí câu.
   useEffect(() => {
-    if (initialPassage) selectMode('passage');
-    else if (initialMode && initialMode in MODE_SHORT_LABELS) selectMode(initialMode as StudioTabMode);
+    const restoreIndex =
+      typeof initialSentenceIndex === 'number' && initialSentenceIndex >= 0
+        ? initialSentenceIndex
+        : null;
+    if (initialPassage) {
+      selectMode('passage');
+    } else if (initialMode && initialMode in MODE_SHORT_LABELS) {
+      selectMode(initialMode as StudioTabMode);
+    } else if (initialTodaiiArticle) {
+      selectMode('todaii');
+    }
+    if (restoreIndex !== null) {
+      setIndex(restoreIndex);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1127,8 +1187,32 @@ export const ShadowingStudio: React.FC<{
           showSandhiNotes={showSandhiNotes}
           showMeaning={showMeaning}
           onToggleMeaning={() => setShowMeaning((v) => !v)}
-          onLookupWordInDictionary={onLookupWord}
-          initialVideoUrlOrId={null}
+          onAddSlides={onAddSlides}
+          onPracticeWriting={
+            onPracticeWriting
+              ? (hanzi, ctx) =>
+                  onPracticeWriting(hanzi, {
+                    mode: 'video',
+                    itemId: ctx?.itemId,
+                    timestamp: ctx?.timestamp,
+                    sentenceIndex: ctx?.sentenceIndex,
+                  })
+              : undefined
+          }
+          onLookupWordInDictionary={
+            onLookupWord
+              ? (word, ctx) =>
+                  onLookupWord(word, {
+                    mode: 'video',
+                    itemId: ctx?.itemId,
+                    timestamp: ctx?.timestamp,
+                    sentenceIndex: ctx?.sentenceIndex,
+                  })
+              : undefined
+          }
+          initialVideoUrlOrId={initialVideoId || null}
+          initialTimestampSec={initialVideoTimestamp ?? null}
+          initialCueIndex={initialSentenceIndex ?? null}
           initialHubTab="explore"
         />
       )}
@@ -1683,8 +1767,18 @@ export const ShadowingStudio: React.FC<{
                   word={inlineLookupWord}
                   sentenceContext={current.hanzi}
                   slides={slides}
+                  onAddSlides={onAddSlides}
                   onClose={() => setInlineLookupWord(null)}
-                  onOpenFullDictionary={onLookupWord}
+                  onPracticeWriting={
+                    onPracticeWriting
+                      ? (hanzi) => onPracticeWriting(hanzi, buildCurrentShadowContext())
+                      : undefined
+                  }
+                  onOpenFullDictionary={
+                    onLookupWord
+                      ? (word) => onLookupWord(word, buildCurrentShadowContext())
+                      : undefined
+                  }
                 />
               )}
 
@@ -1800,7 +1894,7 @@ export const ShadowingStudio: React.FC<{
                       <button
                         type="button"
                         data-testid="shadowing-lookup-btn"
-                        onClick={() => onLookupWord(selected.char)}
+                        onClick={() => onLookupWord(selected.char, buildCurrentShadowContext())}
                         className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
                       >
                         <BookOpenCheck className="h-4 w-4 text-primary" aria-hidden="true" />

@@ -64,6 +64,11 @@ import {
 } from '../utils/hskStudyHelpers';
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
+import {
+  buildLearningHistorySnapshot,
+  buildNextLearningSteps,
+  type NextLearningStep,
+} from '../utils/unifiedVocab';
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -326,6 +331,42 @@ export function HomeDashboard({
     dailyGoal: dailyProgress.dailyGoal,
     questsDone: completedQuestsCount,
     questsTotal: questItems.length,
+  };
+
+  const historySnapshot = useMemo(
+    () =>
+      buildLearningHistorySnapshot({
+        slides,
+        srsRecords,
+        dailyProgress,
+        dailyQuests,
+        dueReviewCount: effectiveDueReviewCount,
+      }),
+    [slides, srsRecords, dailyProgress, dailyQuests, effectiveDueReviewCount]
+  );
+
+  const nextLearningSteps = useMemo(
+    () =>
+      buildNextLearningSteps({
+        slides,
+        srsRecords,
+        dailyProgress,
+        dailyQuests,
+        dueReviewCount: effectiveDueReviewCount,
+        pendingAssignmentCount,
+        currentSlideHanzi: current?.hanzi,
+      }),
+    [slides, srsRecords, dailyProgress, dailyQuests, effectiveDueReviewCount, pendingAssignmentCount, current?.hanzi]
+  );
+
+  const handleRunNextStep = (step: NextLearningStep) => {
+    if (step.target === 'flashcard') onOpenFlashcard();
+    else if (step.target === 'homework') onOpenHomework();
+    else if (step.target === 'writing') {
+      if (current) onPracticeWriting(current);
+      else onContinueLesson();
+    } else if (step.target === 'shadowing') onOpenShadowing();
+    else onContinueLesson();
   };
 
   /**
@@ -888,6 +929,83 @@ export function HomeDashboard({
               {dailyProgress.freezeCards ?? 1}/2 thẻ băng giữ chuỗi
             </span>
           </div>
+        </section>
+
+        {/* Gợi ý bước học tiếp theo & Tóm tắt lịch sử học thực tế (100% real data) */}
+        <section
+          aria-labelledby="next-steps-heading"
+          data-testid="home-next-steps-card"
+          className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 id="next-steps-heading" className="text-[15px] font-semibold text-ink">
+                Gợi ý học tiếp &amp; Lịch sử học tập
+              </h3>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Ưu tiên tự động theo lịch ôn SRS, sổ từ hay quên và tiến độ thực tế hôm nay
+              </p>
+            </div>
+            <span className="text-xs font-medium text-ink-muted tabular-nums">
+              Đã nắm vững {historySnapshot.masteredSrsCount} từ SRS · {historySnapshot.mistakeWordsCount} từ hay quên
+            </span>
+          </div>
+
+          <dl
+            data-testid="home-learning-history-summary"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
+          >
+            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
+              <dt className="text-ink-muted">Đã thuộc</dt>
+              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
+                {historySnapshot.learnedWordsCount}/{historySnapshot.totalDeckWordsCount}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
+              <dt className="text-ink-muted">Ôn hôm nay</dt>
+              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
+                {historySnapshot.reviewedTodayCount} từ
+              </dd>
+            </div>
+            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
+              <dt className="text-ink-muted">Luyện viết</dt>
+              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
+                {historySnapshot.writingDoneToday} chữ
+              </dd>
+            </div>
+            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
+              <dt className="text-ink-muted">Shadowing</dt>
+              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
+                {historySnapshot.shadowingDoneToday} câu
+              </dd>
+            </div>
+          </dl>
+
+          {nextLearningSteps.length > 0 && (
+            <ul className="space-y-2" data-testid="home-next-steps-list">
+              {nextLearningSteps.map((step) => (
+                <li
+                  key={step.id}
+                  data-testid={`home-next-step-${step.id}`}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-border bg-surface-2/50 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">{step.title}</p>
+                    <p className="text-xs text-ink-muted mt-0.5">{step.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`home-next-step-btn-${step.id}`}
+                    onClick={() => handleRunNextStep(step)}
+                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer self-start sm:self-center"
+                  >
+                    <span>{step.actionLabel}</span>
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {hasRealAssignment && (

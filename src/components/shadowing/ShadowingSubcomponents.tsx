@@ -1,9 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  BookmarkCheck,
-  BookmarkPlus,
-  BookOpenCheck,
   EyeOff,
   Flame,
   Layers,
@@ -18,12 +15,11 @@ import {
   X,
 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
-import { loadStoredSrsRecords, saveStoredSrsRecords } from '../../utils/hskStudyHelpers';
 import {
   addWordToPersonalNotebook,
   loadPersonalNotebooks,
 } from '../../utils/notebooksAndTopics';
-import { speakWordWithContext } from '../../utils/polyphonicTts';
+import { WordQuickActions } from '../ui/WordQuickActions';
 import {
   type ChineseScriptMode,
   generateAiShadowingPassageLocally,
@@ -456,195 +452,161 @@ export const InlineWordLookupPopover: React.FC<{
   sentenceContext: string;
   slides: VocabSlide[];
   onClose: () => void;
+  onAddSlides?: (newSlides: VocabSlide[]) => void;
+  onPracticeWriting?: (hanzi: string) => void;
   onOpenFullDictionary?: (hanzi: string) => void;
-}> = React.memo(({ word, sentenceContext, slides, onClose, onOpenFullDictionary }) => {
-  const [savedNotebook, setSavedNotebook] = useState(false);
-  const [savedSrs, setSavedSrs] = useState(() =>
-    slides.some((s) => s.hanzi === word.hanzi)
-  );
-  const [notice, setNotice] = useState<string | null>(null);
+}> = React.memo(
+  ({
+    word,
+    sentenceContext,
+    slides,
+    onClose,
+    onAddSlides,
+    onPracticeWriting,
+    onOpenFullDictionary,
+  }) => {
+    const [notice, setNotice] = useState<string | null>(null);
 
-  const handleSaveToNotebookAndSrs = () => {
-    const notebooks = loadPersonalNotebooks();
-    const targetNbId = notebooks[0]?.id || 'nb-mistake-focus';
-    addWordToPersonalNotebook(targetNbId, {
-      hanzi: word.hanzi,
-      pinyin: word.pinyin,
-      hanViet: word.sinoViet || '',
-      meaning: word.meaningVi,
-      hskLevel: `HSK ${word.hskLevel}`,
-      partOfSpeech: word.classifier ? `Danh từ (Lượng từ: ${word.classifier})` : 'Từ vựng',
-      exampleHanzi: sentenceContext,
-      addedAt: new Date().toISOString().slice(0, 10),
-    });
-    const srsMap = loadStoredSrsRecords(slides);
-    const slideKey = slides.find((s) => s.hanzi === word.hanzi)?.id || `shadow-srs-${word.hanzi}`;
-    srsMap[slideKey] = {
-      slideId: slideKey,
-      hanzi: word.hanzi,
-      pinyin: word.pinyin,
-      hanViet: word.sinoViet || '',
-      meaning: word.meaningVi,
-      hskLevel: `HSK ${word.hskLevel}`,
-      rating: 'hard',
-      intervalLabel: 'Cần củng cố (10 phút)',
-      reviewCount: (srsMap[slideKey]?.reviewCount || 0) + 1,
-      inMistakeBook: true,
-      nextReviewTimestamp: Date.now(),
-      updatedAt: 'Từ bài đọc Shadowing',
+    const handleSavedToFlashcards = (hanzi: string, alreadyExisted: boolean) => {
+      const notebooks = loadPersonalNotebooks();
+      const targetNbId = notebooks[0]?.id || 'nb-mistake-focus';
+      addWordToPersonalNotebook(targetNbId, {
+        hanzi: word.hanzi,
+        pinyin: word.pinyin,
+        hanViet: word.sinoViet || '',
+        meaning: word.meaningVi,
+        hskLevel: `HSK ${word.hskLevel}`,
+        partOfSpeech: word.classifier ? `Danh từ (Lượng từ: ${word.classifier})` : 'Từ vựng',
+        exampleHanzi: sentenceContext,
+        addedAt: new Date().toISOString().slice(0, 10),
+      });
+      setNotice(
+        alreadyExisted
+          ? `“${hanzi}” đã có trong Flashcard SRS (đã đồng bộ Sổ tay).`
+          : `Đã lưu “${hanzi}” vào Sổ tay & hàng đợi ôn tập Flashcard SRS!`
+      );
     };
-    saveStoredSrsRecords(srsMap);
-    setSavedNotebook(true);
-    setSavedSrs(true);
-    setNotice(`Đã lưu “${word.hanzi}” vào Sổ tay & hàng đợi ôn tập Flashcard SRS!`);
-  };
 
-  return (
-    <div
-      role="dialog"
-      aria-label={`Từ điển nhanh: ${word.hanzi}`}
-      data-testid="dictionary-word-detail"
-      className="rounded-2xl liquid-glass-card border border-primary/35 p-4 text-left space-y-3 shadow-xl animate-pop-in"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span
-              lang="zh-CN"
-              data-testid="dictionary-word-hanzi"
-              className="font-hanzi text-3xl font-bold text-ink"
-            >
-              {word.hanzi}
-            </span>
-            {word.traditional !== word.hanzi && (
-              <span lang="zh-Hant" className="font-hanzi text-lg text-ink-muted">
-                ({word.traditional})
+    return (
+      <div
+        role="dialog"
+        aria-label={`Từ điển nhanh: ${word.hanzi}`}
+        data-testid="dictionary-word-detail"
+        className="rounded-2xl liquid-glass-card border border-primary/35 p-4 text-left space-y-3 shadow-xl animate-pop-in"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span
+                lang="zh-CN"
+                data-testid="dictionary-word-hanzi"
+                className="font-hanzi text-3xl font-bold text-ink"
+              >
+                {word.hanzi}
               </span>
-            )}
-            <span className="text-base font-semibold text-primary">{word.pinyin}</span>
-            {word.spokenPinyin !== word.pinyin && (
-              <span className="text-xs font-medium text-amber-600 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md">
-                Biến điệu: {word.spokenPinyin}
+              {word.traditional !== word.hanzi && (
+                <span lang="zh-Hant" className="font-hanzi text-lg text-ink-muted">
+                  ({word.traditional})
+                </span>
+              )}
+              <span className="text-base font-semibold text-primary">{word.pinyin}</span>
+              {word.spokenPinyin !== word.pinyin && (
+                <span className="text-xs font-medium text-amber-600 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md">
+                  Biến điệu: {word.spokenPinyin}
+                </span>
+              )}
+              <span
+                className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${getHskBadgeClass(
+                  word.hskLevel
+                )}`}
+              >
+                HSK {word.hskLevel}
               </span>
-            )}
-            <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${getHskBadgeClass(
-                word.hskLevel
-              )}`}
-            >
-              HSK {word.hskLevel}
-            </span>
-          </div>
-          {word.sinoViet && (
-            <div className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-ink-subtle">
-              Âm Hán Việt: [{word.sinoViet.toUpperCase()}]
             </div>
-          )}
-        </div>
-        <button
-          type="button"
-          aria-label="Đóng tra từ nhanh"
-          onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 cursor-pointer"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <p data-testid="dictionary-word-meaning" className="text-sm font-medium text-ink">
-        Nghĩa: {word.meaningVi}
-      </p>
-
-      {sentenceContext && (
-        <div
-          data-testid="dictionary-word-example"
-          className="rounded-xl bg-surface-2/80 border border-border/70 px-3 py-2 text-xs space-y-0.5"
-        >
-          <span className="font-semibold text-ink-muted">Ví dụ trong video:</span>
-          <p lang="zh-CN" className="font-hanzi text-sm font-semibold text-ink">
-            {sentenceContext}
-          </p>
-        </div>
-      )}
-
-      {word.classifier && (
-        <p className="text-xs text-ink-muted">
-          Lượng từ đi kèm (<span lang="zh-CN">量词</span>):{' '}
-          <strong lang="zh-CN" className="text-primary">{word.classifier}</strong>
-        </p>
-      )}
-
-      {word.sandhiRule && (
-        <p className="text-xs text-primary bg-primary-soft/40 rounded-xl px-3 py-1.5">
-          {word.sandhiRule.explanationVi}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={() => {
-            cancelChineseSpeech();
-            speakWordWithContext(word.hanzi, sentenceContext, 'normal');
-          }}
-          className="inline-flex items-center gap-1.5 min-h-9 rounded-xl bg-primary-soft text-primary px-3 text-xs font-semibold cursor-pointer hover:opacity-90"
-        >
-          <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-          Nghe 1.0×
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            cancelChineseSpeech();
-            void speakChineseAsync(word.hanzi, 0.65);
-          }}
-          className="inline-flex items-center gap-1.5 min-h-9 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
-        >
-          <Volume2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          Chậm 0.75×
-        </button>
-
-        <button
-          type="button"
-          data-testid="dictionary-add-deck-btn"
-          disabled={savedNotebook}
-          onClick={handleSaveToNotebookAndSrs}
-          className="inline-flex items-center gap-1.5 min-h-9 rounded-xl bg-primary text-on-primary px-3 text-xs font-semibold cursor-pointer disabled:opacity-60"
-        >
-          {savedNotebook || savedSrs ? (
-            <>
-              <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {savedNotebook ? 'Đã lưu vào Flashcard & Sổ tay' : 'Lưu vào Flashcard (Đã có trong bộ thẻ)'}
-            </>
-          ) : (
-            <>
-              <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              Lưu vào Flashcard
-            </>
-          )}
-        </button>
-
-        {onOpenFullDictionary && (
+            {word.sinoViet && (
+              <div className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+                Âm Hán Việt: [{word.sinoViet.toUpperCase()}]
+              </div>
+            )}
+          </div>
           <button
             type="button"
-            data-testid="shadowing-open-full-dict-btn"
-            onClick={() => onOpenFullDictionary(word.hanzi)}
-            className="inline-flex items-center gap-1.5 min-h-9 rounded-xl border border-border px-3 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-2 cursor-pointer"
+            aria-label="Đóng tra từ nhanh"
+            onClick={onClose}
+            className="grid h-8 w-8 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 cursor-pointer"
           >
-            <BookOpenCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Mở trang Từ điển chi tiết
+            <X className="h-4 w-4" />
           </button>
+        </div>
+
+        <p data-testid="dictionary-word-meaning" className="text-sm font-medium text-ink">
+          Nghĩa: {word.meaningVi}
+        </p>
+
+        {sentenceContext && (
+          <div
+            data-testid="dictionary-word-example"
+            className="rounded-xl bg-surface-2/80 border border-border/70 px-3 py-2 text-xs space-y-0.5"
+          >
+            <span className="font-semibold text-ink-muted">Ví dụ trong bài:</span>
+            <p lang="zh-CN" className="font-hanzi text-sm font-semibold text-ink">
+              {sentenceContext}
+            </p>
+          </div>
+        )}
+
+        {word.classifier && (
+          <p className="text-xs text-ink-muted">
+            Lượng từ đi kèm (<span lang="zh-CN">量词</span>):{' '}
+            <strong lang="zh-CN" className="text-primary">{word.classifier}</strong>
+          </p>
+        )}
+
+        {word.sandhiRule && (
+          <p className="text-xs text-primary bg-primary-soft/40 rounded-xl px-3 py-1.5">
+            {word.sandhiRule.explanationVi}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <WordQuickActions
+            word={{
+              hanzi: word.hanzi,
+              pinyin: word.pinyin,
+              hanViet: word.sinoViet || '',
+              meaning: word.meaningVi,
+              hskLevel: `HSK ${word.hskLevel}`,
+              exampleHanzi: sentenceContext,
+            }}
+            slides={slides}
+            onAddSlides={onAddSlides}
+            onPracticeWriting={onPracticeWriting}
+            onLookupDetail={onOpenFullDictionary}
+            onSavedToFlashcards={handleSavedToFlashcards}
+            compact
+          />
+          <button
+            type="button"
+            onClick={() => {
+              cancelChineseSpeech();
+              void speakChineseAsync(word.hanzi, 0.65);
+            }}
+            className="inline-flex items-center gap-1.5 h-8 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
+          >
+            <Volume2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            Chậm 0.75×
+          </button>
+        </div>
+
+        {notice && (
+          <p data-testid="dictionary-notice" className="text-xs font-medium text-success">
+            {notice}
+          </p>
         )}
       </div>
-
-      {notice && (
-        <p data-testid="dictionary-notice" className="text-xs font-medium text-success">
-          {notice}
-        </p>
-      )}
-    </div>
-  );
-});
+    );
+  }
+);
 
 /* -------------------------------------------------------------------------- */
 /* 6. BinBin AI Shadowing Generator (SRS Weak Words + Role-Play A/B)          */

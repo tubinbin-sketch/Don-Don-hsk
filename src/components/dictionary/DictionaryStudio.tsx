@@ -1,11 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BookMarked,
   Bookmark,
+  BookmarkCheck,
   BookOpenCheck,
+  FileText,
   FolderPlus,
+  Grid3X3,
   History,
   Layers,
+  Plus,
   Search,
   Sparkles,
   Trash2,
@@ -22,7 +27,9 @@ import {
 import {
   hasHanzi,
   levelLabel,
+  normalizePinyinQuery,
   normalizeTraditionalToSimplified,
+  stripDiacritics,
   type DictEntry,
   type DictSearchHit,
 } from '../../utils/dictionarySearch';
@@ -41,7 +48,26 @@ import { GlassIcon } from '../ui/GlassIcon';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { DictionarySearchBar } from './DictionarySearchBar';
 import { HandwritingAndOcrBar } from './HandwritingAndOcrBar';
-import { WordDetailCard } from './WordDetailCard';
+import { WordDetailCard, type WordExample } from './WordDetailCard';
+import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
+import { loadStoredSrsRecords, type SrsWordRecord } from '../../utils/hskStudyHelpers';
+import {
+  getCanonicalHanzi,
+  getWordLearningStatus,
+  quickAddWordToPersonalFlashcards,
+} from '../../utils/unifiedVocab';
+
+const GrammarLibraryPanel = React.lazy(() =>
+  import('./GrammarLibraryPanel').then((m) => ({ default: m.GrammarLibraryPanel }))
+);
+const RadicalLookupPanel = React.lazy(() =>
+  import('./RadicalLookupPanel').then((m) => ({ default: m.RadicalLookupPanel }))
+);
+const ParagraphAnalyzerPanel = React.lazy(() =>
+  import('./ParagraphAnalyzerPanel').then((m) => ({ default: m.ParagraphAnalyzerPanel }))
+);
+
+type DictionaryMode = 'search' | 'grammar' | 'radicals' | 'analyzer';
 
 /** Chờ người học gõ xong mới tra, nên ô tra từ không giật trên điện thoại. */
 const DEBOUNCE_MS = 150;
@@ -60,11 +86,89 @@ function entryToSlide(entry: DictEntry, index: number): VocabSlide | null {
   );
 }
 
+/** Ưu tiên từ vựng trong bài học do giáo viên soạn (src/data/chineseData.ts) lên đầu kết quả khớp. */
+function mergeLessonSlidesFirst(
+  term: string,
+  found: DictSearchHit[],
+  slides: VocabSlide[]
+): DictSearchHit[] {
+  const cleanTerm = term.trim();
+  if (!cleanTerm || slides.length === 0) return found;
+  const simpTerm = normalizeTraditionalToSimplified(cleanTerm);
+  const plainTerm = stripDiacritics(cleanTerm).replace(/\s+/g, ' ').trim();
+  const pyTerm = normalizePinyinQuery(cleanTerm).replace(/\s+/g, '');
+
+  const lessonHits: DictSearchHit[] = [];
+  const lessonHanziSet = new Set<string>();
+
+  for (const slide of slides) {
+    const slideHanzi = getCanonicalHanzi(slide.hanzi);
+    if (!slideHanzi || lessonHanziSet.has(slideHanzi)) continue;
+    const slidePy = normalizePinyinQuery(slide.pinyin || '').replace(/\s+/g, '');
+    const slideVi = stripDiacritics(slide.meaning || '');
+    const slideHv = stripDiacritics(slide.hanViet || '');
+
+    let matchScore = 0;
+    let matchedOn: DictSearchHit['matchedOn'] = 'hanzi';
+    if (hasHanzi(cleanTerm)) {
+      if (slideHanzi === cleanTerm || slideHanzi === simpTerm) {
+        matchScore = 15000;
+      }
+    } else if (plainTerm.length >= 2) {
+      if (slidePy && slidePy === pyTerm) {
+        matchScore = 13000;
+        matchedOn = 'pinyin';
+      } else if (slideHv && slideHv === plainTerm) {
+        matchScore = 12500;
+        matchedOn = 'hanViet';
+      } else if (slideVi && (slideVi === plainTerm || slideVi.split(/[;,/]/).some((s) => s.trim() === plainTerm))) {
+        matchScore = 12000;
+        matchedOn = 'meaning';
+      }
+    }
+
+    if (matchScore === 0) continue;
+    const existingHit = found.find((h) => getCanonicalHanzi(h.entry.hanzi) === slideHanzi);
+    const levelMatch = /(\d)/.exec(slide.hskLevel || '');
+    const levelNum = levelMatch ? Number(levelMatch[1]) : existingHit?.entry.level ?? 1;
+
+    lessonHanziSet.add(slideHanzi);
+    lessonHits.push({
+      entry: {
+        ...(existingHit?.entry || {
+          hanzi: slideHanzi,
+          pinyin: slide.pinyin || '',
+          hanViet: slide.hanViet || '',
+          level: levelNum,
+          meaning: slide.meaning || '',
+          pos: slide.partOfSpeech ? [slide.partOfSpeech] : [],
+          radical: '',
+          frequency: 0,
+          traditional: '',
+        }),
+        hanzi: slideHanzi,
+        pinyin: slide.pinyin || existingHit?.entry.pinyin || '',
+        hanViet: slide.hanViet || existingHit?.entry.hanViet || '',
+        meaning: slide.meaning || existingHit?.entry.meaning || '',
+        level: levelNum,
+        source: 'lesson',
+      },
+      score: matchScore,
+      matchedOn,
+    });
+  }
+
+  if (lessonHits.length === 0) return found;
+  const rest = found.filter((h) => !lessonHanziSet.has(getCanonicalHanzi(h.entry.hanzi)));
+  return [...lessonHits, ...rest];
+}
+
 export function DictionaryStudio({
   slides,
   onAddSlides,
   onOpenWritingModal,
   onGoFlashcards,
+  onGoShadowing,
   initialQuery = '',
   toneColors = true,
 }: {
@@ -72,15 +176,18 @@ export function DictionaryStudio({
   onAddSlides: (slides: VocabSlide[]) => void;
   onOpenWritingModal: (slide: VocabSlide) => void;
   onGoFlashcards: () => void;
+  onGoShadowing?: (hanzi?: string) => void;
   initialQuery?: string;
   toneColors?: boolean;
 }) {
+  const [activeMode, setActiveMode] = useState<DictionaryMode>('search');
   const [query, setQuery] = useState(initialQuery);
   const [hits, setHits] = useState<DictSearchHit[]>([]);
   const [levels, setLevels] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<DictEntry | null>(null);
   const [related, setRelated] = useState<DictEntry[]>([]);
+  const [tatoebaExamples, setTatoebaExamples] = useState<WordExample[]>([]);
   const [suggested, setSuggested] = useState<DictEntry[]>([]);
   const [recent, setRecent] = useState<string[]>(() => loadRecentLookups());
   const [cursor, setCursor] = useState(0);
@@ -88,6 +195,9 @@ export function DictionaryStudio({
   const [notebooks, setNotebooks] = useState<PersonalNotebook[]>(() => loadPersonalNotebooks());
   const [newNotebookName, setNewNotebookName] = useState('');
   const [showNotebookCreator, setShowNotebookCreator] = useState(false);
+  const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
+    loadStoredSrsRecords(slides)
+  );
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef(0);
@@ -101,12 +211,15 @@ export function DictionaryStudio({
       if (active) setSuggested(words);
     });
     const syncNotebooks = () => setNotebooks(loadPersonalNotebooks());
+    const syncSrs = () => setSrsRecords(loadStoredSrsRecords(slides));
     window.addEventListener('hanu_notebooks_updated', syncNotebooks);
+    window.addEventListener('hanu_srs_updated', syncSrs);
     return () => {
       active = false;
       window.removeEventListener('hanu_notebooks_updated', syncNotebooks);
+      window.removeEventListener('hanu_srs_updated', syncSrs);
     };
-  }, []);
+  }, [slides]);
 
   useEffect(() => {
     const term = query.trim();
@@ -126,7 +239,7 @@ export function DictionaryStudio({
       lookupSearch(term, { levels, limit: 40 })
         .then((found) => {
           if (token !== requestRef.current) return;
-          setHits(found);
+          setHits(levels.length === 0 ? mergeLessonSlidesFirst(term, found, slides) : found);
           setCursor(0);
         })
         .finally(() => {
@@ -134,7 +247,7 @@ export function DictionaryStudio({
         });
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [query, levels]);
+  }, [query, levels, slides]);
 
   const openWord = useCallback((entry: DictEntry | null) => {
     if (!entry) return;
@@ -147,6 +260,7 @@ export function DictionaryStudio({
   const openByHanzi = useCallback(
     (hanzi: string) => {
       const clean = normalizeTraditionalToSimplified(hanzi.trim());
+      setActiveMode('search');
       setQuery(clean);
       lookupEntry(clean).then((entry) => {
         if (entry) openWord(entry);
@@ -196,24 +310,96 @@ export function DictionaryStudio({
     [selected, slides.length]
   );
 
-  const examples = useMemo(
-    () =>
-      selected
-        ? findExamplesForWord(selected.hanzi, {
-            slides,
-            smartDict: SMART_HANZI_DICTIONARY,
-            sentences: SHADOWING_LIBRARY.map((item) => ({
-              hanzi: item.hanzi,
-              pinyin: item.pinyin,
-              meaning: item.meaning,
-              sourceLabel: `HSK ${item.level}`,
-            })),
-          })
-        : [],
-    [selected, slides]
+  // Tải lười câu ví dụ song ngữ Trung – Việt từ kho Tatoeba (CC BY 2.0 FR)
+  useEffect(() => {
+    if (!selected?.hanzi) {
+      setTatoebaExamples([]);
+      return;
+    }
+    let active = true;
+    getTatoebaExamplesClient()
+      .findExamplesForTerm(selected.hanzi, 6)
+      .then((rows) => {
+        if (!active) return;
+        setTatoebaExamples(
+          rows.map((row) => ({
+            hanzi: row.hanzi,
+            pinyin: row.pinyin,
+            meaning: row.meaning,
+            source: row.source,
+            sourceUrl: row.sourceUrl,
+            tatoebaId: row.tatoebaId,
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setTatoebaExamples([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected?.hanzi]);
+
+  const examples = useMemo(() => {
+    if (!selected) return [];
+    const base = findExamplesForWord(selected.hanzi, {
+      slides,
+      smartDict: SMART_HANZI_DICTIONARY,
+      sentences: SHADOWING_LIBRARY.map((item) => ({
+        hanzi: item.hanzi,
+        pinyin: item.pinyin,
+        meaning: item.meaning,
+        sourceLabel: `HSK ${item.level}`,
+      })),
+    });
+    if (tatoebaExamples.length === 0) return base;
+    const seen = new Set(base.map((ex) => ex.hanzi.replace(/\s+/g, '')));
+    const merged: WordExample[] = [...base];
+    for (const ex of tatoebaExamples) {
+      const key = ex.hanzi.replace(/\s+/g, '');
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(ex);
+      }
+    }
+    return merged;
+  }, [selected, slides, tatoebaExamples]);
+
+  const selectedWordStatus = useMemo(
+    () => (selected ? getWordLearningStatus(selected.hanzi, slides, srsRecords) : null),
+    [selected, slides, srsRecords]
   );
 
-  const alreadyInDeck = Boolean(selected && slides.some((slide) => slide.hanzi === selected.hanzi));
+  const alreadyInDeck = Boolean(
+    selected && slides.some((slide) => getCanonicalHanzi(slide.hanzi) === getCanonicalHanzi(selected.hanzi))
+  );
+
+  const handleQuickAddToFlashcards = useCallback(
+    (entry: DictEntry) => {
+      const result = quickAddWordToPersonalFlashcards(
+        {
+          hanzi: entry.hanzi,
+          wordId: entry.wordId,
+          numericPinyin: entry.numericPinyin,
+          pinyin: entry.pinyin,
+          hanViet: entry.hanViet,
+          meaning: entry.meaning || entry.hanzi,
+          hskLevel: levelLabel(entry.level),
+          partOfSpeech: entry.pos[0] || '',
+          sourceLabel: 'Lưu nhanh từ Từ điển',
+        },
+        slides,
+        onAddSlides
+      );
+      setSrsRecords(loadStoredSrsRecords(slides));
+      if (result.alreadyInDeck && result.alreadyInSrs) {
+        setNotice(`“${entry.hanzi}” đã có sẵn trong bộ Flashcard SRS của bạn.`);
+      } else {
+        setNotice(`Đã thêm nhanh “${entry.hanzi}” vào bộ thẻ Flashcard cá nhân!`);
+      }
+    },
+    [slides, onAddSlides]
+  );
 
   const addToDeck = (then?: () => void) => {
     if (!selected || !slideForEntry) return;
@@ -266,14 +452,14 @@ export function DictionaryStudio({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="dictionary-heading" className="text-xl font-bold text-ink">
-                Từ điển Hán ngữ &amp; HSK 3.0
+                Từ điển Hán ngữ &amp; HSK 2.0 / 3.0
               </h2>
               <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary text-xs font-semibold">
-                10.900+ mục từ
+                120.000+ mục từ
               </span>
             </div>
             <p className="mt-0.5 text-xs sm:text-sm text-ink-muted">
-              Tra cứu tức thì bằng chữ Hán, Pinyin có/không dấu, âm Hán Việt hoặc nghĩa tiếng Việt — tích hợp chiết tự Lục thư và ví dụ song ngữ.
+              Tra cứu tức thì bằng chữ Hán (giản/phồn thể), Pinyin, âm Hán Việt, tra ngược Việt → Trung hoặc tiếng Anh — tải lười siêu nhẹ, lưu cache ngoại tuyến.
             </p>
           </div>
         </div>
@@ -299,6 +485,83 @@ export function DictionaryStudio({
         </div>
       </header>
 
+      {/* Thanh chuyển chế độ học thuật trong Từ điển */}
+      <nav
+        aria-label="Chế độ tra cứu và thư viện từ điển"
+        data-testid="dictionary-mode-tabs"
+        className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface border border-border p-1.5 shadow-(--ds-shadow-card)"
+      >
+        {(
+          [
+            { id: 'search' as const, label: 'Tra từ điển', icon: Search },
+            { id: 'grammar' as const, label: 'Ngữ pháp HSK (42)', icon: BookMarked },
+            { id: 'radicals' as const, label: 'Bộ thủ & Nét', icon: Grid3X3 },
+            { id: 'analyzer' as const, label: 'Phân tích đoạn văn', icon: FileText },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeMode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              data-testid={`dict-mode-${tab.id}`}
+              aria-pressed={active}
+              onClick={() => setActiveMode(tab.id)}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                active
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {activeMode === 'grammar' && (
+        <Suspense
+          fallback={
+            <div className="rounded-3xl bg-surface border border-border p-8 text-center text-sm text-ink-muted">
+              Đang mở Thư viện Ngữ pháp HSK 1–6...
+            </div>
+          }
+        >
+          <GrammarLibraryPanel onSelectWord={openByHanzi} />
+        </Suspense>
+      )}
+
+      {activeMode === 'radicals' && (
+        <Suspense
+          fallback={
+            <div className="rounded-3xl bg-surface border border-border p-8 text-center text-sm text-ink-muted">
+              Đang nạp bảng Bộ thủ &amp; Số nét...
+            </div>
+          }
+        >
+          <RadicalLookupPanel onSelectWord={openByHanzi} />
+        </Suspense>
+      )}
+
+      {activeMode === 'analyzer' && (
+        <Suspense
+          fallback={
+            <div className="rounded-3xl bg-surface border border-border p-8 text-center text-sm text-ink-muted">
+              Đang mở công cụ Phân tích đoạn văn...
+            </div>
+          }
+        >
+          <ParagraphAnalyzerPanel
+            onSelectWord={openByHanzi}
+            onQuickAddEntry={handleQuickAddToFlashcards}
+          />
+        </Suspense>
+      )}
+
+      {activeMode === 'search' && (
+      <>
       {/* 2. Search Area: Ô tìm kiếm lớn, viết tay/OCR và lịch sử tra cứu nhanh */}
       <div
         data-testid="dictionary-search-area"
@@ -391,45 +654,91 @@ export function DictionaryStudio({
           {query.trim() ? (
             hits.length > 0 ? (
               <ul className="space-y-2" data-testid="dictionary-results">
-                {hits.map((hit, i) => (
-                  <li key={`${hit.entry.hanzi}-${i}`}>
-                    <button
-                      type="button"
-                      data-testid={`dictionary-result-${i}`}
-                      onClick={() => openWord(hit.entry)}
-                      onMouseEnter={() => setCursor(i)}
-                      aria-current={i === cursor ? 'true' : undefined}
-                      className={`w-full rounded-2xl border p-3 text-left transition-colors cursor-pointer ${
-                        i === cursor
-                          ? 'border-primary bg-primary-soft/40'
-                          : 'border-border bg-surface hover:bg-surface-2'
-                      }`}
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span lang="zh-CN" className="font-hanzi text-xl font-semibold text-ink">
-                          {hit.entry.hanzi}
-                          {hit.entry.traditional && hit.entry.traditional !== hit.entry.hanzi && (
-                            <span className="ml-1.5 text-sm font-normal text-ink-subtle">
-                              ({hit.entry.traditional})
+                {hits.map((hit, i) => {
+                  const hitStatus = getWordLearningStatus(hit.entry.hanzi, slides, srsRecords);
+                  const isQuickSaved = hitStatus.inFlashcards;
+                  return (
+                    <li key={`${hit.entry.hanzi}-${i}`}>
+                      <div
+                        onMouseEnter={() => setCursor(i)}
+                        className={`rounded-2xl border p-3 transition-colors ${
+                          i === cursor
+                            ? 'border-primary bg-primary-soft/40'
+                            : 'border-border bg-surface hover:bg-surface-2'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          data-testid={`dictionary-result-${i}`}
+                          onClick={() => openWord(hit.entry)}
+                          aria-current={i === cursor ? 'true' : undefined}
+                          className="w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-xl"
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span lang="zh-CN" className="font-hanzi text-xl font-semibold text-ink">
+                              {hit.entry.hanzi}
+                              {hit.entry.traditional && hit.entry.traditional !== hit.entry.hanzi && (
+                                <span className="ml-1.5 text-sm font-normal text-ink-subtle">
+                                  ({hit.entry.traditional})
+                                </span>
+                              )}
                             </span>
-                          )}
-                        </span>
-                        <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
-                          {levelLabel(hit.entry.level)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-sm">
-                        <PinyinText pinyin={hit.entry.pinyin} toneColors={toneColors} />
-                        {hit.entry.hanViet && (
-                          <span className="ml-1.5 text-ink-subtle font-medium uppercase">
-                            · 【{hit.entry.hanViet}】
+                            <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                              {hit.entry.source === 'lesson' ? 'Bài học' : levelLabel(hit.entry.level)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-sm">
+                            <PinyinText pinyin={hit.entry.pinyin} toneColors={toneColors} />
+                            {hit.entry.hanViet && (
+                              <span className="ml-1.5 text-ink-subtle font-medium uppercase">
+                                · 【{hit.entry.hanViet}】
+                              </span>
+                            )}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{hit.entry.meaning}</p>
+                        </button>
+
+                        <div className="mt-2 pt-2 border-t border-border/60 flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[11px] font-medium ${
+                              hitStatus.stage === 'mastered'
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : hitStatus.stage === 'due'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : hitStatus.stage === 'learning'
+                                ? 'text-primary'
+                                : 'text-ink-subtle'
+                            }`}
+                          >
+                            {hitStatus.stageLabel}
                           </span>
-                        )}
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{hit.entry.meaning}</p>
-                    </button>
-                  </li>
-                ))}
+                          <button
+                            type="button"
+                            data-testid={`dictionary-result-quick-add-${i}`}
+                            onClick={() => handleQuickAddToFlashcards(hit.entry)}
+                            className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition cursor-pointer shrink-0 ${
+                              isQuickSaved
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35'
+                                : 'bg-primary-soft text-primary hover:bg-primary hover:text-on-primary border border-primary/25'
+                            }`}
+                          >
+                            {isQuickSaved ? (
+                              <>
+                                <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                Đã lưu
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Lưu Flashcard
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               !busy && (
@@ -605,8 +914,13 @@ export function DictionaryStudio({
                 examples={examples}
                 related={related}
                 alreadyInDeck={alreadyInDeck}
+                wordStatus={selectedWordStatus || undefined}
+                onQuickAddToFlashcards={() => handleQuickAddToFlashcards(selected)}
                 onAddToDeck={() => addToDeck()}
-                onAddToFlashcards={() => addToDeck(onGoFlashcards)}
+                onAddToFlashcards={() => {
+                  handleQuickAddToFlashcards(selected);
+                  onGoFlashcards();
+                }}
                 onPractiseWriting={() => {
                   if (!alreadyInDeck) onAddSlides([slideForEntry]);
                   onOpenWritingModal(slideForEntry);
@@ -615,7 +929,11 @@ export function DictionaryStudio({
                   if (!alreadyInDeck) onAddSlides([slideForEntry]);
                   onOpenWritingModal(slideForEntry);
                 }}
+                onPracticeSpeaking={
+                  onGoShadowing ? () => onGoShadowing(selected.hanzi) : undefined
+                }
                 onSelectWord={openByHanzi}
+                onOpenGrammarLibrary={() => setActiveMode('grammar')}
                 toneColors={toneColors}
               />
             </>
@@ -701,10 +1019,43 @@ export function DictionaryStudio({
           )}
         </div>
       </div>
+      </>
+      )}
 
-      <p className="text-xs text-ink-subtle">
-        Nguồn kho từ: danh sách HSK 3.0 (complete-hsk-vocabulary, MIT) · nghĩa tiếng Việt từ CVDICT
-        (CC BY-SA 4.0, dịch từ CC-CEDICT) · âm Hán Việt từ hanviet-pinyin-wordlist (MIT) · chiết tự Make Me a Hanzi.
+      <p className="text-xs text-ink-subtle leading-relaxed" data-testid="dictionary-license-attribution">
+        Nguồn kho từ mở (tải lười theo phân mảnh): nghĩa tiếng Việt từ{' '}
+        <span className="font-medium text-ink-muted">CVDICT</span> (CC BY-SA 4.0) · nghĩa tiếng Anh, lượng từ &amp; biến thể từ{' '}
+        <span className="font-medium text-ink-muted">CC-CEDICT</span> (CC BY-SA 4.0) · danh mục HSK 2.0 &amp; 3.0 từ{' '}
+        <span className="font-medium text-ink-muted">complete-hsk-vocabulary</span> (MIT) · âm Hán Việt từ{' '}
+        <span className="font-medium text-ink-muted">hanviet-pinyin-wordlist</span> (MIT) · câu ví dụ song ngữ từ{' '}
+        <a
+          href="https://tatoeba.org/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-ink-muted underline hover:text-primary"
+        >
+          Tatoeba
+        </a>{' '}
+        (
+        <a
+          href="https://creativecommons.org/licenses/by/2.0/fr/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-primary"
+        >
+          CC BY 2.0 FR
+        </a>
+        , kèm mã câu gốc) · chiết tự, bộ thủ &amp; số nét từ{' '}
+        <span className="font-medium text-ink-muted">Make Me a Hanzi</span> (LGPL-3.0-or-later). Dữ liệu nghĩa Việt/Anh phát hành lại theo giấy phép{' '}
+        <a
+          href="https://creativecommons.org/licenses/by-sa/4.0/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-primary"
+        >
+          CC BY-SA 4.0
+        </a>
+        .
       </p>
     </section>
   );

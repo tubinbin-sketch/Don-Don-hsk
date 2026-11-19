@@ -76,11 +76,36 @@ const LONG_OPTIONS = [10, 15, 20, 30];
 const RING_R = 52;
 const RING_C = 2 * Math.PI * RING_R;
 
+function sendPhaseNotification(finished: PomodoroPhase, nextPhase: PomodoroPhase) {
+  try {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (window.Notification.permission !== 'granted') return;
+    const title =
+      finished === 'focus' ? 'Pomodoro · Hoàn thành phiên tập trung' : 'Pomodoro · Hết giờ nghỉ';
+    const body =
+      finished === 'focus'
+        ? `Đến giờ ${PHASE_LABELS[nextPhase].toLowerCase()}.`
+        : 'Sẵn sàng quay lại học tiếng Trung tiếp nhé!';
+    new window.Notification(title, { body });
+  } catch {
+    // Trình duyệt không hỗ trợ hoặc chặn Notification API.
+  }
+}
+
+const NOTIFY_STORAGE_KEY = 'dondon_pomodoro_notify_v1';
+
 export function PomodoroTimer() {
   const [{ settings, state }, setStore] = useState(() => loadPomodoro(Date.now()));
   const [now, setNow] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
   const [finishedNotice, setFinishedNotice] = useState<string | null>(null);
+  const [browserNotifyEnabled, setBrowserNotifyEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(NOTIFY_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -98,27 +123,70 @@ export function PomodoroTimer() {
     []
   );
 
-  // Đồng hồ chỉ chạy khi đang đếm; dừng hẳn khi rảnh để không tốn pin.
+  const syncTick = useCallback(() => {
+    const t = Date.now();
+    setNow(t);
+    setStore((prev) => {
+      const { state: next, finished } = tickPomodoro(prev.state, prev.settings, t);
+      if (!finished) return prev;
+      if (prev.settings.sound) playChime(finished);
+      if (browserNotifyEnabled) sendPhaseNotification(finished, next.phase);
+      setFinishedNotice(
+        finished === 'focus'
+          ? `Xong một phiên tập trung. Đến giờ ${PHASE_LABELS[next.phase].toLowerCase()}.`
+          : 'Hết giờ nghỉ. Sẵn sàng học tiếp.'
+      );
+      savePomodoro(prev.settings, next);
+      return { settings: prev.settings, state: next };
+    });
+  }, [browserNotifyEnabled]);
+
+  // Đồng hồ chỉ chạy khi đang đếm; bắt kịp ngay khi tab quay lại nền trước (visibilitychange / focus).
   useEffect(() => {
     if (state.status !== 'running') return;
-    const id = window.setInterval(() => {
-      const t = Date.now();
-      setNow(t);
-      setStore((prev) => {
-        const { state: next, finished } = tickPomodoro(prev.state, prev.settings, t);
-        if (!finished) return prev;
-        if (prev.settings.sound) playChime(finished);
-        setFinishedNotice(
-          finished === 'focus'
-            ? `Xong một phiên tập trung. Đến giờ ${PHASE_LABELS[next.phase].toLowerCase()}.`
-            : 'Hết giờ nghỉ. Sẵn sàng học tiếp.'
-        );
-        savePomodoro(prev.settings, next);
-        return { settings: prev.settings, state: next };
-      });
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [state.status]);
+    const id = window.setInterval(syncTick, 500);
+    const onForeground = () => {
+      if (document.visibilityState === 'visible') syncTick();
+    };
+    document.addEventListener('visibilitychange', onForeground);
+    window.addEventListener('focus', syncTick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onForeground);
+      window.removeEventListener('focus', syncTick);
+    };
+  }, [state.status, syncTick]);
+
+  const handleToggleBrowserNotify = async (checked: boolean) => {
+    if (checked && typeof window !== 'undefined' && 'Notification' in window) {
+      if (window.Notification.permission === 'default') {
+        try {
+          const perm = await window.Notification.requestPermission();
+          if (perm !== 'granted') {
+            setBrowserNotifyEnabled(false);
+            try {
+              localStorage.setItem(NOTIFY_STORAGE_KEY, '0');
+            } catch {
+              // ignore
+            }
+            return;
+          }
+        } catch {
+          setBrowserNotifyEnabled(false);
+          return;
+        }
+      } else if (window.Notification.permission === 'denied') {
+        setBrowserNotifyEnabled(false);
+        return;
+      }
+    }
+    setBrowserNotifyEnabled(checked);
+    try {
+      localStorage.setItem(NOTIFY_STORAGE_KEY, checked ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -359,6 +427,18 @@ export function PomodoroTimer() {
                 className="h-4 w-4 accent-[var(--token-primary)] cursor-pointer"
               />
             </label>
+            {typeof window !== 'undefined' && 'Notification' in window && (
+              <label className="flex items-center justify-between gap-3 text-sm text-ink cursor-pointer">
+                Thông báo trình duyệt khi hết giờ
+                <input
+                  type="checkbox"
+                  data-testid="pomodoro-notify-toggle"
+                  checked={browserNotifyEnabled}
+                  onChange={(e) => void handleToggleBrowserNotify(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--token-primary)] cursor-pointer"
+                />
+              </label>
+            )}
           </div>
         </div>
       )}

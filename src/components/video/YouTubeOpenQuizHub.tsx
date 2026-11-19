@@ -26,11 +26,8 @@ import {
   Zap,
 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
-import {
-  loadStoredSrsRecords,
-  recordStudyActivity,
-  saveStoredSrsRecords,
-} from '../../utils/hskStudyHelpers';
+import { recordStudyActivity } from '../../utils/hskStudyHelpers';
+import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { recordDailyQuestProgress } from '../../utils/storageService';
 import { getAuthBearerHeaders } from '../../utils/chineseEngine';
 import { executeOptimizedGeminiCall, fetchWithGeminiRetryBackoff } from '../../utils/geminiClientOptimizer';
@@ -113,6 +110,12 @@ function manualTranscriptNotice(reason: VideoLessonPayload['manualTranscriptReas
 export type OpenQuizHubTab = 'explore' | 'shorts' | 'saved';
 export type VideoLearningMode = 'shadowing' | 'dictation' | 'wordset';
 
+export interface VideoReturnMeta {
+  itemId?: string;
+  timestamp?: number;
+  sentenceIndex?: number;
+}
+
 interface YouTubeOpenQuizHubProps {
   slides: VocabSlide[];
   defaultHskLevel: 1 | 2 | 3 | 4 | 5 | 6;
@@ -124,8 +127,12 @@ interface YouTubeOpenQuizHubProps {
   showSandhiNotes: boolean;
   showMeaning: boolean;
   onToggleMeaning: () => void;
-  onLookupWordInDictionary?: (word: string) => void;
+  onAddSlides?: (newSlides: VocabSlide[]) => void;
+  onPracticeWriting?: (hanzi: string, context?: VideoReturnMeta) => void;
+  onLookupWordInDictionary?: (word: string, context?: VideoReturnMeta) => void;
   initialVideoUrlOrId?: string | null;
+  initialTimestampSec?: number | null;
+  initialCueIndex?: number | null;
   initialHubTab?: OpenQuizHubTab;
 }
 
@@ -166,8 +173,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   showSandhiNotes,
   showMeaning,
   onToggleMeaning,
+  onAddSlides,
+  onPracticeWriting,
   onLookupWordInDictionary,
   initialVideoUrlOrId,
+  initialTimestampSec,
+  initialCueIndex,
   initialHubTab,
 }) => {
   // Navigation sub-tabs: Explore | Shorts Feed | Practicing | My Videos
@@ -1029,13 +1040,46 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     }
   }, [initialHubTab]);
 
+  const restoredReturnPosRef = useRef(false);
+
   useEffect(() => {
     if (initialVideoUrlOrId && initialVideoUrlOrId.trim()) {
+      restoredReturnPosRef.current = false;
       void handleLoadVideoLesson(initialVideoUrlOrId.trim(), true);
     }
   }, [initialVideoUrlOrId]);
 
-  // Save word to Flashcard SRS
+  useEffect(() => {
+    if (restoredReturnPosRef.current) return;
+    if (!activeLesson.cues.length) return;
+    const hasCue = typeof initialCueIndex === 'number' && initialCueIndex >= 0;
+    const hasTs = typeof initialTimestampSec === 'number' && initialTimestampSec > 0;
+    if (!hasCue && !hasTs) return;
+    if (
+      initialVideoUrlOrId &&
+      activeLesson.videoId !== initialVideoUrlOrId
+    ) {
+      return;
+    }
+    restoredReturnPosRef.current = true;
+    if (hasCue) {
+      const clamped = Math.min(activeLesson.cues.length - 1, initialCueIndex);
+      setActiveCueIdx(clamped);
+      const targetMs = hasTs
+        ? initialTimestampSec * 1000
+        : activeLesson.cues[clamped]?.startMs || 0;
+      currentPlayMsRef.current = targetMs;
+    } else if (hasTs) {
+      const targetMs = initialTimestampSec * 1000;
+      currentPlayMsRef.current = targetMs;
+      const matched = activeLesson.cues.findIndex(
+        (c) => targetMs >= c.startMs && targetMs <= c.endMs
+      );
+      if (matched >= 0) setActiveCueIdx(matched);
+    }
+  }, [activeLesson, initialCueIndex, initialTimestampSec, initialVideoUrlOrId]);
+
+  // Save word to Flashcard SRS using canonical wordId (prevents duplicate entries across modules)
   const handleSaveWordToSrs = (wordObj: {
     word: string;
     pinyin: string;
@@ -1043,50 +1087,45 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     sinoViet?: string;
     hskLevel?: number;
   }) => {
-    const records = loadStoredSrsRecords(slides);
-    const id = `openquiz-video-${wordObj.word}`;
-    records[id] = {
-      slideId: id,
-      hanzi: wordObj.word,
-      pinyin: wordObj.pinyin,
-      hanViet: wordObj.sinoViet || '',
-      meaning: wordObj.meaningVi,
-      hskLevel: `HSK ${wordObj.hskLevel || defaultHskLevel}`,
-      rating: 'hard',
-      intervalLabel: '1 ngày',
-      reviewCount: (records[id]?.reviewCount || 0) + 1,
-      inMistakeBook: true,
-      nextReviewTimestamp: Date.now(),
-      updatedAt: 'Từ Video OpenQuiz',
-    };
-    saveStoredSrsRecords(records);
-    // Lưu từ để ôn sau chưa phải là ôn từ đó.
-    recordStudyActivity(slides);
+    quickAddWordToPersonalFlashcards(
+      {
+        hanzi: wordObj.word,
+        pinyin: wordObj.pinyin,
+        hanViet: wordObj.sinoViet || '',
+        meaning: wordObj.meaningVi,
+        hskLevel: `HSK ${wordObj.hskLevel || defaultHskLevel}`,
+      },
+      slides,
+      onAddSlides
+    );
+    // Lưu từ từ video ghi vào completedActivities (tách riêng khỏi reviewedWordIds & nhiệm vụ Flashcard).
+    recordStudyActivity(slides, new Date(), {
+      id: `video:${activeLesson.videoId}:${wordObj.word}`,
+      type: 'video',
+    });
     setSavedToastWord(wordObj.word);
     window.setTimeout(() => setSavedToastWord(null), 2200);
   };
 
   const handleSaveAllVideoWordsToSrs = () => {
-    const records = loadStoredSrsRecords(slides);
     for (const item of currentVideoWordSet) {
-      const id = `openquiz-video-${item.word}`;
-      records[id] = {
-        slideId: id,
-        hanzi: item.word,
-        pinyin: item.pinyin,
-        hanViet: item.sinoViet || '',
-        meaning: item.meaningVi,
-        hskLevel: `HSK ${item.hskLevel || defaultHskLevel}`,
-        rating: 'good',
-        intervalLabel: '2 ngày',
-        reviewCount: (records[id]?.reviewCount || 0) + 1,
-        inMistakeBook: false,
-        nextReviewTimestamp: Date.now() + 86400000,
-        updatedAt: 'Từ Video OpenQuiz',
-      };
+      quickAddWordToPersonalFlashcards(
+        {
+          hanzi: item.word,
+          pinyin: item.pinyin,
+          hanViet: item.sinoViet || '',
+          meaning: item.meaningVi,
+          hskLevel: `HSK ${item.hskLevel || defaultHskLevel}`,
+        },
+        slides,
+        onAddSlides
+      );
     }
-    saveStoredSrsRecords(records);
-    if (currentVideoWordSet[0]) {
+    if (currentVideoWordSet.length > 0) {
+      recordStudyActivity(slides, new Date(), {
+        id: `video:${activeLesson.videoId}:vocab-batch`,
+        type: 'video',
+      });
       setSavedToastWord(`Đã lưu ${currentVideoWordSet.length} từ vào SRS`);
       window.setTimeout(() => setSavedToastWord(null), 2400);
     }
@@ -1715,8 +1754,26 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   word={lookupToken.token}
                   sentenceContext={lookupToken.sentenceContext}
                   slides={slides}
+                  onAddSlides={onAddSlides}
                   onClose={() => setLookupToken(null)}
-                  onOpenFullDictionary={onLookupWordInDictionary}
+                  onPracticeWriting={
+                    onPracticeWriting
+                      ? (hanzi) =>
+                          onPracticeWriting(hanzi, {
+                            itemId: activeShortLesson.videoId,
+                            sentenceIndex: shortCueIdx,
+                          })
+                      : undefined
+                  }
+                  onOpenFullDictionary={
+                    onLookupWordInDictionary
+                      ? (word) =>
+                          onLookupWordInDictionary(word, {
+                            itemId: activeShortLesson.videoId,
+                            sentenceIndex: shortCueIdx,
+                          })
+                      : undefined
+                  }
                 />
               )}
 
@@ -2533,6 +2590,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     word={lookupToken.token}
                     sentenceContext={lookupToken.sentenceContext}
                     slides={slides}
+                    onAddSlides={onAddSlides}
                     onClose={() => {
                       const resume = lookupToken.wasPlayingBeforeLookup;
                       setLookupToken(null);
@@ -2541,7 +2599,26 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         setIsVideoPlaying(true);
                       }
                     }}
-                    onOpenFullDictionary={onLookupWordInDictionary}
+                    onPracticeWriting={
+                      onPracticeWriting
+                        ? (hanzi) =>
+                            onPracticeWriting(hanzi, {
+                              itemId: activeLesson.videoId,
+                              timestamp: Math.floor(currentPlayMsRef.current / 1000),
+                              sentenceIndex: activeCueIdx,
+                            })
+                        : undefined
+                    }
+                    onOpenFullDictionary={
+                      onLookupWordInDictionary
+                        ? (word) =>
+                            onLookupWordInDictionary(word, {
+                              itemId: activeLesson.videoId,
+                              timestamp: Math.floor(currentPlayMsRef.current / 1000),
+                              sentenceIndex: activeCueIdx,
+                            })
+                        : undefined
+                    }
                   />
                 )}
 

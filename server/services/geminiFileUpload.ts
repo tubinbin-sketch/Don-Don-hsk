@@ -105,7 +105,7 @@ export async function uploadChunk(
       'X-Goog-Upload-Offset': String(offset),
       'Content-Length': String(chunk.length),
     },
-    body: chunk,
+    body: new Uint8Array(chunk),
   });
   if (!res.ok) throw new Error(`upload_chunk_failed_${res.status}`);
   if (!finalize) return null;

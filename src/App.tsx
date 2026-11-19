@@ -72,6 +72,8 @@ import { HomeDashboard } from './components/HomeDashboard';
 import { PageSkeleton } from './components/ui/PageSkeleton';
 import { EmptyState } from './components/ui/EmptyState';
 import { GlassIcon } from './components/ui/GlassIcon';
+import { ReturnToLessonBanner } from './components/ui/ReturnToLessonBanner';
+import { saveLearningReturnContext } from './utils/learningReturnContext';
 import { appStore, useAppStoreSelector } from './context/AppStoreContext';
 import {
   AppSidebar,
@@ -256,12 +258,12 @@ export default function App() {
   const [teacherTab, setTeacherTab] = useState<TeacherTab>('lesson-builder');
   const [studentTab, setStudentTab] = useState<StudentTab>('today-lesson');
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
-  // Thanh điều hướng trái trên màn hình rộng: mặc định tự ẩn, nội dung dùng hết chiều ngang.
+  // Thanh điều hướng trái trên màn hình rộng: mặc định mở sẵn cho người học mới (vẫn tôn trọng lựa chọn bỏ ghim '0').
   const [sidebarPinned, setSidebarPinned] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY_SIDEBAR_PINNED) === '1';
+      return localStorage.getItem(STORAGE_KEY_SIDEBAR_PINNED) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -270,8 +272,15 @@ export default function App() {
   const [slides, setSlides] = useState<VocabSlide[]>(() =>
     runStorageMigrations(INITIAL_VOCAB_SLIDES)
   );
-  // Từ đang học: nhớ theo mã từ để tải lại trang vẫn mở đúng từ (mặc định: 温暖, vị trí 10).
-  const [activeSlideIndex, setActiveSlideIndex] = usePersistentSlideIndex(slides, 10);
+  // Tách khóa lưu activeSlideId theo tài khoản + lớp học để tải lại trang luôn khôi phục đúng từ đang học.
+  const slideStorageScope = `${
+    userProfile.uid || userProfile.studentCode || userProfile.name || 'guest'
+  }__${userProfile.classId || 'self'}`;
+  const [activeSlideIndex, setActiveSlideIndex] = usePersistentSlideIndex(
+    slides,
+    10,
+    slideStorageScope
+  );
   const [writingModalSlide, setWritingModalSlide] = useState<VocabSlide | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<TeacherThemePreset>(() => {
     let stored: string | null = null;
@@ -298,6 +307,13 @@ export default function App() {
         setUserProfile((prev) => ({ ...prev, role: 'student' }));
       }
       setStudentTab('today-lesson');
+      const requestedSlideId = new URLSearchParams(location.search).get('slide');
+      if (requestedSlideId) {
+        const matchedIdx = slides.findIndex((s) => s.id === requestedSlideId);
+        if (matchedIdx >= 0) {
+          setActiveSlideIndex(matchedIdx);
+        }
+      }
     } else if (path === '/flashcard') {
       if (userProfile.role !== 'student') {
         setUserProfile((prev) => ({ ...prev, role: 'student' }));
@@ -330,7 +346,7 @@ export default function App() {
       }));
       setTeacherTab('class-manager');
     }
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   // Firebase loads in the background after the first screen (see firebaseClient.ts).
   // firebaseUid is the reactive "signed in" signal for the effects below.
@@ -1283,6 +1299,19 @@ export default function App() {
           }`}
         >
         <div ref={pageEnterRef}>
+        <ReturnToLessonBanner
+          currentPathWithSearch={`${location.pathname}${location.search}`}
+          onReturn={(targetPath, ctx) => {
+            if (ctx.route === '/hoc' && ctx.itemId) {
+              const matchedIdx = slides.findIndex((s) => s.id === ctx.itemId);
+              if (matchedIdx >= 0) {
+                setActiveSlideIndex(matchedIdx);
+              }
+            }
+            navigate(targetPath);
+            scrollToStudio();
+          }}
+        />
         <Routes>
           <Route
             path="/"
@@ -1320,7 +1349,22 @@ export default function App() {
             path="/hoc"
             element={
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Bài học & Luyện viết.">
-                <LessonSectionTabs active="hoc" onNavigate={goStudent} />
+                <LessonSectionTabs
+                  active="hoc"
+                  onNavigate={(nextPath) => {
+                    if (nextPath === '/viet-chu' || nextPath === '/luyen-viet' || nextPath === '/tu-dien') {
+                      const currentSlide = slides[activeSlideIndex];
+                      saveLearningReturnContext({
+                        route: '/hoc',
+                        path: currentSlide ? `/hoc?slide=${encodeURIComponent(currentSlide.id)}` : '/hoc',
+                        itemId: currentSlide?.id,
+                        label: 'Bài học đang mở',
+                        subtitle: currentSlide ? `Từ “${currentSlide.hanzi}”` : undefined,
+                      });
+                    }
+                    goStudent(nextPath);
+                  }}
+                />
                 <Suspense fallback={<PageSkeleton label="Đang tải bài học…" />}>
                   <SlideDeckStudio
                     slides={slides}
@@ -1462,8 +1506,21 @@ export default function App() {
                     onAddSlides={handleAddSlides}
                     onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
                     onGoFlashcards={() => {
+                      saveLearningReturnContext({
+                        path: `${location.pathname}${location.search}`,
+                        label: 'Từ điển HSK',
+                        subtitle: new URLSearchParams(location.search).get('q') || undefined,
+                      });
                       setStudentTab('flashcard-srs');
                       navigate('/flashcard');
+                    }}
+                    onGoShadowing={(hanzi) => {
+                      saveLearningReturnContext({
+                        path: `${location.pathname}${location.search}`,
+                        label: 'Từ điển HSK',
+                        subtitle: hanzi ? `Đang tra “${hanzi}”` : undefined,
+                      });
+                      goStudent('/shadowing');
                     }}
                   />
                 </Suspense>
@@ -1474,20 +1531,76 @@ export default function App() {
           {/* /shadowing: listen-and-repeat practice by HSK level */}
           <Route
             path="/shadowing"
-            element={
-              <LazyErrorBoundary fallbackLabel="Không thể tải trang Shadowing.">
-                <Suspense fallback={<PageSkeleton label="Đang tải Shadowing…" />}>
-                  <ShadowingStudio
-                    // Mở từ ô tìm kiếm (?bai=, ?che-do=) thì dựng lại trang ở đúng bài.
-                    key={location.search}
-                    slides={slides}
-                    initialMode={new URLSearchParams(location.search).get('che-do') || undefined}
-                    initialPassageId={new URLSearchParams(location.search).get('bai') || undefined}
-                    onLookupWord={(word) => goStudent(`/tu-dien?q=${encodeURIComponent(word)}`)}
-                  />
-                </Suspense>
-              </LazyErrorBoundary>
-            }
+            element={(() => {
+              const params = new URLSearchParams(location.search);
+              const rawCau = params.get('cau');
+              const rawTime = params.get('t');
+              const parsedCau = rawCau !== null && /^\d+$/.test(rawCau) ? Number(rawCau) : undefined;
+              const parsedTime = rawTime !== null && /^\d+$/.test(rawTime) ? Number(rawTime) : undefined;
+              const saveShadowReturn = (
+                word: string,
+                ctx?: { mode?: string; itemId?: string; sentenceIndex?: number; timestamp?: number }
+              ) => {
+                const nextParams = new URLSearchParams(location.search);
+                if (ctx?.mode) nextParams.set('che-do', ctx.mode);
+                if (ctx?.itemId) {
+                  if (ctx.mode === 'video') nextParams.set('video', ctx.itemId);
+                  else nextParams.set('bai', ctx.itemId);
+                }
+                if (typeof ctx?.sentenceIndex === 'number' && ctx.sentenceIndex >= 0) {
+                  nextParams.set('cau', String(ctx.sentenceIndex));
+                }
+                if (typeof ctx?.timestamp === 'number' && ctx.timestamp > 0) {
+                  nextParams.set('t', String(Math.floor(ctx.timestamp)));
+                }
+                const query = nextParams.toString();
+                saveLearningReturnContext({
+                  route: '/shadowing',
+                  path: query ? `/shadowing?${query}` : '/shadowing',
+                  itemId: ctx?.itemId,
+                  sentenceIndex: ctx?.sentenceIndex,
+                  timestamp: ctx?.timestamp,
+                  label: ctx?.mode === 'video' ? 'Video đang học' : 'Bài luyện Shadowing',
+                  subtitle:
+                    typeof ctx?.sentenceIndex === 'number'
+                      ? `Câu ${ctx.sentenceIndex + 1}${word ? ` · “${word}”` : ''}`
+                      : word
+                      ? `Từ “${word}”`
+                      : undefined,
+                });
+              };
+              return (
+                <LazyErrorBoundary fallbackLabel="Không thể tải trang Shadowing.">
+                  <Suspense fallback={<PageSkeleton label="Đang tải Shadowing…" />}>
+                    <ShadowingStudio
+                      // Mở từ ô tìm kiếm hoặc nút Quay lại bài học (?bai=, ?che-do=, ?cau=, ?video=, ?t=)
+                      key={location.search}
+                      slides={slides}
+                      onAddSlides={handleAddSlides}
+                      initialMode={params.get('che-do') || undefined}
+                      initialPassageId={params.get('bai') || undefined}
+                      initialSentenceIndex={parsedCau}
+                      initialVideoId={params.get('video') || undefined}
+                      initialVideoTimestamp={parsedTime}
+                      onLookupWord={(word, ctx) => {
+                        saveShadowReturn(word, ctx);
+                        goStudent(`/tu-dien?q=${encodeURIComponent(word)}`);
+                      }}
+                      onPracticeWriting={(hanzi, ctx) => {
+                        saveShadowReturn(hanzi, ctx);
+                        const matchedIdx = slides.findIndex((s) => s.hanzi === hanzi);
+                        if (matchedIdx >= 0) {
+                          setActiveSlideIndex(matchedIdx);
+                          goStudent('/viet-chu');
+                        } else {
+                          goStudent(`/tu-dien?q=${encodeURIComponent(hanzi)}`);
+                        }
+                      }}
+                    />
+                  </Suspense>
+                </LazyErrorBoundary>
+              );
+            })()}
           />
 
           {/* /luyen-tap: kệ sách HSK 1–6; /luyen-tap/sach/:level: đề thi hỗn hợp và luyện kỹ năng của một cấp */}
@@ -1679,11 +1792,12 @@ export default function App() {
 
       <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={activeNavId} />
 
-      {/* Trợ giảng 咚咚 — Floating Action Button (bottom-right) + Ctrl+K Slide-over Drawer */}
+      {/* Trợ giảng 咚咚 — Mở từ nút trên thanh header cạnh Pomodoro hoặc phím tắt Ctrl+K (ẩn nút nổi FAB góc dưới để không che nút trên mobile) */}
       <LazyErrorBoundary compact>
         <Suspense fallback={null}>
           <DonDonAssistant
             variant="floating"
+            hideFloatingTrigger
             activeSlide={slides[activeSlideIndex] || slides[0]}
             onApplyToSlide={handleApplyBinBinSlidePayload}
           />
