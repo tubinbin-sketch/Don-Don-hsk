@@ -32,14 +32,16 @@ export function clampToActiveHskLevel(level: number | undefined | null): ActiveH
 }
 
 /**
- * Nhãn cấp cho kho Từ điển: HSK 1–6 giữ nguyên, trên đó là từ mở rộng.
+ * Nhãn cấp cho kho Từ điển: HSK 1–6 giữ nguyên, trên đó là từ mở rộng, 0 là từ ngoài danh mục HSK.
  */
 export function dictionaryLevelLabel(level: number): string {
+  if (!Number.isFinite(level) || level <= 0) return 'Từ điển mở rộng';
   return level > MAX_ACTIVE_HSK_LEVEL ? EXTENDED_LEVEL_LABEL : `HSK ${level}`;
 }
 
 /** Nhãn ngắn cho chip lọc, tránh làm vỡ hàng trên điện thoại. */
 export function dictionaryLevelShortLabel(level: number): string {
+  if (!Number.isFinite(level) || level <= 0) return 'Mở rộng';
   return level > MAX_ACTIVE_HSK_LEVEL ? 'Mở rộng' : `HSK ${level}`;
 }
 

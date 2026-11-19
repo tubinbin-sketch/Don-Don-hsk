@@ -14,3 +14,6 @@ coverage/
 *.mp4
 *.zip
 
+
+# Python
+__pycache__/

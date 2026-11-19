@@ -244,7 +244,10 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     if (local.source === 'local' && !selfPractice) {
       saveToLocalRoster(local.score ?? 0, local.correctCount ?? 0, local.totalQuestions, local.reviewWords, seconds);
     }
-    recordStudyActivity(slides);
+    recordStudyActivity(slides, new Date(), {
+      id: `assignment:${assignmentPackage.id}`,
+      type: 'assignment',
+    });
     playGentleChime(659.25, 0.2);
     setTimeout(() => resultRef.current?.focus({ preventScroll: false }), 60);
 

@@ -1369,13 +1369,33 @@ export type DailyGoalTarget = 5 | 10 | 20;
 
 export const MAX_STREAK_FREEZE_CARDS = 2;
 
+export type CompletedStudyActivityType =
+  | 'assignment'
+  | 'video'
+  | 'shadowing'
+  | 'writing'
+  | 'other';
+
+export interface CompletedStudyActivity {
+  id: string;
+  type: CompletedStudyActivityType;
+  completedAt: number;
+}
+
 export interface DailyStudyProgress {
   streakDays: number;
   lastActiveDate: string; // YYYY-MM-DD
   todayDate: string;      // YYYY-MM-DD
   dailyGoal: DailyGoalTarget;
+  /** Chỉ chứa ID từ vựng thực tế đã ôn trong ngày (không trùng lặp). */
   reviewedWordIdsToday: string[];
   reviewedCountToday: number;
+  /** Các hoạt động học tập hoàn thành trong ngày (bài tập, video, câu shadowing...), tách riêng khỏi từ vựng. */
+  completedActivitiesToday?: CompletedStudyActivity[];
+  /** Alias chuẩn hóa giúp truy cập trực tiếp danh sách ID từ vựng thực tế. */
+  reviewedWordIds?: string[];
+  /** Alias chuẩn hóa giúp truy cập trực tiếp danh sách hoạt động hoàn thành. */
+  completedActivities?: CompletedStudyActivity[];
   /** Number of Streak Freeze Cards currently held (0..2). */
   freezeCards: number;
   /** True if a Freeze Card was automatically consumed today to save a 1-day missed streak. */
@@ -1407,6 +1427,41 @@ export function getTwoDaysAgoDateKey(date: Date = new Date()): string {
   return getLocalDateKey(copy);
 }
 
+const NON_VOCAB_ACTIVITY_PREFIX = /^(assignment|video|shadowing|activity|homework|quiz|exam):/i;
+
+function isRealVocabWordId(rawId: string): boolean {
+  const clean = String(rawId || '').trim();
+  if (!clean) return false;
+  return !NON_VOCAB_ACTIVITY_PREFIX.test(clean);
+}
+
+function normalizeCompletedActivities(raw: unknown): CompletedStudyActivity[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CompletedStudyActivity[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<CompletedStudyActivity>;
+    const id = String(rec.id || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const type: CompletedStudyActivityType =
+      rec.type === 'assignment' ||
+      rec.type === 'video' ||
+      rec.type === 'shadowing' ||
+      rec.type === 'writing' ||
+      rec.type === 'other'
+        ? rec.type
+        : 'other';
+    out.push({
+      id,
+      type,
+      completedAt: typeof rec.completedAt === 'number' ? rec.completedAt : Date.now(),
+    });
+  }
+  return out;
+}
+
 export function getDailyStudyProgress(
   slides: VocabSlide[] = [],
   nowDate: Date = new Date()
@@ -1423,6 +1478,9 @@ export function getDailyStudyProgress(
     dailyGoal: 10,
     reviewedWordIdsToday: [],
     reviewedCountToday: 0,
+    completedActivitiesToday: [],
+    reviewedWordIds: [],
+    completedActivities: [],
     freezeCards: 0, // Earned +1 every 7-day streak milestone (max 2/2)
     freezeUsedToday: false,
     activeDates: [],
@@ -1460,10 +1518,18 @@ export function getDailyStudyProgress(
       : [];
 
     if (storedToday === todayKey) {
-      const ids = Array.isArray(parsed.reviewedWordIdsToday)
-        ? parsed.reviewedWordIdsToday.map(String)
+      const rawIds = Array.isArray(parsed.reviewedWordIdsToday)
+        ? parsed.reviewedWordIdsToday
+        : Array.isArray(parsed.reviewedWordIds)
+        ? parsed.reviewedWordIds
         : [];
-      const count = Math.max(ids.length, Number(parsed.reviewedCountToday) || 0);
+      const ids = Array.from(
+        new Set(rawIds.map((item) => String(item || '').trim()).filter(isRealVocabWordId))
+      );
+      const activities = normalizeCompletedActivities(
+        parsed.completedActivitiesToday ?? parsed.completedActivities
+      );
+      const count = ids.length > 0 ? ids.length : Math.max(0, Number(parsed.reviewedCountToday) || 0);
       return {
         streakDays: storedStreak,
         lastActiveDate: storedLastActive,
@@ -1471,6 +1537,9 @@ export function getDailyStudyProgress(
         dailyGoal: validGoal,
         reviewedWordIdsToday: ids,
         reviewedCountToday: count,
+        completedActivitiesToday: activities,
+        reviewedWordIds: ids,
+        completedActivities: activities,
         freezeCards: storedFreezeCards,
         freezeUsedToday: Boolean(parsed.freezeUsedToday),
         activeDates: storedActiveDates,
@@ -1512,6 +1581,9 @@ export function getDailyStudyProgress(
       dailyGoal: validGoal,
       reviewedWordIdsToday: [],
       reviewedCountToday: 0,
+      completedActivitiesToday: [],
+      reviewedWordIds: [],
+      completedActivities: [],
       freezeCards: nextFreezeCards,
       freezeUsedToday,
       activeDates: storedActiveDates,
@@ -1525,18 +1597,21 @@ export function getDailyStudyProgress(
 }
 
 /**
- * Ghi một ngày học: cập nhật chuỗi ngày học (streak) và, khi có `wordId`, thêm từ đó vào số từ đã ôn hôm nay.
+ * Ghi một ngày học: cập nhật chuỗi ngày học (streak), tách biệt hoàn toàn:
+ * - `reviewedWordIdsToday`: chỉ nhận ID từ vựng thực tế, không trùng lặp.
+ * - `completedActivitiesToday`: chỉ nhận hoạt động hoàn thành (bài tập, video, shadowing...).
  * Không tự cộng nhiệm vụ hằng ngày: mỗi loại hoạt động gọi đúng nhiệm vụ của nó.
  */
 function updateDailyStudy(
   wordId: string | null,
   slides: VocabSlide[],
-  nowDate: Date
+  nowDate: Date,
+  activity?: { id: string; type: CompletedStudyActivityType }
 ): DailyStudyProgress {
   const current = getDailyStudyProgress(slides, nowDate);
   const todayKey = getLocalDateKey(nowDate);
   const yesterdayKey = getYesterdayDateKey(nowDate);
-  const cleanId = String(wordId || '').trim();
+  const cleanId = wordId && isRealVocabWordId(wordId) ? String(wordId).trim() : '';
 
   let nextStreak = current.streakDays;
   let nextFreezeCards = current.freezeCards ?? 0;
@@ -1549,8 +1624,8 @@ function updateDailyStudy(
     }
   }
 
-  // Chỉ một từ vựng thật mới làm tăng số từ đã ôn; hoạt động không gắn với từ chỉ giữ chuỗi ngày học.
-  const nextSet = new Set(current.reviewedWordIdsToday);
+  // Chỉ một từ vựng thật mới làm tăng số từ đã ôn; hoạt động không gắn với từ chỉ ghi vào completedActivitiesToday.
+  const nextSet = new Set(current.reviewedWordIdsToday.filter(isRealVocabWordId));
   const wasNewWordToday = cleanId ? !nextSet.has(cleanId) : false;
   if (cleanId) {
     nextSet.add(cleanId);
@@ -1560,6 +1635,18 @@ function updateDailyStudy(
     nextIds.length,
     wasNewWordToday ? current.reviewedCountToday + 1 : current.reviewedCountToday
   );
+
+  const nextActivities = [...(current.completedActivitiesToday || [])];
+  if (activity && activity.id.trim()) {
+    const cleanActivityId = activity.id.trim();
+    if (!nextActivities.some((item) => item.id === cleanActivityId)) {
+      nextActivities.push({
+        id: cleanActivityId,
+        type: activity.type,
+        completedAt: nowDate.getTime(),
+      });
+    }
+  }
 
   const activeSet = new Set(current.activeDates || []);
   activeSet.add(todayKey);
@@ -1571,6 +1658,9 @@ function updateDailyStudy(
     dailyGoal: current.dailyGoal,
     reviewedWordIdsToday: nextIds,
     reviewedCountToday: nextCount,
+    completedActivitiesToday: nextActivities,
+    reviewedWordIds: nextIds,
+    completedActivities: nextActivities,
     freezeCards: nextFreezeCards,
     freezeUsedToday: current.freezeUsedToday,
     activeDates: Array.from(activeSet).slice(-14),
@@ -1619,10 +1709,15 @@ export function recordFlashcardReview(
 
 /**
  * Người học hoàn thành một hoạt động không phải ôn một từ cụ thể (nộp bài tập, luyện một câu shadowing,
- * lưu từ từ video). Chỉ giữ chuỗi ngày học; không tăng số từ đã ôn và không cộng nhiệm vụ.
+ * xem/lưu từ từ video). Ghi vào `completedActivitiesToday` và giữ chuỗi ngày học; không tăng số từ đã ôn
+ * (`reviewedWordIdsToday`) và không cộng nhiệm vụ Flashcard.
  */
-export function recordStudyActivity(slides: VocabSlide[] = [], nowDate: Date = new Date()): DailyStudyProgress {
-  return updateDailyStudy(null, slides, nowDate);
+export function recordStudyActivity(
+  slides: VocabSlide[] = [],
+  nowDate: Date = new Date(),
+  activity?: { id: string; type: CompletedStudyActivityType }
+): DailyStudyProgress {
+  return updateDailyStudy(null, slides, nowDate, activity);
 }
 
 export function setDailyStudyGoal(

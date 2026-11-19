@@ -66,7 +66,7 @@ export default defineConfig(() => {
           // tra từ đầu tiên (xem runtimeCaching bên dưới).
           globIgnores: ['**/hsk-dictionary-*.js'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
             {
               // Never cache authenticated or private API endpoints in Service Worker CacheStorage.

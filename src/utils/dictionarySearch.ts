@@ -25,7 +25,7 @@ export interface DictEntry {
   /** Pinyin có dấu thanh, các âm tiết cách nhau bằng khoảng trắng. */
   pinyin: string;
   hanViet: string;
-  /** 1–6 là cấp đang dạy; 7 là từ mở rộng ngoài chương trình. */
+  /** 1–6 là cấp đang dạy; 7 là từ mở rộng ngoài chương trình; 0 là từ ngoài danh mục HSK. */
   level: number;
   meaning: string;
   /** Mã từ loại, xem POS_LABELS. */
@@ -35,6 +35,24 @@ export interface DictEntry {
   frequency: number;
   /** Chữ phồn thể, rỗng khi trùng chữ giản thể. */
   traditional: string;
+  /** Khóa ổn định dùng chung với Flashcard/SRS: `${giản thể}|${pinyin số}`. */
+  wordId?: string;
+  /** Pinyin số chuẩn hóa (vd: `dian4 nao3`). */
+  numericPinyin?: string;
+  /** Danh sách nghĩa tiếng Việt đã tách theo từng nghĩa (CVDICT). */
+  meaningsVi?: string[];
+  /** Danh sách nghĩa tiếng Anh (CC-CEDICT). */
+  meaningsEn?: string[];
+  /** Lượng từ từ thẻ `CL:` của CC-CEDICT. */
+  classifiers?: Array<{ hanzi: string; pinyin: string }>;
+  /** Biến thể / từ tham chiếu (`see also` / `variant of`). */
+  seeAlso?: string[];
+  /** Cấp HSK 2.0 (1–6) nếu có. */
+  hsk2?: number;
+  /** Cấp HSK 3.0 (1–7, với 7 = bậc 7–9) nếu có. */
+  hsk3?: number;
+  /** Nguồn mục từ (ưu tiên `lesson` > `hsk` > `v2`). */
+  source?: 'lesson' | 'hsk' | 'v2';
 }
 
 export interface DictSearchHit {
