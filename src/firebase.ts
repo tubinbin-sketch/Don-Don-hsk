@@ -44,6 +44,15 @@ import {
   type VocabSlide,
 } from './data/chineseData';
 import {
+  AI_GRADE_ASSIGNMENT_TIMEOUT_MS,
+  MAX_AI_GRADE_QUESTIONS,
+  sanitizeAiGradeAssignmentResponse,
+  sanitizeStoredAiGradingMetadata,
+  type AiAssignmentGradingResult,
+  type AiGradeAssignmentItemInput,
+  type StoredAiGradingMetadata,
+} from './utils/assignmentGrading';
+import {
   ClassStudentRecord,
   generateRandomJoinCode,
   generateRandomStudentCode,
@@ -296,6 +305,7 @@ export interface FirestoreSubmissionDoc {
   assignmentId: string;
   score: number;
   answers: Record<string, unknown>;
+  aiGrading?: StoredAiGradingMetadata;
   submittedAt: string;
 }
 
@@ -1158,6 +1168,7 @@ export async function submitStudentAssignmentToFirestore(params: {
   assignmentId: string;
   score: number;
   answers: Record<string, unknown>;
+  aiGrading?: StoredAiGradingMetadata;
   timeSeconds?: number;
   streak?: number;
   learnedVocabCount?: number;
@@ -1176,6 +1187,7 @@ export async function submitStudentAssignmentToFirestore(params: {
       classId: params.classId,
       assignmentId: params.assignmentId || 'default-assignment',
       answers: params.answers || {},
+      ...(params.aiGrading ? { aiGrading: params.aiGrading } : {}),
     }),
   });
 
@@ -1203,6 +1215,58 @@ export async function submitStudentAssignmentToFirestore(params: {
     timeSeconds: Number(payload.timeSeconds ?? 300),
     streak: Number(payload.streak ?? 1),
   };
+}
+
+/**
+ * Sends up to 20 subjective/essay questions to `POST /api/ai/grade-assignment`
+ * with an AbortController timeout. Never throws — returns `{ ok: false }` on failure
+ * so assignment submission always continues safely.
+ */
+export async function gradeAssignmentSubjectiveViaAi(
+  items: AiGradeAssignmentItemInput[],
+  options?: { classId?: string; timeoutMs?: number }
+): Promise<
+  | { ok: true; data: AiAssignmentGradingResult }
+  | { ok: false; error: string }
+> {
+  const capped = items.slice(0, MAX_AI_GRADE_QUESTIONS);
+  if (capped.length === 0) {
+    return {
+      ok: true,
+      data: { results: [], averageScore: 0, correctCount: 0, totalCount: 0 },
+    };
+  }
+
+  const timeoutMs = options?.timeoutMs ?? AI_GRADE_ASSIGNMENT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await authenticatedFetchWithTokenRetry('/api/ai/grade-assignment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: capped,
+        ...(options?.classId ? { classId: options.classId } : {}),
+      }),
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.fallback === true || !Array.isArray(payload?.results)) {
+      return {
+        ok: false,
+        error:
+          typeof payload?.error === 'string' && payload.error.trim()
+            ? payload.error.trim()
+            : 'AI chưa chấm được',
+      };
+    }
+    const sanitized = sanitizeAiGradeAssignmentResponse(payload, capped);
+    return { ok: true, data: sanitized };
+  } catch {
+    return { ok: false, error: 'AI chưa chấm được' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -1534,6 +1598,7 @@ export function subscribeToClassroom(
                 assignmentId: String(data.assignmentId || 'default-assignment'),
                 score: Number(data.score || 0),
                 answers: (data.answers as Record<string, unknown>) || {},
+                aiGrading: sanitizeStoredAiGradingMetadata(data.aiGrading),
                 submittedAt: String(data.submittedAt || ''),
               });
             });

@@ -27,6 +27,12 @@ import {
   protectAiRoute,
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
+import {
+  AI_GRADE_ASSIGNMENT_TIMEOUT_MS,
+  MAX_AI_GRADE_QUESTIONS,
+  prepareAiGradeAssignmentItems,
+  sanitizeAiGradeAssignmentResponse,
+} from '../../src/utils/assignmentGrading';
 
 export type AiProviderName = 'gemini' | 'anthropic' | 'groq';
 export type AiProviderMode = 'fallback' | 'anthropic-first' | 'parallel';
@@ -969,6 +975,165 @@ Trả về JSON gồm: score (0-100), grammarScore (0-100), vocabScore (0-100), 
     } catch (err) {
       const status = classifyErrorStatus(err);
       res.status(status).json({ fallback: true, error: 'Unable to grade writing at this time.' });
+    }
+  });
+
+  // Chấm câu tự luận / viết câu / dịch cho bài tập được giao (/api/ai/grade-assignment)
+  app.post('/api/ai/grade-assignment', protectAiRoute, async (req, res) => {
+    try {
+      const rawItems = Array.isArray(req.body?.items)
+        ? req.body.items
+        : Array.isArray(req.body?.questions)
+        ? req.body.questions
+        : null;
+
+      if (!rawItems || rawItems.length === 0) {
+        res.status(400).json({
+          error: 'Cần ít nhất 1 câu tự luận để AI chấm bài.',
+        });
+        return;
+      }
+
+      if (rawItems.length > MAX_AI_GRADE_QUESTIONS) {
+        res.status(400).json({
+          error: `Mỗi lần chỉ gửi tối đa ${MAX_AI_GRADE_QUESTIONS} câu tự luận để AI chấm bài.`,
+        });
+        return;
+      }
+
+      const { items } = prepareAiGradeAssignmentItems(rawItems, MAX_AI_GRADE_QUESTIONS);
+      if (items.length === 0) {
+        res.status(400).json({
+          error: 'Danh sách câu tự luận không hợp lệ.',
+        });
+        return;
+      }
+
+      const answeredItems = items.filter((item) => item.studentAnswer.trim().length > 0);
+      if (answeredItems.length === 0) {
+        const sanitizedBlank = sanitizeAiGradeAssignmentResponse({ results: [] }, items);
+        res.status(200).json({
+          ...sanitizedBlank,
+          gradedByAi: false,
+        });
+        return;
+      }
+
+      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
+      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
+      const hasGroq = Boolean(getGroqApiKey() || getGroqCallOverrideForTesting());
+      if (!hasGemini && !hasAnthropic && !hasGroq) {
+        res.status(401).json({
+          fallback: true,
+          error: 'AI chưa chấm được do máy chủ chưa cấu hình khóa AI.',
+        });
+        return;
+      }
+
+      const serializedQuestions = answeredItems
+        .map((item, idx) => {
+          const lines = [
+            `[${idx + 1}] questionId: "${item.questionId}"`,
+            `Đề bài: ${item.prompt}`,
+          ];
+          if (item.targetWord) lines.push(`Từ khóa bắt buộc: ${item.targetWord}`);
+          if (item.meaning) lines.push(`Nghĩa gợi ý: ${item.meaning}`);
+          if (item.sampleSentence) lines.push(`Câu mẫu tham khảo: ${item.sampleSentence}`);
+          lines.push(`Bài làm học sinh: "${item.studentAnswer}"`);
+          return lines.join('\n');
+        })
+        .join('\n\n');
+
+      const prompt = `Bạn là giáo viên tiếng Trung HSK. Hãy chấm từng câu tự luận/viết câu/dịch sau đây của học sinh.
+Yêu cầu bắt buộc:
+- Giữ đúng questionId của từng câu.
+- Chấm điểm score từ 0 đến 100 (số nguyên).
+- Đặt isCorrect = true nếu câu đúng ngữ pháp, đúng nghĩa và dùng từ hợp lý (thường >= 60 điểm), ngược lại false.
+- Viết correctedSentence: câu tiếng Trung tự nhiên, đúng ngữ pháp (nếu học sinh viết đúng rồi thì giữ nguyên hoặc gợi ý gọn hơn).
+- Viết explanationVi: giải thích ngắn gọn 1–2 câu bằng tiếng Việt (nêu rõ lỗi sai hoặc điểm làm tốt).
+- Chỉ trả về JSON hợp lệ theo đúng schema.
+
+Danh sách câu cần chấm:
+${serializedQuestions}`;
+
+      const configuredTimeout = Number(process.env.AI_GRADE_ASSIGNMENT_TIMEOUT_MS);
+      const timeoutMs =
+        Number.isFinite(configuredTimeout) && configuredTimeout >= 50
+          ? Math.min(configuredTimeout, 60_000)
+          : AI_GRADE_ASSIGNMENT_TIMEOUT_MS;
+
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => {
+          const timeoutErr = new Error('AI grading timed out') as Error & { status?: number };
+          timeoutErr.status = 504;
+          reject(timeoutErr);
+        }, timeoutMs);
+      });
+
+      let modelResult: { response: { text?: string }; model: string; provider: AiProviderName };
+      try {
+        modelResult = await Promise.race([
+          callHybridAiModel('fast', {
+            contents: prompt,
+            config: {
+              systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  results: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        questionId: { type: Type.STRING },
+                        score: { type: Type.NUMBER },
+                        isCorrect: { type: Type.BOOLEAN },
+                        correctedSentence: { type: Type.STRING },
+                        explanationVi: { type: Type.STRING },
+                      },
+                      required: [
+                        'questionId',
+                        'score',
+                        'isCorrect',
+                        'correctedSentence',
+                        'explanationVi',
+                      ],
+                    },
+                  },
+                },
+                required: ['results'],
+              },
+            },
+          }),
+          timeoutPromise,
+        ]);
+      } finally {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      }
+
+      const rawParsed = sanitizeAiOutputObject(
+        parseModelJson<Record<string, unknown>>(modelResult.response.text, {})
+      );
+      const sanitized = sanitizeAiGradeAssignmentResponse(rawParsed, items);
+
+      res
+        .set('X-AI-Model', modelResult.model)
+        .set('X-AI-Provider', modelResult.provider)
+        .status(200)
+        .json({
+          ...sanitized,
+          gradedByAi: true,
+        });
+    } catch (err) {
+      const explicitStatus = Number((err as { status?: unknown })?.status);
+      const status =
+        explicitStatus === 504 ? 504 : classifyErrorStatus(err);
+      res.status(status).json({
+        fallback: true,
+        error: 'AI chưa chấm được bài tự luận lúc này.',
+      });
     }
   });
 

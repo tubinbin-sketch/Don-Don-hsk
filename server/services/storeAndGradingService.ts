@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { initializeApp as initializeAdminApp, getApps as getAdminApps, cert } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+import type { StoredAiGradingMetadata } from '../../src/utils/assignmentGrading';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -273,6 +274,7 @@ export interface SubmitAssignmentTransactionParams {
   uid: string;
   userName?: string;
   answers: Record<string, any>;
+  aiGrading?: StoredAiGradingMetadata;
   configuredMaxAttempts: number;
   nowMs: number;
   submissionNonce?: string;
@@ -1420,6 +1422,7 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
       uid,
       userName,
       answers,
+      aiGrading,
       configuredMaxAttempts,
       nowMs,
       submissionNonce,
@@ -1562,6 +1565,9 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
       };
       if (submissionNonce) {
         submissionDoc.submissionNonce = submissionNonce;
+      }
+      if (aiGrading) {
+        submissionDoc.aiGrading = aiGrading;
       }
 
       tx.set(submissionRef, submissionDoc);
@@ -2246,6 +2252,7 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
           uid,
           userName,
           answers,
+          aiGrading,
           configuredMaxAttempts,
           nowMs,
           submissionNonce,
@@ -2366,6 +2373,9 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
         };
         if (submissionNonce) {
           submissionDoc.submissionNonce = submissionNonce;
+        }
+        if (aiGrading) {
+          submissionDoc.aiGrading = structuredClone(aiGrading);
         }
 
         docs.set(submissionKey, structuredClone(submissionDoc));

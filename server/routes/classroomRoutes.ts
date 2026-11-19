@@ -14,6 +14,7 @@ import {
   firebaseAdminApp,
   getActiveServerStore,
 } from '../services/storeAndGradingService';
+import { sanitizeStoredAiGradingMetadata } from '../../src/utils/assignmentGrading';
 
 function sanitizeClientSubmittedAnswers(rawAnswers: Record<string, any>): Record<string, any> {
   const cleaned: Record<string, any> = {};
@@ -448,6 +449,7 @@ export function registerClassroomRoutes(app: Express): void {
     }
 
     const answers = sanitizeClientSubmittedAnswers(rawAnswers);
+    const aiGrading = sanitizeStoredAiGradingMetadata(req.body?.aiGrading);
     const rawNonce =
       typeof req.body?.submissionNonce === 'string'
         ? req.body.submissionNonce
@@ -466,6 +468,7 @@ export function registerClassroomRoutes(app: Express): void {
           uid: verifiedUser.uid,
           userName: verifiedUser.name,
           answers,
+          aiGrading,
           configuredMaxAttempts: configuredMax,
           nowMs: Date.now(),
           submissionNonce: submissionNonce || undefined,

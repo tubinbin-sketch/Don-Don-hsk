@@ -2,12 +2,14 @@ import React from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Drum,
   Headphones,
   Sparkles,
   Volume2,
 } from 'lucide-react';
 import { UploadedAssignmentPackage } from '../../utils/assignmentParser';
+import type { ObjectiveGradingSummary } from '../../utils/assignmentGrading';
 import { speakChinese } from '../../utils/speech';
 
 interface ArenaHomeworkPartABProps {
@@ -22,6 +24,7 @@ interface ArenaHomeworkPartABProps {
   onTogglePinyinHint: (qId: string) => void;
   isListeningExamMode: boolean;
   isSubmitted: boolean;
+  objectiveGrading?: ObjectiveGradingSummary;
   onAskBinBinAboutQuestion: (targetWord: string, questionText: string, explanationText?: string) => void;
 }
 
@@ -37,6 +40,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
   onTogglePinyinHint,
   isListeningExamMode,
   isSubmitted,
+  objectiveGrading,
   onAskBinBinAboutQuestion,
 }) => {
   const mcList = assignmentPackage.multipleChoiceList;
@@ -216,55 +220,89 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                   })}
                 </div>
 
-                {isSubmitted && hasAnswerKey && (
-                  <div
-                    className={`p-3.5 rounded-xl text-xs space-y-2 ${
-                      isCorrect
-                        ? 'bg-success/10 text-ink border border-success/30'
-                        : 'bg-danger/10 text-ink border border-danger/30'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-bold">
-                        {isCorrect ? (
-                          <>
-                            <CheckCircle2 className="w-4 h-4 text-success" />
-                            <span>Đúng</span>
-                          </>
-                        ) : (
-                          <>
-                            <AlertCircle className="w-4 h-4 text-danger" />
-                            <span>
-                              Chưa đúng — bạn chọn {userChoice || 'trống'}
-                              {q.targetWord ? ' · đã thêm từ vào Sổ từ khó' : ''}
-                            </span>
-                          </>
-                        )}
+                {isSubmitted && hasAnswerKey && (() => {
+                  const gradedMc = objectiveGrading?.mcResults[q.id];
+                  const correctOpt = q.options.find((o) => o.isCorrect);
+                  const explanationText =
+                    (q.explanation || '').trim() ||
+                    gradedMc?.explanation ||
+                    (correctOpt ? `Đáp án đúng là ${correctOpt.key} (${correctOpt.label}).` : '');
+
+                  return (
+                    <div
+                      className={`p-3.5 rounded-xl text-xs space-y-2.5 ${
+                        isCorrect
+                          ? 'bg-success/10 text-ink border border-success/30'
+                          : 'bg-danger/10 text-ink border border-danger/30'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-bold text-sm">
+                          {isCorrect ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                              <span>Đúng</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertCircle className="w-4 h-4 text-danger shrink-0" aria-hidden="true" />
+                              <span>
+                                Chưa đúng — bạn chọn {userChoice || 'trống'}
+                                {correctOpt ? ` · Đáp án: ${correctOpt.key}` : ''}
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid={`ask-binbin-mc-${q.id}`}
+                          onClick={() =>
+                            onAskBinBinAboutQuestion(q.targetWord, q.question, explanationText)
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
+                        >
+                          <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Hỏi 咚咚 câu này</span>
+                        </button>
                       </div>
 
-                      <button
-                        type="button"
-                        data-testid={`ask-binbin-mc-${q.id}`}
-                        onClick={() =>
-                          onAskBinBinAboutQuestion(q.targetWord, q.question, q.explanation)
-                        }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
-                      >
-                        <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Hỏi 咚咚 câu này</span>
-                      </button>
+                      {(explanationText || q.grammarTip) && (
+                        <details
+                          data-testid={`mc-explanation-${q.id}`}
+                          className="group rounded-lg bg-surface-2 lg-solid"
+                        >
+                          <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-ink">
+                            Xem giải thích
+                            <ChevronDown
+                              className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180"
+                              aria-hidden="true"
+                            />
+                          </summary>
+                          <div className="space-y-2 px-3 pb-3 text-sm text-ink">
+                            {correctOpt && (
+                              <p className="text-xs text-ink-muted">
+                                Đáp án đúng:{' '}
+                                <strong lang="zh-CN" className="text-ink">
+                                  {correctOpt.key}. {correctOpt.label}
+                                </strong>
+                              </p>
+                            )}
+                            {explanationText && <p className="leading-relaxed">{explanationText}</p>}
+                            {q.grammarTip && (
+                              <div className="text-xs pt-1.5 border-t border-border flex items-start gap-1">
+                                <Sparkles className="w-3.5 h-3.5 shrink-0 text-gold mt-0.5" aria-hidden="true" />
+                                <span>
+                                  <strong>Phân tích ngữ pháp:</strong> {q.grammarTip}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </details>
+                      )}
                     </div>
-                    {q.explanation && <div className="text-sm">{q.explanation}</div>}
-                    {q.grammarTip && (
-                      <div className="text-xs pt-1 border-t border-border flex items-start gap-1">
-                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-gold mt-0.5" />
-                        <span>
-                          <strong>Phân tích ngữ pháp:</strong> {q.grammarTip}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })}
@@ -387,63 +425,91 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                   </div>
                 )}
 
-                {isSubmitted && hasAnswerKey && (
-                  <div
-                    className={`p-3.5 rounded-xl text-xs space-y-2 ${
-                      isCorrect
-                        ? 'bg-success/10 text-ink border border-success/30'
-                        : 'bg-danger/10 text-ink border border-danger/30'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-bold">
-                        {isCorrect ? (
-                          <>
-                            <CheckCircle2 className="w-4 h-4 text-success" />
-                            <span>Đúng</span>
-                          </>
-                        ) : (
-                          <>
-                            <AlertCircle className="w-4 h-4 text-danger" />
-                            <span>Chưa đúng</span>
-                          </>
-                        )}
+                {isSubmitted && hasAnswerKey && (() => {
+                  const gradedSo = objectiveGrading?.soResults[q.id];
+                  const explanationText =
+                    (q.explanation || '').trim() ||
+                    gradedSo?.explanation ||
+                    `Trật tự đúng: ${q.correctTokens.join(' ')}${q.vietnameseMeaning ? ` (${q.vietnameseMeaning})` : ''}.`;
+
+                  return (
+                    <div
+                      className={`p-3.5 rounded-xl text-xs space-y-2.5 ${
+                        isCorrect
+                          ? 'bg-success/10 text-ink border border-success/30'
+                          : 'bg-danger/10 text-ink border border-danger/30'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-bold text-sm">
+                          {isCorrect ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                              <span>Đúng</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertCircle className="w-4 h-4 text-danger shrink-0" aria-hidden="true" />
+                              <span>Chưa đúng</span>
+                            </>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`ask-binbin-so-${q.id}`}
+                          onClick={() =>
+                            onAskBinBinAboutQuestion(
+                              q.targetWord || q.correctTokens[0] || '',
+                              q.correctTokens.join(''),
+                              explanationText
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
+                        >
+                          <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Hỏi 咚咚 câu này</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        data-testid={`ask-binbin-so-${q.id}`}
-                        onClick={() =>
-                          onAskBinBinAboutQuestion(
-                            q.targetWord || q.correctTokens[0] || '',
-                            q.correctTokens.join(''),
-                            q.explanation
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
-                      >
-                        <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Hỏi 咚咚 câu này</span>
-                      </button>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      <span>Đáp án chuẩn:</span>
-                      <strong lang="zh-CN" className="font-['Noto_Sans_SC'] text-sm text-ink">
-                        {q.correctTokens.join(' ')}
-                      </strong>
-                      <button
-                        type="button"
-                        aria-label="Nghe đáp án chuẩn"
-                        onClick={() => speakChinese(q.correctTokens.join(''))}
-                        className="p-1 rounded-md bg-surface text-ink cursor-pointer"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>Đáp án chuẩn:</span>
+                        <strong lang="zh-CN" className="font-['Noto_Sans_SC'] text-sm text-ink">
+                          {q.correctTokens.join(' ')}
+                        </strong>
+                        <button
+                          type="button"
+                          aria-label="Nghe đáp án chuẩn"
+                          onClick={() => speakChinese(q.correctTokens.join(''))}
+                          className="p-1 rounded-md bg-surface text-ink cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
 
-                    {q.explanation && <p className="text-sm leading-relaxed">{q.explanation}</p>}
-                  </div>
-                )}
+                      <details
+                        data-testid={`so-explanation-${q.id}`}
+                        className="group rounded-lg bg-surface-2 lg-solid"
+                      >
+                        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-ink">
+                          Xem giải thích
+                          <ChevronDown
+                            className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <div className="space-y-1.5 px-3 pb-3 text-sm text-ink">
+                          <p className="leading-relaxed">{explanationText}</p>
+                          {q.pinyin && <p className="text-xs text-ink-muted">Pinyin: {q.pinyin}</p>}
+                          {q.grammarTip && (
+                            <p className="text-xs text-ink-muted">
+                              <strong className="text-ink">Ghi chú:</strong> {q.grammarTip}
+                            </p>
+                          )}
+                        </div>
+                      </details>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

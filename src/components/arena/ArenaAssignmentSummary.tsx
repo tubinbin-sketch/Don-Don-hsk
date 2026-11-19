@@ -1,14 +1,16 @@
 import React from 'react';
 import { GlassIcon } from '../ui/GlassIcon';
-import { isSelfPracticePackage } from '../../utils/selfPracticeTest';
 import {
+  AlertTriangle,
   BookmarkPlus,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   Headphones,
+  Loader2,
   MessageCircle,
   RotateCcw,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
 import {
@@ -18,13 +20,17 @@ import {
 import { speakChinese } from '../../utils/speech';
 
 export interface ArenaSubmissionResult {
-  /** null while the server is still grading. */
+  /** null while the server or AI is still grading. */
   score: number | null;
   correctCount: number | null;
   totalQuestions: number;
+  /** Number of questions included in `score` when subjective items are pending/ungraded. */
+  gradedQuestionCount?: number;
   reviewWords: string[];
   source: 'server' | 'local' | 'pending';
   error?: string;
+  aiGradingStatus?: 'idle' | 'grading' | 'done' | 'failed';
+  aiGradingNote?: string;
 }
 
 function formatDueDate(value: string): string {
@@ -81,7 +87,7 @@ export const ArenaAssignmentHeader: React.FC<{
                 {statusMeta.label}
               </span>
               <span className="text-xs font-medium text-ink-muted">
-                {isSelfPracticePackage(assignmentPackage) ? 'Đề tự luyện' : 'Bài tập được giao'}
+                Bài tập được giao
               </span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-ink leading-snug text-balance">
@@ -91,7 +97,7 @@ export const ArenaAssignmentHeader: React.FC<{
               <div className="inline-flex items-center gap-1">
                 <dt className="text-ink-subtle">Giáo viên giao:</dt>
                 <dd className="font-medium text-ink">
-                  {assignmentPackage.teacherName || (isSelfPracticePackage(assignmentPackage) ? 'Tự luyện cá nhân' : 'Giáo viên lớp HSK')}
+                  {assignmentPackage.teacherName || 'Giáo viên lớp HSK'}
                 </dd>
               </div>
               {assignedDate && (
@@ -206,7 +212,12 @@ export const ArenaResultCard: React.FC<{
           </h2>
           {result.correctCount !== null && (
             <p className="text-sm text-ink-muted tabular-nums mt-0.5">
-              Đúng {result.correctCount}/{result.totalQuestions} câu
+              {result.gradedQuestionCount &&
+              result.gradedQuestionCount < result.totalQuestions
+                ? `Đúng ${result.correctCount}/${result.gradedQuestionCount} câu chấm trên máy (chưa tính ${
+                    result.totalQuestions - result.gradedQuestionCount
+                  } câu tự luận)`
+                : `Đúng ${result.correctCount}/${result.totalQuestions} câu`}
             </p>
           )}
         </div>
@@ -215,6 +226,47 @@ export const ArenaResultCard: React.FC<{
           <span className="text-sm text-ink-muted">/100</span>
         </div>
       </div>
+
+      {result.aiGradingStatus === 'grading' && (
+        <div
+          data-testid="ai-grading-status-banner"
+          role="status"
+          className="flex items-center gap-2 rounded-xl bg-primary-soft px-3.5 py-2.5 text-sm text-primary"
+        >
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          <span>AI đang chấm các câu tự luận, bài làm của bạn đang được lưu…</span>
+        </div>
+      )}
+
+      {result.aiGradingStatus === 'done' && (
+        <div
+          data-testid="ai-grading-status-banner"
+          role="status"
+          className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm text-success"
+        >
+          <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {result.aiGradingNote ||
+              'AI đã chấm xong câu tự luận. Mở "Xem giải thích" ở từng câu để xem câu sửa đúng và nhận xét.'}
+          </span>
+        </div>
+      )}
+
+      {result.aiGradingStatus === 'failed' && (
+        <div
+          data-testid="ai-grading-status-banner"
+          role="status"
+          className="flex items-start gap-2 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm text-accent"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>AI chưa chấm được</strong>
+            {' — '}
+            {result.aiGradingNote ||
+              'Bài làm của bạn vẫn đã được lưu. Các câu trắc nghiệm và sắp xếp câu đã được chấm ngay trên máy.'}
+          </span>
+        </div>
+      )}
 
       {result.error && (
         <p role="alert" className="text-sm text-accent">

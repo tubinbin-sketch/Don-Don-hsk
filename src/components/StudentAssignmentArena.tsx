@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { ArrowRight, ClipboardList } from 'lucide-react';
 import { VocabSlide } from '../data/chineseData';
 import { playGentleChime, speakChinese } from '../utils/speech';
 import { StudentLeaderboard } from './StudentLeaderboard';
@@ -25,12 +25,20 @@ import {
 } from '../utils/storageService';
 import {
   auth,
+  gradeAssignmentSubjectiveViaAi,
   saveStudentSrsWordToFirestore,
   startStudentAssignmentOnServer,
   submitStudentAssignmentToFirestore,
 } from '../firebase';
 import { appStore, useAppStoreSelector } from '../context/AppStoreContext';
-import { calculateArenaScoreBreakdown } from './arena/arenaDataAndHelpers';
+import {
+  combineAssignmentGradingResults,
+  gradeObjectiveAssignmentLocally,
+  MAX_AI_GRADE_QUESTIONS,
+  type AiGradedQuestionResult,
+  type AiGradeAssignmentItemInput,
+  type StoredAiGradingMetadata,
+} from '../utils/assignmentGrading';
 import {
   ArenaAssignmentHeader,
   ArenaResultCard,
@@ -39,7 +47,7 @@ import {
 import { ArenaHomeworkPartAB } from './arena/ArenaHomeworkPartAB';
 import { ArenaHomeworkPartC } from './arena/ArenaHomeworkPartC';
 import { ArenaProgressStepper, type ArenaStep } from './arena/ArenaProgressStepper';
-import { SelfPracticeLauncher } from './arena/SelfPracticeLauncher';
+import { GlassIcon } from './ui/GlassIcon';
 import { isSelfPracticePackage, suggestedTestSeconds } from '../utils/selfPracticeTest';
 import { loadShadowProgress } from '../utils/shadowing';
 
@@ -49,6 +57,14 @@ function averageShadowingScore(): number | null {
     .map((p) => p.best || 0)
     .filter((b) => b > 0);
   return best.length ? Math.round(best.reduce((a, b) => a + b, 0) / best.length) : null;
+}
+
+/** Only teacher-assigned packages are allowed on the "Bài tập được giao" page. */
+function onlyTeacherAssignment(pkg: UploadedAssignmentPackage | null | undefined): UploadedAssignmentPackage {
+  if (!pkg || !hasAssignmentQuestions(pkg) || isSelfPracticePackage(pkg)) {
+    return EMPTY_ASSIGNMENT;
+  }
+  return pkg;
 }
 
 interface StudentAssignmentArenaProps {
@@ -77,21 +93,17 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
   const navigate = useNavigate();
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
 
-  const [teacherPackage, setTeacherPackage] = useState<UploadedAssignmentPackage>(() =>
-    getStoredAssignment()
+  const [assignmentPackage, setAssignmentPackage] = useState<UploadedAssignmentPackage>(() =>
+    onlyTeacherAssignment(getStoredAssignment())
   );
+
   useEffect(() => {
     if (latestAssignment) {
-      setTeacherPackage(hasAssignmentQuestions(latestAssignment) ? latestAssignment : EMPTY_ASSIGNMENT);
+      setAssignmentPackage(onlyTeacherAssignment(latestAssignment));
     }
   }, [latestAssignment]);
-  // A self-built practice test (only when the teacher has not assigned anything).
-  const [selfPackage, setSelfPackage] = useState<UploadedAssignmentPackage | null>(null);
-  const hasTeacherWork = hasAssignmentQuestions(teacherPackage);
-  const assignmentPackage = hasTeacherWork ? teacherPackage : selfPackage || teacherPackage;
-  const isSelfPractice = !hasTeacherWork && Boolean(selfPackage);
+
   const [mistakesSaved, setMistakesSaved] = useState(false);
-  const srsRecords = useMemo(() => loadStoredSrsRecords(slides, studentName), [slides, studentName]);
 
   const [mcAnswers, setMcAnswers] = useState<Record<string, string>>({});
   const [selectedTokensMap, setSelectedTokensMap] = useState<Record<string, string[]>>({});
@@ -103,6 +115,8 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
   const [isListeningExamMode, setIsListeningExamMode] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
+  const [aiGradingStatus, setAiGradingStatus] = useState<'idle' | 'grading' | 'done' | 'failed'>('idle');
+  const [aiResultsById, setAiResultsById] = useState<Record<string, AiGradedQuestionResult>>({});
   const [result, setResult] = useState<ArenaSubmissionResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -123,6 +137,8 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     setUploadedHomeworkFile(null);
     setHomeworkImagePreview(null);
     setIsSubmitted(false);
+    setAiGradingStatus('idle');
+    setAiResultsById({});
     setResult(null);
     setMistakesSaved(false);
     startTimeRef.current = Date.now();
@@ -132,12 +148,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
   useEffect(() => {
     resetAnswers(assignmentPackage);
     const session = loadActiveClassroomSession();
-    if (
-      session?.classId &&
-      assignmentPackage.id &&
-      hasAssignmentQuestions(assignmentPackage) &&
-      !isSelfPracticePackage(assignmentPackage)
-    ) {
+    if (session?.classId && assignmentPackage.id && hasAssignmentQuestions(assignmentPackage)) {
       void startStudentAssignmentOnServer({
         classId: session.classId,
         assignmentId: assignmentPackage.id,
@@ -146,15 +157,26 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentPackage.id]);
 
-  const breakdown = useMemo(
+  const objectiveGrading = useMemo(
     () =>
-      calculateArenaScoreBreakdown({
+      gradeObjectiveAssignmentLocally({
         assignmentPackage,
         mcAnswers,
         selectedTokensMap,
-        essayAnswers,
       }),
-    [assignmentPackage, mcAnswers, selectedTokensMap, essayAnswers]
+    [assignmentPackage, mcAnswers, selectedTokensMap]
+  );
+
+  const combinedBreakdown = useMemo(
+    () =>
+      combineAssignmentGradingResults({
+        objective: objectiveGrading,
+        essayList: assignmentPackage.essayList || [],
+        essayAnswers,
+        aiResultsById,
+        aiStatus: aiGradingStatus,
+      }),
+    [objectiveGrading, assignmentPackage.essayList, essayAnswers, aiResultsById, aiGradingStatus]
   );
 
   const addWordsToMistakeBook = (words: string[]) => {
@@ -193,7 +215,13 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     appStore.notifySrsUpdated();
   };
 
-  const saveToLocalRoster = (score: number, correct: number, total: number, reviewWords: string[], seconds: number) => {
+  const saveToLocalRoster = (
+    score: number,
+    correct: number,
+    total: number,
+    reviewWords: string[],
+    seconds: number
+  ) => {
     const roster = applyStudentSubmissionToRoster(getStoredStudentRoster(), {
       studentName,
       totalScore: score,
@@ -215,34 +243,57 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     appStore.notifyStudentsUpdated(roster.length);
   };
 
-  const handleSubmitAssignment = () => {
+  const handleSubmitAssignment = async () => {
     if (isGrading) return;
     setIsGrading(true);
+
     const seconds = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
     const session = loadActiveClassroomSession();
     const answersPayload = { mcAnswers, selectedTokensMap, essayAnswers };
-    const local: ArenaSubmissionResult = breakdown.canGradeLocally
+    const essays = assignmentPackage.essayList || [];
+    const hasEssays = essays.length > 0;
+
+    // 1. Immediately grade objective questions on-device (no AI needed).
+    const initialCombined = combineAssignmentGradingResults({
+      objective: objectiveGrading,
+      essayList: essays,
+      essayAnswers,
+      aiResultsById: {},
+      aiStatus: hasEssays ? 'grading' : 'idle',
+    });
+
+    const initialResult: ArenaSubmissionResult = initialCombined.canGradeLocally
       ? {
-          score: breakdown.totalScore,
-          correctCount: breakdown.correctCount,
-          totalQuestions: breakdown.questionCount,
-          reviewWords: breakdown.reviewWords,
+          score: initialCombined.totalScore,
+          correctCount: initialCombined.correctCount,
+          totalQuestions: initialCombined.totalQuestions,
+          gradedQuestionCount: hasEssays
+            ? initialCombined.objectiveTotal
+            : initialCombined.totalQuestions,
+          reviewWords: initialCombined.reviewWords,
           source: 'local',
+          aiGradingStatus: hasEssays ? 'grading' : 'idle',
         }
       : {
           score: null,
           correctCount: null,
-          totalQuestions: breakdown.questionCount,
-          reviewWords: [],
+          totalQuestions: initialCombined.totalQuestions,
+          reviewWords: initialCombined.reviewWords,
           source: 'pending',
+          aiGradingStatus: hasEssays ? 'grading' : 'idle',
         };
 
     setIsSubmitted(true);
-    setResult(local);
-    const selfPractice = isSelfPracticePackage(assignmentPackage);
-    if (!selfPractice) markAssignmentSubmitted(assignmentPackage.id);
-    if (local.source === 'local' && !selfPractice) {
-      saveToLocalRoster(local.score ?? 0, local.correctCount ?? 0, local.totalQuestions, local.reviewWords, seconds);
+    setResult(initialResult);
+    markAssignmentSubmitted(assignmentPackage.id);
+    if (initialResult.source === 'local') {
+      saveToLocalRoster(
+        initialResult.score ?? 0,
+        initialResult.correctCount ?? 0,
+        initialResult.totalQuestions,
+        initialResult.reviewWords,
+        seconds
+      );
     }
     recordStudyActivity(slides, new Date(), {
       id: `assignment:${assignmentPackage.id}`,
@@ -251,55 +302,174 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     playGentleChime(659.25, 0.2);
     setTimeout(() => resultRef.current?.focus({ preventScroll: false }), 60);
 
-    if (!session?.classId || selfPractice) {
+    // 2. Grade subjective / writing / translation questions with AI (max 20 questions, with timeout).
+    let nextAiStatus: 'idle' | 'done' | 'failed' = 'idle';
+    let nextAiResultsMap: Record<string, AiGradedQuestionResult> = {};
+    let aiMetadataForServer: StoredAiGradingMetadata | undefined;
+    let aiNote: string | undefined;
+
+    if (hasEssays) {
+      setAiGradingStatus('grading');
+      const itemsToGrade: AiGradeAssignmentItemInput[] = essays
+        .slice(0, MAX_AI_GRADE_QUESTIONS)
+        .map((q) => ({
+          questionId: q.id,
+          prompt:
+            q.suggestedPrompt ||
+            (q.targetWord ? `Đặt câu với từ "${q.targetWord}"` : 'Viết câu tiếng Trung'),
+          targetWord: q.targetWord || undefined,
+          meaning: q.meaning || undefined,
+          sampleSentence: q.sampleSentence || undefined,
+          studentAnswer: (essayAnswers[q.id] || '').trim(),
+        }));
+
+      const aiRes = await gradeAssignmentSubjectiveViaAi(itemsToGrade, {
+        classId: session?.classId,
+      });
+      if (aiRes.ok) {
+        nextAiStatus = 'done';
+        const map: Record<string, AiGradedQuestionResult> = {};
+        for (const item of aiRes.data.results) {
+          map[item.questionId] = item;
+        }
+        nextAiResultsMap = map;
+        setAiResultsById(map);
+        setAiGradingStatus('done');
+        aiNote =
+          essays.length > MAX_AI_GRADE_QUESTIONS
+            ? `AI đã chấm ${MAX_AI_GRADE_QUESTIONS}/${essays.length} câu tự luận đầu tiên. Mở "Xem giải thích" ở từng câu để xem nhận xét.`
+            : undefined;
+        aiMetadataForServer = {
+          status: 'graded',
+          gradedAt: new Date().toISOString(),
+          averageScore: aiRes.data.averageScore,
+          correctCount: aiRes.data.correctCount,
+          totalCount: aiRes.data.totalCount,
+          results: aiRes.data.results,
+        };
+      } else {
+        nextAiStatus = 'failed';
+        setAiGradingStatus('failed');
+        aiNote =
+          'Bài làm của bạn vẫn đã được lưu. Các câu trắc nghiệm và sắp xếp câu đã chấm ngay trên máy.';
+        aiMetadataForServer = {
+          status: 'failed',
+          gradedAt: new Date().toISOString(),
+          averageScore: null,
+          correctCount: 0,
+          totalCount: itemsToGrade.length,
+          error: 'AI chưa chấm được',
+          results: [],
+        };
+      }
+    }
+
+    const postAiCombined = combineAssignmentGradingResults({
+      objective: objectiveGrading,
+      essayList: essays,
+      essayAnswers,
+      aiResultsById: nextAiResultsMap,
+      aiStatus: nextAiStatus,
+    });
+
+    const postAiGradedCount =
+      nextAiStatus === 'done' || !hasEssays
+        ? postAiCombined.totalQuestions
+        : postAiCombined.objectiveTotal;
+
+    const postAiResult: ArenaSubmissionResult = postAiCombined.canGradeLocally
+      ? {
+          score: postAiCombined.totalScore,
+          correctCount: postAiCombined.correctCount,
+          totalQuestions: postAiCombined.totalQuestions,
+          gradedQuestionCount: postAiGradedCount,
+          reviewWords: postAiCombined.reviewWords,
+          source: 'local',
+          aiGradingStatus: nextAiStatus,
+          aiGradingNote: aiNote,
+        }
+      : {
+          score: postAiCombined.totalScore,
+          correctCount: postAiCombined.correctCount,
+          totalQuestions: postAiCombined.totalQuestions,
+          gradedQuestionCount: postAiGradedCount,
+          reviewWords: postAiCombined.reviewWords,
+          source: postAiCombined.totalScore !== null ? 'local' : 'pending',
+          aiGradingStatus: nextAiStatus,
+          aiGradingNote: aiNote,
+        };
+
+    setResult(postAiResult);
+    if (postAiResult.score !== null) {
+      saveToLocalRoster(
+        postAiResult.score,
+        postAiResult.correctCount ?? 0,
+        postAiResult.totalQuestions,
+        postAiResult.reviewWords,
+        seconds
+      );
+    }
+
+    // 3. Persist submission (and AI grading metadata if available) to classroom server.
+    if (!session?.classId) {
       setIsGrading(false);
       return;
     }
+
     const roster = getStoredStudentRoster();
     const me = roster.find((s) => s.name.trim().toLowerCase() === studentName.trim().toLowerCase());
-    submitStudentAssignmentToFirestore({
-      classId: session.classId,
-      studentUid: auth.currentUser?.uid || session.uid,
-      studentCode: session.studentCode || me?.studentCode || '',
-      studentName,
-      hskLevel: me?.hskLevel || '',
-      assignmentId: assignmentPackage.id,
-      score: breakdown.totalScore,
-      answers: answersPayload,
-      quizCorrectCount: breakdown.correctCount,
-      quizTotalCount: breakdown.questionCount,
-      reviewWords: breakdown.reviewWords,
-    })
-      .then((res) => {
-        const reviewWords = res.reviewWords.length > 0 ? res.reviewWords : local.reviewWords;
-        setResult({
-          score: res.score,
-          correctCount: res.correctCount ?? null,
-          totalQuestions: res.totalQuestions || breakdown.questionCount,
-          reviewWords,
-          source: 'server',
-        });
-        saveToLocalRoster(
-          res.score,
-          res.correctCount ?? 0,
-          res.totalQuestions || breakdown.questionCount,
-          reviewWords,
-          res.timeSeconds || seconds
-        );
-      })
-      .catch((err: unknown) => {
-        setResult((prev) => ({
-          ...(prev || local),
-          error:
-            err instanceof Error && err.message
-              ? `${err.message} Bài làm vẫn được giữ, bấm "Gửi lại bài" khi có mạng.`
-              : 'Chưa gửi được bài lên máy chủ. Kiểm tra mạng rồi bấm "Gửi lại bài".',
-        }));
-      })
-      .finally(() => setIsGrading(false));
+    try {
+      const res = await submitStudentAssignmentToFirestore({
+        classId: session.classId,
+        studentUid: auth.currentUser?.uid || session.uid,
+        studentCode: session.studentCode || me?.studentCode || '',
+        studentName,
+        hskLevel: me?.hskLevel || '',
+        assignmentId: assignmentPackage.id,
+        score: postAiCombined.totalScore ?? 0,
+        answers: answersPayload,
+        aiGrading: aiMetadataForServer,
+        quizCorrectCount: postAiCombined.correctCount ?? 0,
+        quizTotalCount: postAiCombined.totalQuestions,
+        reviewWords: postAiCombined.reviewWords,
+      });
+
+      const reviewWords =
+        res.reviewWords.length > 0 ? res.reviewWords : postAiCombined.reviewWords;
+      setResult({
+        score: res.score,
+        correctCount: res.correctCount ?? null,
+        totalQuestions: res.totalQuestions || postAiCombined.totalQuestions,
+        reviewWords,
+        source: 'server',
+        aiGradingStatus: nextAiStatus,
+        aiGradingNote: aiNote,
+      });
+      saveToLocalRoster(
+        res.score,
+        res.correctCount ?? 0,
+        res.totalQuestions || postAiCombined.totalQuestions,
+        reviewWords,
+        res.timeSeconds || seconds
+      );
+    } catch (err: unknown) {
+      setResult((prev) => ({
+        ...(prev || postAiResult),
+        error:
+          err instanceof Error && err.message
+            ? `${err.message} Bài làm vẫn được giữ, bấm "Gửi lại bài" khi có mạng.`
+            : 'Chưa gửi được bài lên máy chủ. Kiểm tra mạng rồi bấm "Gửi lại bài".',
+      }));
+    } finally {
+      setIsGrading(false);
+    }
   };
 
-  const handleAskBinBinAboutQuestion = (targetWord: string, questionText: string, explanationText = '') => {
+  const handleAskBinBinAboutQuestion = (
+    targetWord: string,
+    questionText: string,
+    explanationText = ''
+  ) => {
     const target = (targetWord || '').trim();
     appStore.askBinBinQuestion({
       questionPrompt: `Giải thích câu hỏi bài tập${target ? ` về từ “${target}”` : ''}: ${questionText}${
@@ -321,16 +491,34 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
 
   if (!hasAssignmentQuestions(assignmentPackage)) {
     return (
-      <SelfPracticeLauncher
-        slides={slides}
-        records={srsRecords}
-        onStart={(pkg) => {
-          setSelfPackage(pkg);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onOpenShadowing={() => navigate('/shadowing')}
-        onOpenFlashcard={() => navigate('/flashcard')}
-      />
+      <section
+        data-testid="empty-teacher-assignment-state"
+        className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 sm:p-8 text-center space-y-5 shadow-xs"
+      >
+        <div className="flex justify-center">
+          <GlassIcon icon={ClipboardList} size="lg" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-lg sm:text-xl font-bold text-ink">
+            Chưa có bài tập nào được giao
+          </h2>
+          <p className="text-sm text-ink-muted leading-relaxed">
+            Khi giáo viên giao bài mới cho lớp, bài tập sẽ hiển thị tại đây. Trong lúc chờ, bạn có
+            thể sang trang Luyện tập để tự ôn HSK.
+          </p>
+        </div>
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            data-testid="empty-assignment-practice-btn"
+            onClick={() => navigate('/luyen-tap')}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover cursor-pointer"
+          >
+            <span>Sang trang Luyện tập</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -347,15 +535,16 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
       id: 'b',
       letter: 'B',
       label: 'Sắp xếp câu',
-      answered: assignmentPackage.sentenceOrderingList.filter((q) => (selectedTokensMap[q.id] || []).length > 0)
-        .length,
+      answered: assignmentPackage.sentenceOrderingList.filter(
+        (q) => (selectedTokensMap[q.id] || []).length > 0
+      ).length,
       total: assignmentPackage.sentenceOrderingList.length,
       targetId: 'part-b-heading',
     },
     {
       id: 'c',
       letter: 'C',
-      label: isSelfPractice ? 'Luyện dịch' : 'Đặt câu',
+      label: 'Tự luận & Đặt câu',
       answered: assignmentPackage.essayList.filter((q) => (essayAnswers[q.id] || '').trim()).length,
       total: assignmentPackage.essayList.length,
       targetId: 'part-c-heading',
@@ -425,22 +614,6 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         </div>
       </div>
 
-      {isSelfPractice && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-2xl bg-primary-soft px-4 py-2.5 text-sm text-primary"
-          data-testid="self-practice-banner"
-        >
-          <span className="font-medium">Đề tự luyện — không gửi cho giáo viên, chấm ngay trên máy.</span>
-          <button
-            type="button"
-            onClick={() => setSelfPackage(null)}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 font-semibold hover:bg-primary/10 cursor-pointer"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-            Đổi đề
-          </button>
-        </div>
-      )}
       <ArenaProgressStepper
         steps={steps}
         limitSeconds={suggestedTestSeconds(assignmentPackage)}
@@ -470,7 +643,9 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
             addWordsToMistakeBook(result.reviewWords);
             setMistakesSaved(true);
           }}
-          onResubmit={handleSubmitAssignment}
+          onResubmit={() => {
+            void handleSubmitAssignment();
+          }}
           onOpenLeaderboard={() => navigate('/bai-tap/leaderboard')}
           onAskBinBin={() =>
             appStore.askBinBinQuestion({
@@ -514,9 +689,12 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
           }));
         }}
         revealedPinyinHints={revealedPinyinHints}
-        onTogglePinyinHint={(qId) => setRevealedPinyinHints((prev) => ({ ...prev, [qId]: !prev[qId] }))}
+        onTogglePinyinHint={(qId) =>
+          setRevealedPinyinHints((prev) => ({ ...prev, [qId]: !prev[qId] }))
+        }
         isListeningExamMode={isListeningExamMode}
         isSubmitted={isSubmitted}
+        objectiveGrading={objectiveGrading}
         onAskBinBinAboutQuestion={handleAskBinBinAboutQuestion}
       />
 
@@ -535,13 +713,16 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
           reader.onload = (ev) => setHomeworkImagePreview(String(ev.target?.result || ''));
           reader.readAsDataURL(file);
         }}
-        answeredCount={breakdown.answeredCount}
-        totalCount={breakdown.questionCount}
+        answeredCount={answeredCount}
+        totalCount={combinedBreakdown.totalQuestions}
         isSubmitted={isSubmitted}
         isGrading={isGrading}
-        onSubmitAssignment={handleSubmitAssignment}
+        aiGradingStatus={aiGradingStatus}
+        aiResultsById={aiResultsById}
+        onSubmitAssignment={() => {
+          void handleSubmitAssignment();
+        }}
         vocabSlides={slides}
-        hidePhotoUpload={isSelfPractice}
       />
     </div>
   );
