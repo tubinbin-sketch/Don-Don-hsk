@@ -47,3 +47,11 @@ Dự án **汉萌羊 HSK (Don-Don HSK)** sử dụng hoàn toàn các nguồn d�
    python3 scripts/build-hanzi-decomp.py /tmp/dict-sources/makemeahanzi/dictionary.txt \
      public/dict/v2/hanzi
    ```
+
+5. **Kiểm tra toàn vẹn dữ liệu từ điển** (bắt buộc chạy sau khi tạo lại bất kỳ phần nào; báo lỗi nếu thiếu `shards/`, `idx/`, `examples/`, `hanzi/`, có file rỗng, vượt quá 100 KB gzip, hoặc lệch số file/checksum so với `manifest.json` tương ứng):
+   ```bash
+   python3 scripts/check-dict-data.py
+   # hoặc chỉ định đường dẫn cụ thể:
+   python3 scripts/check-dict-data.py public/dict/v2
+   ```
+   > **Cơ chế ghi an toàn:** Cả 3 script tạo dữ liệu (`build-dictionary-v2.py`, `build-tatoeba-examples.py`, `build-hanzi-decomp.py`) đều ghi vào thư mục tạm cạnh thư mục đích, kiểm tra đủ số file, không rỗng, `< 100 KB` gzip và đúng checksum rồi mới thay thế đúng phạm vi file của mình (không xóa nhầm thư mục con của script khác và từ chối chạy nếu thư mục đích không nằm đúng trong `public/dict/v2`).

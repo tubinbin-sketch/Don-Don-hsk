@@ -24,12 +24,16 @@ import gzip
 import hashlib
 import json
 import re
-import shutil
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+from dict_build_safety import run_safe_staged_build, validate_output_dir
 
 SENTENCE_SHARD_COUNT = 32
 INDEX_BUCKET_COUNT = 64
@@ -113,8 +117,12 @@ def main() -> None:
         sys.exit(2)
 
     src_dir = Path(sys.argv[1])
-    out_dir = Path(sys.argv[2])
-    dict_v2_dir = Path(sys.argv[3]) if len(sys.argv) >= 4 else Path("public/dict/v2")
+    try:
+        out_dir = validate_output_dir(Path(sys.argv[2]), expected_subdir="examples")
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    dict_v2_dir = Path(sys.argv[3]) if len(sys.argv) >= 4 else out_dir.parent
 
     # Optional: load known Chinese vocabulary words from dict v2 so our n-gram indexing
     # stays compact and high-signal (only indexing actual dictionary words + single chars).
@@ -263,73 +271,86 @@ def main() -> None:
 
     print(f"    Indexed {len(term_to_ids):,} unique Chinese words/characters to Tatoeba examples")
 
-    print("5/5 Writing sharded files & manifest.json...")
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    print("5/5 Writing sharded files & manifest.json into staging directory...")
+    expected_file_count = SENTENCE_SHARD_COUNT + INDEX_BUCKET_COUNT
+    summary: dict[str, Any] = {}
 
-    file_stats: dict[str, dict[str, Any]] = {}
-    total_raw = 0
-    total_gz = 0
-    max_gz = ("", 0)
+    def write_staged(staging_dir: Path) -> None:
+        file_stats: dict[str, dict[str, Any]] = {}
+        total_raw = 0
+        total_gz = 0
+        max_gz = ("", 0)
 
-    def emit(rel_path: str, payload: Any) -> None:
-        nonlocal total_raw, total_gz, max_gz
-        stat = write_json_and_measure(out_dir / rel_path, payload)
-        file_stats[rel_path] = stat
-        total_raw += stat["bytes"]
-        total_gz += stat["gzipBytes"]
-        if stat["gzipBytes"] > max_gz[1]:
-            max_gz = (rel_path, stat["gzipBytes"])
-        if stat["gzipBytes"] >= MAX_GZIP_BYTES:
-            raise RuntimeError(f"File {rel_path} exceeded 100 KB gzip: {stat['gzipBytes']} B")
+        def emit(rel_path: str, payload: Any) -> None:
+            nonlocal total_raw, total_gz, max_gz
+            stat = write_json_and_measure(staging_dir / rel_path, payload)
+            file_stats[rel_path] = stat
+            total_raw += stat["bytes"]
+            total_gz += stat["gzipBytes"]
+            if stat["gzipBytes"] > max_gz[1]:
+                max_gz = (rel_path, stat["gzipBytes"])
+            if stat["gzipBytes"] >= MAX_GZIP_BYTES:
+                raise RuntimeError(f"File {rel_path} exceeded 100 KB gzip: {stat['gzipBytes']} B")
 
-    for i, shard in enumerate(sentence_shards):
-        emit(f"s-{i:03d}.json", shard)
-    for i, bucket in enumerate(index_buckets):
-        emit(f"idx-{i:03d}.json", bucket)
+        for i, shard in enumerate(sentence_shards):
+            emit(f"s-{i:03d}.json", shard)
+        for i, bucket in enumerate(index_buckets):
+            emit(f"idx-{i:03d}.json", bucket)
 
-    master_hash = hashlib.sha256()
-    for rel_path in sorted(file_stats.keys()):
-        master_hash.update(f"{rel_path}:{file_stats[rel_path]['sha256']}\n".encode("utf-8"))
-    checksum = master_hash.hexdigest()
+        master_hash = hashlib.sha256()
+        for rel_path in sorted(file_stats.keys()):
+            master_hash.update(f"{rel_path}:{file_stats[rel_path]['sha256']}\n".encode("utf-8"))
+        checksum = master_hash.hexdigest()
 
-    manifest = {
-        "format": "dondon-tatoeba-v1",
-        "version": f"1.0.0-{checksum[:10]}",
-        "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "sentenceCount": len(sentences),
-        "indexedTermCount": len(term_to_ids),
-        "withPinyinCount": sum(1 for r in sentences if r.get("py")),
-        "directLinkCount": sum(1 for r in sentences if r.get("d")),
-        "checksum": checksum,
-        "hashAlgo": "fnv1a32",
-        "shards": {
-            "sentences": {"count": SENTENCE_SHARD_COUNT, "pattern": "s-{i}.json", "pad": 3},
-            "index": {"count": INDEX_BUCKET_COUNT, "pattern": "idx-{i}.json", "pad": 3},
-        },
-        "stats": {
-            "totalFiles": len(file_stats),
-            "totalBytes": total_raw,
-            "totalGzipBytes": total_gz,
-            "maxFileGzipBytes": max_gz[1],
-            "maxFile": max_gz[0],
-        },
-        "source": {
-            "name": "Tatoeba",
-            "exportDate": "2026-11-14",
-            "license": "CC BY 2.0 FR",
-            "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/",
-            "url": "https://tatoeba.org/",
-            "sentenceUrlTemplate": "https://tatoeba.org/en/sentences/show/{id}",
-        },
-        "files": {k: {"b": v["bytes"], "gz": v["gzipBytes"], "sha": v["sha256"][:16]} for k, v in sorted(file_stats.items())},
-    }
+        manifest = {
+            "format": "dondon-tatoeba-v1",
+            "version": f"1.0.0-{checksum[:10]}",
+            "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "sentenceCount": len(sentences),
+            "indexedTermCount": len(term_to_ids),
+            "withPinyinCount": sum(1 for r in sentences if r.get("py")),
+            "directLinkCount": sum(1 for r in sentences if r.get("d")),
+            "checksum": checksum,
+            "hashAlgo": "fnv1a32",
+            "shards": {
+                "sentences": {"count": SENTENCE_SHARD_COUNT, "pattern": "s-{i}.json", "pad": 3},
+                "index": {"count": INDEX_BUCKET_COUNT, "pattern": "idx-{i}.json", "pad": 3},
+            },
+            "stats": {
+                "totalFiles": len(file_stats),
+                "totalBytes": total_raw,
+                "totalGzipBytes": total_gz,
+                "maxFileGzipBytes": max_gz[1],
+                "maxFile": max_gz[0],
+            },
+            "source": {
+                "name": "Tatoeba",
+                "exportDate": "2026-11-14",
+                "license": "CC BY 2.0 FR",
+                "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/",
+                "url": "https://tatoeba.org/",
+                "sentenceUrlTemplate": "https://tatoeba.org/en/sentences/show/{id}",
+            },
+            "files": {k: {"b": v["bytes"], "gz": v["gzipBytes"], "sha": v["sha256"][:16]} for k, v in sorted(file_stats.items())},
+        }
 
-    write_json_and_measure(out_dir / "manifest.json", manifest)
+        write_json_and_measure(staging_dir / "manifest.json", manifest)
+        summary.update({"total_raw": total_raw, "total_gz": total_gz, "max_gz": max_gz})
+
+    run_safe_staged_build(
+        out_dir,
+        expected_subdir="examples",
+        expected_file_count=expected_file_count,
+        expected_format="dondon-tatoeba-v1",
+        writer=write_staged,
+        owned_file_patterns=("s-*.json", "idx-*.json", "manifest.json"),
+        max_gzip_bytes=MAX_GZIP_BYTES,
+    )
+
+    max_gz = summary["max_gz"]
     print(
         f"DONE Tatoeba! sentences={len(sentences):,}, indexed_terms={len(term_to_ids):,}, "
-        f"raw={total_raw/1024:.1f} KB, gz={total_gz/1024:.1f} KB, max_gz={max_gz[1]/1024:.1f} KB ({max_gz[0]})"
+        f"raw={summary['total_raw']/1024:.1f} KB, gz={summary['total_gz']/1024:.1f} KB, max_gz={max_gz[1]/1024:.1f} KB ({max_gz[0]})"
     )
 
 

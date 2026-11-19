@@ -30,13 +30,17 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+from dict_build_safety import run_safe_staged_build, validate_output_dir
 
 ENTRY_SHARD_COUNT = 256
 HZ_BUCKET_COUNT = 128
@@ -424,7 +428,11 @@ def main() -> None:
         sys.exit(2)
 
     hsk_path, cvdict_path, cedict_path, hanviet_path, out_dir_str = sys.argv[1:6]
-    out_dir = Path(out_dir_str)
+    try:
+        out_dir = validate_output_dir(Path(out_dir_str), expected_subdir=None)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
 
     print("1/6 Loading Han-Viet readings...")
     hv_exact, hv_any = load_hanviet(hanviet_path)
@@ -775,137 +783,171 @@ def main() -> None:
         f"    Indexed VI tokens={len(vi_postings)}, EN tokens={len(en_postings)}"
     )
 
-    print("6/6 Writing sharded JSON files and manifest.json...")
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    print("6/6 Writing sharded JSON files and manifest.json into staging directory...")
+    expected_file_count = (
+        ENTRY_SHARD_COUNT
+        + HZ_BUCKET_COUNT
+        + PY_BUCKET_COUNT
+        + HV_BUCKET_COUNT
+        + VI_BUCKET_COUNT
+        + EN_BUCKET_COUNT
+    )
+    summary: dict[str, Any] = {}
 
-    file_stats: dict[str, dict[str, Any]] = {}
-    oversized: list[tuple[str, int]] = []
-    total_raw = 0
-    total_gz = 0
-    max_gz_file = ("", 0)
+    def write_staged(staging_dir: Path) -> None:
+        file_stats: dict[str, dict[str, Any]] = {}
+        oversized: list[tuple[str, int]] = []
+        total_raw = 0
+        total_gz = 0
+        max_gz_file = ("", 0)
 
-    def emit(rel_path: str, payload: Any) -> None:
-        nonlocal total_raw, total_gz, max_gz_file
-        stat = write_json_and_measure(out_dir / rel_path, payload)
-        file_stats[rel_path] = stat
-        total_raw += stat["bytes"]
-        total_gz += stat["gzipBytes"]
-        if stat["gzipBytes"] > max_gz_file[1]:
-            max_gz_file = (rel_path, stat["gzipBytes"])
-        if stat["gzipBytes"] >= MAX_GZIP_BYTES:
-            oversized.append((rel_path, stat["gzipBytes"]))
+        def emit(rel_path: str, payload: Any) -> None:
+            nonlocal total_raw, total_gz, max_gz_file
+            stat = write_json_and_measure(staging_dir / rel_path, payload)
+            file_stats[rel_path] = stat
+            total_raw += stat["bytes"]
+            total_gz += stat["gzipBytes"]
+            if stat["gzipBytes"] > max_gz_file[1]:
+                max_gz_file = (rel_path, stat["gzipBytes"])
+            if stat["gzipBytes"] >= MAX_GZIP_BYTES:
+                oversized.append((rel_path, stat["gzipBytes"]))
 
-    for i, shard in enumerate(entry_shards):
-        emit(f"shards/e-{i:03d}.json", shard)
-    for i, bucket in enumerate(hz_buckets):
-        emit(f"idx/hz-{i:03d}.json", dict(bucket))
-    for i, bucket in enumerate(py_buckets):
-        emit(f"idx/py-{i:03d}.json", dict(bucket))
-    for i, bucket in enumerate(hv_buckets):
-        emit(f"idx/hv-{i:03d}.json", dict(bucket))
-    for i, bucket in enumerate(vi_buckets):
-        emit(f"idx/vi-{i:03d}.json", bucket)
-    for i, bucket in enumerate(en_buckets):
-        emit(f"idx/en-{i:03d}.json", bucket)
+        for i, shard in enumerate(entry_shards):
+            emit(f"shards/e-{i:03d}.json", shard)
+        for i, bucket in enumerate(hz_buckets):
+            emit(f"idx/hz-{i:03d}.json", dict(bucket))
+        for i, bucket in enumerate(py_buckets):
+            emit(f"idx/py-{i:03d}.json", dict(bucket))
+        for i, bucket in enumerate(hv_buckets):
+            emit(f"idx/hv-{i:03d}.json", dict(bucket))
+        for i, bucket in enumerate(vi_buckets):
+            emit(f"idx/vi-{i:03d}.json", bucket)
+        for i, bucket in enumerate(en_buckets):
+            emit(f"idx/en-{i:03d}.json", bucket)
 
-    # Compute overall deterministic checksum across all sorted file sha256s
-    master_hash = hashlib.sha256()
-    for rel_path in sorted(file_stats.keys()):
-        master_hash.update(f"{rel_path}:{file_stats[rel_path]['sha256']}\n".encode("utf-8"))
-    dataset_sha256 = master_hash.hexdigest()
-    version = f"2.0.0-{dataset_sha256[:10]}"
+        if oversized:
+            sample = ", ".join(f"{p} ({gz / 1024:.1f} KB gz)" for p, gz in oversized[:5])
+            raise RuntimeError(f"{len(oversized)} file vượt giới hạn 100 KB gzip: {sample}")
 
-    with_vi = sum(1 for e in final_entries if e.get("vi"))
-    with_en = sum(1 for e in final_entries if e.get("en"))
-    with_hv = sum(1 for e in final_entries if e.get("hv"))
-    with_cl = sum(1 for e in final_entries if e.get("cl"))
-    with_h2 = sum(1 for e in final_entries if e.get("h2"))
-    with_h3 = sum(1 for e in final_entries if e.get("h3"))
+        # Compute overall deterministic checksum across all sorted file sha256s
+        master_hash = hashlib.sha256()
+        for rel_path in sorted(file_stats.keys()):
+            master_hash.update(f"{rel_path}:{file_stats[rel_path]['sha256']}\n".encode("utf-8"))
+        dataset_sha256 = master_hash.hexdigest()
+        version = f"2.0.0-{dataset_sha256[:10]}"
 
-    manifest = {
-        "format": "dondon-dict-v2",
-        "version": version,
-        "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "entryCount": len(final_entries),
-        "checksum": dataset_sha256,
-        "hashAlgo": "fnv1a32",
-        "shards": {
-            "entries": {"count": ENTRY_SHARD_COUNT, "pattern": "shards/e-{i}.json", "pad": 3},
-            "hz": {"count": HZ_BUCKET_COUNT, "pattern": "idx/hz-{i}.json", "pad": 3},
-            "py": {"count": PY_BUCKET_COUNT, "pattern": "idx/py-{i}.json", "pad": 3},
-            "hv": {"count": HV_BUCKET_COUNT, "pattern": "idx/hv-{i}.json", "pad": 3},
-            "vi": {"count": VI_BUCKET_COUNT, "pattern": "idx/vi-{i}.json", "pad": 3},
-            "en": {"count": EN_BUCKET_COUNT, "pattern": "idx/en-{i}.json", "pad": 3},
-        },
-        "stats": {
-            "withVietnamese": with_vi,
-            "withEnglish": with_en,
-            "withHanViet": with_hv,
-            "withClassifiers": with_cl,
-            "withHsk2": with_h2,
-            "withHsk3": with_h3,
-            "totalFiles": len(file_stats),
-            "totalBytes": total_raw,
-            "totalGzipBytes": total_gz,
-            "maxFileGzipBytes": max_gz_file[1],
-            "maxFile": max_gz_file[0],
-        },
-        "sources": [
-            {
-                "name": "ph0ngp/CVDICT",
-                "version": f"v{cvdict_header.get('version', '1.0.1')} (commit c379d909e308343a247e51619f7839a2060a271c)",
-                "date": cvdict_header.get("date", "2024-12-02T17:46:19Z"),
-                "license": "CC BY-SA 4.0",
-                "url": "https://github.com/ph0ngp/CVDICT",
-                "usage": "Nghĩa tiếng Việt (dịch từ CC-CEDICT)",
+        with_vi = sum(1 for e in final_entries if e.get("vi"))
+        with_en = sum(1 for e in final_entries if e.get("en"))
+        with_hv = sum(1 for e in final_entries if e.get("hv"))
+        with_cl = sum(1 for e in final_entries if e.get("cl"))
+        with_h2 = sum(1 for e in final_entries if e.get("h2"))
+        with_h3 = sum(1 for e in final_entries if e.get("h3"))
+
+        manifest = {
+            "format": "dondon-dict-v2",
+            "version": version,
+            "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "entryCount": len(final_entries),
+            "checksum": dataset_sha256,
+            "hashAlgo": "fnv1a32",
+            "shards": {
+                "entries": {"count": ENTRY_SHARD_COUNT, "pattern": "shards/e-{i}.json", "pad": 3},
+                "hz": {"count": HZ_BUCKET_COUNT, "pattern": "idx/hz-{i}.json", "pad": 3},
+                "py": {"count": PY_BUCKET_COUNT, "pattern": "idx/py-{i}.json", "pad": 3},
+                "hv": {"count": HV_BUCKET_COUNT, "pattern": "idx/hv-{i}.json", "pad": 3},
+                "vi": {"count": VI_BUCKET_COUNT, "pattern": "idx/vi-{i}.json", "pad": 3},
+                "en": {"count": EN_BUCKET_COUNT, "pattern": "idx/en-{i}.json", "pad": 3},
             },
-            {
-                "name": "MDBG CC-CEDICT",
-                "version": f"v{cedict_header.get('version', '1')}.{cedict_header.get('subversion', '0')}",
-                "date": cedict_header.get("date", ""),
-                "license": "CC BY-SA 4.0",
-                "url": "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
-                "usage": "Nghĩa tiếng Anh, lượng từ (CL:), biến thể / xem thêm (see also)",
+            "stats": {
+                "withVietnamese": with_vi,
+                "withEnglish": with_en,
+                "withHanViet": with_hv,
+                "withClassifiers": with_cl,
+                "withHsk2": with_h2,
+                "withHsk3": with_h3,
+                "totalFiles": len(file_stats),
+                "totalBytes": total_raw,
+                "totalGzipBytes": total_gz,
+                "maxFileGzipBytes": max_gz_file[1],
+                "maxFile": max_gz_file[0],
             },
-            {
-                "name": "drkameleon/complete-hsk-vocabulary",
-                "version": "commit 7ac65bf1a6387d35f1ade478906172a19311c7f9",
-                "date": "2026-03-23T14:02:13Z",
-                "license": "MIT",
-                "url": "https://github.com/drkameleon/complete-hsk-vocabulary",
-                "usage": "Cấp HSK 2.0 (1–6), HSK 3.0 (1–9), từ loại, bộ thủ, tần suất",
-            },
-            {
-                "name": "ph0ngp/hanviet-pinyin-wordlist",
-                "version": "commit b9923df92c8b55f013001390e37cddd35e986dc1",
-                "date": "2024-12-02T23:52:57Z",
-                "license": "MIT",
-                "url": "https://github.com/ph0ngp/hanviet-pinyin-wordlist",
-                "usage": "Âm Hán Việt theo chữ phồn thể và âm tiết pinyin",
-            },
-        ],
-        "license": "CC BY-SA 4.0 (kế thừa từ CC-CEDICT và CVDICT; thành phần HSK & Hán Việt theo MIT)",
-        "files": {k: {"b": v["bytes"], "gz": v["gzipBytes"], "sha": v["sha256"][:16]} for k, v in sorted(file_stats.items())},
-    }
+            "sources": [
+                {
+                    "name": "ph0ngp/CVDICT",
+                    "version": f"v{cvdict_header.get('version', '1.0.1')} (commit c379d909e308343a247e51619f7839a2060a271c)",
+                    "date": cvdict_header.get("date", "2024-12-02T17:46:19Z"),
+                    "license": "CC BY-SA 4.0",
+                    "url": "https://github.com/ph0ngp/CVDICT",
+                    "usage": "Nghĩa tiếng Việt (dịch từ CC-CEDICT)",
+                },
+                {
+                    "name": "MDBG CC-CEDICT",
+                    "version": f"v{cedict_header.get('version', '1')}.{cedict_header.get('subversion', '0')}",
+                    "date": cedict_header.get("date", ""),
+                    "license": "CC BY-SA 4.0",
+                    "url": "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+                    "usage": "Nghĩa tiếng Anh, lượng từ (CL:), biến thể / xem thêm (see also)",
+                },
+                {
+                    "name": "drkameleon/complete-hsk-vocabulary",
+                    "version": "commit 7ac65bf1a6387d35f1ade478906172a19311c7f9",
+                    "date": "2026-03-23T14:02:13Z",
+                    "license": "MIT",
+                    "url": "https://github.com/drkameleon/complete-hsk-vocabulary",
+                    "usage": "Cấp HSK 2.0 (1–6), HSK 3.0 (1–9), từ loại, bộ thủ, tần suất",
+                },
+                {
+                    "name": "ph0ngp/hanviet-pinyin-wordlist",
+                    "version": "commit b9923df92c8b55f013001390e37cddd35e986dc1",
+                    "date": "2024-12-02T23:52:57Z",
+                    "license": "MIT",
+                    "url": "https://github.com/ph0ngp/hanviet-pinyin-wordlist",
+                    "usage": "Âm Hán Việt theo chữ phồn thể và âm tiết pinyin",
+                },
+            ],
+            "license": "CC BY-SA 4.0 (kế thừa từ CC-CEDICT và CVDICT; thành phần HSK & Hán Việt theo MIT)",
+            "files": {k: {"b": v["bytes"], "gz": v["gzipBytes"], "sha": v["sha256"][:16]} for k, v in sorted(file_stats.items())},
+        }
 
-    manifest_stat = write_json_and_measure(out_dir / "manifest.json", manifest)
+        manifest_stat = write_json_and_measure(staging_dir / "manifest.json", manifest)
+        summary.update(
+            {
+                "manifest_stat": manifest_stat,
+                "with_vi": with_vi,
+                "with_en": with_en,
+                "with_hv": with_hv,
+                "with_cl": with_cl,
+                "with_h2": with_h2,
+                "with_h3": with_h3,
+                "total_raw": total_raw,
+                "total_gz": total_gz,
+                "file_count": len(file_stats),
+                "max_gz_file": max_gz_file,
+            }
+        )
+
+    run_safe_staged_build(
+        out_dir,
+        expected_subdir=None,
+        expected_file_count=expected_file_count,
+        expected_format="dondon-dict-v2",
+        writer=write_staged,
+        owned_subdirs=("shards", "idx"),
+        max_gzip_bytes=MAX_GZIP_BYTES,
+    )
+
+    manifest_stat = summary["manifest_stat"]
+    max_gz_file = summary["max_gz_file"]
     print(f"    manifest.json: {manifest_stat['bytes']:,} B raw / {manifest_stat['gzipBytes']:,} B gz")
     print(
-        f"DONE! entries={len(final_entries):,}, with_vi={with_vi:,}, with_en={with_en:,}, "
-        f"with_hv={with_hv:,}, with_cl={with_cl:,}, hsk2={with_h2:,}, hsk3={with_h3:,}"
+        f"DONE! entries={len(final_entries):,}, with_vi={summary['with_vi']:,}, with_en={summary['with_en']:,}, "
+        f"with_hv={summary['with_hv']:,}, with_cl={summary['with_cl']:,}, hsk2={summary['with_h2']:,}, hsk3={summary['with_h3']:,}"
     )
     print(
-        f"Total data size: {total_raw / (1024*1024):.2f} MB raw / {total_gz / (1024*1024):.2f} MB gzipped "
-        f"across {len(file_stats)} files"
+        f"Total data size: {summary['total_raw'] / (1024*1024):.2f} MB raw / {summary['total_gz'] / (1024*1024):.2f} MB gzipped "
+        f"across {summary['file_count']} files"
     )
     print(f"Largest gzipped file: {max_gz_file[0]} = {max_gz_file[1] / 1024:.1f} KB gz")
-    if oversized:
-        print(f"ERROR: {len(oversized)} files exceeded 100 KB gzipped limit!", file=sys.stderr)
-        for p, gz in oversized[:10]:
-            print(f"  - {p}: {gz / 1024:.1f} KB gz", file=sys.stderr)
-        sys.exit(1)
 
 
 if __name__ == "__main__":
