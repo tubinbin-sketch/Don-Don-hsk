@@ -51,6 +51,8 @@ import {
 import { appStore, useAppStoreSelector } from '../context/AppStoreContext';
 import {
   type ClassStudent,
+  type ClassSubmissionRecord,
+  getStoredClassSubmissions,
   getStoredStudentRoster,
   STORAGE_KEY_STUDENTS,
 } from './classroom/classroomRosterData';
@@ -73,6 +75,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
 }) => {
   const { classId: routeClassId } = useParams<{ classId?: string }>();
   const [studentsList, setStudentsList] = useState<ClassStudent[]>(() => getStoredStudentRoster());
+  const [submissionsList, setSubmissionsList] = useState<ClassSubmissionRecord[]>(() =>
+    getStoredClassSubmissions()
+  );
   const studentCount = studentsList.length;
 
   const [readingHistory, setReadingHistory] = useState<any[]>(() => {
@@ -113,6 +118,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
 
   const storeRevisions = useAppStoreSelector((s) => ({
     students: s.studentsRosterVersion,
+    submissions: s.submissionsVersion,
     srs: s.srsVersion,
     remote: s.syncStatus,
     reading: s.readingHistoryVersion,
@@ -121,6 +127,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
 
   useEffect(() => {
     setStudentsList(getStoredStudentRoster());
+    setSubmissionsList(getStoredClassSubmissions());
     setActiveClassMeta(loadActiveClassroomSession());
     try {
       const rRaw = localStorage.getItem('hanu_student_reading_eval_history_v2');
@@ -132,6 +139,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     }
   }, [
     storeRevisions.students,
+    storeRevisions.submissions,
     storeRevisions.srs,
     storeRevisions.remote,
     storeRevisions.reading,
@@ -658,6 +666,8 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
         <ClassroomGradingGrid
           studentsList={studentsList}
           filteredStudents={filteredStudents}
+          submissionsList={submissionsList}
+          activeAssignment={activePackage}
           onResetFilters={() => {
             setStudentSearchQuery('');
             setStudentStatusFilter('all');

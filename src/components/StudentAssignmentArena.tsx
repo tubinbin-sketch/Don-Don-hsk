@@ -37,7 +37,6 @@ import {
   MAX_AI_GRADE_QUESTIONS,
   type AiGradedQuestionResult,
   type AiGradeAssignmentItemInput,
-  type StoredAiGradingMetadata,
 } from '../utils/assignmentGrading';
 import {
   ArenaAssignmentHeader,
@@ -305,7 +304,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
     // 2. Grade subjective / writing / translation questions with AI (max 20 questions, with timeout).
     let nextAiStatus: 'idle' | 'done' | 'failed' = 'idle';
     let nextAiResultsMap: Record<string, AiGradedQuestionResult> = {};
-    let aiMetadataForServer: StoredAiGradingMetadata | undefined;
+    let gradingTokenForServer: string | undefined;
     let aiNote: string | undefined;
 
     if (hasEssays) {
@@ -325,6 +324,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
 
       const aiRes = await gradeAssignmentSubjectiveViaAi(itemsToGrade, {
         classId: session?.classId,
+        assignmentId: assignmentPackage.id,
       });
       if (aiRes.ok) {
         nextAiStatus = 'done';
@@ -335,32 +335,16 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         nextAiResultsMap = map;
         setAiResultsById(map);
         setAiGradingStatus('done');
+        gradingTokenForServer = aiRes.gradingToken || aiRes.data.gradingToken;
         aiNote =
           essays.length > MAX_AI_GRADE_QUESTIONS
             ? `AI đã chấm ${MAX_AI_GRADE_QUESTIONS}/${essays.length} câu tự luận đầu tiên. Mở "Xem giải thích" ở từng câu để xem nhận xét.`
             : undefined;
-        aiMetadataForServer = {
-          status: 'graded',
-          gradedAt: new Date().toISOString(),
-          averageScore: aiRes.data.averageScore,
-          correctCount: aiRes.data.correctCount,
-          totalCount: aiRes.data.totalCount,
-          results: aiRes.data.results,
-        };
       } else {
         nextAiStatus = 'failed';
         setAiGradingStatus('failed');
         aiNote =
           'Bài làm của bạn vẫn đã được lưu. Các câu trắc nghiệm và sắp xếp câu đã chấm ngay trên máy.';
-        aiMetadataForServer = {
-          status: 'failed',
-          gradedAt: new Date().toISOString(),
-          averageScore: null,
-          correctCount: 0,
-          totalCount: itemsToGrade.length,
-          error: 'AI chưa chấm được',
-          results: [],
-        };
       }
     }
 
@@ -428,7 +412,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         assignmentId: assignmentPackage.id,
         score: postAiCombined.totalScore ?? 0,
         answers: answersPayload,
-        aiGrading: aiMetadataForServer,
+        gradingToken: gradingTokenForServer,
         quizCorrectCount: postAiCombined.correctCount ?? 0,
         quizTotalCount: postAiCombined.totalQuestions,
         reviewWords: postAiCombined.reviewWords,

@@ -22,6 +22,11 @@ import {
   setGeminiCallOverrideForTesting,
   setServerStoreAdapterForTest,
 } from '../../server';
+import {
+  computeGradedEssayAnswersHash,
+  sealAiAssignmentGradingToken,
+  verifyAiAssignmentGradingToken,
+} from '../../server/services/aiGradingToken';
 
 function makeSampleTeacherAssignment(): UploadedAssignmentPackage {
   return {
@@ -315,6 +320,168 @@ test('sanitizeStoredAiGradingMetadata rejects invalid shapes and caps/cleans val
   assert.equal(cleaned.averageScore, 92);
   assert.equal(cleaned.correctCount, 1);
   assert.equal(cleaned.results[0].correctedSentence, '我很高兴。');
+
+  // Unverified status never preserves any forged AI scores or results
+  const unverified = sanitizeStoredAiGradingMetadata({
+    status: 'unverified',
+    gradedAt: '2026-11-19T00:00:00.000Z',
+    averageScore: 100,
+    correctCount: 5,
+    totalCount: 5,
+    results: [
+      {
+        questionId: 'es-1',
+        score: 100,
+        isCorrect: true,
+        correctedSentence: 'forged',
+        explanationVi: 'forged',
+      },
+    ],
+  });
+  assert.ok(unverified);
+  assert.equal(unverified.status, 'unverified');
+  assert.equal(unverified.averageScore, null);
+  assert.equal(unverified.correctCount, 0);
+  assert.equal(unverified.totalCount, 0);
+  assert.deepEqual(unverified.results, []);
+});
+
+test('sealAiAssignmentGradingToken and verifyAiAssignmentGradingToken enforce uid, assignmentId, expiry, and SHA-256 answersHash', () => {
+  const now = 1_760_000_000_000;
+  const items = [
+    {
+      questionId: 'es-2',
+      prompt: 'Dịch câu',
+      studentAnswer: '周末我打算去图书馆。',
+    },
+    {
+      questionId: 'es-1',
+      prompt: 'Đặt câu',
+      studentAnswer: '今天天气很温暖。',
+    },
+  ];
+  const grading = {
+    results: [
+      {
+        questionId: 'es-1',
+        score: 92,
+        isCorrect: true,
+        correctedSentence: '今天天气很温暖。',
+        explanationVi: 'Đúng ngữ pháp.',
+      },
+      {
+        questionId: 'es-2',
+        score: 64,
+        isCorrect: true,
+        correctedSentence: '周末我打算去图书馆。',
+        explanationVi: 'Câu rõ nghĩa.',
+      },
+    ],
+    averageScore: 78,
+    correctCount: 2,
+    totalCount: 2,
+  };
+
+  // Hash is order-independent (sorted by questionId)
+  assert.equal(
+    computeGradedEssayAnswersHash(items),
+    computeGradedEssayAnswersHash([...items].reverse())
+  );
+
+  const token = sealAiAssignmentGradingToken({
+    uid: 'student-u1',
+    assignmentId: 'assign-1',
+    items,
+    grading,
+    now,
+  });
+
+  const baseAnswers = {
+    essayAnswers: {
+      'es-1': '今天天气很温暖。',
+      'es-2': '周末我打算去图书馆。',
+    },
+  };
+
+  // 1. Valid token
+  const ok = verifyAiAssignmentGradingToken({
+    token,
+    uid: 'student-u1',
+    assignmentId: 'assign-1',
+    answers: baseAnswers,
+    now: now + 60_000,
+  });
+  assert.equal(ok.verified, true);
+  assert.equal(ok.aiGrading.status, 'graded');
+  assert.equal(ok.aiGrading.averageScore, 78);
+  assert.equal(ok.aiGrading.results.length, 2);
+
+  // 2. Wrong user (uid mismatch)
+  const wrongUid = verifyAiAssignmentGradingToken({
+    token,
+    uid: 'student-u2',
+    assignmentId: 'assign-1',
+    answers: baseAnswers,
+    now: now + 60_000,
+  });
+  assert.equal(wrongUid.verified, false);
+  assert.equal(wrongUid.reason, 'uid_mismatch');
+  assert.equal(wrongUid.aiGrading.status, 'unverified');
+  assert.equal(wrongUid.aiGrading.averageScore, null);
+  assert.equal(wrongUid.aiGrading.results.length, 0);
+
+  // 3. Wrong assignmentId
+  const wrongAssign = verifyAiAssignmentGradingToken({
+    token,
+    uid: 'student-u1',
+    assignmentId: 'assign-other',
+    answers: baseAnswers,
+    now: now + 60_000,
+  });
+  assert.equal(wrongAssign.verified, false);
+  assert.equal(wrongAssign.reason, 'assignment_mismatch');
+  assert.equal(wrongAssign.aiGrading.status, 'unverified');
+
+  // 4. Expired token (> 30 minutes)
+  const expired = verifyAiAssignmentGradingToken({
+    token,
+    uid: 'student-u1',
+    assignmentId: 'assign-1',
+    answers: baseAnswers,
+    now: now + 31 * 60_000,
+  });
+  assert.equal(expired.verified, false);
+  assert.equal(expired.reason, 'invalid_or_expired');
+  assert.equal(expired.aiGrading.status, 'unverified');
+
+  // 5. Modified answer after grading
+  const modified = verifyAiAssignmentGradingToken({
+    token,
+    uid: 'student-u1',
+    assignmentId: 'assign-1',
+    answers: {
+      essayAnswers: {
+        'es-1': '今天天气超级温暖。',
+        'es-2': '周末我打算去图书馆。',
+      },
+    },
+    now: now + 60_000,
+  });
+  assert.equal(modified.verified, false);
+  assert.equal(modified.reason, 'answers_mismatch');
+  assert.equal(modified.aiGrading.status, 'unverified');
+
+  // 6. Missing token
+  const missing = verifyAiAssignmentGradingToken({
+    token: undefined,
+    uid: 'student-u1',
+    assignmentId: 'assign-1',
+    answers: baseAnswers,
+    now: now + 60_000,
+  });
+  assert.equal(missing.verified, false);
+  assert.equal(missing.reason, 'missing');
+  assert.equal(missing.aiGrading.status, 'unverified');
 });
 
 async function startTestServer() {
@@ -335,12 +502,21 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
   setServerStoreAdapterForTest(store);
   resetAllRateLimitersForTest();
 
+  const studentFixtures = [
+    { token: 'token-enrolled-student', uid: 'student-ai-1', code: 'HV-AI001', name: 'Học Viên Kiểm Thử 1' },
+    { token: 'token-student-2', uid: 'student-ai-2', code: 'HV-AI002', name: 'Học Viên Kiểm Thử 2' },
+    { token: 'token-student-3', uid: 'student-ai-3', code: 'HV-AI003', name: 'Học Viên Kiểm Thử 3' },
+    { token: 'token-student-4', uid: 'student-ai-4', code: 'HV-AI004', name: 'Học Viên Kiểm Thử 4' },
+    { token: 'token-student-5', uid: 'student-ai-5', code: 'HV-AI005', name: 'Học Viên Kiểm Thử 5' },
+  ];
+
   setFirebaseTokenVerifierForTest(async (token: string) => {
-    if (token === 'token-enrolled-student') {
+    const match = studentFixtures.find((s) => s.token === token);
+    if (match) {
       return {
-        uid: 'student-ai-1',
-        name: 'Học Viên Kiểm Thử',
-        email: 'student.ai@example.com',
+        uid: match.uid,
+        name: match.name,
+        email: `${match.uid}@example.com`,
         emailVerified: true,
         signInProvider: 'password',
       };
@@ -348,7 +524,7 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
     throw new Error('Invalid token');
   });
 
-  // Seed class, enrolled student, assignment, and answerKey
+  // Seed class, enrolled students, assignment, and answerKey
   const pkg = makeSampleTeacherAssignment();
   const answerKey = extractAssignmentAnswerKey(pkg, 'teacher-uid-1', 2);
   await store.setDoc('classes/class-ai-1', {
@@ -356,17 +532,19 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
     teacherUid: 'teacher-uid-1',
     name: 'Lớp HSK 3',
   });
-  await store.setDoc('classes/class-ai-1/students/student-ai-1', {
-    studentUid: 'student-ai-1',
-    studentCode: 'HV-AI001',
-    name: 'Học Viên Kiểm Thử',
-    hskLevel: 'HSK 3',
-  });
-  await store.setDoc('users/student-ai-1', {
-    uid: 'student-ai-1',
-    enrolledClassIds: ['class-ai-1'],
-    activeClassId: 'class-ai-1',
-  });
+  for (const s of studentFixtures) {
+    await store.setDoc(`classes/class-ai-1/students/${s.uid}`, {
+      studentUid: s.uid,
+      studentCode: s.code,
+      name: s.name,
+      hskLevel: 'HSK 3',
+    });
+    await store.setDoc(`users/${s.uid}`, {
+      uid: s.uid,
+      enrolledClassIds: ['class-ai-1'],
+      activeClassId: 'class-ai-1',
+    });
+  }
   await store.setDoc(`classes/class-ai-1/assignments/${pkg.id}`, {
     ...sanitizeAssignmentForPublic(pkg),
     classId: 'class-ai-1',
@@ -397,6 +575,7 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: baseUrl },
       body: JSON.stringify({
+        assignmentId: pkg.id,
         items: [{ questionId: 'es-1', prompt: 'Đặt câu', studentAnswer: '今天很温暖。' }],
       }),
     });
@@ -411,7 +590,7 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
         Origin: baseUrl,
         Authorization: 'Bearer token-enrolled-student',
       },
-      body: JSON.stringify({ classId: 'class-ai-1', items: [] }),
+      body: JSON.stringify({ classId: 'class-ai-1', assignmentId: pkg.id, items: [] }),
     });
     assert.equal(emptyRes.status, 400);
 
@@ -427,12 +606,33 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
         Origin: baseUrl,
         Authorization: 'Bearer token-enrolled-student',
       },
-      body: JSON.stringify({ classId: 'class-ai-1', items: tooMany }),
+      body: JSON.stringify({ classId: 'class-ai-1', assignmentId: pkg.id, items: tooMany }),
     });
     assert.equal(limitRes.status, 400);
   });
 
-  await t.test('grades subjective items and sanitizes AI JSON output', async () => {
+  const sampleItems = [
+    {
+      questionId: 'es-1',
+      prompt: 'Đặt câu với 温暖',
+      targetWord: '温暖',
+      studentAnswer: '今天阳光很温暖。',
+    },
+    {
+      questionId: 'es-2',
+      prompt: 'Dịch sang tiếng Trung',
+      targetWord: '打算',
+      studentAnswer: '我打算去图书馆周末。',
+    },
+  ];
+  const sampleAnswers = {
+    mcAnswers: { 'mc-1': 'A', 'mc-tf-2': 'A' },
+    selectedTokensMap: { 'so-1': ['咱们', '一起', '去', '吃饭', '吧'] },
+    essayAnswers: { 'es-1': '今天阳光很温暖。', 'es-2': '我打算去图书馆周末。' },
+  };
+  let validTokenForStudent1 = '';
+
+  await t.test('valid gradingToken: seals AI grading, ignores forged req.body.aiGrading, and persists authentic token data', async () => {
     setGeminiCallOverrideForTesting(async () => ({
       model: 'gemini-2.5-flash-test',
       response: {
@@ -466,20 +666,8 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
       },
       body: JSON.stringify({
         classId: 'class-ai-1',
-        items: [
-          {
-            questionId: 'es-1',
-            prompt: 'Đặt câu với 温暖',
-            targetWord: '温暖',
-            studentAnswer: '今天阳光很温暖。',
-          },
-          {
-            questionId: 'es-2',
-            prompt: 'Dịch sang tiếng Trung',
-            targetWord: '打算',
-            studentAnswer: '我打算去图书馆周末。',
-          },
-        ],
+        assignmentId: pkg.id,
+        items: sampleItems,
       }),
     });
 
@@ -495,14 +683,17 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
       averageScore: number;
       correctCount: number;
       gradedByAi: boolean;
+      gradingToken?: string;
     };
     assert.equal(body.gradedByAi, true);
     assert.equal(body.correctCount, 1);
     assert.equal(body.averageScore, 68);
     assert.equal(body.results[0].correctedSentence, '今天阳光很温暖。');
     assert.equal(body.results[1].isCorrect, false);
+    assert.ok(typeof body.gradingToken === 'string' && body.gradingToken.length >= 40);
+    validTokenForStudent1 = body.gradingToken;
 
-    // Now persist the submission together with aiGrading via POST /api/submissions
+    // Submit with valid gradingToken AND a forged aiGrading payload trying to fake 100/100
     const subRes = await fetch(`${baseUrl}/api/submissions`, {
       method: 'POST',
       headers: {
@@ -513,18 +704,23 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
       body: JSON.stringify({
         classId: 'class-ai-1',
         assignmentId: pkg.id,
-        answers: {
-          mcAnswers: { 'mc-1': 'A', 'mc-tf-2': 'A' },
-          selectedTokensMap: { 'so-1': ['咱们', '一起', '去', '吃饭', '吧'] },
-          essayAnswers: { 'es-1': '今天阳光很温暖。', 'es-2': '我打算去图书馆周末。' },
-        },
+        answers: sampleAnswers,
+        gradingToken: validTokenForStudent1,
         aiGrading: {
           status: 'graded',
           gradedAt: '2026-11-19T10:00:00.000Z',
-          averageScore: body.averageScore,
-          correctCount: body.correctCount,
-          totalCount: body.results.length,
-          results: body.results,
+          averageScore: 100,
+          correctCount: 2,
+          totalCount: 2,
+          results: [
+            {
+              questionId: 'es-1',
+              score: 100,
+              isCorrect: true,
+              correctedSentence: 'FAKE',
+              explanationVi: 'FAKE',
+            },
+          ],
         },
       }),
     });
@@ -534,8 +730,181 @@ test('POST /api/ai/grade-assignment & POST /api/submissions integration (auth, 2
     );
     assert.ok(storedSub);
     assert.equal(storedSub.aiGrading?.status, 'graded');
+    // Must match the authentic sealed token (68/100, 2 results), NOT the forged 100/100 body!
+    assert.equal(storedSub.aiGrading?.averageScore, 68);
+    assert.equal(storedSub.aiGrading?.correctCount, 1);
     assert.equal(storedSub.aiGrading?.results?.length, 2);
-    assert.equal(storedSub.aiGrading?.results?.[0]?.questionId, 'es-1');
+    assert.equal(storedSub.aiGrading?.results?.[0]?.score, 95);
+    assert.equal(storedSub.aiGrading?.results?.[1]?.score, 40);
+  });
+
+  await t.test('another user token: submission succeeds but saves aiGrading.status = unverified with no AI scores', async () => {
+    const subRes = await fetch(`${baseUrl}/api/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-student-2',
+      },
+      body: JSON.stringify({
+        classId: 'class-ai-1',
+        assignmentId: pkg.id,
+        answers: sampleAnswers,
+        gradingToken: validTokenForStudent1,
+      }),
+    });
+    assert.equal(subRes.status, 200);
+    const storedSub = await store.getDoc(
+      `classes/class-ai-1/submissions/${pkg.id}_student-ai-2`
+    );
+    assert.ok(storedSub);
+    assert.equal(storedSub.aiGrading?.status, 'unverified');
+    assert.equal(storedSub.aiGrading?.averageScore, null);
+    assert.equal(storedSub.aiGrading?.correctCount, 0);
+    assert.deepEqual(storedSub.aiGrading?.results, []);
+  });
+
+  await t.test('expired gradingToken: submission succeeds but saves aiGrading.status = unverified with no AI scores', async () => {
+    const expiredToken = sealAiAssignmentGradingToken({
+      uid: 'student-ai-3',
+      assignmentId: pkg.id,
+      items: sampleItems,
+      grading: {
+        averageScore: 95,
+        correctCount: 2,
+        totalCount: 2,
+        results: [
+          {
+            questionId: 'es-1',
+            score: 95,
+            isCorrect: true,
+            correctedSentence: '今天阳光很温暖。',
+            explanationVi: 'Tốt.',
+          },
+          {
+            questionId: 'es-2',
+            score: 95,
+            isCorrect: true,
+            correctedSentence: '周末我打算去图书馆。',
+            explanationVi: 'Tốt.',
+          },
+        ],
+      },
+      now: Date.now() - 31 * 60_000,
+    });
+
+    const subRes = await fetch(`${baseUrl}/api/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-student-3',
+      },
+      body: JSON.stringify({
+        classId: 'class-ai-1',
+        assignmentId: pkg.id,
+        answers: sampleAnswers,
+        gradingToken: expiredToken,
+      }),
+    });
+    assert.equal(subRes.status, 200);
+    const storedSub = await store.getDoc(
+      `classes/class-ai-1/submissions/${pkg.id}_student-ai-3`
+    );
+    assert.ok(storedSub);
+    assert.equal(storedSub.aiGrading?.status, 'unverified');
+    assert.equal(storedSub.aiGrading?.averageScore, null);
+    assert.deepEqual(storedSub.aiGrading?.results, []);
+  });
+
+  await t.test('modified answers after AI grading: submission succeeds but saves aiGrading.status = unverified', async () => {
+    const gradeRes = await fetch(`${baseUrl}/api/ai/grade-assignment`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-student-4',
+      },
+      body: JSON.stringify({
+        classId: 'class-ai-1',
+        assignmentId: pkg.id,
+        items: sampleItems,
+      }),
+    });
+    assert.equal(gradeRes.status, 200);
+    const gradeBody = (await gradeRes.json()) as { gradingToken?: string };
+    assert.ok(gradeBody.gradingToken);
+
+    // Student edits essay answer es-1 after grading
+    const subRes = await fetch(`${baseUrl}/api/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-student-4',
+      },
+      body: JSON.stringify({
+        classId: 'class-ai-1',
+        assignmentId: pkg.id,
+        answers: {
+          ...sampleAnswers,
+          essayAnswers: {
+            'es-1': '今天阳光非常温暖！（已修改）',
+            'es-2': '我打算去图书馆周末。',
+          },
+        },
+        gradingToken: gradeBody.gradingToken,
+      }),
+    });
+    assert.equal(subRes.status, 200);
+    const storedSub = await store.getDoc(
+      `classes/class-ai-1/submissions/${pkg.id}_student-ai-4`
+    );
+    assert.ok(storedSub);
+    assert.equal(storedSub.aiGrading?.status, 'unverified');
+    assert.equal(storedSub.aiGrading?.averageScore, null);
+    assert.deepEqual(storedSub.aiGrading?.results, []);
+  });
+
+  await t.test('missing gradingToken (even with forged body aiGrading): submission succeeds with aiGrading.status = unverified', async () => {
+    const subRes = await fetch(`${baseUrl}/api/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        Authorization: 'Bearer token-student-5',
+      },
+      body: JSON.stringify({
+        classId: 'class-ai-1',
+        assignmentId: pkg.id,
+        answers: sampleAnswers,
+        aiGrading: {
+          status: 'graded',
+          gradedAt: '2026-11-19T10:00:00.000Z',
+          averageScore: 100,
+          correctCount: 2,
+          totalCount: 2,
+          results: [
+            {
+              questionId: 'es-1',
+              score: 100,
+              isCorrect: true,
+              correctedSentence: 'FORGED',
+              explanationVi: 'FORGED',
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(subRes.status, 200);
+    const storedSub = await store.getDoc(
+      `classes/class-ai-1/submissions/${pkg.id}_student-ai-5`
+    );
+    assert.ok(storedSub);
+    assert.equal(storedSub.aiGrading?.status, 'unverified');
+    assert.equal(storedSub.aiGrading?.averageScore, null);
+    assert.equal(storedSub.aiGrading?.correctCount, 0);
+    assert.deepEqual(storedSub.aiGrading?.results, []);
   });
 
   await t.test('returns 504 fallback error when AI times out', async () => {

@@ -1,8 +1,25 @@
 import { ClassStudentRecord } from '../../utils/chineseEngine';
+import {
+  sanitizeStoredAiGradingMetadata,
+  type StoredAiGradingMetadata,
+} from '../../utils/assignmentGrading';
 
 export type ClassStudent = ClassStudentRecord;
 
+export interface ClassSubmissionRecord {
+  id: string;
+  studentUid: string;
+  studentCode?: string;
+  studentName?: string;
+  assignmentId: string;
+  score: number;
+  answers: Record<string, unknown>;
+  aiGrading?: StoredAiGradingMetadata;
+  submittedAt: string;
+}
+
 export const STORAGE_KEY_STUDENTS = 'hanu_classroom_students_roster_v2';
+export const STORAGE_KEY_SUBMISSIONS = 'hanu_classroom_submissions_v1';
 
 /**
  * Bản cũ điền sẵn ba chuỗi giả này cho mọi dòng đồng bộ từ bảng xếp hạng.
@@ -50,4 +67,66 @@ export function getStoredStudentRoster(): ClassStudent[] {
     // Fallback if storage is inaccessible
   }
   return [];
+}
+
+export function getStoredClassSubmissions(): ClassSubmissionRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SUBMISSIONS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const normalized: ClassSubmissionRecord[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      normalized.push({
+        id: String(obj.id || ''),
+        studentUid: String(obj.studentUid || ''),
+        studentCode: obj.studentCode ? String(obj.studentCode) : undefined,
+        studentName: obj.studentName ? String(obj.studentName) : undefined,
+        assignmentId: String(obj.assignmentId || 'default-assignment'),
+        score: Number(obj.score || 0),
+        answers:
+          obj.answers && typeof obj.answers === 'object' && !Array.isArray(obj.answers)
+            ? (obj.answers as Record<string, unknown>)
+            : {},
+        aiGrading: sanitizeStoredAiGradingMetadata(obj.aiGrading),
+        submittedAt: String(obj.submittedAt || ''),
+      });
+    }
+    return normalized.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  } catch {
+    return [];
+  }
+}
+
+export function saveStoredClassSubmissions(submissions: ClassSubmissionRecord[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEY_SUBMISSIONS, JSON.stringify(submissions));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function findLatestSubmissionForStudent(
+  student: ClassStudent,
+  submissions: ClassSubmissionRecord[]
+): ClassSubmissionRecord | undefined {
+  if (!submissions.length) return undefined;
+  const studentId = (student.id || '').trim();
+  const studentCode = (student.studentCode || '').trim().toUpperCase();
+  const studentName = (student.name || '').trim().toLowerCase();
+
+  return submissions.find((sub) => {
+    if (studentId && sub.studentUid && sub.studentUid === studentId) return true;
+    if (studentCode && sub.studentCode && sub.studentCode.trim().toUpperCase() === studentCode) {
+      return true;
+    }
+    if (studentName && sub.studentName && sub.studentName.trim().toLowerCase() === studentName) {
+      return true;
+    }
+    return false;
+  });
 }

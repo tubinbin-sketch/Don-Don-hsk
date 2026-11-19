@@ -59,10 +59,11 @@ export interface AiAssignmentGradingResult {
   averageScore: number;
   correctCount: number;
   totalCount: number;
+  gradingToken?: string;
 }
 
 export interface StoredAiGradingMetadata {
-  status: 'graded' | 'failed';
+  status: 'graded' | 'failed' | 'unverified';
   gradedAt: string;
   averageScore: number | null;
   correctCount: number;
@@ -448,7 +449,25 @@ export function sanitizeStoredAiGradingMetadata(
 ): StoredAiGradingMetadata | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
-  const status: 'graded' | 'failed' = obj.status === 'graded' ? 'graded' : 'failed';
+  const status: 'graded' | 'failed' | 'unverified' =
+    obj.status === 'graded'
+      ? 'graded'
+      : obj.status === 'unverified'
+      ? 'unverified'
+      : 'failed';
+  const gradedAt = cleanSafeText(obj.gradedAt, 40) || new Date().toISOString();
+
+  if (status === 'unverified') {
+    return {
+      status: 'unverified',
+      gradedAt,
+      averageScore: null,
+      correctCount: 0,
+      totalCount: 0,
+      results: [],
+    };
+  }
+
   const rawResults = Array.isArray(obj.results) ? obj.results.slice(0, MAX_AI_GRADE_QUESTIONS) : [];
   const seen = new Set<string>();
   const results: AiGradedQuestionResult[] = [];
@@ -478,7 +497,6 @@ export function sanitizeStoredAiGradingMetadata(
       : null;
 
   const errorText = cleanSafeText(obj.error, 200);
-  const gradedAt = cleanSafeText(obj.gradedAt, 40) || new Date().toISOString();
 
   return {
     status,

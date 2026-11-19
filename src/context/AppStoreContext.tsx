@@ -13,6 +13,7 @@ export interface BinBinAskQuestionPayload {
 export interface AppBusState {
   studentsCount: number;
   studentsRosterVersion: number;
+  submissionsVersion: number;
   srsVersion: number;
   readingHistoryVersion: number;
   handwritingHistoryVersion: number;
@@ -32,6 +33,7 @@ type Listener = () => void;
 let currentState: AppBusState = {
   studentsCount: 0,
   studentsRosterVersion: 0,
+  submissionsVersion: 0,
   srsVersion: 0,
   readingHistoryVersion: 0,
   handwritingHistoryVersion: 0,
@@ -100,6 +102,13 @@ export const appStore = {
       ...currentState,
       studentsCount: typeof count === 'number' ? count : currentState.studentsCount,
       studentsRosterVersion: currentState.studentsRosterVersion + 1,
+    };
+    emitChange();
+  },
+  notifySubmissionsUpdated() {
+    currentState = {
+      ...currentState,
+      submissionsVersion: currentState.submissionsVersion + 1,
     };
     emitChange();
   },

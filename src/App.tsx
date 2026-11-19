@@ -64,6 +64,7 @@ const SlideDeckStudio = React.lazy(() =>
 );
 import {
   getStoredStudentRoster,
+  saveStoredClassSubmissions,
   STORAGE_KEY_STUDENTS,
 } from './components/classroom/classroomRosterData';
 import type { UserProfile, UserRole } from './components/AuthModal';
@@ -438,6 +439,10 @@ export default function App() {
           } catch {
             // ignore
           }
+        },
+        onSubmissions: (submissions) => {
+          saveStoredClassSubmissions(submissions);
+          appStore.notifySubmissionsUpdated();
         },
         onLeaderboard: (leaderboardRows) => {
           if (userProfile.role === 'student') {

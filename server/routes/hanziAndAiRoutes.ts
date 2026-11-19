@@ -33,6 +33,10 @@ import {
   prepareAiGradeAssignmentItems,
   sanitizeAiGradeAssignmentResponse,
 } from '../../src/utils/assignmentGrading';
+import {
+  normalizeAssignmentId,
+  sealAiAssignmentGradingToken,
+} from '../services/aiGradingToken';
 
 export type AiProviderName = 'gemini' | 'anthropic' | 'groq';
 export type AiProviderMode = 'fallback' | 'anthropic-first' | 'parallel';
@@ -1009,12 +1013,26 @@ Trả về JSON gồm: score (0-100), grammarScore (0-100), vocabScore (0-100), 
         return;
       }
 
+      const uid = String(
+        (req as express.Request & { firebaseUser?: { uid?: string } }).firebaseUser?.uid || ''
+      ).trim();
+      const assignmentId = normalizeAssignmentId(req.body?.assignmentId);
+
       const answeredItems = items.filter((item) => item.studentAnswer.trim().length > 0);
       if (answeredItems.length === 0) {
         const sanitizedBlank = sanitizeAiGradeAssignmentResponse({ results: [] }, items);
+        const gradingToken = uid
+          ? sealAiAssignmentGradingToken({
+              uid,
+              assignmentId,
+              items,
+              grading: sanitizedBlank,
+            })
+          : undefined;
         res.status(200).json({
           ...sanitizedBlank,
           gradedByAi: false,
+          ...(gradingToken ? { gradingToken } : {}),
         });
         return;
       }
@@ -1117,6 +1135,14 @@ ${serializedQuestions}`;
         parseModelJson<Record<string, unknown>>(modelResult.response.text, {})
       );
       const sanitized = sanitizeAiGradeAssignmentResponse(rawParsed, items);
+      const gradingToken = uid
+        ? sealAiAssignmentGradingToken({
+            uid,
+            assignmentId,
+            items,
+            grading: sanitized,
+          })
+        : undefined;
 
       res
         .set('X-AI-Model', modelResult.model)
@@ -1125,6 +1151,7 @@ ${serializedQuestions}`;
         .json({
           ...sanitized,
           gradedByAi: true,
+          ...(gradingToken ? { gradingToken } : {}),
         });
     } catch (err) {
       const explicitStatus = Number((err as { status?: unknown })?.status);

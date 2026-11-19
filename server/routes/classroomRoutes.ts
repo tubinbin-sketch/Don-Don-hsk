@@ -14,7 +14,7 @@ import {
   firebaseAdminApp,
   getActiveServerStore,
 } from '../services/storeAndGradingService';
-import { sanitizeStoredAiGradingMetadata } from '../../src/utils/assignmentGrading';
+import { verifyAiAssignmentGradingToken } from '../services/aiGradingToken';
 
 function sanitizeClientSubmittedAnswers(rawAnswers: Record<string, any>): Record<string, any> {
   const cleaned: Record<string, any> = {};
@@ -449,7 +449,14 @@ export function registerClassroomRoutes(app: Express): void {
     }
 
     const answers = sanitizeClientSubmittedAnswers(rawAnswers);
-    const aiGrading = sanitizeStoredAiGradingMetadata(req.body?.aiGrading);
+    // Tuyệt đối không đọc aiGrading do trình duyệt gửi lên; chỉ lấy từ gradingToken đã niêm phong trên server.
+    const verifiedAiGrading = verifyAiAssignmentGradingToken({
+      token: req.body?.gradingToken,
+      uid: verifiedUser.uid,
+      assignmentId,
+      answers,
+    });
+    const aiGrading = verifiedAiGrading.aiGrading;
     const rawNonce =
       typeof req.body?.submissionNonce === 'string'
         ? req.body.submissionNonce

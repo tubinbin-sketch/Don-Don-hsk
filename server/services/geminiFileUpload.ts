@@ -24,22 +24,54 @@ function apiKey(): string {
   return key;
 }
 
+let ephemeralProcessSealSecret: string | null = null;
+
+function resolveSealSecret(): string {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey && geminiKey !== 'MY_GEMINI_API_KEY') {
+    return geminiKey;
+  }
+  const fallbackSecret =
+    process.env.AI_GRADING_TOKEN_SECRET?.trim() ||
+    process.env.ANTHROPIC_API_KEY?.trim() ||
+    process.env.GROQ_API_KEY?.trim() ||
+    process.env.RATE_LIMIT_HMAC_SECRET?.trim();
+  if (fallbackSecret) {
+    return fallbackSecret;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('gemini_key_missing');
+  }
+  if (!ephemeralProcessSealSecret) {
+    ephemeralProcessSealSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return ephemeralProcessSealSecret;
+}
+
 function sealKey(): Buffer {
-  return crypto.createHash('sha256').update(`hsk-upload-token:${apiKey()}`).digest();
+  return crypto.createHash('sha256').update(`hsk-upload-token:${resolveSealSecret()}`).digest();
 }
 
 /** Niêm phong dữ liệu thành chuỗi base64url có hạn dùng. */
-export function sealToken(payload: Record<string, unknown>, now = Date.now()): string {
+export function sealToken(
+  payload: Record<string, unknown>,
+  now = Date.now(),
+  ttlMs = TOKEN_TTL_MS
+): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', sealKey(), iv);
-  const body = Buffer.from(JSON.stringify({ ...payload, exp: now + TOKEN_TTL_MS }), 'utf8');
+  const body = Buffer.from(JSON.stringify({ ...payload, exp: now + ttlMs }), 'utf8');
   const enc = Buffer.concat([cipher.update(body), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), enc]).toString('base64url');
 }
 
 /** Mở chuỗi niêm phong. Trả về null khi sai, bị sửa hoặc hết hạn. */
-export function openToken<T extends Record<string, unknown>>(token: unknown, now = Date.now()): T | null {
-  if (typeof token !== 'string' || token.length < 40 || token.length > 4096) return null;
+export function openToken<T extends Record<string, unknown>>(
+  token: unknown,
+  now = Date.now(),
+  maxLength = 4096
+): T | null {
+  if (typeof token !== 'string' || token.length < 40 || token.length > maxLength) return null;
   try {
     const raw = Buffer.from(token, 'base64url');
     const decipher = crypto.createDecipheriv('aes-256-gcm', sealKey(), raw.subarray(0, 12));

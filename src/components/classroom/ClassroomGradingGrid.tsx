@@ -1,9 +1,25 @@
 import React from 'react';
-import { AlertCircle, Award, CheckCircle2, Clock3, RefreshCw, Trash2, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { isStudentNeedsSupport } from '../../utils/chineseEngine';
+import type { UploadedAssignmentPackage } from '../../utils/assignmentParser';
 import { Dialog } from '../ui/Dialog';
 import { EmptyState } from '../ui/EmptyState';
-import { ClassStudent } from './classroomRosterData';
+import {
+  ClassStudent,
+  ClassSubmissionRecord,
+  findLatestSubmissionForStudent,
+} from './classroomRosterData';
 
 type StatusId = 'done' | 'support' | 'submitting' | 'not-submitted';
 
@@ -49,6 +65,8 @@ function Metric({ label, value, pct }: { label: string; value: string; pct: numb
 interface ClassroomGradingGridProps {
   studentsList: ClassStudent[];
   filteredStudents: ClassStudent[];
+  submissionsList?: ClassSubmissionRecord[];
+  activeAssignment?: UploadedAssignmentPackage;
   onResetFilters: () => void;
   onOpenAddStudentModal: () => void;
   onDeleteStudentClick: (student: ClassStudent, e?: React.MouseEvent) => void;
@@ -62,6 +80,8 @@ interface ClassroomGradingGridProps {
 export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
   studentsList,
   filteredStudents,
+  submissionsList = [],
+  activeAssignment,
   onResetFilters,
   onOpenAddStudentModal,
   onDeleteStudentClick,
@@ -71,6 +91,17 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
   onCloseDeleteModal,
   onConfirmDeleteStudent,
 }) => {
+  const essayQuestionById = React.useMemo(() => {
+    const map = new Map<string, { index: number; targetWord?: string; prompt?: string }>();
+    (activeAssignment?.essayList || []).forEach((q, idx) => {
+      map.set(q.id, {
+        index: idx + 1,
+        targetWord: q.targetWord,
+        prompt: q.suggestedPrompt,
+      });
+    });
+    return map;
+  }, [activeAssignment]);
   return (
     <>
       <section className="space-y-4 pb-12" aria-labelledby="grading-grid-heading">
@@ -110,10 +141,22 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
               const status = studentStatusOf(st);
               const vocab = parseRatio(st.vocabScore);
               const quiz = parseRatio(st.quizScore);
+              const latestSubmission = findLatestSubmissionForStudent(st, submissionsList);
+              const aiGrading = latestSubmission?.aiGrading;
+              const submittedEssayMap =
+                latestSubmission?.answers &&
+                typeof latestSubmission.answers === 'object' &&
+                latestSubmission.answers.essayAnswers &&
+                typeof latestSubmission.answers.essayAnswers === 'object' &&
+                !Array.isArray(latestSubmission.answers.essayAnswers)
+                  ? (latestSubmission.answers.essayAnswers as Record<string, string>)
+                  : {};
+              const cardKey = st.id || String(stIdx);
+
               return (
                 <div
                   key={st.id || `${st.name}-${stIdx}`}
-                  data-testid={`grading-card-${st.id || stIdx}`}
+                  data-testid={`grading-card-${cardKey}`}
                   data-status={status.id}
                   className="rounded-2xl liquid-glass-card p-4 space-y-3"
                 >
@@ -136,7 +179,7 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                     </div>
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${status.cls}`}
-                      data-testid={`grading-status-${st.id || stIdx}`}
+                      data-testid={`grading-status-${cardKey}`}
                     >
                       <status.icon className="h-3.5 w-3.5" aria-hidden="true" />
                       {status.label}
@@ -164,6 +207,119 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                       pct={status.id === 'not-submitted' ? null : st.totalPoints}
                     />
                   </dl>
+
+                  {aiGrading?.status === 'graded' && aiGrading.results.length > 0 && (
+                    <div
+                      data-testid={`teacher-ai-grading-${cardKey}`}
+                      className="rounded-xl border border-warning/35 bg-warning-soft/50 p-3 space-y-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          data-testid={`teacher-ai-review-badge-${cardKey}`}
+                          className="inline-flex items-center gap-1 rounded-md bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning"
+                        >
+                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>AI chấm, giáo viên duyệt lại</span>
+                        </span>
+                        <span
+                          data-testid={`teacher-ai-avg-score-${cardKey}`}
+                          className="font-bold text-ink tabular-nums"
+                        >
+                          Điểm AI TB: {aiGrading.averageScore ?? 0}/100
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-ink-muted tabular-nums">
+                        <span>
+                          Tự luận đạt: <strong className="text-ink">{aiGrading.correctCount}/{aiGrading.totalCount}</strong> câu
+                        </span>
+                      </div>
+
+                      <details
+                        data-testid={`teacher-ai-details-${cardKey}`}
+                        className="group rounded-lg border border-border bg-surface/90"
+                      >
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold text-ink select-none hover:bg-surface-2/70 rounded-lg">
+                          <span>Xem giải thích AI từng câu ({aiGrading.results.length} câu)</span>
+                          <ChevronDown
+                            className="h-3.5 w-3.5 text-ink-muted transition-transform group-open:rotate-180 shrink-0"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <div className="border-t border-border divide-y divide-border px-2.5 py-1.5">
+                          {aiGrading.results.map((item, qIdx) => {
+                            const meta = essayQuestionById.get(item.questionId);
+                            const studentAnswer = String(submittedEssayMap[item.questionId] || '').trim();
+                            return (
+                              <div
+                                key={item.questionId}
+                                data-testid={`teacher-ai-question-${cardKey}-${item.questionId}`}
+                                className="py-2 space-y-1 text-xs leading-relaxed"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <span className="font-semibold text-ink">
+                                    Câu {meta?.index ?? qIdx + 1}
+                                    {meta?.targetWord ? (
+                                      <span lang="zh-CN" className="ml-1 font-hanzi text-primary">
+                                        ({meta.targetWord})
+                                      </span>
+                                    ) : (
+                                      <span className="ml-1 font-normal text-ink-muted">
+                                        ({item.questionId})
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                      item.isCorrect
+                                        ? 'bg-success-soft text-success'
+                                        : 'bg-accent-soft text-accent'
+                                    }`}
+                                  >
+                                    {item.isCorrect ? 'Đúng' : 'Chưa đúng'} · {item.score}/100
+                                  </span>
+                                </div>
+                                {studentAnswer && (
+                                  <p className="text-ink-muted">
+                                    <span className="font-medium text-ink">Bài viết:</span>{' '}
+                                    <span lang="zh-CN" className="font-hanzi text-ink">
+                                      {studentAnswer}
+                                    </span>
+                                  </p>
+                                )}
+                                {item.correctedSentence && (
+                                  <p className="text-ink-muted">
+                                    <span className="font-medium text-ink">Câu sửa đúng:</span>{' '}
+                                    <span lang="zh-CN" className="font-hanzi font-medium text-success">
+                                      {item.correctedSentence}
+                                    </span>
+                                  </p>
+                                )}
+                                {item.explanationVi && (
+                                  <p className="text-ink-muted">
+                                    <span className="font-medium text-ink">Giải thích:</span>{' '}
+                                    {item.explanationVi}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    </div>
+                  )}
+
+                  {aiGrading?.status === 'unverified' && (
+                    <div
+                      data-testid={`teacher-ai-unverified-${cardKey}`}
+                      className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/70 px-3 py-2 text-xs text-ink-muted"
+                    >
+                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-subtle" aria-hidden="true" />
+                      <span className="leading-snug">
+                        AI chưa xác thực — chưa lưu điểm AI, giáo viên tự duyệt phần tự luận.
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5 text-xs">
                     <span className="text-ink-muted">Cần ôn:</span>

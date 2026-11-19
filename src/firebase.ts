@@ -1168,7 +1168,7 @@ export async function submitStudentAssignmentToFirestore(params: {
   assignmentId: string;
   score: number;
   answers: Record<string, unknown>;
-  aiGrading?: StoredAiGradingMetadata;
+  gradingToken?: string;
   timeSeconds?: number;
   streak?: number;
   learnedVocabCount?: number;
@@ -1187,7 +1187,7 @@ export async function submitStudentAssignmentToFirestore(params: {
       classId: params.classId,
       assignmentId: params.assignmentId || 'default-assignment',
       answers: params.answers || {},
-      ...(params.aiGrading ? { aiGrading: params.aiGrading } : {}),
+      ...(params.gradingToken ? { gradingToken: params.gradingToken } : {}),
     }),
   });
 
@@ -1224,9 +1224,9 @@ export async function submitStudentAssignmentToFirestore(params: {
  */
 export async function gradeAssignmentSubjectiveViaAi(
   items: AiGradeAssignmentItemInput[],
-  options?: { classId?: string; timeoutMs?: number }
+  options?: { classId?: string; assignmentId?: string; timeoutMs?: number }
 ): Promise<
-  | { ok: true; data: AiAssignmentGradingResult }
+  | { ok: true; data: AiAssignmentGradingResult; gradingToken?: string }
   | { ok: false; error: string }
 > {
   const capped = items.slice(0, MAX_AI_GRADE_QUESTIONS);
@@ -1247,6 +1247,7 @@ export async function gradeAssignmentSubjectiveViaAi(
       body: JSON.stringify({
         items: capped,
         ...(options?.classId ? { classId: options.classId } : {}),
+        ...(options?.assignmentId ? { assignmentId: options.assignmentId } : {}),
       }),
       signal: controller.signal,
     });
@@ -1260,8 +1261,19 @@ export async function gradeAssignmentSubjectiveViaAi(
             : 'AI chưa chấm được',
       };
     }
+    const gradingToken =
+      typeof payload?.gradingToken === 'string' && payload.gradingToken.trim()
+        ? payload.gradingToken.trim()
+        : undefined;
     const sanitized = sanitizeAiGradeAssignmentResponse(payload, capped);
-    return { ok: true, data: sanitized };
+    return {
+      ok: true,
+      data: {
+        ...sanitized,
+        ...(gradingToken ? { gradingToken } : {}),
+      },
+      gradingToken,
+    };
   } catch {
     return { ok: false, error: 'AI chưa chấm được' };
   } finally {
@@ -1406,6 +1418,7 @@ export function subscribeToClassroom(
     onLeaderboard?: (
       entries: Array<FirestoreLeaderboardDoc & { uid?: string }>
     ) => void;
+    onSubmissions?: (submissions: FirestoreSubmissionDoc[]) => void;
   }
 ): Unsubscribe {
   const params =
@@ -1417,6 +1430,7 @@ export function subscribeToClassroom(
           onDeckUpdate: callbacksArg?.onDeckSlides,
           onAssignmentUpdate: callbacksArg?.onAssignment,
           onStudentsUpdate: callbacksArg?.onStudentsRoster,
+          onSubmissionsUpdate: callbacksArg?.onSubmissions,
           onLeaderboardUpdate: callbacksArg?.onLeaderboard
             ? (entries: FirestoreLeaderboardDoc[]) =>
                 callbacksArg.onLeaderboard!(
