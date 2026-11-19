@@ -3,6 +3,7 @@ import {
   authenticateBearerRequest,
   checkJoinClassRateLimit,
   checkSharedRateLimit,
+  getTeacherEmailAllowlist,
   isEmailInTeacherAllowlist,
   isTeacherUserAuthorized,
   RATE_LIMIT_SCOPES,
@@ -75,6 +76,16 @@ export function registerClassroomRoutes(app: Express): void {
       });
       return;
     }
+    if (getTeacherEmailAllowlist().length === 0) {
+      // Máy chủ chưa có danh sách giáo viên: lỗi cấu hình, không phải lỗi của tài khoản.
+      console.error('[server] /api/teachers/bootstrap: TEACHER_EMAIL_ALLOWLIST is not set');
+      res.status(503).json({
+        error:
+          'Máy chủ chưa cấu hình danh sách Giảng viên (biến môi trường TEACHER_EMAIL_ALLOWLIST). ' +
+          'Quản trị viên cần thêm email giáo viên trong Vercel → Settings → Environment Variables rồi Redeploy.',
+      });
+      return;
+    }
     if (!isEmailInTeacherAllowlist(email)) {
       res.status(403).json({
         error: `Email "${email || '(ẩn danh)'}" không nằm trong danh sách Giảng viên được cấp phép (TEACHER_EMAIL_ALLOWLIST).`,
@@ -113,6 +124,15 @@ export function registerClassroomRoutes(app: Express): void {
       });
     } catch (err) {
       console.error('[server] /api/teachers/bootstrap error', err);
+      if (!(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim()) {
+        // Không có khóa Firebase Admin thì máy chủ không gán được quyền giáo viên (custom claim).
+        res.status(503).json({
+          error:
+            'Máy chủ chưa có khóa Firebase Admin (biến môi trường FIREBASE_SERVICE_ACCOUNT_JSON) nên chưa cấp được quyền Giảng viên. ' +
+            'Quản trị viên cần thêm khóa này trong Vercel → Settings → Environment Variables rồi Redeploy.',
+        });
+        return;
+      }
       res.status(500).json({
         error: 'Không thể thiết lập quyền Giảng viên lúc này. Vui lòng thử lại sau.',
       });
