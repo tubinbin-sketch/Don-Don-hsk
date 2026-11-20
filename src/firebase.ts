@@ -65,7 +65,11 @@ import {
   sanitizeAssignmentForPublic,
   type UploadedAssignmentPackage,
 } from './utils/assignmentParser';
-import type { SrsWordRecord } from './utils/hskStudyHelpers';
+import {
+  encodeFirestoreSrsWordId,
+  type SrsWordRecord,
+} from './utils/hskStudyHelpers';
+export { encodeFirestoreSrsWordId };
 
 const envConfig =
   typeof import.meta !== 'undefined' && import.meta.env
@@ -1281,6 +1285,7 @@ export async function gradeAssignmentSubjectiveViaAi(
   }
 }
 
+
 /**
  * Saves a student's personal SRS flashcard progress and "đã thuộc" state to `/users/{studentUid}/srs/{wordId}`.
  */
@@ -1299,7 +1304,8 @@ export async function saveStudentSrsWordToFirestore(
   srsRecordArg?: SrsWordRecord
 ): Promise<void> {
   if (!studentUid || !wordId) return;
-  const cleanWordId = wordId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  const cleanWordId = encodeFirestoreSrsWordId(wordId);
+  if (!cleanWordId) return;
   const path = `users/${studentUid}/srs/${cleanWordId}`;
   const isObj = typeof hanziOrRecord === 'object' && hanziOrRecord !== null;
   const hanzi = isObj ? String(hanziOrRecord.hanzi || wordId) : String(hanziOrRecord || wordId);

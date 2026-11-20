@@ -1,6 +1,6 @@
 # ĐẶC TẢ KIẾN TRÚC BẢO MẬT & PHÂN QUYỀN (SECURITY SPECIFICATION)
 **Dự án:** Don Don HSK (咚咚汉语)  
-**Phiên bản:** 3.1 (Hợp nhất từ `SECURITY_SPEC.md` và `security_spec.md`, đồng bộ 100% với `firestore.rules` và `server.ts`)
+**Phiên bản:** 3.2 (Đồng bộ V9 Stabilization với `firestore.rules`, `server.ts`, `server/routes/*` và `server/middleware/authAndRateLimitMiddleware.ts`)
 
 ---
 
@@ -25,11 +25,11 @@
 4. **Kiểm soát Schema Nghiêm ngặt (`keys().hasOnly()`) trên `firestore.rules`:**
    - Tất cả các collection/subcollection cho phép ghi từ Client SDK (`teachers`, `joinCodes`, `classes`, `students`, `decks`, `assignments`, `answerKeys`, `srs`) đều áp dụng `request.resource.data.keys().hasOnly([...])` để chặn hoàn toàn việc chèn trường lạ (shadow fields / arbitrary payload pollution).
 
-5. **Bảo vệ Endpoint AI (`/api/gemini`), App Check Fail-Closed & Rate Limit Đa Instance:**
-   - Bắt buộc xác thực Firebase ID Token (`Authorization: Bearer <idToken>`).
+5. **Bảo vệ Toàn bộ Endpoint AI (`/api/hanzi/*`, `/api/binbin/chat`, `/api/ai/*`, `/api/hsk-exam/*`, `/api/youtube/*`), App Check Fail-Closed & Rate Limit:**
+   - Bắt buộc xác thực Firebase ID Token (`Authorization: Bearer <idToken>`) cho mọi lời gọi LLM trả phí (kể cả nhánh làm giàu/dịch phụ đề AI trong `youtubeRoutes.ts` qua `checkOptionalAiPermission` fail-closed).
    - Bắt buộc Firebase App Check (`shouldEnforceAppCheck()`) mặc định ở chế độ **fail-closed** trên môi trường `NODE_ENV=production` (trừ khi ghi đè tường minh `ENFORCE_APP_CHECK=false`, kèm cảnh báo bảo mật rõ ràng). Mọi request từ frontend tới `/api/*` luôn đính kèm header `X-Firebase-AppCheck`.
    - Kiểm tra hạn mức ngày bằng Firestore Transaction trên `aiUsage/{uid}_{YYYY-MM-DD}`. Trong môi trường `production` (hoặc `STRICT_FIRESTORE_AI_QUOTA=true`), nếu Firestore gặp sự cố, hệ thống **fail-closed (`503 Service Unavailable`)** thay vì âm thầm chuyển sang bộ đếm RAM cục bộ.
-   - Hỗ trợ giới hạn tốc độ chia sẻ liên instance (`rateLimits/{bucketId}`) bằng Firestore Transaction trên cả 6 scope (`api_general`, `teacher_bootstrap`, `ai_minute`, `join_class`, `assignment_start`, `reset_student_slot`).
+   - Phân tầng giới hạn tốc độ: `api_general` chạy trên RAM L1 của từng instance (`authAndRateLimitMiddleware.ts`); các luồng nhạy cảm (`teacher_bootstrap`, `ai_minute`, `join_class`, `assignment_start`, `reset_student_slot`, `youtube_api`, `client_errors`) đồng bộ đa instance qua Firestore Transaction `rateLimits/{bucketId}` băm HMAC-SHA256.
 
 ---
 
@@ -99,4 +99,11 @@
 ### 3.6. Fail-Closed AI Quota (P0) & Bảo vệ Quyền riêng tư Rate Limit (P2)
 - **P0 (`STRICT_FIRESTORE_AI_QUOTA` & `STRICT_SHARED_RATE_LIMIT`):** Trên môi trường `NODE_ENV === 'production'`, `isStrictFirestoreAiQuotaEnabled()` và `isStrictSharedRateLimitEnabled()` **luôn trả về `true`** (không cho phép biến môi trường `STRICT_FIRESTORE_AI_QUOTA=false` vô hiệu hóa chế độ fail-closed trên production; trả về HTTP `503` khi Firestore gặp sự cố). Chỉ cho phép fallback RAM có giới hạn (`5000` bản ghi) ở môi trường `development`/`test`.
 - **P2 (`rateLimits/*` HMAC-SHA256 & TTL):** Mọi khóa định danh trong `rateLimits/{bucketId}` đều được băm một chiều bằng **HMAC-SHA256** (`hashRateLimitIdentifier` với `RATE_LIMIT_HMAC_SECRET`), tuyệt đối không lưu IP thô hay token, kèm trường TTL `expiresAt` (`Date`, lưu giữ 24 giờ). Hàm `resolveClientIp()` chỉ tin tưởng `req.ip` của Express (`trust proxy = 1`), không bao giờ đọc trực tiếp `req.headers['x-forwarded-for']`.
+
+### 3.7. Niêm phong Chấm bài AI (`POST /api/ai/grade-assignment`), YouTube OpenQuiz & Chống SSRF (Bổ sung V9)
+- **Niêm phong kết quả chấm AI (`gradingToken`):** `POST /api/ai/grade-assignment` đi qua `protectAiRoute`, giới hạn tối đa 20 câu mỗi lượt và mã hóa kết quả chấm bằng `sealToken` (AES-256-GCM có hạn dùng trong `server/services/geminiFileUpload.ts`) gắn với `uid`, `assignmentId` và mã băm SHA-256 của bài làm. Khi nộp bài tại `POST /api/submissions`, server mở niêm phong từ `gradingToken`, đối chiếu `uid`, `assignmentId` và mã băm bài làm; chỉ lưu điểm AI lấy từ token khi khớp hoàn toàn (không tin điểm AI từ body trình duyệt).
+- **YouTube OpenQuiz & Video Script (`server/routes/youtubeRoutes.ts`):** `POST /api/youtube/ai-speaking-eval` dùng `protectAiRoute`; `POST /api/ai/generate-video-script` bắt buộc `isTrustedRequestOrigin` + App Check + `youtube_api` rate limit; nhánh gọi LLM trong `/api/youtube/lesson`, `/api/ai/generate-video-script` và `/api/video/extract-social` chỉ chạy khi `checkOptionalAiPermission` xác thực đầy đủ người dùng hợp lệ và trừ quota AI (fail-closed đối với khách ẩn danh).
+- **Chống SSRF khi lấy metadata mạng xã hội (`isAllowedSocialMetadataUrl`):** Chỉ chấp nhận `https:` thuộc danh sách tên miền công khai của YouTube, Douyin, Xiaohongshu, TikTok; chặn `http:`, `localhost`, địa chỉ IP trực tiếp và mọi đích chuyển hướng `Location` ngoài allowlist (tối đa 3 bước chuyển hướng thủ công).
+- **Chọn đúng Firestore Database ID (`resolveServerFirestoreDatabaseId`):** Tự động loại bỏ các giá trị bị cấu hình nhầm thành tên bucket Storage chứa dấu `.` (ví dụ `*.firebasestorage.app`), ưu tiên `FIRESTORE_DATABASE_ID` → `firebase-applet-config.json` (`firestoreDatabaseId`) → `VITE_FIRESTORE_DATABASE_ID` → `'(default)'`.
+
 

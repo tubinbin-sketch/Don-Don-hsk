@@ -14,6 +14,7 @@ import {
   checkAndIncrementAiFirestoreQuota,
   checkSharedRateLimit,
   extractBearerToken,
+  isTrustedRequestOrigin,
   isUserAuthorizedForAi,
   protectAiRoute,
   resolveClientIp,
@@ -263,22 +264,79 @@ function extractMetaTagContent(html: string, attrValue: string): string | undefi
   return undefined;
 }
 
-async function fetchSocialPageMetadata(targetUrl: string): Promise<ScrapedSocialMetadata> {
-  try {
-    const response = await fetch(targetUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-        'Accept-Language': 'zh-CN,zh;q=0.9,vi;q=0.8,en;q=0.7',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-      signal: AbortSignal.timeout(1800),
-    });
+const ALLOWED_SOCIAL_METADATA_HOSTS = [
+  'youtube.com',
+  'youtu.be',
+  'douyin.com',
+  'iesdouyin.com',
+  'xiaohongshu.com',
+  'xhslink.com',
+  'tiktok.com',
+];
 
-    const resolvedUrl = response.url || targetUrl;
-    if (!response.ok) {
+export function isAllowedSocialMetadataUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+    if (!host) return false;
+    // Block IP literals, localhost, and internal metadata endpoints
+    if (
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+      host.includes(':')
+    ) {
+      return false;
+    }
+    return ALLOWED_SOCIAL_METADATA_HOSTS.some(
+      (allowed) => host === allowed || host.endsWith(`.${allowed}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function fetchSocialPageMetadata(targetUrl: string): Promise<ScrapedSocialMetadata> {
+  if (!isAllowedSocialMetadataUrl(targetUrl)) {
+    return { resolvedUrl: targetUrl };
+  }
+  try {
+    let currentUrl = targetUrl;
+    let response: globalThis.Response | null = null;
+    for (let hop = 0; hop <= 3; hop++) {
+      if (!isAllowedSocialMetadataUrl(currentUrl)) {
+        return { resolvedUrl: targetUrl };
+      }
+      response = await fetch(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+          'Accept-Language': 'zh-CN,zh;q=0.9,vi;q=0.8,en;q=0.7',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+        signal: AbortSignal.timeout(1800),
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location) break;
+        const nextUrl = new URL(location, currentUrl).toString();
+        if (!isAllowedSocialMetadataUrl(nextUrl)) {
+          return { resolvedUrl: currentUrl };
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+      break;
+    }
+
+    const resolvedUrl = currentUrl || targetUrl;
+    if (!response || !response.ok) {
       return { resolvedUrl };
     }
     const html = (await response.text()).slice(0, 180_000);
@@ -737,27 +795,37 @@ Trả về duy nhất một đối tượng JSON hợp lệ theo cấu trúc:
   return null;
 }
 
+/**
+ * Fail-closed AI permission gate for optional AI enrichment on video routes.
+ * Paid LLM calls (transcription, Google Search grounding, batch translation) are
+ * strictly limited to authenticated, authorized users (teachers or enrolled students)
+ * who pass multi-instance Firestore AI quota (`aiUsage` + `ai_minute`).
+ * Unauthenticated callers fall back to zero-cost local subtitle enrichment.
+ */
 async function checkOptionalAiPermission(req: Request): Promise<boolean> {
-  // Cho phép tạo phụ đề tự động qua rate-limit IP + AppCheck ngay cả khi học viên chưa đăng nhập lớp
-  const anonymousAllowed = Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
   const bearerToken = extractBearerToken(
     typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
   );
-  if (!bearerToken) return anonymousAllowed;
+  if (!bearerToken) return false;
   try {
     const verifiedUser = await verifyFirebaseIdToken(bearerToken);
-    if (verifiedUser?.uid && (await isUserAuthorizedForAi(verifiedUser))) {
-      const quota = await checkAndIncrementAiFirestoreQuota(
-        verifiedUser.uid,
-        getAiDailyLimit()
-      );
-      return quota.allowed;
+    if (!verifiedUser?.uid) return false;
+    const hintClassId = String(
+      (req.body && typeof req.body === 'object' ? (req.body as { classId?: unknown }).classId : '') ||
+        req.headers['x-hanu-class-id'] ||
+        ''
+    ).trim();
+    if (!(await isUserAuthorizedForAi(verifiedUser, hintClassId))) {
+      return false;
     }
+    const quota = await checkAndIncrementAiFirestoreQuota(
+      verifiedUser.uid,
+      getAiDailyLimit()
+    );
+    return quota.allowed;
   } catch {
-    // Token lỗi: xử lý như người chưa đăng nhập.
+    return false;
   }
-  // Người đã đăng nhập nhưng chưa vào lớp không được ít quyền hơn người chưa đăng nhập.
-  return anonymousAllowed;
 }
 
 export function registerYouTubeOpenQuizRoutes(app: Express): void {
@@ -1033,6 +1101,18 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
    */
   app.post('/api/ai/generate-video-script', async (req: Request, res: Response) => {
     try {
+      const trustedOrigin = isTrustedRequestOrigin({
+        origin: String(req.headers.origin || ''),
+        referer: String(req.headers.referer || ''),
+        host: String(req.headers['x-forwarded-host'] || req.headers.host || ''),
+        secFetchSite: String(req.headers['sec-fetch-site'] || ''),
+        contentType: String(req.headers['content-type'] || ''),
+      });
+      if (!trustedOrigin) {
+        res.status(403).json({ error: 'Forbidden: Invalid request origin.' });
+        return;
+      }
+
       const appCheckValid = await verifyRequestAppCheck(req);
       if (!appCheckValid) {
         res.status(401).json({ error: 'Xác thực Firebase App Check không hợp lệ.' });

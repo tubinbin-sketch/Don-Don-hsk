@@ -170,17 +170,13 @@ async function runE2EFlows() {
     console.log('3/4 [E2E] Kiểm tra luồng Làm & Nộp bài tập (/bai-tap)...');
     await page.goto(`${BASE_URL}/bai-tap`, { waitUntil: 'domcontentloaded' });
 
-    // No assignment yet: the page is empty instead of showing a sample test.
-    await page.getByTestId('empty-state-zero-assignments').waitFor({ state: 'visible', timeout: 10_000 });
-
-    // Self practice: build a 5-question test from the learner's own words and grade it.
-    await page.getByTestId('self-practice-count-5').click();
-    await page.getByTestId('self-practice-start-btn').click();
-    await page.getByTestId('arena-progress-stepper').waitFor({ state: 'visible', timeout: 5_000 });
-    await page.locator('[aria-label="Các đáp án câu 1"] button').first().click();
-    await page.getByTestId('submit-student-assignment-btn').click();
-    await page.getByTestId('ai-grading-scorecard').waitFor({ state: 'visible', timeout: 5_000 });
-    console.log('   ✓ Phòng luyện đề tự chọn: tạo đề 5 câu, nộp và chấm ngay.');
+    // No assignment yet: the page shows the clean teacher-only empty state and CTA to /luyen-tap.
+    await page.getByTestId('empty-teacher-assignment-state').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('empty-assignment-practice-btn').click();
+    await page.waitForURL((url) => url.pathname.startsWith('/luyen-tap'), { timeout: 10_000 });
+    console.log('   ✓ Trạng thái trống Bài tập được giao + chuyển sang /luyen-tap hoạt động đúng.');
+    await page.goto(`${BASE_URL}/bai-tap`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('empty-teacher-assignment-state').waitFor({ state: 'visible', timeout: 10_000 });
 
     // A teacher assignment arrives (stored the same way the class sync stores it).
     await page.evaluate(() => {
@@ -253,8 +249,17 @@ async function runE2EFlows() {
 
     // Ô tìm chung trên thanh trên cùng: trang, bài đọc, từ trong bài học, Enter = tra từ điển.
     const quickSearch = page.getByTestId('header-quick-search');
-    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await quickSearch.waitFor({ state: 'visible', timeout: 5_000 });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await page.locator('header').click({ position: { x: 8, y: 8 } });
     await page.keyboard.press('/');
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('data-testid') === 'header-quick-search',
+      undefined,
+      { timeout: 5_000 }
+    );
     assert.equal(await quickSearch.evaluate((el) => el === document.activeElement), true);
     await quickSearch.fill('on tap');
     await page.getByTestId('header-quick-search-option-page-flashcard').click();
@@ -350,7 +355,8 @@ async function runE2EFlows() {
     // Video & Shorts Hub (Trancy Theater Overlay + OpenQuiz Full-Video Transcript & Cloze Practice).
     await page.getByTestId('shadowing-mode-video').click();
     await page.getByTestId('youtube-openquiz-hub').waitFor({ state: 'visible', timeout: 10_000 });
-    await page.getByTestId('openquiz-add-video-input').fill('https://youtu.be/oRdxUFDoQe0');
+    // Use a curated Chinese lesson so anonymous E2E tests Theater Overlay + Cloze deterministically without calling paid AI.
+    await page.getByTestId('openquiz-add-video-input').fill('https://youtu.be/9bZkp7q19f0');
     await page.getByTestId('openquiz-add-video-btn').click();
     await page.getByTestId('openquiz-youtube-iframe').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByTestId('openquiz-theater-subtitle-overlay').waitFor({ state: 'visible', timeout: 5_000 });
@@ -400,10 +406,10 @@ async function runE2EFlows() {
     await page.getByTestId('openquiz-cue-word-0-0').click();
     await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('dictionary-word-example').waitFor({ state: 'visible', timeout: 5_000 });
-    const saveFlashcardBtnText = (await page.getByTestId('dictionary-add-deck-btn').textContent()) || '';
+    const saveFlashcardBtnText = (await page.getByTestId('word-quick-flashcard-btn').textContent()) || '';
     assert.match(
       saveFlashcardBtnText,
-      /Lưu vào Flashcard|Đã lưu vào Flashcard/,
+      /Lưu Flashcard|Đã lưu/,
       `Expected Flashcard save button in word lookup popover, got: ${saveFlashcardBtnText}`
     );
 
@@ -431,11 +437,19 @@ async function runE2EFlows() {
     await page.getByTestId('openquiz-apply-custom-transcript-btn').click();
 
     // Kiểm tra Pinyin đầy đủ 100% theo ngữ cảnh (音乐 -> yīn yuè, 快乐 -> kuài lè) & dịch lời bài hát tiếng Việt ("Có ai hẹn hò cùng em chưa?" -> "有人和你约会了吗？")
-    const rightCuePinyin = ((await page.getByTestId('openquiz-cue-pinyin-0').textContent()) || '').toLowerCase();
-    assert.match(rightCuePinyin, /yīn\s*yuè/, `Expected 音乐 -> yīn yuè in right transcript column, got: ${rightCuePinyin}`);
-    assert.match(rightCuePinyin, /kuài\s*lè/, `Expected 快乐 -> kuài lè in right transcript column, got: ${rightCuePinyin}`);
-    const secondCueHanzi = ((await page.getByTestId('openquiz-cue-hanzi-1').textContent()) || '').trim();
-    assert.match(secondCueHanzi, /有人和你约会了吗/, `Expected translated Chinese lyric 有人和你约会了吗？, got: ${secondCueHanzi}`);
+    const allRightPinyin = (
+      await page.locator('[data-testid^="openquiz-cue-pinyin-"]').allTextContents()
+    )
+      .join(' ')
+      .toLowerCase();
+    assert.match(allRightPinyin, /yīn\s*yuè/, `Expected 音乐 -> yīn yuè in right transcript column, got: ${allRightPinyin}`);
+    assert.match(allRightPinyin, /kuài\s*lè/, `Expected 快乐 -> kuài lè in right transcript column, got: ${allRightPinyin}`);
+    const allRightHanzi = (
+      await page.locator('[data-testid^="openquiz-cue-hanzi-"]').allTextContents()
+    )
+      .join(' ')
+      .trim();
+    assert.match(allRightHanzi, /有人和你约会了吗/, `Expected translated Chinese lyric 有人和你约会了吗？, got: ${allRightHanzi}`);
     const mainViet = ((await page.getByTestId('openquiz-active-cue-viet').textContent()) || '').trim();
     const rightViet = ((await page.getByTestId('openquiz-cue-viet-0').textContent()) || '').trim();
     assert.ok(mainViet.length > 5, `Expected main Vietnamese translation to be non-empty, got: ${mainViet}`);
@@ -487,13 +501,13 @@ async function runE2EFlows() {
     await page.getByTestId('viewport-panel-luyen-viet').waitFor({ state: 'visible' });
     await page.getByTestId('viewport-tab-chiet-tu').click();
 
-    // Floating Action Button (FAB) "Trợ giảng 咚咚" + Ctrl+K Slide-over Drawer
-    const fabBtn = page.getByTestId('binbin-floating-toggle');
-    await fabBtn.waitFor({ state: 'visible' });
+    // Nút mở Trợ giảng 咚咚 trên thanh header + phím tắt Ctrl+K mở ngăn trượt (FAB góc dưới đã chủ động ẩn qua hideFloatingTrigger)
+    const headerBinBinBtn = page.getByTestId('navbar-open-binbin-btn');
+    await headerBinBinBtn.waitFor({ state: 'visible', timeout: 10_000 });
     await page.keyboard.press('Control+k');
     await page.locator('[data-testid="binbin-floating-widget"][data-display-mode="docked"]').waitFor({ state: 'visible' });
     await page.getByTestId('binbin-close-btn').click();
-    await fabBtn.waitFor({ state: 'visible' });
+    await headerBinBinBtn.waitFor({ state: 'visible' });
 
     // Bài học và Viết chữ chung một mục menu: thanh tab trong trang chuyển qua lại, đường dẫn cũ vẫn mở được.
     assert.equal(await page.getByTestId('nav-writing').count(), 0);

@@ -222,10 +222,10 @@ export async function callGroqModel(
   if (!apiKey) throw new Error('GROQ_API_KEY chưa được cấu hình.');
 
   const system: string | undefined = params?.config?.systemInstruction;
-  const userText: string = String(params?.contents ?? '');
+  const chatTurns = buildAnthropicMessagesFromContents(params?.contents);
   const messages = [
     ...(system ? [{ role: 'system', content: String(system) }] : []),
-    { role: 'user', content: userText },
+    ...chatTurns,
   ];
 
   let lastErr: unknown = null;
@@ -260,6 +260,17 @@ export async function callGroqModel(
     }
   }
   throw lastErr ?? new Error('Mọi model Groq đều lỗi.');
+}
+
+export function hasAnyConfiguredAiProvider(): boolean {
+  return Boolean(
+    getGeminiClient() ||
+      getGeminiCallOverrideForTesting() ||
+      getAnthropicClient() ||
+      getAnthropicCallOverrideForTesting() ||
+      getGroqApiKey() ||
+      getGroqCallOverrideForTesting()
+  );
 }
 
 export async function callHybridAiModel(
@@ -564,12 +575,10 @@ export function registerAiRoutes(app: Express): void {
         return;
       }
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res
           .status(401)
-          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) is not configured.' });
+          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY) is not configured.' });
         return;
       }
 
@@ -667,12 +676,10 @@ Trả về JSON chính xác gồm:
         return;
       }
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res
           .status(401)
-          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) is not configured.' });
+          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY) is not configured.' });
         return;
       }
 
@@ -757,12 +764,10 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
 
       const { history, structuredTurnText } = validated.data;
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res
           .status(401)
-          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) is not configured.' });
+          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY) is not configured.' });
         return;
       }
 
@@ -869,9 +874,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
         return;
       }
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }
@@ -932,9 +935,7 @@ Trả về JSON gồm:
         return;
       }
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }
@@ -1176,9 +1177,7 @@ ${serializedQuestions}`;
         return;
       }
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }
@@ -1223,9 +1222,7 @@ ${serializedQuestions}`;
             .slice(0, 6)
         : [];
 
-      const hasGemini = Boolean(getGeminiClient() || getGeminiCallOverrideForTesting());
-      const hasAnthropic = Boolean(getAnthropicClient() || getAnthropicCallOverrideForTesting());
-      if (!hasGemini && !hasAnthropic) {
+      if (!hasAnyConfiguredAiProvider()) {
         res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }

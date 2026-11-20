@@ -1,7 +1,7 @@
 # ĐÁNH GIÁ BẢO MẬT TỔNG THỂ SAU NÂNG CẤP (FINAL SECURITY REVIEW)
 **Dự án:** Don Don HSK (咚咚汉语)  
-**Nhánh đánh giá:** `feat/security-hardening-v2`  
-**Kết quả kiểm thử tự động:** 74/74 Unit & Security Tests PASS (`0` lỗi), `eslint firestore.rules` PASS (`0` lỗi), `tsc --noEmit --strict` PASS (`0` lỗi).
+**Cập nhật đồng bộ:** V9 Final Stabilization (xem thêm `FINAL_STABILIZATION_REPORT.md` và `docs/product-audit/SECURITY_AUDIT.md`)  
+**Kết quả kiểm thử tự động thực tế:** `299/299` Unit & Security Tests PASS (`npm test`), `eslint firestore.rules` PASS (`0` lỗi) + `10/10` local rules tests (`npm run test:rules`, *chưa chạy live Firestore Emulator*), `tsc --noEmit` PASS (`0` lỗi), `4/4` Playwright E2E PASS (`npm run test:e2e`).
 
 ---
 
@@ -36,7 +36,9 @@
 - **Kiểm chứng:**
   - **App Check Fail-Closed trên Production:** Trên `NODE_ENV === 'production'`, `shouldEnforceAppCheck()` mặc định luôn trả về `true` trừ khi đặt tường minh `ENFORCE_APP_CHECK=false` (đồng thời in cảnh báo `console.warn`). Trong `.env.example`, `ENFORCE_APP_CHECK=true`. Frontend (`src/firebase.ts` và `src/utils/chineseEngine.ts`) luôn đính kèm header `X-Firebase-AppCheck` trong mọi request tới `/api/*`.
   - **AI Quota Fail-Closed:** Khi `NODE_ENV=production` (hoặc `STRICT_FIRESTORE_AI_QUOTA=true`), nếu giao dịch Firestore `aiUsage/{uid}_{YYYY-MM-DD}` hoặc `rateLimits/ai_minute_{uid}` gặp lỗi, endpoint AI trả về `503 Service Unavailable` thay vì âm thầm chuyển sang bộ đếm RAM cục bộ.
-  - **Rate Limit Đa Instance qua Firestore (`rateLimits/{bucketId}`):** Toàn bộ giới hạn tốc độ (`api_general`, `teacher_bootstrap`, `ai_minute`, `join_class`, `assignment_start`, `reset_student_slot`) đều được đồng bộ qua collection `rateLimits` trên Firestore với ngưỡng riêng biệt trong `RATE_LIMIT_SCOPES`.
+  - **Rate Limit L1 (RAM) & Đa Instance qua Firestore (`rateLimits/{bucketId}`):** Middleware chung `api_general` trên `/api` chạy ở bộ đếm RAM L1 trên từng instance (`server/middleware/authAndRateLimitMiddleware.ts`) nhằm tránh tăng chi phí đọc/ghi Firestore cho các yêu cầu tĩnh/nhẹ; các luồng nhạy cảm (`teacher_bootstrap`, `ai_minute`, `join_class`, `assignment_start`, `reset_student_slot`, `youtube_api`, `client_errors`) được đồng bộ đa instance qua Firestore Transaction `rateLimits/{bucketId}` với khóa băm HMAC-SHA256 và TTL `expiresAt`.
+  - **Khóa bảo vệ AI YouTube OpenQuiz & Chống SSRF (Bổ sung V9):** `checkOptionalAiPermission` trên `server/routes/youtubeRoutes.ts` hoạt động fail-closed (không cho phép khách ẩn danh gọi LLM trả phí), `POST /api/ai/generate-video-script` bắt buộc `isTrustedRequestOrigin`, và `fetchSocialPageMetadata` chỉ cho phép `https:` trên danh sách tên miền công khai cho phép kèm kiểm tra chuyển hướng thủ công (tối đa 3 bước).
+  - **Niêm phong kết quả chấm bài AI (`gradingToken`):** `POST /api/ai/grade-assignment` niêm phong kết quả bằng AES-256-GCM (`sealToken`) gắn với `uid`, `assignmentId` và mã băm SHA-256 của bài làm; `POST /api/submissions` chỉ lưu điểm AI khi mở token khớp hoàn toàn (thiếu/sai token đánh dấu `aiGrading.status = 'unverified'`).
 
 ---
 
@@ -58,9 +60,11 @@
    - Tuyến `POST /api/classes/:classId/students/:studentCode/reset-slot` chạy trong giao dịch nguyên tử `resetStudentSlotTransaction`, bảo toàn 100% điểm số và lịch sử học tập của học viên khi đổi thiết bị.
    - Tuyến `POST /api/assignments/start` và `POST /api/submissions` xác minh đầy đủ 7 điều kiện ủy quyền lớp học/bài tập/đáp án, từ chối `studentUid` và `answerKey` giả mạo từ client, đồng thời chặn nộp lặp qua `submissionNonce`.
    - Tuyến `POST /api/binbin/chat` kiểm tra schema nghiêm ngặt (`validateAndSanitizeBinBinChatPayload`), lọc Prompt Injection đa ngôn ngữ (Việt / Trung / Anh), cô lập ngữ cảnh trong thẻ `<untrusted_*>`, ẩn danh hóa Email/SĐT/CCCD/JWT/API Key, và làm sạch đầu ra qua `sanitizeAiOutputObject()`.
-6. **Kết Quả Kiểm Thử Tự Động Mới Nhất:**
-   - `npx tsc --noEmit`: **PASS** (0 lỗi).
-   - `npm test`: **PASS** (40/40 kịch bản kiểm thử đơn vị và tích hợp: 15 kịch bản trong `serverSecurity.test.ts`, 20 kịch bản trong `firestore.rules.test.ts`, 5 kịch bản trong `assignmentParser.test.ts`).
-   - `npm run build` & `npm run build:server`: **PASS** (`sourcemap: false`, PWA `NetworkOnly` cho `/api/*` nhạy cảm).
-   - `npm audit`: **PASS** (`0 vulnerabilities`).
+6. **Kết Quả Kiểm Thử Tự Động Mới Nhất (Đo thực tế V9):**
+   - `npm run lint` (`tsc --noEmit`): **PASS** (`0` lỗi).
+   - `npm test`: **PASS** (`299/299` tests, `6` suites, gồm `18` subtests trong `serverSecurity.test.ts`).
+   - `npm run test:rules`: **PASS cục bộ** (`eslint firestore.rules` = `0` lỗi; `10/10` test trong `firestore.rules.test.ts` chạy qua `FirestoreRulesLocalVerifier` vì `FIRESTORE_EMULATOR_HOST` chưa thiết lập trong môi trường container).
+   - `npm run build` & `npm run build:server`: **PASS** (`sourcemap: false`, PWA `NetworkOnly` cho `/api/*` nhạy cảm, loại `dictionaryWorker-*.js` khỏi precache).
+   - `npm run test:e2e`: **PASS** (`4/4` luồng Chromium thật, `0` `pageerror`).
+   - `npm audit`: **Không thể chạy (`ENOLOCK`)** vì repository dùng `bun.lock` và không có `package-lock.json` — cần chạy `bun audit` hoặc `npm i --package-lock-only && npm audit` trong CI.
 

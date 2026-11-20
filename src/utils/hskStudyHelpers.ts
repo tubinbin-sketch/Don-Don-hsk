@@ -1858,3 +1858,27 @@ export function countDueReviewWords(
       (rec.inMistakeBook || (rec.nextReviewTimestamp > 0 && rec.nextReviewTimestamp <= now))
   ).length;
 }
+
+/**
+ * Encodes a wordId into a Firestore-safe document ID matching `isValidId` (`^[a-zA-Z0-9_-]{1,120}$`)
+ * without collapsing distinct Chinese words (`你好`, `学习`) into identical underscores (`__`).
+ */
+export function encodeFirestoreSrsWordId(rawWordId: string): string {
+  const trimmed = String(rawWordId || '').trim();
+  if (!trimmed) return '';
+  if (/^[a-zA-Z0-9_-]{1,120}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const encodedParts: string[] = [];
+  for (const ch of trimmed) {
+    if (/^[a-zA-Z0-9-]$/.test(ch)) {
+      encodedParts.push(ch);
+    } else {
+      const cp = ch.codePointAt(0) ?? 0;
+      encodedParts.push(`_u${cp.toString(16)}_`);
+    }
+  }
+  const combined = `enc_${encodedParts.join('')}`.replace(/_+/g, '_');
+  return combined.slice(0, 120);
+}
+

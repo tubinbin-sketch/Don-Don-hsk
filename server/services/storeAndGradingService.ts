@@ -49,13 +49,49 @@ export const defaultFirebaseProjectId =
   CLIENT_FIREBASE_PROJECT_ID ||
   (process.env.GOOGLE_CLOUD_PROJECT || '').trim();
 
-let defaultFirestoreDatabaseId =
-  (process.env.FIRESTORE_DATABASE_ID || '').trim() ||
-  (process.env.VITE_FIRESTORE_DATABASE_ID || '').trim() ||
-  appletConfigDatabaseId;
+function normalizeValidFirestoreDatabaseId(raw?: string): string {
+  const clean = (raw || '').trim();
+  if (!clean) return '';
+  const lower = clean.toLowerCase();
+  if (lower === 'undefined' || lower === 'null') return '';
+  // Reject storage bucket domains (e.g. `*.firebasestorage.app`, `*.appspot.com`) or paths
+  if (clean.includes('.') || clean.includes('/') || clean.includes(' ')) {
+    return '';
+  }
+  return clean;
+}
 
-if (!defaultFirestoreDatabaseId || defaultFirestoreDatabaseId.includes('.')) {
-  defaultFirestoreDatabaseId = '(default)';
+export function resolveServerFirestoreDatabaseId(params: {
+  envDatabaseId?: string;
+  viteEnvDatabaseId?: string;
+  appletConfigDatabaseId?: string;
+}): string {
+  const explicitEnv = normalizeValidFirestoreDatabaseId(params.envDatabaseId);
+  if (explicitEnv) return explicitEnv;
+
+  const appletDb = normalizeValidFirestoreDatabaseId(params.appletConfigDatabaseId);
+  if (appletDb) return appletDb;
+
+  const viteEnv = normalizeValidFirestoreDatabaseId(params.viteEnvDatabaseId);
+  if (viteEnv) return viteEnv;
+
+  return '(default)';
+}
+
+export const defaultFirestoreDatabaseId = resolveServerFirestoreDatabaseId({
+  envDatabaseId: process.env.FIRESTORE_DATABASE_ID,
+  viteEnvDatabaseId: process.env.VITE_FIRESTORE_DATABASE_ID,
+  appletConfigDatabaseId,
+});
+
+if (
+  process.env.NODE_ENV !== 'test' &&
+  ((process.env.FIRESTORE_DATABASE_ID || '').includes('.') ||
+    (process.env.VITE_FIRESTORE_DATABASE_ID || '').includes('.'))
+) {
+  console.warn(
+    `[server] Ignored invalid dotted FIRESTORE_DATABASE_ID/VITE_FIRESTORE_DATABASE_ID env value; using Firestore database "${defaultFirestoreDatabaseId}".`
+  );
 }
 
 function ensureFirebaseAdminApp() {

@@ -12,11 +12,14 @@ import {
   computeServerAuthoritativeTimeSeconds,
   createInMemoryServerStoreAdapter,
   defaultFirebaseProjectId,
+  defaultFirestoreDatabaseId,
   firebaseAdminApp,
   generateServerRandomCode,
   getAiDailyLimit,
   getTeacherEmailAllowlist,
+  hasAnyConfiguredAiProvider,
   hashRateLimitIdentifier,
+  isAllowedSocialMetadataUrl,
   isStrictFirestoreAiQuotaEnabled,
   isStrictSharedRateLimitEnabled,
   isTeacherUserAuthorized,
@@ -25,6 +28,7 @@ import {
   RATE_LIMIT_TTL_RETENTION_MS,
   resetAllRateLimitersForTest,
   resolveClientIp,
+  resolveServerFirestoreDatabaseId,
   sanitizeAiOutputObject,
   sanitizeAiUserInput,
   setAppCheckVerifierForTest,
@@ -43,6 +47,7 @@ import {
   registerFirebaseAppCheckGetter,
   registerFirebaseTokenGetter,
 } from './chineseEngine';
+import { encodeFirestoreSrsWordId } from './hskStudyHelpers';
 import { SPEED_TEST_10_QUESTIONS } from '../components/arena/arenaDataAndHelpers';
 
 async function startEphemeralServer(): Promise<{
@@ -1573,5 +1578,137 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     assert.ok(teacherSpeakBody.usedWords.includes('学习'));
     assert.ok(typeof teacherSpeakBody.grammarScore === 'number');
   });
+
+  await t.test(
+    '18. V9 Stabilization Regressions: Firestore DB ID fallback, Social SSRF allowlist, fail-closed video script AI, Groq provider check, and SRS Hanzi doc ID encoding',
+    async () => {
+      // 18a. resolveServerFirestoreDatabaseId must ignore dotted storage bucket env vars and prefer appletConfigDatabaseId
+      assert.equal(
+        resolveServerFirestoreDatabaseId({
+          envDatabaseId: '',
+          appletConfigDatabaseId: 'ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7',
+          viteEnvDatabaseId: 'gen-lang-client-0729047629.firebasestorage.app',
+        }),
+        'ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7'
+      );
+      assert.equal(
+        resolveServerFirestoreDatabaseId({
+          envDatabaseId: 'gen-lang-client-0729047629.appspot.com',
+          appletConfigDatabaseId: 'ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7',
+          viteEnvDatabaseId: 'gen-lang-client-0729047629.firebasestorage.app',
+        }),
+        'ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7'
+      );
+      assert.equal(
+        resolveServerFirestoreDatabaseId({
+          envDatabaseId: 'custom-prod-db',
+          appletConfigDatabaseId: 'ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7',
+          viteEnvDatabaseId: 'ignored-vite-db',
+        }),
+        'custom-prod-db'
+      );
+      assert.equal(
+        resolveServerFirestoreDatabaseId({
+          envDatabaseId: 'bad.bucket.name',
+          appletConfigDatabaseId: 'also.invalid',
+          viteEnvDatabaseId: 'has space',
+        }),
+        '(default)'
+      );
+      assert.ok(
+        defaultFirestoreDatabaseId && !defaultFirestoreDatabaseId.includes('.'),
+        `Active server Firestore database ID must never contain a storage bucket dot, got: ${defaultFirestoreDatabaseId}`
+      );
+
+      // 18b. isAllowedSocialMetadataUrl must block SSRF targets (IPs, localhost, http, non-allowlisted domains)
+      assert.equal(isAllowedSocialMetadataUrl('https://www.youtube.com/watch?v=9bZkp7q19f0'), true);
+      assert.equal(isAllowedSocialMetadataUrl('https://v.douyin.com/iR123456/'), true);
+      assert.equal(isAllowedSocialMetadataUrl('https://xhslink.com/a/abc123'), true);
+      assert.equal(isAllowedSocialMetadataUrl('http://www.youtube.com/watch?v=9bZkp7q19f0'), false);
+      assert.equal(isAllowedSocialMetadataUrl('https://169.254.169.254/latest/meta-data/'), false);
+      assert.equal(isAllowedSocialMetadataUrl('https://127.0.0.1:8080/admin'), false);
+      assert.equal(isAllowedSocialMetadataUrl('https://localhost/secret'), false);
+      assert.equal(isAllowedSocialMetadataUrl('https://youtube.com.evil.example/watch?v=1'), false);
+      assert.equal(isAllowedSocialMetadataUrl('https://evil.example.com/douyin'), false);
+
+      // 18c. POST /api/ai/generate-video-script enforces trusted Origin (403) and NEVER invokes LLM for anonymous callers
+      const noOriginRes = await fetch(`${baseUrl}/api/ai/generate-video-script`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Test script',
+          rawTranscript: '你好，今天天气很好。',
+        }),
+      });
+      assert.equal(noOriginRes.status, 403, 'Missing Origin on /api/ai/generate-video-script must return 403');
+
+      let llmCallsForAnonymous = 0;
+      const prevGeminiKey = process.env.GEMINI_API_KEY;
+      process.env.GEMINI_API_KEY = 'test-fake-key-for-fail-closed-check';
+      setGeminiCallOverrideForTesting(async () => {
+        llmCallsForAnonymous += 1;
+        return { response: { text: '{"cues":[]}' }, model: 'gemini-2.5-flash' };
+      });
+      try {
+        const anonRes = await fetch(`${baseUrl}/api/ai/generate-video-script`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: baseUrl,
+          },
+          body: JSON.stringify({
+            title: 'Anonymous video script',
+            cues: [{ text: '你好，欢迎学习汉语。', startTime: 0, endTime: 4 }],
+          }),
+        });
+        assert.equal(anonRes.status, 200);
+        const anonBody = await anonRes.json();
+        assert.equal(
+          llmCallsForAnonymous,
+          0,
+          'Anonymous caller on /api/ai/generate-video-script must NOT invoke paid LLM providers'
+        );
+        assert.equal(anonBody.isAiGeneratedScript, false);
+        assert.ok(Array.isArray(anonBody.cues) && anonBody.cues.length === 1);
+      } finally {
+        setGeminiCallOverrideForTesting(null);
+        if (prevGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevGeminiKey;
+      }
+
+      // 18d. hasAnyConfiguredAiProvider recognizes Groq-only deployments as configured
+      const savedGemini = process.env.GEMINI_API_KEY;
+      const savedAnthropic = process.env.ANTHROPIC_API_KEY;
+      const savedGroq = process.env.GROQ_API_KEY;
+      try {
+        delete process.env.GEMINI_API_KEY;
+        delete process.env.ANTHROPIC_API_KEY;
+        delete process.env.GROQ_API_KEY;
+        assert.equal(hasAnyConfiguredAiProvider(), false);
+        process.env.GROQ_API_KEY = 'gsk_test_only_provider';
+        assert.equal(hasAnyConfiguredAiProvider(), true);
+      } finally {
+        if (savedGemini === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = savedGemini;
+        if (savedAnthropic === undefined) delete process.env.ANTHROPIC_API_KEY;
+        else process.env.ANTHROPIC_API_KEY = savedAnthropic;
+        if (savedGroq === undefined) delete process.env.GROQ_API_KEY;
+        else process.env.GROQ_API_KEY = savedGroq;
+      }
+
+      // 18e. encodeFirestoreSrsWordId preserves valid ASCII IDs and avoids collisions for Chinese words
+      assert.equal(encodeFirestoreSrsWordId('hsk3-1'), 'hsk3-1');
+      assert.equal(encodeFirestoreSrsWordId('custom_word_42'), 'custom_word_42');
+      const idNiHao = encodeFirestoreSrsWordId('你好');
+      const idXueXi = encodeFirestoreSrsWordId('学习');
+      assert.notEqual(idNiHao, idXueXi, 'Distinct Hanzi words must map to distinct Firestore SRS doc IDs');
+      assert.match(idNiHao, /^[a-zA-Z0-9_-]{1,120}$/);
+      assert.match(idXueXi, /^[a-zA-Z0-9_-]{1,120}$/);
+      assert.notEqual(
+        encodeFirestoreSrsWordId('温暖|wen1nuan3'),
+        encodeFirestoreSrsWordId('文暖|wen1nuan3')
+      );
+    }
+  );
 });
 

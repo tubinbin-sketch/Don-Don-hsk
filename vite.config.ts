@@ -62,9 +62,9 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
-          // Kho từ điển ~0,5 MB: không nạp sẵn lúc cài, chỉ lưu lại sau lần
-          // tra từ đầu tiên (xem runtimeCaching bên dưới).
-          globIgnores: ['**/hsk-dictionary-*.js'],
+          // Kho từ điển (~1,2 MB) và dictionaryWorker (~1,2 MB): không nạp sẵn lúc cài,
+          // chỉ lưu lại sau lần tra từ đầu tiên (xem runtimeCaching bên dưới).
+          globIgnores: ['**/hsk-dictionary-*.js', '**/dictionaryWorker-*.js'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
@@ -96,14 +96,14 @@ export default defineConfig(() => {
               },
             },
             {
-              // Kho từ điển: lưu lại sau lần tra đầu để lần sau mở ngay cả khi offline.
+              // Kho từ điển & worker tra từ: lưu lại sau lần tra đầu để lần sau mở ngay cả khi offline.
               urlPattern: ({ url }) =>
                 url.origin === self.location.origin &&
-                /\/assets\/hsk-dictionary-[^/]+\.js$/i.test(url.pathname),
+                /\/assets\/(?:hsk-dictionary|dictionaryWorker)-[^/]+\.js$/i.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'hsk-dictionary-cache',
-                expiration: { maxEntries: 3, maxAgeSeconds: 60 * 60 * 24 * 180 },
+                expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 180 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },

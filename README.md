@@ -146,8 +146,10 @@ npm run deploy:rules
 
 ## 5. Tài liệu Kỹ thuật, Bảo mật & Báo cáo Kiểm toán (`docs/`)
 
-Toàn bộ tài liệu kiến trúc bảo mật, báo cáo audit và chính sách bảo vệ dữ liệu đã được hợp nhất và quy hoạch trong thư mục [`docs/`](./docs/):
+Toàn bộ tài liệu kiến trúc bảo mật, báo cáo ổn định hệ thống V9 và bộ kiểm toán tổng thể sản phẩm V1 được lưu tại:
 
+- **Báo cáo Ổn định Hệ thống Cuối cùng (V9)**: [`FINAL_STABILIZATION_REPORT.md`](./FINAL_STABILIZATION_REPORT.md)
+- **Bộ Kiểm toán Tổng thể Sản phẩm & Lộ trình Nâng cấp (Master Project Audit V1 — 9 tài liệu)**: [`docs/product-audit/MASTER_AUDIT_REPORT.md`](./docs/product-audit/MASTER_AUDIT_REPORT.md)
 - **Đặc tả Kiến trúc Bảo mật & Phân quyền (Hợp nhất)**: [`docs/SECURITY_SPEC.md`](./docs/SECURITY_SPEC.md)
 - **Báo cáo Rà soát Bảo mật Cuối cùng**: [`docs/FINAL_SECURITY_REVIEW.md`](./docs/FINAL_SECURITY_REVIEW.md)
 - **Báo cáo Kiểm toán & Nâng cấp Hệ thống**: [`docs/UPGRADE_AUDIT.md`](./docs/UPGRADE_AUDIT.md)
@@ -155,5 +157,8 @@ Toàn bộ tài liệu kiến trúc bảo mật, báo cáo audit và chính sác
 - **Chính sách Quyền riêng tư**: [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md)
 - **Hệ thống Thiết kế Giao diện (Design System)**: [`docs/DESIGN.md`](./docs/DESIGN.md)
 - **Nhật ký Thay đổi (Changelog)**: [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)
+
+> **Lưu ý kiểm toán gói phụ thuộc**: Repository sử dụng `bun.lock` (không kèm `package-lock.json`), vì vậy lệnh `npm audit` sẽ báo `ENOLOCK`. Trong CI/CD hoặc máy phát triển, dùng `bun audit` hoặc `npm i --package-lock-only && npm audit --omit=dev`.
+
 
 

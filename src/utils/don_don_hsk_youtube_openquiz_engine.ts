@@ -2443,7 +2443,68 @@ export function buildCuesFromCustomTranscript(
   const cleaned = stripSocialShareBoilerplate(combinedInput);
   if (!cleaned) return [];
 
-  // 2. Tách các câu/mệnh đề thực tế có chữ Hán
+  // 2A. Khi người dùng dán trực tiếp lời thoại (exactUserLinesOnly): giữ đúng thứ tự cả dòng tiếng Trung lẫn dòng tiếng Việt/Anh dịch cục bộ
+  if (options?.exactUserLinesOnly) {
+    const orderedLines = cleaned
+      .split(/\r?\n+/)
+      .map((l) => l.trim())
+      .filter((l) => l.length >= 2 && !/^https?:/i.test(l));
+    const mixedItems: Array<{
+      id: string;
+      index: number;
+      text: string;
+      sourceText?: string;
+      translationVi?: string;
+      isAutoTranslatedLocally?: boolean;
+    }> = [];
+    const seenTexts = new Set<string>();
+    for (const line of orderedLines) {
+      if (HANZI_CHAR_REGEX.test(line)) {
+        const segments =
+          line.length > 18 && /[，,、：:]/.test(line)
+            ? line
+                .split(/(?<=[，,、：:])\s*/)
+                .map((s) => s.replace(/[，,、：:]+$/, '').trim())
+                .filter(
+                  (s) =>
+                    s.length >= 2 &&
+                    HANZI_CHAR_REGEX.test(s) &&
+                    !isForbiddenGenericTemplateSentence(s)
+                )
+            : [line.replace(/[，,、：:]+$/, '').trim()];
+        for (const seg of segments) {
+          if (seg.length < 2 || isForbiddenGenericTemplateSentence(seg)) continue;
+          const normalized = /[。！？!?]$/.test(seg) ? seg : `${seg}。`;
+          if (seenTexts.has(normalized)) continue;
+          seenTexts.add(normalized);
+          mixedItems.push({
+            id: `cue-${mixedItems.length}`,
+            index: mixedItems.length,
+            text: normalized,
+          });
+        }
+      } else {
+        const localTrans = translateSourceLineToChineseLocally(line);
+        if (localTrans && !seenTexts.has(localTrans.textZh)) {
+          seenTexts.add(localTrans.textZh);
+          mixedItems.push({
+            id: `cue-${mixedItems.length}`,
+            index: mixedItems.length,
+            text: localTrans.textZh,
+            sourceText: line,
+            translationVi: localTrans.translationVi || line,
+            isAutoTranslatedLocally: true,
+          });
+        }
+      }
+      if (mixedItems.length >= 150) break;
+    }
+    if (mixedItems.length > 0) {
+      return enrichSubtitleCuesLocally(distributeCueTimestamps(mixedItems, options?.durationSec));
+    }
+  }
+
+  // 2B. Tách các câu/mệnh đề thực tế có chữ Hán
   const rawParts = cleaned
     .split(/(?<=[。！？!?；;\n])\s*|\r?\n+|\s*[|｜·•—–]\s*/)
     .map((s) => s.trim())

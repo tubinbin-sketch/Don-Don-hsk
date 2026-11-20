@@ -33,3 +33,16 @@
   1. Phân bổ lại đáp án đúng của `SPEED_TEST_10_QUESTIONS` đều qua các phương án `A, B, C, D` (`B, C, A, D, B, C, D, A, B, C`) và đồng bộ 100% khóa `stq-1`..`stq-10` trong `BUILTIN_SERVER_ANSWER_KEYS['speedtest-10']` trên `server.ts`.
   2. Khi học viên mở bài tập hoặc bắt đầu Speed Test ở chế độ lớp học Firestore, client gọi `startStudentAssignmentOnServer` (`POST /api/assignments/start`) và khi nộp bài sẽ cập nhật bảng điểm/xếp hạng theo kết quả chấm từ server (`ServerSubmissionResponse`).
   3. Đối với chế độ **Luyện tập độc lập / Demo Offline** (`getClassroomDataMode() === 'demo'`), ứng dụng vẫn duy trì khả năng tự luyện tập tức thì trên trình duyệt để không làm mất tính năng học tập khi không kết nối lớp học.
+
+---
+
+## 3. Cập nhật Đồng bộ Vòng Ổn định V9 (Stabilization V9)
+
+Các hạng mục bổ sung đã được phát hiện và khắc phục trực tiếp ở vòng V9 (xem đầy đủ tại [`FINAL_STABILIZATION_REPORT.md`](../FINAL_STABILIZATION_REPORT.md) và [`docs/product-audit/MASTER_AUDIT_REPORT.md`](./product-audit/MASTER_AUDIT_REPORT.md)):
+
+1. **Khắc phục lỗi `5 NOT_FOUND` của `adminDb` (`storeAndGradingService.ts`)**: Hàm `resolveServerFirestoreDatabaseId` loại bỏ giá trị bucket Storage chứa dấu `.` trong `VITE_FIRESTORE_DATABASE_ID` và ưu tiên đúng `appletConfigDatabaseId` (`ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7`).
+2. **Đóng lỗ hổng AI ẩn danh & SSRF trên YouTube OpenQuiz (`youtubeRoutes.ts`)**: `checkOptionalAiPermission` chuyển sang fail-closed hoàn toàn; `POST /api/ai/generate-video-script` bắt buộc kiểm tra `Origin`; `fetchSocialPageMetadata` dùng allowlist tên miền `https:` và kiểm tra lại mọi chuyển hướng `Location`.
+3. **Sửa fallback Groq & chống đụng độ doc ID SRS (`hanziAndAiRoutes.ts`, `hskStudyHelpers.ts`)**: Công nhận `GROQ_API_KEY` trên 7 route AI, chuyển đổi mảng `contents` sang hội thoại chuẩn cho Groq, và mã hóa Unicode an toàn `encodeFirestoreSrsWordId` cho từ Hán.
+4. **Tối ưu tải trang chủ & PWA (`HomeDashboard.tsx`, `vite.config.ts`)**: Nạp lười Firebase trên `/` và loại `dictionaryWorker-*.js` (`1,21 MB`) khỏi precache Workbox (giảm `1,18 MB` tải khi cài PWA).
+5. **Kết quả kiểm chứng mới nhất**: `npm test` (`299/299` PASS), `npm run lint` (0 lỗi), `npm run test:rules` (ESLint 0 lỗi + 10/10 local mirror PASS), `npm run build` + `build:server` (PASS), `npm run test:e2e` (`4/4` PASS), `npm audit` (`ENOLOCK` do dùng `bun.lock`).
+

@@ -42,10 +42,7 @@ import {
   loadDailyQuests,
   mergeRemoteDailyQuests,
 } from '../utils/storageService';
-import {
-  fetchDailyQuestsFromFirestore,
-  saveDailyQuestsToFirestore,
-} from '../firebase';
+import { loadFirebase } from '../firebaseClient';
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import {
   countAssignmentQuestions,
@@ -249,21 +246,28 @@ export function HomeDashboard({
   useEffect(() => {
     let active = true;
     const todayKey = getLocalDayKey();
-    void fetchDailyQuestsFromFirestore(todayKey).then((remote) => {
-      if (!active || !remote) return;
-      const merged = mergeRemoteDailyQuests({
-        ...remote,
-        completedQuestIds: remote.completedQuestIds as any,
+    void loadFirebase()
+      .then((fb) => fb.fetchDailyQuestsFromFirestore(todayKey))
+      .then((remote) => {
+        if (!active || !remote) return;
+        const merged = mergeRemoteDailyQuests({
+          ...remote,
+          completedQuestIds: remote.completedQuestIds as any,
+        });
+        setDailyQuests(merged);
+      })
+      .catch(() => {
+        // Offline or Firebase not ready yet — keep local daily quests state.
       });
-      setDailyQuests(merged);
-    });
 
     const handleQuestUpdate = (evt: Event) => {
       const custom = evt as CustomEvent<{ state?: DailyQuestState; type?: string }>;
       const latest = custom.detail?.state || loadDailyQuests();
       setDailyQuests(latest);
       if (custom.detail?.type !== 'sync') {
-        void saveDailyQuestsToFirestore(latest);
+        void loadFirebase()
+          .then((fb) => fb.saveDailyQuestsToFirestore(latest))
+          .catch(() => {});
       }
     };
 
@@ -272,7 +276,7 @@ export function HomeDashboard({
       active = false;
       window.removeEventListener(DAILY_QUESTS_EVENT, handleQuestUpdate);
     };
-  }, [userProfile.studentCode]);
+  }, [userProfile.uid, userProfile.studentCode]);
 
   const current = slides[activeSlideIndex] || slides[0];
 

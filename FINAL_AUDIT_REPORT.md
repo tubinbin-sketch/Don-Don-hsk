@@ -130,48 +130,31 @@
 
 ---
 
-## 8. Kết quả chạy kiểm thử (Unit Test, Security Test, Rules Lint & Chromium E2E)
+## 8. Kết quả chạy kiểm thử (Cập nhật đồng bộ V9 Stabilization)
 
-1. **Kiểm tra tĩnh TypeScript (`npm run lint` / `tsc --noEmit`)**:
-   - Kết quả: **PASS (0 lỗi)**.
-2. **Kiểm tra bảo mật Firestore Rules (`npx eslint firestore.rules`)**:
-   - Kết quả: **PASS (0 lỗi, 0 cảnh báo)**.
-3. **Bộ kiểm thử Unit & Backend Security (`npm test` — gồm 12 file test trong `src/utils/*.test.ts` và `src/utils/__tests__/*.test.ts`)**:
-   - Kết quả: **191 / 191 bài test PASS (0 fail)**, bao gồm:
-     - `serverSecurity.test.ts` (17 subtests kiểm tra Teacher Bootstrap, Atomic Join, Reset Slot, Assignment Start/Submit, Nonce Replay, AI Quota Fail-Closed, Prompt Injection VI/ZH/EN, Privacy HMAC Rate Limit, và YouTube OpenQuiz Routes).
-     - `fullUpgradeSubsystems.test.ts` & `fullUpgradeFiveFeatures.test.ts` (kiểm thử 7 phân hệ nâng cấp, Daily Streak/Quests, HSKK 60s Evaluator, Gemini Client Optimizer, và HskMasteryHeatmap 5-level SRS).
-     - `dictionarySearch.test.ts`, `shadowingAdvanced.test.ts`, `youtubeOpenQuizEngine.test.ts`, `hskStudyHelpers.test.ts`, `semanticVisualEngine.test.ts`, `theme.test.ts`, `wordImages.test.ts`, `clientErrorReporter.test.ts`.
-4. **Kiểm thử End-to-End trên trình duyệt thật (`npm run test:e2e` — Playwright Chromium)**:
-   - Kết quả: **PASS toàn bộ 4 luồng E2E + kiểm tra `/api/youtube/*` & `/api/client-errors` với 0 lỗi console/pageerror**.
+> **Lưu ý lịch sử**: Các số liệu gốc của vòng nâng cấp trước (`191` test, `59` mục precache, `510 KB` chunk từ điển) đã thay đổi sau khi mở rộng kho từ điển v2, thêm chấm bài AI có niêm phong token và vòng kiểm toán ổn định V9. Dưới đây là **số liệu đo thực tế mới nhất** (chi tiết đầy đủ xem tại [`FINAL_STABILIZATION_REPORT.md`](./FINAL_STABILIZATION_REPORT.md)):
+
+1. **Kiểm tra tĩnh TypeScript (`npm run lint` / `tsc --noEmit`)**: **PASS (0 lỗi)**.
+2. **Kiểm tra bảo mật Firestore Rules (`npm run test:rules`)**: **PASS cục bộ** (`npx eslint firestore.rules` = 0 lỗi + `10/10` test trong `src/utils/firestore.rules.test.ts` chạy qua `FirestoreRulesLocalVerifier`; *chưa chạy live Firebase Firestore Emulator do `FIRESTORE_EMULATOR_HOST` chưa thiết lập trong container*).
+3. **Bộ kiểm thử Unit & Backend Security (`npm test`)**: **299 / 299 bài test PASS** (`6` suites, `0` fail, `19,05s`), bao gồm Subtest 18 kiểm thử các bản vá V9 (chọn đúng Firestore Database ID tránh lỗi `5 NOT_FOUND`, chặn SSRF redirect, khóa fail-closed AI ẩn danh trên `/api/ai/generate-video-script` & `/api/youtube/lesson`, fallback Groq đa lượt, và mã hóa doc ID chữ Hán SRS tránh đụng độ).
+4. **Kiểm thử End-to-End trên trình duyệt thật (`npm run test:e2e` — Playwright Chromium)**: **PASS 4 / 4 luồng E2E** (0 lỗi `pageerror` runtime).
+5. **Kiểm toán dependency (`npm audit`)**: **Chưa thể chạy (`ENOLOCK`)** do repo sử dụng `bun.lock` thay vì `package-lock.json` (cần chạy `bun audit` hoặc `npm i --package-lock-only && npm audit` trên CI).
 
 ---
 
-## 9. Kết quả Build Production (`npm run build`)
+## 9. Kết quả Build Production (`npm run build` — Đo thực tế V9)
 
-- **Frontend (`vite build`)**: Build thành công toàn bộ các chunk, tạo Service Worker `dist/sw.js` và `dist/manifest.webmanifest` (precache 59 mục tĩnh, tách riêng `hsk-dictionary` nạp theo yêu cầu).
-- **Backend (`npm run build:server`)**: Đóng gói thành công `dist-server/server.js` (~195 KB ESM bundle) sẵn sàng chạy với `NODE_ENV=production node dist-server/server.js` trên Google Cloud Run / Docker.
-
----
-
-## 10. Bảng tổng hợp đối chiếu Trước và Sau nâng cấp
-
-| Hạng mục | Trước khi nâng cấp | Sau khi nâng cấp | Bằng chứng xác minh |
-| :--- | :--- | :--- | :--- |
-| **Bảo mật** | `POST /api/youtube/ai-speaking-eval` và nhánh AI trong `GET /api/youtube/lesson` chưa có `protectAiRoute` / kiểm tra quota AI. | 100% endpoint AI được bảo vệ bởi `protectAiRoute`, App Check, kiểm tra thành viên lớp/giáo viên, hạn ngạch Firestore đa instance và lọc Prompt Injection + PII. | `src/utils/serverSecurity.test.ts` (Subtests 1–17 PASS), `npx eslint firestore.rules` (0 lỗi). |
-| **Chức năng** | Đầy đủ các mô-đun học tập nhưng các tính năng Video Hub gọi `/api/youtube/*` phải dùng fallback cục bộ do server trả `404`. | Toàn bộ luồng Bài học, Từ điển, Flashcard SRS, Luyện viết in A4, HSKK 60s, Shadowing, Video Hub, Daily Quests và Bản đồ nhiệt `HskMasteryHeatmap` hoạt động đồng bộ đầu-cuối. | `scripts/e2e-browser-flows.mjs` (4 luồng trình duyệt thật Chromium PASS, 0 lỗi runtime). |
-| **API** | `registerYouTubeOpenQuizRoutes(app)` chưa được mount trong `server.ts`; client `YouTubeOpenQuizHub.tsx` chưa gửi Bearer token. | Đã mount đầy đủ trong `server.ts`, bảo vệ bằng `checkSharedRateLimit` + `protectAiRoute`, và đính kèm `getAuthBearerHeaders()` từ client. | Test 17 trong `serverSecurity.test.ts` & bước kiểm tra `/api/youtube/*` trong `e2e-browser-flows.mjs` (HTTP 200 / 200 / 401). |
-| **Dữ liệu** | 20+ chữ đơn HSK 1–2 trong `hskDictionary.json` hiển thị nghĩa biến thể/họ người/cổ đại; chưa tách danh sách rà soát. | Bảo toàn nguyên vẹn file gốc & giấy phép `CC BY-SA 4.0` / MIT; tách danh sách rà soát vào `docs/DICTIONARY_REVIEW_LIST.json` và chuẩn hóa runtime qua `VERIFIED_HSK_PEDAGOGICAL_OVERRIDES`. | `src/utils/dictionarySearch.ts`, `docs/DICTIONARY_REVIEW_LIST.json`, `dictionarySearch.test.ts` PASS. |
-| **Hiệu năng** | Đã có code-splitting nhưng lời gọi Video Hub chưa đồng bộ điều kiện xác thực trước khi gọi mạng. | Bộ nhớ đệm 3 tầng (Memory + localStorage + IndexedDB), chống dội phím 800ms, gộp request trùng lặp, tách riêng chunk từ điển ~510 KB nạp lười. | `src/utils/__tests__/fullUpgradeFiveFeatures.test.ts` & kết quả `vite build`. |
-| **Kiểm thử** | `npm test` bỏ sót thư mục `src/utils/__tests__/`; chưa có test bảo mật cho `/api/youtube/*`. | `npm test` chạy toàn bộ `191` bài test trên cả `src/utils/*.test.ts` và `src/utils/__tests__/*.test.ts` (191 pass, 0 fail). | `npm test` (191 pass, 0 fail) & `npm run test:e2e` (PASS). |
-| **Triển khai** | Thiếu 5 file ảnh PNG khai báo trong `index.html` / `vite.config.ts`; manifest thiếu `id: '/'`. | Đã tạo đầy đủ các file PNG chuẩn trong `public/`, thêm `id: '/'` vào manifest, cấu hình `Dockerfile` non-root + `cloudbuild.yaml` sẵn sàng cho Cloud Run. | `public/*.png`, `vite.config.ts`, `npm run build` (`dist/` & `dist-server/server.js`). |
+- **Frontend (`vite build`)**: Build thành công (`1.866` modules, `4,08s`):
+  - `dist/assets/index-*.js`: **`284,88 kB` (`79,96 kB` gzip)** (đã tách `firebase-*.js` `28,55 kB` ra khỏi `HomeDashboard`).
+  - `dist/assets/hsk-dictionary-*.js`: **`1.206,58 kB` (`496,76 kB` gzip)** và `dist/assets/dictionaryWorker-*.js`: **`1.213,10 kB`** — cả hai đều bị loại khỏi precache và nạp lười qua `CacheFirst`.
+  - Service Worker `dist/sw.js`: **precache `183` mục tĩnh (`3.860,92 KiB`)** (giảm `1.184,32 KiB` so với mức `5.045,24 KiB` trước V9).
+- **Backend (`npm run build:server`)**: Đóng gói thành công `dist-server/server.js` (**`609,3 kB`** ESM bundle, `64ms`).
 
 ---
 
-## 11. Các khuyến nghị vận hành tiếp theo (Không bắt buộc nhưng hữu ích)
+## 10. Tài liệu kiểm toán liên quan
 
-1. **Thiết lập Cloud Billing Budget Alert & Secret Manager trên GCP Production**:
-   - Chạy `npm run setup:budget` hoặc cấu hình hạn mức cảnh báo ngân sách cho Gemini API / Anthropic API trên Google Cloud Console trước khi mở rộng quy mô cho nhiều lớp học.
-2. **Bật `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` trên môi trường Production**:
-   - Đảm bảo biến môi trường `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` được truyền vào lúc build trên Cloud Build để Firebase App Check hoạt động ở chế độ `ENFORCE_APP_CHECK=true` (fail-closed).
-3. **Mở rộng rà soát thủ công `docs/DICTIONARY_REVIEW_LIST.json`**:
-   - Đội ngũ biên tập học liệu có thể dựa trên danh sách `267` mục từ mở rộng thiếu âm Hán Việt trong `docs/DICTIONARY_REVIEW_LIST.json` để bổ sung dần vào bảng `VERIFIED_HSK_PEDAGOGICAL_OVERRIDES` theo từng đợt phát hành.
+- **Báo cáo Ổn định Hệ thống V9**: [`FINAL_STABILIZATION_REPORT.md`](./FINAL_STABILIZATION_REPORT.md)
+- **Bộ tài liệu Kiểm toán Tổng thể & Lộ trình Sản phẩm (Master Project Audit V1)**: [`docs/product-audit/MASTER_AUDIT_REPORT.md`](./docs/product-audit/MASTER_AUDIT_REPORT.md)
+- **Đặc tả Bảo mật & Rà soát Bảo mật**: [`docs/SECURITY_SPEC.md`](./docs/SECURITY_SPEC.md) · [`docs/FINAL_SECURITY_REVIEW.md`](./docs/FINAL_SECURITY_REVIEW.md)
+
