@@ -1,0 +1,392 @@
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  CheckCircle2,
+  Download,
+  Palette,
+  Shield,
+  Sliders,
+  Trash2,
+  User,
+} from 'lucide-react';
+import type { TeacherThemePreset } from '../data/chineseData';
+import type { UserProfile } from './AuthModal';
+import { ThemePicker } from './layout/AppShell';
+import { StudentLayout } from './layout/Layouts';
+import {
+  Button,
+  Card,
+  CardHeader,
+  ConfirmDialog,
+  Input,
+  PageHeader,
+  Toast,
+  ToastViewport,
+} from './ui';
+import {
+  loadUserLearningProfile,
+  saveUserLearningProfile,
+  type LearningSkillKey,
+  type UserLearningProfile,
+} from '../utils/learningRecommendationEngine';
+
+export interface ProfileSettingsPageProps {
+  mode: 'profile' | 'settings';
+  userProfile: UserProfile;
+  themes: TeacherThemePreset[];
+  selectedThemeId: string;
+  onSelectTheme: (theme: TeacherThemePreset) => void;
+  onRenameSelf: (name: string) => void;
+  onOpenAuth: () => void;
+}
+
+const SKILL_OPTIONS: Array<{ key: LearningSkillKey; label: string }> = [
+  { key: 'vocabulary', label: 'Từ vựng & Flashcard' },
+  { key: 'grammar', label: 'Ngữ pháp' },
+  { key: 'listening', label: 'Nghe hiểu' },
+  { key: 'reading', label: 'Đọc hiểu' },
+  { key: 'speaking', label: 'Nói & Shadowing' },
+  { key: 'writing', label: 'Viết chữ Hán' },
+];
+
+export function ProfileSettingsPage({
+  mode,
+  userProfile,
+  themes,
+  selectedThemeId,
+  onSelectTheme,
+  onRenameSelf,
+  onOpenAuth,
+}: ProfileSettingsPageProps) {
+  const [learningProfile, setLearningProfile] = useState<UserLearningProfile>(() =>
+    loadUserLearningProfile()
+  );
+  const [nameInput, setNameInput] = useState(
+    userProfile.name.replace(/\s*\(.*?\)\s*/g, '').trim()
+  );
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const isProfile = mode === 'profile';
+
+  const updateProfile = (patch: Partial<UserLearningProfile>) => {
+    const saved = saveUserLearningProfile(patch);
+    setLearningProfile(saved);
+    setToastMsg('Đã tự động lưu mục tiêu học tập.');
+  };
+
+  const toggleFocusSkill = (skill: LearningSkillKey) => {
+    const exists = learningProfile.focusSkills.includes(skill);
+    const next = exists
+      ? learningProfile.focusSkills.filter((s) => s !== skill)
+      : [...learningProfile.focusSkills, skill];
+    if (next.length === 0) return;
+    updateProfile({ focusSkills: next });
+  };
+
+  const handleSaveName = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = nameInput.trim();
+    if (!clean) return;
+    onRenameSelf(clean);
+    setToastMsg('Đã cập nhật tên hiển thị.');
+  };
+
+  const handleExportLocalData = () => {
+    try {
+      const payload: Record<string, unknown> = {
+        exportedAt: new Date().toISOString(),
+        platform: 'DonDon HSK',
+        userProfile: {
+          name: userProfile.name,
+          role: userProfile.role,
+          classCode: userProfile.classCode || null,
+        },
+        learningProfile,
+        localKeys: {} as Record<string, unknown>,
+      };
+      const localKeys: Record<string, unknown> = {};
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (!key || (!key.startsWith('hanu_') && !key.startsWith('dondon_'))) continue;
+        const val = window.localStorage.getItem(key);
+        try {
+          localKeys[key] = val ? JSON.parse(val) : val;
+        } catch {
+          localKeys[key] = val;
+        }
+      }
+      payload.localKeys = localKeys;
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dondon-hsk-du-lieu-hoc-tap-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToastMsg('Đã xuất bản sao dữ liệu học tập (.json).');
+    } catch {
+      setToastMsg('Không thể xuất dữ liệu trên trình duyệt này.');
+    }
+  };
+
+  const handleResetLocalProgress = () => {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (
+          key &&
+          (key.startsWith('hanu_srs') ||
+            key.startsWith('hanu_daily') ||
+            key.startsWith('hanu_learned') ||
+            key.startsWith('dondon_learning_profile'))
+        ) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+      setLearningProfile(loadUserLearningProfile());
+      setConfirmResetOpen(false);
+      setToastMsg('Đã đặt lại tiến độ học tập lưu cục bộ trên trình duyệt.');
+    } catch {
+      setConfirmResetOpen(false);
+    }
+  };
+
+  const roleLabel = useMemo(() => {
+    if (userProfile.role === 'teacher') return 'Giáo viên';
+    return userProfile.classCode ? `Học viên · Lớp ${userProfile.classCode}` : 'Học viên tự học';
+  }, [userProfile.role, userProfile.classCode]);
+
+  return (
+    <StudentLayout
+      breadcrumbs={[
+        { label: 'Tổng quan', to: '/' },
+        { label: isProfile ? 'Hồ sơ học viên' : 'Cài đặt' },
+      ]}
+    >
+      <PageHeader
+        title={isProfile ? 'Hồ sơ & Lộ trình cá nhân' : 'Cài đặt giao diện & Dữ liệu'}
+        description={
+          isProfile
+            ? 'Thiết lập cấp độ HSK mục tiêu, thời lượng học mỗi ngày và các kỹ năng ưu tiên để kế hoạch học tập luôn sát nhu cầu thực tế.'
+            : 'Tùy chỉnh chủ đề sáng/tối, sao lưu dữ liệu học tập cá nhân và quản lý quyền riêng tư.'
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <Link
+              to={isProfile ? '/cai-dat' : '/ho-so'}
+              className="inline-flex min-h-11 items-center rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-surface-2"
+            >
+              {isProfile ? 'Mở Cài đặt' : 'Mở Hồ sơ'}
+            </Link>
+            <Button variant="primary" onClick={onOpenAuth}>
+              Quản lý đăng nhập
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Cột thông tin tài khoản & mục tiêu học tập */}
+        <div className="space-y-5 lg:col-span-7">
+          <Card>
+            <CardHeader
+              icon={User}
+              title="Thông tin người học"
+              description={roleLabel}
+            />
+            <form onSubmit={handleSaveName} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <Input
+                  label="Tên hiển thị"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder="Nhập tên của bạn"
+                  maxLength={60}
+                />
+              </div>
+              <Button type="submit" variant="primary">
+                Lưu tên
+              </Button>
+            </form>
+            {userProfile.email && (
+              <p className="mt-3 text-xs text-ink-muted">
+                Tài khoản đồng bộ: <span className="font-semibold text-ink">{userProfile.email}</span>
+              </p>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={Sliders}
+              title="Mục tiêu học HSK (tự động lưu)"
+              description="Kế hoạch học hằng ngày trên trang Tổng quan sẽ tự điều chỉnh theo cấu hình này."
+            />
+
+            <div className="mt-5 space-y-5">
+              <div>
+                <p className="text-xs font-semibold text-ink-muted mb-2">Cấp độ HSK mục tiêu</p>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {([1, 2, 3, 4, 5, 6] as const).map((level) => {
+                    const active = learningProfile.targetHskLevel === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => updateProfile({ targetHskLevel: level })}
+                        className={`min-h-11 rounded-xl border text-sm font-bold cursor-pointer transition-colors ${
+                          active
+                            ? 'border-primary bg-primary-soft text-primary-text'
+                            : 'border-border bg-surface-2/60 text-ink hover:bg-surface-2'
+                        }`}
+                      >
+                        HSK {level}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-ink-muted mb-2">Thời lượng học mỗi ngày</p>
+                <div className="flex flex-wrap gap-2">
+                  {([10, 20, 30, 45, 60] as const).map((mins) => {
+                    const active = learningProfile.dailyGoalMinutes === mins;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => updateProfile({ dailyGoalMinutes: mins })}
+                        className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold tabular-nums cursor-pointer transition-colors ${
+                          active
+                            ? 'border-primary bg-primary-soft text-primary-text'
+                            : 'border-border bg-surface-2/60 text-ink hover:bg-surface-2'
+                        }`}
+                      >
+                        {mins} phút
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-ink-muted mb-2">Kỹ năng ưu tiên rèn luyện</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {SKILL_OPTIONS.map((opt) => {
+                    const selected = learningProfile.focusSkills.includes(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleFocusSkill(opt.key)}
+                        className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 text-left text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                          selected
+                            ? 'border-primary bg-primary-soft text-primary-text'
+                            : 'border-border bg-surface text-ink-muted hover:bg-surface-2 hover:text-ink'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {selected && <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        {/* Cột giao diện & quyền riêng tư / dữ liệu */}
+        <div className="space-y-5 lg:col-span-5">
+          <Card>
+            <CardHeader
+              icon={Palette}
+              title="Giao diện & Chủ đề màu"
+              description="Hỗ trợ chế độ sáng, dịu mắt và tối ban đêm, tôn trọng cài đặt giảm chuyển động của hệ điều hành."
+            />
+            <div className="mt-4">
+              <ThemePicker
+                themes={themes}
+                selectedId={selectedThemeId}
+                onSelect={(theme) => {
+                  onSelectTheme(theme);
+                  setToastMsg(`Đã chuyển sang chủ đề ${theme.name}.`);
+                }}
+              />
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={Shield}
+              title="Dữ liệu cá nhân & Quyền riêng tư"
+              description="Bạn hoàn toàn làm chủ dữ liệu học tập của mình theo chính sách minh bạch."
+            />
+            <div className="mt-4 space-y-3">
+              <Button
+                variant="secondary"
+                icon={Download}
+                fullWidth
+                onClick={handleExportLocalData}
+              >
+                Xuất toàn bộ dữ liệu học tập (.json)
+              </Button>
+
+              <Button
+                variant="outline"
+                icon={Trash2}
+                fullWidth
+                onClick={() => setConfirmResetOpen(true)}
+              >
+                Đặt lại tiến độ lưu trên trình duyệt
+              </Button>
+
+              <div className="pt-2 text-xs leading-relaxed text-ink-muted border-t border-border">
+                Cần yêu cầu xóa hoàn toàn tài khoản đồng bộ đám mây? Xem hướng dẫn chi tiết tại{' '}
+                <Link to="/chinh-sach-rieng-tu" className="font-semibold text-primary hover:underline">
+                  Chính sách quyền riêng tư
+                </Link>{' '}
+                hoặc{' '}
+                <Link to="/dieu-khoan" className="font-semibold text-primary hover:underline">
+                  Điều khoản sử dụng
+                </Link>
+                .
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        isOpen={confirmResetOpen}
+        onClose={() => setConfirmResetOpen(false)}
+        onConfirm={handleResetLocalProgress}
+        title="Đặt lại tiến độ lưu cục bộ?"
+        description="Hành động này sẽ xóa lịch ôn Flashcard SRS, mục tiêu ngày và thống kê lưu cục bộ trên trình duyệt hiện tại. Bạn nên xuất bản sao (.json) trước khi thực hiện."
+        confirmLabel="Đặt lại ngay"
+        cancelLabel="Giữ lại"
+        tone="danger"
+        testId="confirm-reset-local-progress"
+      />
+
+      {toastMsg && (
+        <ToastViewport>
+          <Toast
+            message={toastMsg}
+            tone="success"
+            onDismiss={() => setToastMsg(null)}
+          />
+        </ToastViewport>
+      )}
+    </StudentLayout>
+  );
+}

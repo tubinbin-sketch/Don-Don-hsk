@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /gioi-thieu
+Allow: /tu-dien
+Allow: /bang-gia
+Allow: /huong-dan
+Allow: /dieu-khoan
+Allow: /chinh-sach-rieng-tu
+
+Disallow: /giao-vien
+Disallow: /giao-vien/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /bai-tap
+Disallow: /bai-tap/
+Disallow: /ho-so
+Disallow: /cai-dat
+Disallow: /api/
+
+Sitemap: https://dondonhsk.vn/sitemap.xml

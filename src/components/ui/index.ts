@@ -22,4 +22,8 @@ export { Badge, Card, CardHeader, ProgressBar, Skeleton, type BadgeProps, type C
 export { TabPanel, Tabs, type TabItem, type TabsProps } from './Tabs';
 export { ErrorState, Toast, ToastViewport, Tooltip, type ToastTone } from './Feedback';
 export { Dialog } from './Dialog';
+export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export { Dropdown, type DropdownItem, type DropdownProps } from './Dropdown';
+export { Breadcrumbs, type BreadcrumbItem, type BreadcrumbsProps } from './Breadcrumbs';
+export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { EmptyState } from './EmptyState';
