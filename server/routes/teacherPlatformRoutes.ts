@@ -118,7 +118,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
   app.get('/api/teacher/workspace-summary', async (req, res) => {
     const verifiedUser = await authenticateBearerRequest(req, res);
     if (!verifiedUser) return;
-    if (!isTeacherUserAuthorized(verifiedUser)) {
+    if (!(await isTeacherUserAuthorized(verifiedUser))) {
       res.status(403).json({ error: 'Chỉ giáo viên đã xác thực mới có quyền xem bảng điều khiển giảng dạy.' });
       return;
     }
@@ -193,7 +193,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
   app.post('/api/classes/:classId/archive', async (req, res) => {
     const verifiedUser = await authenticateBearerRequest(req, res);
     if (!verifiedUser) return;
-    if (!isTeacherUserAuthorized(verifiedUser)) {
+    if (!(await isTeacherUserAuthorized(verifiedUser))) {
       res.status(403).json({ error: 'Không có quyền thay đổi trạng thái lớp học.' });
       return;
     }
@@ -242,7 +242,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
   app.post('/api/classes/:classId/submissions/:submissionId/review', async (req, res) => {
     const verifiedUser = await authenticateBearerRequest(req, res);
     if (!verifiedUser) return;
-    if (!isTeacherUserAuthorized(verifiedUser)) {
+    if (!(await isTeacherUserAuthorized(verifiedUser))) {
       res.status(403).json({ error: 'Chỉ giáo viên mới có quyền duyệt và chấm lại bài nộp.' });
       return;
     }
@@ -383,7 +383,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
   app.post('/api/classes/:classId/notifications', async (req, res) => {
     const verifiedUser = await authenticateBearerRequest(req, res);
     if (!verifiedUser) return;
-    if (!isTeacherUserAuthorized(verifiedUser)) {
+    if (!(await isTeacherUserAuthorized(verifiedUser))) {
       res.status(403).json({ error: 'Chỉ giáo viên mới có quyền gửi thông báo lớp.' });
       return;
     }
