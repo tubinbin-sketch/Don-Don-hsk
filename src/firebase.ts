@@ -584,8 +584,7 @@ export async function signInTeacherWithGoogle(): Promise<{
   );
 
   if (!bootstrapRes.ok) {
-    let errMsg =
-      'Tài khoản Google này không nằm trong danh sách Giảng viên được cấp phép (TEACHER_EMAIL_ALLOWLIST).';
+    let errMsg = `Máy chủ không xác thực được Giảng viên (mã lỗi ${bootstrapRes.status}). Tải lại trang rồi thử lại sau ít phút.`;
     try {
       const errData = await bootstrapRes.json();
       if (errData?.error) errMsg = String(errData.error);
