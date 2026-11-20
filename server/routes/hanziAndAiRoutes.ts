@@ -1317,7 +1317,7 @@ Trả về JSON gồm:
         };
       }
     ).firebaseUser;
-    if (!firebaseUser || !isTeacherUserAuthorized(firebaseUser)) {
+    if (!firebaseUser || !(await isTeacherUserAuthorized(firebaseUser))) {
       res.status(403).json({
         error: 'Chỉ giáo viên đã xác thực mới có quyền tạo bản nháp học liệu bằng AI.',
       });
