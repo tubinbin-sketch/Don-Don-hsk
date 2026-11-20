@@ -20,12 +20,21 @@ import {
   hskChunkBodyParser,
   registerHskExamRoutes,
 } from './server/routes/hskExamRoutes';
+import { registerTeacherPlatformRoutes } from './server/routes/teacherPlatformRoutes';
+import { registerAdminRoutes } from './server/routes/adminRoutes';
+import { registerSaasRoutes } from './server/routes/saasRoutes';
 
 export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
+export * from './server/services/aiGatewayService';
+export * from './server/services/adminAndAuditService';
+export * from './server/services/saasBillingService';
 export * from './server/middleware/authAndRateLimitMiddleware';
 export * from './server/routes/hanziAndAiRoutes';
 export * from './server/routes/youtubeRoutes';
+export * from './server/routes/teacherPlatformRoutes';
+export * from './server/routes/adminRoutes';
+export * from './server/routes/saasRoutes';
 export * from './server/vercelRequestPath';
 
 import { CONTENT_SECURITY_POLICY } from './server/securityHeaders';
@@ -73,6 +82,15 @@ registerYouTubeOpenQuizRoutes(app);
 
 // 6. Đề cá nhân: AI đọc file đề HSK, tách đề và đọc đáp án
 registerHskExamRoutes(app);
+
+// 7. Teacher Platform workspace summary, archive, review/override grading, class notifications
+registerTeacherPlatformRoutes(app);
+
+// 8. Super Admin & Platform Management (server-verified RBAC + immutable audit logs)
+registerAdminRoutes(app);
+
+// 9. SaaS Plans, Subscriptions, HMAC Payment Webhook, and Real SaaS Metrics
+registerSaasRoutes(app);
 
 /**
  * Last-resort error handler: malformed JSON or an unexpected throw returns a

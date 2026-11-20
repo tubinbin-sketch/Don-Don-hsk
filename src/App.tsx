@@ -50,7 +50,10 @@ import {
   PenTool,
   Presentation,
   RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Trophy,
+  User,
   Settings,
 } from 'lucide-react';
 import {
@@ -118,6 +121,30 @@ const PrivacyPolicyPage = React.lazy(() =>
 const DonDonAssistant = React.lazy(() =>
   import('./components/DonDonAssistant').then((m) => ({ default: m.DonDonAssistant }))
 );
+const PublicLandingPage = React.lazy(() =>
+  import('./components/marketing/PublicLandingPage').then((m) => ({ default: m.PublicLandingPage }))
+);
+const PricingPage = React.lazy(() =>
+  import('./components/marketing/LegalAndGuidePages').then((m) => ({ default: m.PricingPage }))
+);
+const TermsOfServicePage = React.lazy(() =>
+  import('./components/marketing/LegalAndGuidePages').then((m) => ({ default: m.TermsOfServicePage }))
+);
+const UserGuidePage = React.lazy(() =>
+  import('./components/marketing/LegalAndGuidePages').then((m) => ({ default: m.UserGuidePage }))
+);
+const ProfileSettingsPage = React.lazy(() =>
+  import('./components/ProfileSettingsPage').then((m) => ({ default: m.ProfileSettingsPage }))
+);
+const SuperAdminConsole = React.lazy(() =>
+  import('./components/admin/SuperAdminConsole').then((m) => ({ default: m.SuperAdminConsole }))
+);
+const LiteratureAndGrammarBrowser = React.lazy(() =>
+  import('./components/content/LiteratureAndGrammarBrowser').then((m) => ({
+    default: m.LiteratureAndGrammarBrowser,
+  }))
+);
+import { usePageSeo } from './utils/seoManager';
 import { speakChinese } from './utils/speech';
 import {
   BinBinSlidePayload,
@@ -216,6 +243,7 @@ function AssignmentRouteWrapper({
 
 export default function App() {
   const location = useLocation();
+  usePageSeo(location.pathname);
   const pageEnterRef = usePageEnterAnimation<HTMLDivElement>(location.pathname);
   const navigate = useNavigate();
 
@@ -907,6 +935,14 @@ export default function App() {
       ? 'practice'
       : path === '/shadowing'
       ? 'shadowing'
+      : path === '/van-hoc'
+      ? 'literature'
+      : path === '/ho-so'
+      ? 'profile'
+      : path === '/cai-dat'
+      ? 'settings'
+      : path === '/admin'
+      ? 'admin'
       : path === '/giao-vien/soan-bai'
       ? 'builder'
       : path.startsWith('/giao-vien')
@@ -921,7 +957,11 @@ export default function App() {
     homework: 'Bài tập được giao',
     practice: 'Luyện tập',
     shadowing: 'Shadowing',
+    literature: 'Ngữ pháp & Văn học',
     leaderboard: 'Bảng xếp hạng',
+    profile: 'Hồ sơ',
+    settings: 'Cài đặt',
+    admin: 'Quản trị hệ thống',
     builder: 'Soạn bài giảng',
     classroom: 'Quản lý lớp',
   };
@@ -931,6 +971,14 @@ export default function App() {
       ? 'Đăng nhập'
       : path === '/chinh-sach-rieng-tu'
       ? 'Chính sách quyền riêng tư'
+      : path === '/gioi-thieu'
+      ? 'Giới thiệu DonDon HSK'
+      : path === '/bang-gia'
+      ? 'Gói học & Lớp học'
+      : path === '/huong-dan'
+      ? 'Hướng dẫn sử dụng'
+      : path === '/dieu-khoan'
+      ? 'Điều khoản sử dụng'
       : 'Không tìm thấy trang');
 
   // Badges: words due for review (Flashcard) and an assignment not yet submitted (Bài tập).
@@ -1051,24 +1099,52 @@ export default function App() {
     badge: classroomStudentCount,
   };
 
+  const navLiterature: NavItem = {
+    id: 'literature',
+    label: 'Ngữ pháp & Văn học',
+    shortLabel: 'Văn học',
+    icon: Sparkles,
+    onSelect: () => goStudent('/van-hoc'),
+    testId: 'nav-literature',
+  };
+  const navProfile: NavItem = {
+    id: 'profile',
+    label: 'Hồ sơ & Mục tiêu',
+    shortLabel: 'Hồ sơ',
+    icon: User,
+    onSelect: () => goStudent('/ho-so'),
+    testId: 'nav-profile',
+  };
+  const navAdmin: NavItem = {
+    id: 'admin',
+    label: 'Quản trị hệ thống',
+    shortLabel: 'Admin',
+    icon: ShieldCheck,
+    onSelect: () => {
+      navigate('/admin');
+      scrollToStudio();
+    },
+    testId: 'nav-admin',
+  };
+
   const showTeacherSection = !teacherLocked || userProfile.role === 'teacher';
   const navSections: NavSection[] = [
     {
       id: 'learn',
       label: 'Học tập',
-      items: [navHome, navLesson, navDictionary, navFlashcard, navShadowing, navPractice],
+      items: [navHome, navLesson, navDictionary, navFlashcard, navShadowing, navLiterature, navPractice],
     },
     {
       id: 'classroom-group',
-      label: 'Lớp học',
-      items: [navHomework, navLeaderboard],
+      label: 'Lớp học & Cá nhân',
+      items: [navHomework, navLeaderboard, navProfile],
     },
     ...(showTeacherSection
       ? [
           {
             id: 'teach',
             label: 'Giảng dạy',
-            items: [navBuilder, navClassroom],
+            items: [navBuilder, navClassroom, navAdmin],
           },
         ]
       : []),
@@ -1109,6 +1185,61 @@ export default function App() {
       onSecondaryAction={() => goStudent('/hoc')}
     />
   );
+
+  const isStandalonePublicRoute =
+    path === '/gioi-thieu' ||
+    path === '/bang-gia' ||
+    path === '/huong-dan' ||
+    path === '/dieu-khoan';
+
+  if (isStandalonePublicRoute) {
+    const startAction = () => {
+      navigate('/');
+      scrollToStudio();
+    };
+    const loginAction = () => {
+      navigate('/dang-nhap');
+      scrollToStudio();
+    };
+    const signedInFlag = Boolean(userProfile.uid) && !userProfile.isDemo;
+
+    return (
+      <div id="top" className="min-h-dvh w-full text-ink" data-theme-dark={isDarkTheme ? 'true' : undefined}>
+        <LazyErrorBoundary fallbackLabel="Không thể tải trang giới thiệu DonDon HSK.">
+          <Suspense fallback={<PageSkeleton label="Đang tải nội dung…" />}>
+            {path === '/gioi-thieu' && (
+              <PublicLandingPage
+                onStartLearning={startAction}
+                onOpenLogin={loginAction}
+                isSignedIn={signedInFlag}
+              />
+            )}
+            {path === '/bang-gia' && (
+              <PricingPage
+                onStartLearning={startAction}
+                onOpenLogin={loginAction}
+                isSignedIn={signedInFlag}
+              />
+            )}
+            {path === '/huong-dan' && (
+              <UserGuidePage
+                onStartLearning={startAction}
+                onOpenLogin={loginAction}
+                isSignedIn={signedInFlag}
+              />
+            )}
+            {path === '/dieu-khoan' && (
+              <TermsOfServicePage
+                onStartLearning={startAction}
+                onOpenLogin={loginAction}
+                isSignedIn={signedInFlag}
+              />
+            )}
+          </Suspense>
+        </LazyErrorBoundary>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -1345,6 +1476,7 @@ export default function App() {
                 isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}
                 onRenameSelf={handleRenameSelf}
                 onJoinClass={() => setAuthModalOpen(true)}
+                onNavigatePath={(targetPath) => goStudent(targetPath)}
               />
             }
           />
@@ -1748,10 +1880,72 @@ export default function App() {
             path="/chinh-sach-rieng-tu"
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Chính sách quyền riêng tư.">
-                <Suspense
-                  fallback={<PageSkeleton />}
-                >
+                <Suspense fallback={<PageSkeleton />}>
                   <PrivacyPolicyPage />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+
+          {/* /van-hoc: Structured Grammar & Public-Domain Chinese Literature Library */}
+          <Route
+            path="/van-hoc"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được thư viện Ngữ pháp & Văn học.">
+                <Suspense fallback={<PageSkeleton label="Đang tải thư viện…" />}>
+                  <LiteratureAndGrammarBrowser
+                    onLookupWord={(hanzi) => goStudent(`/tu-dien?q=${encodeURIComponent(hanzi)}`)}
+                  />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+
+          {/* /ho-so & /cai-dat: Profile & Settings */}
+          <Route
+            path="/ho-so"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được trang Hồ sơ.">
+                <Suspense fallback={<PageSkeleton label="Đang tải hồ sơ…" />}>
+                  <ProfileSettingsPage
+                    mode="profile"
+                    userProfile={userProfile}
+                    themes={UI_MODE_THEMES}
+                    selectedThemeId={selectedTheme.id}
+                    onSelectTheme={setSelectedTheme}
+                    onRenameSelf={handleRenameSelf}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                  />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+          <Route
+            path="/cai-dat"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được trang Cài đặt.">
+                <Suspense fallback={<PageSkeleton label="Đang tải cài đặt…" />}>
+                  <ProfileSettingsPage
+                    mode="settings"
+                    userProfile={userProfile}
+                    themes={UI_MODE_THEMES}
+                    selectedThemeId={selectedTheme.id}
+                    onSelectTheme={setSelectedTheme}
+                    onRenameSelf={handleRenameSelf}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                  />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+
+          {/* /admin: Super Admin Console (server-enforced RBAC) */}
+          <Route
+            path="/admin"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được Bảng điều khiển Quản trị.">
+                <Suspense fallback={<PageSkeleton label="Đang xác thực quyền quản trị…" />}>
+                  <SuperAdminConsole onOpenLogin={() => setAuthModalOpen(true)} />
                 </Suspense>
               </LazyErrorBoundary>
             }

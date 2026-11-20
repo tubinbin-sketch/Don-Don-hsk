@@ -199,11 +199,11 @@ export function PublicLandingPage({
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-ink-muted">
               <span>Lộ trình HSK 1–6 sẵn sàng mở rộng HSK 3.0</span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
               <span>Hỗ trợ chế độ Sáng &amp; Tối</span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
               <span>Cài đặt PWA dùng mượt trên điện thoại</span>
             </div>
           </div>

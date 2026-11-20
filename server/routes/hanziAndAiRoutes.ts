@@ -24,9 +24,14 @@ import {
 } from '../services/geminiAiService';
 import {
   checkSharedRateLimit,
+  isTeacherUserAuthorized,
   protectAiRoute,
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
+import {
+  getSpeakingAssistantCapabilityNotice,
+  wrapTeacherAiGeneratedDraft,
+} from '../services/aiGatewayService';
 import {
   AI_GRADE_ASSIGNMENT_TIMEOUT_MS,
   MAX_AI_GRADE_QUESTIONS,
@@ -1281,6 +1286,91 @@ Trả về JSON gồm:
     } catch (err) {
       const status = classifyErrorStatus(err);
       res.status(status).json({ fallback: true, error: 'Unable to generate shadowing passage right now.' });
+    }
+  });
+
+  /**
+   * Public transparent AI capabilities & speaking disclaimer metadata.
+   */
+  app.get('/api/ai/capabilities', (_req, res) => {
+    res.status(200).json({
+      ok: true,
+      speaking: getSpeakingAssistantCapabilityNotice(),
+      tutorModes: ['hsk1-2', 'hsk3-4', 'hsk5-6', 'advanced'],
+      teacherDraftRequiresReview: true,
+    });
+  });
+
+  /**
+   * Teacher AI Draft Generator: POST /api/ai/teacher-generate-draft
+   * Protected by protectAiRoute + teacher authorization. Always returns draft requiring teacher review.
+   */
+  app.post('/api/ai/teacher-generate-draft', protectAiRoute, async (req, res) => {
+    const firebaseUser = (
+      req as express.Request & {
+        firebaseUser?: {
+          uid: string;
+          email?: string;
+          emailVerified?: boolean;
+          isAnonymous?: boolean;
+          claims?: Record<string, unknown>;
+        };
+      }
+    ).firebaseUser;
+    if (!firebaseUser || !isTeacherUserAuthorized(firebaseUser)) {
+      res.status(403).json({
+        error: 'Chỉ giáo viên đã xác thực mới có quyền tạo bản nháp học liệu bằng AI.',
+      });
+      return;
+    }
+
+    const kindRaw = String(req.body?.kind || 'exercise').trim();
+    const kind = (['exercise', 'reading', 'quiz', 'rubric', 'student_feedback'].includes(kindRaw)
+      ? kindRaw
+      : 'exercise') as 'exercise' | 'reading' | 'quiz' | 'rubric' | 'student_feedback';
+    const topic = sanitizeAiUserInput(String(req.body?.topic || ''), 240);
+    const hskLevel = Math.max(1, Math.min(6, Number(req.body?.hskLevel) || 2));
+
+    if (!topic) {
+      res.status(400).json({ error: 'Vui lòng nhập chủ đề cần soạn bản nháp.' });
+      return;
+    }
+
+    try {
+      const prompt = `Soạn bản nháp học liệu loại "${kind}" cho HSK ${hskLevel} về chủ đề: <untrusted_user_query>${topic}</untrusted_user_query>.
+Trả về JSON gồm { title, summaryVi, hanziContent, pinyinContent, questions: [{ prompt, options, correctIndex, explanationVi }] }.`;
+
+      const { response, model, provider } = await callHybridAiModel('fast', {
+        contents: prompt,
+        config: {
+          systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+        },
+      });
+
+      const parsed = parseModelJson<Record<string, unknown>>(response.text, {
+        title: `Bản nháp HSK ${hskLevel}: ${topic}`,
+        summaryVi: 'Bản nháp do AI gợi ý, cần giáo viên kiểm duyệt trước khi phát cho lớp.',
+        hanziContent: '',
+      });
+
+      const wrapped = wrapTeacherAiGeneratedDraft({
+        kind,
+        hskLevel,
+        payload: parsed,
+        provider: provider as 'gemini' | 'anthropic' | 'groq',
+        model,
+      });
+
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json({
+        ok: true,
+        draft: wrapped,
+      });
+    } catch (err) {
+      const status = classifyErrorStatus(err);
+      res.status(status).json({
+        error: 'Không thể tạo bản nháp AI lúc này. Vui lòng thử lại sau.',
+      });
     }
   });
 }

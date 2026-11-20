@@ -228,6 +228,14 @@ export function saveUserLearningProfile(
  * Tính toàn bộ thống kê học tập từ dữ liệu thực (SRS, bài học, nhiệm vụ ngày, lịch sử bài kiểm tra).
  * Không bao giờ tạo số liệu ảo; khử trùng lặp quiz theo id để tránh đếm kép.
  */
+function parseHskLevelNumber(raw: string | number | undefined): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.max(1, Math.min(6, Math.round(raw)));
+  }
+  const match = String(raw || '').match(/[1-6]/);
+  return match ? Number(match[0]) : 1;
+}
+
 export function computeLearningStatistics(params: {
   slides: VocabSlide[];
   srsRecords: Record<string, SrsWordRecord>;
@@ -246,16 +254,23 @@ export function computeLearningStatistics(params: {
 
   for (const slide of slides) {
     const rec = srsRecords[slide.id];
-    const isLearned = Boolean(slide.learned) || Boolean(rec && rec.repetitions > 0);
+    const reviews = rec?.reviewCount ?? 0;
+    const intervalDays = rec?.intervalDays ?? 0;
+    const isLearned = Boolean(slide.learned) || reviews > 0;
     if (isLearned) wordsLearned += 1;
-    if (rec && rec.repetitions >= 3 && rec.intervalDays >= 7) {
+    if (rec && (rec.rating === 'mastered' || (reviews >= 3 && intervalDays >= 7))) {
       wordsMastered += 1;
     }
-    if (rec && typeof rec.nextReviewAt === 'number' && rec.nextReviewAt <= nowMs && (rec.repetitions > 0 || rec.inMistakeBook)) {
+    if (
+      rec &&
+      typeof rec.nextReviewTimestamp === 'number' &&
+      rec.nextReviewTimestamp <= nowMs &&
+      (reviews > 0 || rec.inMistakeBook)
+    ) {
       dueReviewWords += 1;
     }
     if (rec) {
-      totalReviews += Math.max(0, rec.repetitions || 0);
+      totalReviews += Math.max(0, reviews);
     }
   }
 
@@ -277,41 +292,41 @@ export function computeLearningStatistics(params: {
     averageQuizAccuracyPct = Math.round(totalPct / quizCount);
   }
 
-  // Số ngày có hoạt động trong 7 ngày gần nhất từ lịch sử thực
-  const historyMap = dailyProgress.history || {};
-  const activeDayKeys = Object.entries(historyMap)
-    .filter(([, count]) => typeof count === 'number' && count > 0)
-    .map(([dayKey]) => dayKey);
-
+  // Số ngày có hoạt động trong 7 ngày gần nhất từ lịch sử thực (activeDates)
+  const activeDates = Array.isArray(dailyProgress.activeDates) ? dailyProgress.activeDates : [];
   const sevenDaysAgo = nowMs - 7 * 24 * 60 * 60 * 1000;
-  const weeklyActiveDays = activeDayKeys.filter((key) => {
+  const weeklyActiveDays = activeDates.filter((key) => {
     const parsed = Date.parse(key);
     return !Number.isNaN(parsed) && parsed >= sevenDaysAgo;
   }).length;
 
   // Ước lượng phút học bảo thủ chỉ dựa trên hành động đã thực hiện (không bịa số)
-  const historyReviewsCount = Object.values(historyMap).reduce(
-    (sum, v) => sum + (typeof v === 'number' && v > 0 ? v : 0),
-    0
-  );
+  const reviewedToday = Math.max(0, dailyProgress.reviewedCountToday || 0);
+  const completedActivitiesCount = Array.isArray(dailyProgress.completedActivitiesToday)
+    ? dailyProgress.completedActivitiesToday.length
+    : 0;
   const questActions = dailyQuests
-    ? (dailyQuests.flashcardReviewed || 0) +
-      (dailyQuests.writingPracticed || 0) * 2 +
-      (dailyQuests.shadowingCompleted || 0) * 3
+    ? (dailyQuests.flashcardCount || 0) +
+      (dailyQuests.writingCount || 0) * 2 +
+      (dailyQuests.shadowingCount || 0) * 3
     : 0;
   const totalStudyMinutes = Math.round(
-    Math.max(historyReviewsCount, totalReviews) * 0.5 + questActions * 0.5 + quizCount * 4
+    Math.max(reviewedToday, totalReviews) * 0.5 +
+      questActions * 0.5 +
+      completedActivitiesCount * 3 +
+      quizCount * 4
   );
 
   const lessonsCompleted = Math.floor(wordsLearned / 10);
-  const goalTarget = Math.max(1, dailyProgress.goalTarget || 10);
-  const todayGoalPct = Math.min(100, Math.round(((dailyProgress.todayCount || 0) / goalTarget) * 100));
+  const goalTarget = Math.max(1, dailyProgress.dailyGoal || 10);
+  const todayGoalPct = Math.min(100, Math.round((reviewedToday / goalTarget) * 100));
 
   const hasRealActivity =
     wordsLearned > 0 ||
     totalReviews > 0 ||
     quizCount > 0 ||
-    (dailyProgress.todayCount || 0) > 0 ||
+    reviewedToday > 0 ||
+    completedActivitiesCount > 0 ||
     questActions > 0;
 
   return {
@@ -345,8 +360,9 @@ export function analyzeWeaknesses(params: {
     const rec = srsRecords[slide.id];
     if (!rec) continue;
     const isMistake = Boolean(rec.inMistakeBook);
-    const lowEase = rec.repetitions > 0 && rec.easeFactor < 2.1;
-    const repeatedWrong = (rec.wrongCount || 0) >= 2;
+    const lowEase = rec.reviewCount > 0 && typeof rec.easeFactor === 'number' && rec.easeFactor < 2.1;
+    const lapses = rec.lapses ?? 0;
+    const repeatedWrong = lapses >= 2;
 
     if (isMistake || lowEase || repeatedWrong) {
       weakWords.push({
@@ -354,11 +370,11 @@ export function analyzeWeaknesses(params: {
         hanzi: slide.hanzi,
         pinyin: slide.pinyin,
         meaning: slide.meaning,
-        hskLevel: slide.hskLevel || 1,
+        hskLevel: parseHskLevelNumber(slide.hskLevel),
         reason: isMistake
           ? 'Đang nằm trong sổ từ hay quên'
           : repeatedWrong
-          ? `Đã trả lời nhầm ${rec.wrongCount} lần`
+          ? `Đã quên ${lapses} lần khi ôn`
           : 'Độ nhớ còn thấp, cần ôn lại sớm',
         severity: isMistake || repeatedWrong ? 'high' : 'medium',
       });
@@ -426,7 +442,7 @@ export function buildDailyLearningPlan(params: {
 }): DailyLearningPlanItem[] {
   const { profile, stats, weaknesses, dailyQuests, hasPendingAssignment = false } = params;
   const items: DailyLearningPlanItem[] = [];
-  let remainingBudget = profile.dailyGoalMinutes;
+  let remainingBudget: number = profile.dailyGoalMinutes;
 
   // 1. Ưu tiên cao nhất: Bài tập giáo viên giao (nếu đang có)
   if (hasPendingAssignment) {
@@ -445,7 +461,7 @@ export function buildDailyLearningPlan(params: {
   }
 
   // 2. Từ vựng SRS đến hạn hoặc học từ mới
-  const flashcardDone = (dailyQuests?.flashcardReviewed || 0) >= 10;
+  const flashcardDone = (dailyQuests?.flashcardCount || 0) >= 10;
   items.push({
     id: 'plan-vocab-srs',
     skill: 'vocabulary',
@@ -482,7 +498,7 @@ export function buildDailyLearningPlan(params: {
       });
       remainingBudget -= Math.min(10, remainingBudget);
     } else if (profile.focusSkills.includes('writing') || items.length < 3) {
-      const writingDone = (dailyQuests?.writingPracticed || 0) >= 3;
+      const writingDone = (dailyQuests?.writingCount || 0) >= 3;
       items.push({
         id: 'plan-writing',
         skill: 'writing',
@@ -500,7 +516,7 @@ export function buildDailyLearningPlan(params: {
 
   // 4. Nếu còn quỹ thời gian (>= 6 phút): thêm Shadowing nghe-nói
   if (remainingBudget >= 6 && items.length < 4) {
-    const shadowDone = (dailyQuests?.shadowingCompleted || 0) >= 2;
+    const shadowDone = (dailyQuests?.shadowingCount || 0) >= 2;
     items.push({
       id: 'plan-shadowing',
       skill: 'listening',
@@ -529,14 +545,18 @@ export function buildHskLearningPath(params: {
   const levels: Array<1 | 2 | 3 | 4 | 5 | 6> = [1, 2, 3, 4, 5, 6];
 
   return levels.map((level) => {
-    const levelSlides = slides.filter((s) => (s.hskLevel || 1) === level);
+    const levelSlides = slides.filter((s) => parseHskLevelNumber(s.hskLevel) === level);
     const totalDeckWords = levelSlides.length;
     let learnedWords = 0;
     let masteredWords = 0;
     for (const s of levelSlides) {
       const rec = srsRecords[s.id];
-      if (s.learned || (rec && rec.repetitions > 0)) learnedWords += 1;
-      if (rec && rec.repetitions >= 3 && rec.intervalDays >= 7) masteredWords += 1;
+      const reviews = rec?.reviewCount ?? 0;
+      const intervalDays = rec?.intervalDays ?? 0;
+      if (s.learned || reviews > 0) learnedWords += 1;
+      if (rec && (rec.rating === 'mastered' || (reviews >= 3 && intervalDays >= 7))) {
+        masteredWords += 1;
+      }
     }
     const completionPct =
       totalDeckWords > 0 ? Math.round((learnedWords / totalDeckWords) * 100) : 0;

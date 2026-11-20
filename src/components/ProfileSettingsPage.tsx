@@ -335,7 +335,7 @@ export function ProfileSettingsPage({
               <Button
                 variant="secondary"
                 icon={Download}
-                fullWidth
+                className="w-full"
                 onClick={handleExportLocalData}
               >
                 Xuất toàn bộ dữ liệu học tập (.json)
@@ -344,7 +344,7 @@ export function ProfileSettingsPage({
               <Button
                 variant="outline"
                 icon={Trash2}
-                fullWidth
+                className="w-full"
                 onClick={() => setConfirmResetOpen(true)}
               >
                 Đặt lại tiến độ lưu trên trình duyệt

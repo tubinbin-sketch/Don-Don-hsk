@@ -32,6 +32,7 @@ import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
+import { IntelligentLearningPanel } from './home/IntelligentLearningPanel';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -90,6 +91,7 @@ interface HomeDashboardProps {
   isSignedIn?: boolean;
   onRenameSelf?: (name: string) => void;
   onJoinClass?: () => void;
+  onNavigatePath?: (path: string) => void;
 }
 
 /** Lời chào theo buổi, tiếng Việt và tiếng Trung. */
@@ -172,6 +174,7 @@ export function HomeDashboard({
   isSignedIn = false,
   onRenameSelf,
   onJoinClass,
+  onNavigatePath,
 }: HomeDashboardProps) {
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -1100,6 +1103,25 @@ export function HomeDashboard({
         </section>
         )}
 
+          <IntelligentLearningPanel
+            slides={slides}
+            srsRecords={srsRecords}
+            dailyProgress={dailyProgress}
+            dailyQuests={dailyQuests}
+            hasPendingAssignment={pendingAssignmentCount > 0}
+            onNavigatePath={(targetPath) => {
+              if (onNavigatePath) {
+                onNavigatePath(targetPath);
+                return;
+              }
+              if (targetPath === '/flashcard') onOpenFlashcard();
+              else if (targetPath === '/bai-tap') onOpenHomework();
+              else if (targetPath === '/shadowing') onOpenShadowing();
+              else if (targetPath === '/tu-dien') onOpenDictionary();
+              else onContinueLesson();
+            }}
+          />
+
           <HskMasteryHeatmap
             slides={slides}
             studentId={userProfile.studentCode || userProfile.name}
@@ -1179,6 +1201,25 @@ export function HomeDashboard({
           />
         </aside>
       </div>
+
+      <IntelligentLearningPanel
+        slides={slides}
+        srsRecords={srsRecords}
+        dailyProgress={dailyProgress}
+        dailyQuests={dailyQuests}
+        hasPendingAssignment={pendingAssignmentCount > 0}
+        onNavigatePath={(targetPath) => {
+          if (onNavigatePath) {
+            onNavigatePath(targetPath);
+            return;
+          }
+          if (targetPath === '/flashcard') onOpenFlashcard();
+          else if (targetPath === '/bai-tap') onOpenHomework();
+          else if (targetPath === '/shadowing') onOpenShadowing();
+          else if (targetPath === '/tu-dien') onOpenDictionary();
+          else onContinueLesson();
+        }}
+      />
     </div>
   );
 }

@@ -161,6 +161,11 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
       'Luyện nghe đọc theo câu tiếng Trung HSK, video hội thoại và tác phẩm văn học Trung Hoa chọn lọc.',
     ],
     [
+      '/van-hoc',
+      'Thư viện Ngữ pháp HSK & Văn học Trung Hoa — DonDon HSK',
+      'Đọc thơ Đường và thành ngữ Trung Hoa (Public Domain) có Pinyin, dịch nghĩa, giải thích văn hóa và cấu trúc ngữ pháp HSK.',
+    ],
+    [
       '/luyen-tap',
       'Luyện đề & Kỹ năng HSK 1–6 — DonDon HSK',
       'Luyện đề mô phỏng HSK 1–6, ghép câu, trắc nghiệm nhanh và kho đề cá nhân.',
