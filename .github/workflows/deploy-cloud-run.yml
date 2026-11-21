@@ -4,13 +4,16 @@
 # To deploy automatically after every merge to main, uncomment the `push` trigger.
 #
 # One-time setup (see docs/DEPLOY_CLOUD_RUN.md):
-#   Repository secret   GCP_SA_KEY        JSON key of the deploy service account
-#   Repository variable GCP_PROJECT_ID    e.g. gen-lang-client-0729047629
+#   Repository secret   GCP_SA_KEY                         JSON key of the deploy service account
+#   Repository variable GCP_PROJECT_ID                     e.g. gen-lang-client-0729047629
+#   Repository variable VITE_RECAPTCHA_ENTERPRISE_SITE_KEY REQUIRED (reCAPTCHA Enterprise Site Key for Firebase App Check)
 #   Optional variables  GCP_REGION (asia-southeast1), CLOUD_RUN_SERVICE (don-don-hsk),
-#                       TEACHER_EMAIL_ALLOWLIST, ALLOWED_ORIGINS,
-#                       VITE_RECAPTCHA_ENTERPRISE_SITE_KEY, ENFORCE_APP_CHECK
-# The Gemini key lives in Secret Manager (secret "gemini-api-key"), created by
-# scripts/deploy-cloud-run.sh on the first run.
+#                       FIRESTORE_DATABASE_ID (ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7),
+#                       TEACHER_EMAIL_ALLOWLIST, SUPER_ADMIN_EMAIL_ALLOWLIST,
+#                       ALLOWED_ORIGINS, VITE_SITE_URL
+# Runtime secrets live ONLY in Google Cloud Secret Manager:
+#   - gemini-api-key         -> GEMINI_API_KEY
+#   - rate-limit-hmac-secret -> RATE_LIMIT_HMAC_SECRET
 name: Deploy to Cloud Run
 
 on:
@@ -29,6 +32,7 @@ env:
   PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
   REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
   SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'don-don-hsk' }}
+  FIRESTORE_DB: ${{ vars.FIRESTORE_DATABASE_ID || 'ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7' }}
   REPO: dondon
 
 jobs:
@@ -38,12 +42,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check configuration
+      - name: Check configuration (fail-closed App Check pre-build gate)
         env:
           HAS_KEY: ${{ secrets.GCP_SA_KEY != '' }}
+          RECAPTCHA_KEY: ${{ vars.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY }}
+          ENFORCE_APP_CHECK_VAR: ${{ vars.ENFORCE_APP_CHECK }}
         run: |
           if [ "$HAS_KEY" != "true" ] || [ -z "$PROJECT_ID" ]; then
             echo "::error::Thiếu secret GCP_SA_KEY hoặc biến GCP_PROJECT_ID. Xem docs/DEPLOY_CLOUD_RUN.md."
+            exit 1
+          fi
+
+          TRIMMED_KEY="$(printf '%s' "${RECAPTCHA_KEY}" | tr -d '[:space:]')"
+          LOWER_KEY="$(printf '%s' "${TRIMMED_KEY}" | tr '[:upper:]' '[:lower:]')"
+          if [ -z "${TRIMMED_KEY}" ] || [ "${#TRIMMED_KEY}" -lt 20 ] || [ "${LOWER_KEY}" = "disabled" ] || [ "${LOWER_KEY}" = "false" ] || [ "${LOWER_KEY}" = "none" ]; then
+            echo "::error::Thiếu hoặc không hợp lệ VITE_RECAPTCHA_ENTERPRISE_SITE_KEY (>= 20 ký tự). Dừng deploy trước khi build vì Production bắt buộc bật Firebase App Check (fail-closed)."
+            exit 1
+          fi
+
+          LOWER_ENFORCE="$(printf '%s' "${ENFORCE_APP_CHECK_VAR}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [ "${LOWER_ENFORCE}" = "false" ]; then
+            echo "::error::Không được phép đặt ENFORCE_APP_CHECK=false ở môi trường Production. Dừng deploy trước khi build."
             exit 1
           fi
 
@@ -65,37 +84,66 @@ jobs:
       - name: Deploy
         env:
           RECAPTCHA_KEY: ${{ vars.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY }}
-          ENFORCE_APP_CHECK_VAR: ${{ vars.ENFORCE_APP_CHECK }}
           TEACHER_EMAIL_ALLOWLIST: ${{ vars.TEACHER_EMAIL_ALLOWLIST }}
+          SUPER_ADMIN_EMAIL_ALLOWLIST: ${{ vars.SUPER_ADMIN_EMAIL_ALLOWLIST }}
           ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
         run: |
-          # Enforce App Check only when the client has a site key to obtain tokens.
-          ENFORCE="${ENFORCE_APP_CHECK_VAR:-$([ -n "$RECAPTCHA_KEY" ] && echo true || echo false)}"
+          # Production ALWAYS enforces Firebase App Check, Firestore AI quota, and shared rate limits (fail-closed).
           cat > env.yaml <<EOF
           NODE_ENV: "production"
           FIREBASE_PROJECT_ID: "${PROJECT_ID}"
-          ENFORCE_APP_CHECK: "${ENFORCE}"
+          FIRESTORE_DATABASE_ID: "${FIRESTORE_DB}"
+          ENFORCE_APP_CHECK: "true"
+          STRICT_FIRESTORE_AI_QUOTA: "true"
+          STRICT_SHARED_RATE_LIMIT: "true"
+          VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: "${RECAPTCHA_KEY}"
           TEACHER_EMAIL_ALLOWLIST: "${TEACHER_EMAIL_ALLOWLIST}"
+          SUPER_ADMIN_EMAIL_ALLOWLIST: "${SUPER_ADMIN_EMAIL_ALLOWLIST}"
           ALLOWED_ORIGINS: "${ALLOWED_ORIGINS}"
+          VITE_SITE_URL: "${VITE_SITE_URL}"
           AI_DAILY_LIMIT: "60"
           MAX_SUBMISSION_ATTEMPTS: "1"
           EOF
           gcloud run deploy "$SERVICE" --project "$PROJECT_ID" \
             --image "$IMAGE" --region "$REGION" --allow-unauthenticated \
-            --port 8080 --cpu 1 --memory 512Mi \
-            --min-instances 0 --max-instances 5 --concurrency 80 --timeout 60s \
+            --port 8080 --cpu 1 --memory 1Gi \
+            --min-instances 0 --max-instances 5 --concurrency 40 --timeout 60s \
             --env-vars-file env.yaml \
             --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,RATE_LIMIT_HMAC_SECRET=rate-limit-hmac-secret:latest" \
             --quiet
+          rm -f env.yaml
           URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')
           echo "### ✅ Đã deploy: $URL" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Smoke test
+      - name: Smoke test (healthz, public-config App Check, same-origin SPA)
         run: |
           URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')
+          HEALTH_OK=0
           for i in 1 2 3 4 5; do
-            if curl -fsS "$URL/healthz"; then echo; exit 0; fi
+            if curl -fsS "$URL/healthz" | grep -q '"ok":true'; then
+              HEALTH_OK=1
+              break
+            fi
             sleep 5
           done
-          echo "::error::$URL/healthz không phản hồi"
-          exit 1
+          if [ "$HEALTH_OK" != "1" ]; then
+            echo "::error::$URL/healthz không phản hồi ok:true"
+            exit 1
+          fi
+
+          PUBLIC_CFG="$(curl -fsS "$URL/api/public-config")"
+          echo "public-config: $PUBLIC_CFG"
+          if ! printf '%s' "$PUBLIC_CFG" | grep -q '"appCheckEnforced":true'; then
+            echo "::error::App Check không được bật ở runtime ($URL/api/public-config)"
+            exit 1
+          fi
+          if printf '%s' "$PUBLIC_CFG" | grep -q '"recaptchaEnterpriseSiteKey":""'; then
+            echo "::error::recaptchaEnterpriseSiteKey bị rỗng ở runtime ($URL/api/public-config)"
+            exit 1
+          fi
+
+          if ! curl -fsS "$URL/" | grep -qi '<!doctype html'; then
+            echo "::error::Trang chủ SPA tại $URL/ không phục vụ HTML cùng origin"
+            exit 1
+          fi

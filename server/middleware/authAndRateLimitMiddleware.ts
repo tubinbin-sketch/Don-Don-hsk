@@ -319,17 +319,41 @@ export function isValidRecaptchaSiteKey(rawKey?: string): boolean {
   );
 }
 
+export function validateProductionAppCheckBuildConfig(params: {
+  nodeEnv?: string;
+  siteKey?: string;
+  enforceAppCheck?: string;
+}): { ok: boolean; errors: string[] } {
+  const isProd = (params.nodeEnv || '').trim().toLowerCase() === 'production';
+  if (!isProd) {
+    return { ok: true, errors: [] };
+  }
+
+  const errors: string[] = [];
+  const rawEnforce = (params.enforceAppCheck || '').trim().toLowerCase();
+  if (rawEnforce === 'false') {
+    errors.push(
+      'ENFORCE_APP_CHECK=false is forbidden in production. Firebase App Check must remain enforced (fail-closed).'
+    );
+  }
+  if (!isValidRecaptchaSiteKey(params.siteKey)) {
+    errors.push(
+      'VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is missing or invalid (must be >= 20 chars and not disabled/false/none). Halt production build/deploy.'
+    );
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function shouldEnforceAppCheck(): boolean {
   const raw = process.env.ENFORCE_APP_CHECK?.trim().toLowerCase();
   const isProduction = process.env.NODE_ENV === 'production';
 
   if (isProduction) {
-    // Fail-closed in production: App Check is always enforced by default unless explicitly overridden with ENFORCE_APP_CHECK=false
+    // Fail-closed in production: Firebase App Check is ALWAYS enforced and cannot be disabled via ENFORCE_APP_CHECK=false.
     if (raw === 'false') {
       console.warn(
-        '[SECURITY WARNING] Firebase App Check enforcement is explicitly DISABLED in production (ENFORCE_APP_CHECK=false). All /api/* endpoints are running without App Check verification.'
+        '[SECURITY WARNING] ENFORCE_APP_CHECK=false is ignored in NODE_ENV=production. Production always enforces Firebase App Check (fail-closed).'
       );
-      return false;
     }
     return true;
   }
@@ -362,7 +386,7 @@ export function logProductionAppCheckReadinessWarning(): void {
   if (status.misconfiguredInProduction && !hasLoggedMissingSiteKeyWarning) {
     hasLoggedMissingSiteKeyWarning = true;
     console.warn(
-      '[SECURITY CONFIG WARNING] NODE_ENV=production enforces Firebase App Check (fail-closed), but VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is empty or invalid. Client requests without X-Firebase-AppCheck will be rejected with HTTP 401. Set a valid VITE_RECAPTCHA_ENTERPRISE_SITE_KEY at build/runtime, or explicitly set ENFORCE_APP_CHECK=false if reCAPTCHA Enterprise is not yet provisioned.'
+      '[SECURITY CONFIG WARNING] NODE_ENV=production ALWAYS enforces Firebase App Check (fail-closed), but VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is empty or invalid. Client requests without X-Firebase-AppCheck will be rejected with HTTP 401. Provision a valid reCAPTCHA Enterprise site key and pass VITE_RECAPTCHA_ENTERPRISE_SITE_KEY at both build time and runtime.'
     );
   }
 }

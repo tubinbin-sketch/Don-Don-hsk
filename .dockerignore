@@ -6,6 +6,10 @@ coverage
 .github
 .env*
 !.env.example
+env.yaml
+*.pem
+*.key
+*service-account*.json
 *.log
 *.zip
 *.mp4

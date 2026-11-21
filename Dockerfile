@@ -15,11 +15,21 @@ FROM base AS build
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
-# Public reCAPTCHA Enterprise site key for Firebase App Check (baked into the
-# client at build time). Leave empty if App Check isn't set up yet.
-ARG VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=""
+# Public reCAPTCHA Enterprise site key for Firebase App Check (REQUIRED in
+# production; baked into the Vite client bundle at build time).
+# NEVER pass runtime secrets (GEMINI_API_KEY, RATE_LIMIT_HMAC_SECRET) as build args.
+ARG VITE_RECAPTCHA_ENTERPRISE_SITE_KEY
+RUN set -eu; \
+    TRIMMED="$(printf '%s' "${VITE_RECAPTCHA_ENTERPRISE_SITE_KEY:-}" | tr -d '[:space:]')"; \
+    LOWER="$(printf '%s' "${TRIMMED}" | tr '[:upper:]' '[:lower:]')"; \
+    if [ -z "${TRIMMED}" ] || [ "${#TRIMMED}" -lt 20 ] || [ "${LOWER}" = "disabled" ] || [ "${LOWER}" = "false" ] || [ "${LOWER}" = "none" ]; then \
+      echo "ERROR: VITE_RECAPTCHA_ENTERPRISE_SITE_KEY build-arg is required (>= 20 chars) for production Firebase App Check." >&2; \
+      exit 1; \
+    fi
 ENV VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=${VITE_RECAPTCHA_ENTERPRISE_SITE_KEY}
-RUN bun run build
+RUN bun run build \
+    && test -f /app/dist/index.html \
+    && test -f /app/dist-server/server.js
 
 # ---- Production dependencies only -----------------------------------------
 FROM base AS prod-deps

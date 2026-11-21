@@ -1,7 +1,26 @@
-# Cloud Build: build the Docker image with the (public) App Check site key.
+# Cloud Build: build the Docker image with the mandatory (public) App Check site key.
 # Used by .github/workflows/deploy-cloud-run.yml and scripts/deploy-cloud-run.sh
 steps:
-  - name: gcr.io/cloud-builders/docker
+  - id: validate-app-check-site-key
+    name: gcr.io/cloud-builders/docker
+    entrypoint: sh
+    args:
+      - -eu
+      - -c
+      - |
+        if [ -z "${_IMAGE}" ]; then
+          echo "ERROR: _IMAGE substitution is required." >&2
+          exit 1
+        fi
+        TRIMMED="$(printf '%s' "${_RECAPTCHA_SITE_KEY}" | tr -d '[:space:]')"
+        LOWER="$(printf '%s' "${TRIMMED}" | tr '[:upper:]' '[:lower:]')"
+        if [ -z "${TRIMMED}" ] || [ "${#TRIMMED}" -lt 20 ] || [ "${LOWER}" = "disabled" ] || [ "${LOWER}" = "false" ] || [ "${LOWER}" = "none" ]; then
+          echo "ERROR: Missing or invalid _RECAPTCHA_SITE_KEY (VITE_RECAPTCHA_ENTERPRISE_SITE_KEY >= 20 chars). Halting Cloud Build before docker build." >&2
+          exit 1
+        fi
+        echo "Verified reCAPTCHA Enterprise site key format for Firebase App Check."
+  - id: build-production-image
+    name: gcr.io/cloud-builders/docker
     args:
       - build
       - --build-arg

@@ -206,6 +206,9 @@ function normalizeRateLimitBucketId(bucketId: string): {
     'join_class',
     'assignment_start',
     'reset_student_slot',
+    'submission',
+    'youtube_api',
+    'client_error_report',
   ];
   for (const sc of knownScopes) {
     if (bucketId.startsWith(`${sc}_`)) {

@@ -505,7 +505,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
       'shouldEnforceAppCheck() must be fail-closed (true by default) in production even when ENFORCE_APP_CHECK is unset'
     );
 
-    // 6b. When explicitly overridden with ENFORCE_APP_CHECK=false in production, shouldEnforceAppCheck() returns false and prints a warning
+    // 6b. Even when ENFORCE_APP_CHECK=false is set in production, shouldEnforceAppCheck() MUST remain fail-closed (true) and print a warning
     const warnings: string[] = [];
     const origWarn = console.warn;
     console.warn = (...args: unknown[]) => {
@@ -513,10 +513,14 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     };
     try {
       process.env.ENFORCE_APP_CHECK = 'false';
-      assert.equal(shouldEnforceAppCheck(), false);
+      assert.equal(
+        shouldEnforceAppCheck(),
+        true,
+        'Production must ALWAYS enforce App Check (fail-closed) even when ENFORCE_APP_CHECK=false'
+      );
       assert.ok(
         warnings.some((w) => w.includes('SECURITY WARNING') && w.includes('ENFORCE_APP_CHECK=false')),
-        'Disabling App Check in production must print a clear security warning'
+        'Attempting to disable App Check in production must print a clear security warning'
       );
     } finally {
       console.warn = origWarn;
@@ -748,10 +752,14 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     const prevAllowedOrigins = process.env.ALLOWED_ORIGINS;
 
     try {
-      // 11a. Production + Firestore OK -> succeeds
+      // 11a. Production + Firestore OK -> succeeds (App Check enforced fail-closed in production)
       process.env.NODE_ENV = 'production';
-      process.env.ENFORCE_APP_CHECK = 'false';
+      process.env.ENFORCE_APP_CHECK = 'true';
       process.env.ALLOWED_ORIGINS = 'https://hanu-hsk.edu.vn';
+      setAppCheckVerifierForTest(async (token) => {
+        if (token === 'valid-prod-appcheck-token') return { appId: '1:123:web:prod' };
+        throw new Error('Invalid App Check token');
+      });
       setServerStoreAdapterForTest(store);
       resetAllRateLimitersForTest();
 
@@ -813,6 +821,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
           'Content-Type': 'application/json',
           Origin: 'https://hanu-hsk.edu.vn',
           Authorization: 'Bearer token-teacher-allowlisted',
+          'X-Firebase-AppCheck': 'valid-prod-appcheck-token',
         },
         body: JSON.stringify({ hanzi: '温暖' }),
       });
@@ -854,6 +863,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
       else process.env.ENFORCE_APP_CHECK = prevEnforceAppCheck;
       if (prevAllowedOrigins === undefined) delete process.env.ALLOWED_ORIGINS;
       else process.env.ALLOWED_ORIGINS = prevAllowedOrigins;
+      setAppCheckVerifierForTest(null);
       setServerStoreAdapterForTest(store);
       resetAllRateLimitersForTest();
     }

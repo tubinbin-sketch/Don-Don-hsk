@@ -70,19 +70,22 @@ Sau khi đã chạy Cách 1 ít nhất một lần (để tạo kho image và c�
 
 | Biến | Bắt buộc | Ý nghĩa |
 |---|---|---|
-| `gemini-api-key` (Secret Manager) | Có, để AI chạy | Khóa Gemini API |
-| `rate-limit-hmac-secret` (Secret Manager) | Tự tạo | Khóa băm IP/UID khi giới hạn lượt gọi |
+| `gemini-api-key` (Secret Manager) | **Có** | Khóa Gemini API (chỉ lưu trong Secret Manager) |
+| `rate-limit-hmac-secret` (Secret Manager) | **Có** (script tự tạo) | Khóa băm IP/UID khi giới hạn lượt gọi (chỉ lưu trong Secret Manager) |
+| `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` | **Có** | Khóa công khai reCAPTCHA Enterprise cho Firebase App Check. Thiếu khóa này pipeline sẽ dừng ngay trước khi build |
+| `FIRESTORE_DATABASE_ID` | Không (mặc định `ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7`) | Named Firestore database |
 | `TEACHER_EMAIL_ALLOWLIST` | Có, để có giáo viên | Email Google được phép đăng ký giáo viên |
-| `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` | Không | Bật Firebase App Check (chống gọi API giả mạo). Có khóa này thì App Check tự bật |
 | `ALLOWED_ORIGINS` | Không | Tên miền khác được gọi API (ví dụ tên miền riêng) |
-| `AI_DAILY_LIMIT` | Không (60) | Số lượt AI mỗi người dùng mỗi ngày |
+| `AI_DAILY_LIMIT` | Không (`60`) | Số lượt AI mỗi người dùng mỗi ngày |
 | `REGION` | Không (`asia-southeast1`) | Singapore — gần Việt Nam nhất |
 
-**App Check:** khi chưa có `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, script để `ENFORCE_APP_CHECK=false` (nếu bật mà không có khóa, mọi lệnh gọi API sẽ bị chặn). Khi đã tạo khóa reCAPTCHA Enterprise và đăng ký trong Firebase Console → App Check, chạy lại:
+**App Check (fail-closed ở Production):** Production **luôn** bắt buộc Firebase App Check (`ENFORCE_APP_CHECK="true"`), không cho phép tắt bằng `ENFORCE_APP_CHECK=false`. Trước khi deploy, hãy tạo khóa reCAPTCHA Enterprise và đăng ký trong Firebase Console → App Check, sau đó truyền:
 
 ```bash
 VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=<site-key> TEACHER_EMAIL_ALLOWLIST="..." bash scripts/deploy-cloud-run.sh
 ```
+
+(Khi phát triển cục bộ với `NODE_ENV != production`, App Check mặc định tắt để chạy local không cần khóa reCAPTCHA.)
 
 ---
 
@@ -102,5 +105,5 @@ VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=<site-key> TEACHER_EMAIL_ALLOWLIST="..." bash
 
 - **Đăng nhập Google báo `auth/unauthorized-domain`** → chưa thêm tên miền vào Authorized domains (xem trên).
 - **咚咚 trả lời "chế độ ngoại tuyến"** → chưa có secret `gemini-api-key`, hoặc khóa sai. Sửa: `printf '%s' "<khóa-mới>" | gcloud secrets versions add gemini-api-key --data-file=-` rồi deploy lại.
-- **API trả 401** → App Check đang bật nhưng thiếu site key. Deploy lại không kèm `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` (App Check sẽ tắt), hoặc thêm khóa đúng.
+- **API trả 401 (App Check)** → kiểm tra `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` đã khớp khóa đăng ký trong Firebase Console → App Check và tên miền Cloud Run đã được cho phép trong reCAPTCHA Enterprise.
 - **Xem log máy chủ:** `gcloud run services logs read don-don-hsk --region asia-southeast1 --limit 100`

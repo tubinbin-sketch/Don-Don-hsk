@@ -506,7 +506,9 @@ export function registerHanziStaticAndHealthRoutes(app: Express): void {
       windowMs: 60_000,
     });
     if (!rateResult.allowed) {
-      res.status(429).json({ error: 'Too many error reports from this client.' });
+      res
+        .status(rateResult.httpStatus || 429)
+        .json({ error: rateResult.error || 'Too many error reports from this client.' });
       return;
     }
 
