@@ -1,29 +1,38 @@
 # Danh sách Kiểm tra Phát hành Cuối cùng (`FINAL_RELEASE_CHECKLIST`)
 
-**Trạng thái đề xuất**: **CONDITIONAL GO**
-Mã nguồn, kiểm thử tự động, quy tắc bảo mật và trải nghiệm trình duyệt trong môi trường cục bộ đã **ĐẠT 100%**. Việc phát hành chính thức lên Production được phép tiến hành ngay sau khi chủ sở hữu hoàn tất **5 điều kiện hạ tầng bên ngoài** ở Mục 2.
+- **Ngày kiểm chứng đồng bộ**: `2026-11-21` (Phiên bản `1.0.0`)
+- **Bản lưu lịch sử trước nghiệm thu V10**: [`docs/archive/v9-v10-pre-verification/FINAL_RELEASE_CHECKLIST.md`](./archive/v9-v10-pre-verification/FINAL_RELEASE_CHECKLIST.md)
+- **Trạng thái đề xuất**: **CONDITIONAL GO** (Được phép mở thử nghiệm kín 10–30 người dùng sau khi chủ sở hữu hoàn tất nhóm cấu hình hạ tầng & bảo mật bắt buộc ở Mục 2; chưa mở rộng thương mại công khai trước khi hoàn tất Mục 3). Xem bản chi tiết vận hành tại [`RELEASE_CHECKLIST.md`](./RELEASE_CHECKLIST.md).
 
 ---
 
-## 1. Các cổng chất lượng ĐÃ ĐẠT (Đã kiểm chứng trực tiếp)
+## 1. Các cổng chất lượng ĐÃ ĐẠT trong lượt kiểm chứng `2026-11-21`
 
-- [x] **Biên dịch & Kiểu tĩnh (`npm run lint`)**: `tsc --noEmit` — **0 lỗi**.
-- [x] **Kiểm thử tự động (`npm test`)**: **322 / 322 tests PASS** (bao gồm 6 bộ test mới cho Dashboard Engine, HSK Content Engine, AI Gateway Resilience, Teacher Classroom Full Flow, Super Admin Security, SaaS Commercialization + toàn bộ bộ test bảo mật/chấm bài cũ).
-- [x] **Firestore Security Rules (`npm run test:rules`)**: `eslint firestore.rules` **0 lỗi**, **10 / 10 tests PASS**.
-- [x] **Build Production Frontend + PWA (`npm run build`)**: Thành công (`3.45s`, `1880` modules, Workbox precache `189` entries).
-- [x] **Build Production Backend (`npm run build:server`)**: Thành công (`dist-server/server.js`, `674.9 kB`, `49ms`).
-- [x] **Kiểm thử E2E Chromium (`npm run test:e2e`)**: **4 / 4 luồng trọng yếu PASS**, `0` pageerrors.
-- [x] **Kiểm định trực quan đa màn hình (`playwright-cli`)**: Desktop `1440×900` và Mobile `390×844` trên `/gioi-thieu`, `/`, `/van-hoc`, `/bang-gia`, `/ho-so`, `/admin` — **0 lỗi console, 0 tràn ngang**.
-- [x] **Kiểm tra CSP & SEO**: 0 inline `<script>` trong `index.html`, canonical + Schema.org JSON-LD động, `noindex, nofollow` cho các tuyến riêng tư, `robots.txt` và `sitemap.xml` hợp lệ.
-- [x] **Kiểm tra Trung thực sản phẩm**: Không có nhận xét học viên giả, không có số liệu học tập giả, không có nút thanh toán giả, minh bạch giới hạn chấm thanh điệu nói, không hard-code secret hay email quản trị.
-- [x] **Tài liệu kỹ thuật đầy đủ**: Đã hoàn thiện toàn bộ 16 tài liệu trong `/docs/`.
+- [x] **Lockfile (`bun install --frozen-lockfile`)**: Exit `0`, `735` installs verified (`54ms`).
+- [x] **Biên dịch & Kiểu tĩnh (`npm run lint`)**: `tsc --noEmit` — Exit `0`, `0` lỗi.
+- [x] **Kiểm thử tự động (`npm test`)**: **329 / 329 tests PASS**, `13` suites, `0` fail, `0` skip (`25,83s`).
+- [x] **Firestore Security Rules cục bộ (`npm run test:rules`)**: `eslint firestore.rules` `0` lỗi + `10 / 10` tests PASS qua `FirestoreRulesLocalVerifier` (`1,29s`) *(chưa chạy Live Emulator do thiếu Java JDK trong sandbox)*.
+- [x] **Build Production Frontend + PWA (`npm run build`)**: Exit `0`, `1.880` modules (`4,31s`), `index-*.js` `334,45 kB` (`92,31 kB` gzip), Workbox precache `189` entries (`4.026,14 KiB`).
+- [x] **Build Production Backend (`npm run build:server`)**: Exit `0`, `dist-server/server.js` `694,3 kB` (`64ms`).
+- [x] **Kiểm thử E2E Chromium (`npm run test:e2e`)**: **4 / 4 luồng PASS**, `0` pageerrors (`48,94s`).
+- [x] **Kiểm định trực quan & responsive (`playwright-cli`)**: **48 / 48** tổ hợp (12 tuyến × 4 viewport `1440×900`, `1366×768`, `768×1024`, `390×844`) — `0` lỗi console, `0` tràn ngang.
+- [x] **Cứng hóa bảo mật V10**: Webhook raw-body HMAC + Firestore transactional idempotency; AI Gateway Firestore pause (cache 30s) + shared plan quota; Admin Auth `updateUser(disabled)` + `revokeRefreshTokens` + strict `SUPER_ADMIN_EMAIL_ALLOWLIST`; `X-Request-Id` tracing; `storage.rules` đăng ký trong `firebase.json`.
 
 ---
 
-## 2. Các điều kiện BẮT BUỘC trước khi mở Production (Do chủ sở hữu thực hiện)
+## 2. Điều kiện BẮT BUỘC trước khi mở Pilot 10–30 người dùng (Chủ sở hữu thực hiện)
 
-- [ ] **Cấu hình Secret Manager & Biến môi trường Production**: Đặt `GEMINI_API_KEY`, `TEACHER_EMAIL_ALLOWLIST`, `SUPER_ADMIN_EMAIL_ALLOWLIST`, `RATE_LIMIT_HMAC_SECRET`, `ALLOWED_ORIGINS`, `STRICT_FIRESTORE_AI_QUOTA=true`, `STRICT_SHARED_RATE_LIMIT=true`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, `ENFORCE_APP_CHECK=true`.
-- [ ] **Triển khai & Kiểm thử trên Firebase Staging/Prod thật**: Chạy `npm run deploy:rules` và xác minh Firestore Database ID hoạt động bình thường với Cloud Run ADC.
-- [ ] **Xử lý cảnh báo gói phụ thuộc bắc cầu (`bun audit --prod`)**: Rà soát và áp dụng override/nâng cấp `@grpc/grpc-js` (>= `1.14.7`) cùng các gói build tools (`glob`, `minimatch`) trong bước release CI.
-- [ ] **Đo Lighthouse thực tế trên URL HTTPS đã triển khai**: Ghi nhận điểm thực tế Performance, Accessibility, Best Practices, SEO trên môi trường thật.
-- [ ] **Kích hoạt thanh toán thật (chỉ khi thương mại hóa)**: Cấu hình `PAYMENT_WEBHOOK_SECRET`, kết nối sandbox nhà cung cấp thanh toán và kiểm thử thực tế luồng webhook HMAC-SHA256 trước khi bật nút mua gói trên `/bang-gia`.
+- [ ] **Chạy CI có Java 21 + Live Firestore Emulator** (`firebase-tools emulators:exec --only firestore "npm run test:rules"`).
+- [ ] **Triển khai Rules thật lên Firebase Project**: `firebase deploy --only firestore:rules,storage`.
+- [ ] **Cấu hình Secret Manager & Biến môi trường Production** (Cloud Run / Vercel): `GEMINI_API_KEY`, `TEACHER_EMAIL_ALLOWLIST`, `SUPER_ADMIN_EMAIL_ALLOWLIST`, `RATE_LIMIT_HMAC_SECRET`, `ALLOWED_ORIGINS`, `FIRESTORE_DATABASE_ID`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, `ENFORCE_APP_CHECK=true`, `VITE_SITE_URL`.
+- [ ] **Bật GCP Billing Budget Alert & Firestore TTL Policy** trên trường `expiresAt` (`rateLimits`, `aiUsage`).
+- [ ] **Bật Firestore PITR & Scheduled Backup** trước khi nạp dữ liệu học viên thật.
+
+---
+
+## 3. Điều kiện BẮT BUỘC trước khi mở rộng 100–1.000 người dùng / Thương mại hóa
+
+- [ ] **Xử lý cảnh báo `bun audit --prod`** (5 lỗ hổng bắc cầu gồm `1 high` ở `@grpc/grpc-js@1.9.16`) và thêm bước `bun audit --prod` vào `.github/workflows/ci.yml`.
+- [ ] **Kiểm thử thực tế trên thiết bị di động thật** (iPhone Safari iOS, Android Chrome) và đo **Lighthouse** trên URL HTTPS thật.
+- [ ] **Thiết lập giám sát & cảnh báo tập trung** (Sentry `VITE_SENTRY_DSN` / Cloud Logging alerts cho 5xx, 429, chi phí AI).
+- [ ] **Tích hợp & nghiệm thu cổng thanh toán Sandbox thực** (`PAYMENT_WEBHOOK_SECRET`) nếu mở bán gói trả phí.

@@ -199,7 +199,7 @@ export function SuperAdminConsole({ onOpenLogin }: { onOpenLogin: () => void }) 
           testId="super-admin-access-denied"
           icon={<ShieldAlert aria-hidden="true" />}
           title="Chưa được cấp quyền Super Admin"
-          description="Quyền quản trị cấp cao chỉ được xác thực trên máy chủ qua biến môi trường SUPER_ADMIN_EMAIL_ALLOWLIST hoặc custom claim super_admin."
+          description="Quyền quản trị cấp cao chỉ được xác thực trên máy chủ qua biến môi trường SUPER_ADMIN_EMAIL_ALLOWLIST với tài khoản email đã xác minh."
           actionLabel="Đăng nhập tài khoản quản trị"
           onAction={onOpenLogin}
         />

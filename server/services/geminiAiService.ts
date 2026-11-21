@@ -506,6 +506,13 @@ export function classifyErrorStatus(err: unknown): number {
   if (err instanceof SyntaxError) {
     return 502;
   }
+  const explicitStatus = (err as { status?: unknown })?.status;
+  if (
+    typeof explicitStatus === 'number' &&
+    [400, 401, 403, 429, 502, 503, 504].includes(explicitStatus)
+  ) {
+    return explicitStatus;
+  }
   const raw = err instanceof Error ? err.message.toLowerCase() : String(err ?? '').toLowerCase();
   if (raw.includes('timeout') || raw.includes('timed out') || raw.includes('deadline')) {
     return 504;

@@ -29,8 +29,10 @@ import {
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
 import {
+  executeAiGatewayCall,
   getSpeakingAssistantCapabilityNotice,
   wrapTeacherAiGeneratedDraft,
+  type GatewayProviderId,
 } from '../services/aiGatewayService';
 import {
   AI_GRADE_ASSIGNMENT_TIMEOUT_MS,
@@ -278,9 +280,48 @@ export function hasAnyConfiguredAiProvider(): boolean {
   );
 }
 
+function extractPromptPreviewForGateway(params: Record<string, any>): string {
+  const contents = params?.contents;
+  if (typeof contents === 'string' && contents.trim()) {
+    return contents;
+  }
+  if (Array.isArray(contents)) {
+    const parts: string[] = [];
+    for (const item of contents) {
+      if (typeof item === 'string') {
+        parts.push(item);
+      } else if (item && typeof item === 'object') {
+        if (typeof item.text === 'string') {
+          parts.push(item.text);
+        } else if (Array.isArray(item.parts)) {
+          for (const p of item.parts) {
+            if (typeof p?.text === 'string') parts.push(p.text);
+          }
+        }
+      }
+    }
+    const joined = parts.join('\n').trim();
+    if (joined) return joined;
+  }
+  const sys = params?.config?.systemInstruction;
+  if (typeof sys === 'string' && sys.trim()) {
+    return sys;
+  }
+  return '[ai_multimodal_request]';
+}
+
+export interface HybridAiGatewayOptions {
+  uid?: string;
+  endpoint?: string;
+  skipQuotaCheck?: boolean;
+  dailyQuotaLimit?: number;
+  nowMs?: number;
+}
+
 export async function callHybridAiModel(
   task: GeminiTask,
-  params: Record<string, any>
+  params: Record<string, any>,
+  gatewayOptions?: HybridAiGatewayOptions
 ): Promise<{ response: { text?: string }; model: string; provider: AiProviderName }> {
   const geminiClient = getGeminiClient();
   const hasGemini = Boolean(geminiClient || getGeminiCallOverrideForTesting());
@@ -291,95 +332,75 @@ export async function callHybridAiModel(
   const groqKey = getGroqApiKey();
   const hasGroq = Boolean(groqKey || getGroqCallOverrideForTesting());
 
-  const runGemini = async (): Promise<{
-    response: { text?: string };
-    model: string;
-    provider: AiProviderName;
-  }> => {
-    const res = await callGeminiModel(geminiClient as any, task, params as any);
-    if (!res?.response?.text || !String(res.response.text).trim()) {
-      throw new Error('Gemini returned empty response text');
-    }
-    return { response: res.response, model: res.model, provider: 'gemini' };
-  };
-
-  const runAnthropic = async (): Promise<{
-    response: { text?: string };
-    model: string;
-    provider: AiProviderName;
-  }> => {
-    const res = await callAnthropicModel(anthropicClient, task, params);
-    if (!res?.response?.text || !String(res.response.text).trim()) {
-      throw new Error('Anthropic returned empty response text');
-    }
-    return { response: res.response, model: res.model, provider: 'anthropic' };
-  };
-
-  const runGroq = async (): Promise<{
-    response: { text?: string };
-    model: string;
-    provider: AiProviderName;
-  }> => {
-    const res = await callGroqModel(groqKey, task, params);
-    return { response: res.response, model: res.model, provider: 'groq' };
-  };
-
   const mode = getAiProviderMode();
+  const providerOrder: GatewayProviderId[] =
+    mode === 'anthropic-first'
+      ? ['anthropic', 'gemini', 'groq']
+      : ['gemini', 'anthropic', 'groq'];
 
-  if (mode === 'parallel' && hasGemini && hasAnthropic) {
-    try {
-      return await Promise.any([runGemini(), runAnthropic()]);
-    } catch (aggErr: any) {
-      const errors: unknown[] = Array.isArray(aggErr?.errors) ? aggErr.errors : [aggErr];
-      throw errors[0] ?? new Error('Both Gemini and Anthropic providers failed in parallel mode.');
-    }
-  }
+  const isProviderAvailable = (provider: GatewayProviderId): boolean => {
+    if (provider === 'gemini') return hasGemini;
+    if (provider === 'anthropic') return hasAnthropic;
+    return hasGroq;
+  };
 
-  if (mode === 'anthropic-first') {
-    if (hasAnthropic) {
-      try {
-        return await runAnthropic();
-      } catch (anthropicErr) {
-        if (!hasGemini) throw anthropicErr;
-        console.warn('[ai-router] Anthropic failed in anthropic-first mode, falling back to Gemini.');
+  const uid = gatewayOptions?.uid?.trim() || '';
+  const skipQuotaCheck =
+    gatewayOptions?.skipQuotaCheck !== undefined ? gatewayOptions.skipQuotaCheck : !uid;
+
+  const gatewayResult = await executeAiGatewayCall<string>({
+    request: {
+      providerOrder,
+      endpoint: gatewayOptions?.endpoint || `/ai/hybrid/${task}`,
+      uid: uid || 'system',
+      prompt: extractPromptPreviewForGateway(params),
+      maxInputChars: 200_000,
+      maxInputTokens: 120_000,
+      timeoutMs: 60_000,
+      task,
+      parallel: mode === 'parallel' && hasGemini && hasAnthropic,
+      skipPromptSanitization: true,
+      skipQuotaCheck,
+      dailyQuotaLimit: gatewayOptions?.dailyQuotaLimit,
+      nowMs: gatewayOptions?.nowMs,
+    },
+    isProviderAvailableOverride: isProviderAvailable,
+    invokeProvider: async ({ provider }) => {
+      if (provider === 'gemini') {
+        const res = await callGeminiModel(geminiClient as any, task, params as any);
+        if (!res?.response?.text || !String(res.response.text).trim()) {
+          throw new Error('Gemini returned empty response text');
+        }
+        return { text: String(res.response.text), model: res.model };
       }
-    }
-    return await runGemini();
-  }
-
-  // Mặc định: 'fallback' — Gemini trước, hỏng thì Claude, hỏng nữa thì Groq.
-  // Groq luôn đứng cuối vì đây là lớp dự phòng miễn phí, không phải lựa chọn chính.
-  if (hasGemini) {
-    try {
-      return await runGemini();
-    } catch (geminiErr) {
-      if (!hasAnthropic) {
-        if (!hasGroq) throw geminiErr;
-        console.warn('[ai-router] Gemini lỗi, chuyển sang Groq.');
-        return await runGroq();
+      if (provider === 'anthropic') {
+        const res = await callAnthropicModel(anthropicClient, task, params);
+        if (!res?.response?.text || !String(res.response.text).trim()) {
+          throw new Error('Anthropic returned empty response text');
+        }
+        return { text: String(res.response.text), model: res.model };
       }
-      console.warn('[ai-router] Gemini lỗi, chuyển sang Anthropic Claude.');
-      try {
-        return await runAnthropic();
-      } catch (anthropicErr) {
-        if (!hasGroq) throw anthropicErr;
-        console.warn('[ai-router] Anthropic lỗi, chuyển sang Groq.');
-        return await runGroq();
+      const res = await callGroqModel(groqKey, task, params);
+      if (!res?.response?.text || !String(res.response.text).trim()) {
+        throw new Error('Groq returned empty response text');
       }
-    }
+      return { text: String(res.response.text), model: res.model };
+    },
+  });
+
+  if (!gatewayResult.ok || !gatewayResult.provider) {
+    const err = new Error(
+      gatewayResult.errorMessage || 'Dịch vụ AI hiện không khả dụng.'
+    ) as Error & { status?: number };
+    err.status = gatewayResult.errorStatus ?? 503;
+    throw err;
   }
 
-  if (hasAnthropic) {
-    try {
-      return await runAnthropic();
-    } catch (anthropicErr) {
-      if (!hasGroq) throw anthropicErr;
-      console.warn('[ai-router] Anthropic lỗi, chuyển sang Groq.');
-      return await runGroq();
-    }
-  }
-
-  return await runGroq();
+  return {
+    response: { text: String(gatewayResult.output ?? '') },
+    model: gatewayResult.model || 'unknown',
+    provider: gatewayResult.provider,
+  };
 }
 
 const SINGLE_HAN_CHAR_REGEX = /^\p{Script=Han}$/u;

@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import type { VerifiedFirebaseUser } from '../middleware/authAndRateLimitMiddleware';
-import { getActiveServerStore } from './storeAndGradingService';
+import {
+  firebaseAdminApp,
+  getActiveServerStore,
+} from './storeAndGradingService';
 
 export type PlatformRole =
   | 'super_admin'
@@ -18,6 +22,122 @@ export const ALLOWED_PLATFORM_ROLES = new Set<PlatformRole>([
   'org_owner',
   'org_staff',
 ]);
+
+/**
+ * Roles that can be assigned/changed via Admin API endpoints.
+ * `super_admin` and `admin` cannot be granted via runtime API — Super Admin is strictly
+ * controlled via server environment variable `SUPER_ADMIN_EMAIL_ALLOWLIST`.
+ */
+export const ADMIN_ASSIGNABLE_ROLES = new Set<PlatformRole>(['student', 'teacher']);
+
+export interface AdminAuthManagementAdapter {
+  getUserCustomClaims(uid: string): Promise<Record<string, unknown>>;
+  setCustomUserClaims(uid: string, claims: Record<string, unknown>): Promise<void>;
+  updateUserDisabled(uid: string, disabled: boolean): Promise<void>;
+  revokeRefreshTokens(uid: string): Promise<void>;
+}
+
+let customAdminAuthAdapterForTest: AdminAuthManagementAdapter | null = null;
+
+export function setAdminAuthAdapterForTest(adapter: AdminAuthManagementAdapter | null): void {
+  customAdminAuthAdapterForTest = adapter;
+}
+
+function getActiveAdminAuthAdapter(): AdminAuthManagementAdapter {
+  if (customAdminAuthAdapterForTest) {
+    return customAdminAuthAdapterForTest;
+  }
+
+  const store = getActiveServerStore() as ReturnType<typeof getActiveServerStore> & {
+    docs?: Map<string, Record<string, any>>;
+    claims?: Map<string, Record<string, any>>;
+  };
+
+  // When running with an in-memory test store (not the real Firestore adapter) and no explicit
+  // mock auth adapter was injected, mirror claims into the test store without calling live GCP Auth.
+  if (store.docs instanceof Map && store.claims instanceof Map) {
+    const claimsMap = store.claims;
+    return {
+      async getUserCustomClaims(uid: string) {
+        return { ...(claimsMap.get(uid) || {}) };
+      },
+      async setCustomUserClaims(uid: string, claims: Record<string, unknown>) {
+        const cleaned: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(claims)) {
+          if (v !== null && v !== undefined) {
+            cleaned[k] = v;
+          }
+        }
+        claimsMap.set(uid, cleaned);
+      },
+      async updateUserDisabled() {
+        // No-op for legacy in-memory tests that don't inspect Auth state
+      },
+      async revokeRefreshTokens() {
+        // No-op for legacy in-memory tests that don't inspect Auth state
+      },
+    };
+  }
+
+  const adminAuth = getAdminAuth(firebaseAdminApp);
+  return {
+    async getUserCustomClaims(uid: string) {
+      try {
+        const userRecord = await adminAuth.getUser(uid);
+        return { ...(userRecord.customClaims || {}) };
+      } catch (err: any) {
+        if (err?.code === 'auth/user-not-found') {
+          return {};
+        }
+        throw err;
+      }
+    },
+    async setCustomUserClaims(uid: string, claims: Record<string, unknown>) {
+      await adminAuth.setCustomUserClaims(uid, claims);
+    },
+    async updateUserDisabled(uid: string, disabled: boolean) {
+      await adminAuth.updateUser(uid, { disabled });
+    },
+    async revokeRefreshTokens(uid: string) {
+      await adminAuth.revokeRefreshTokens(uid);
+    },
+  };
+}
+
+/**
+ * Disables or enables a Firebase Auth account and immediately revokes all refresh tokens
+ * when locking the account so active sessions are rejected by `verifyIdToken(token, true)`.
+ */
+export async function setUserDisabledAndRevokeTokens(
+  uid: string,
+  disabled: boolean
+): Promise<void> {
+  const auth = getActiveAdminAuthAdapter();
+  await auth.updateUserDisabled(uid, disabled);
+  if (disabled) {
+    await auth.revokeRefreshTokens(uid);
+  }
+}
+
+/**
+ * Grants the `role: 'teacher'` custom claim while preserving all other existing custom claims.
+ */
+export async function grantTeacherCustomClaimPreservingOthers(uid: string): Promise<void> {
+  const auth = getActiveAdminAuthAdapter();
+  const existing = await auth.getUserCustomClaims(uid);
+  await auth.setCustomUserClaims(uid, { ...existing, role: 'teacher' });
+}
+
+/**
+ * Clears the `role` custom claim (`role: null`) while preserving all other custom claims,
+ * and revokes refresh tokens so the former teacher's existing ID token is immediately invalidated.
+ */
+export async function revokeTeacherCustomClaimAndTokens(uid: string): Promise<void> {
+  const auth = getActiveAdminAuthAdapter();
+  const existing = await auth.getUserCustomClaims(uid);
+  await auth.setCustomUserClaims(uid, { ...existing, role: null });
+  await auth.revokeRefreshTokens(uid);
+}
 
 export interface ImmutableAuditLogEntry {
   id: string;
@@ -48,12 +168,14 @@ export function getSuperAdminEmailAllowlist(): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Strictly authorizes Super Admin exclusively via `SUPER_ADMIN_EMAIL_ALLOWLIST`
+ * with verified non-anonymous Firebase identity. Custom claims alone NEVER grant Super Admin.
+ */
 export function isSuperAdminAuthorized(user: VerifiedFirebaseUser | null | undefined): boolean {
   if (!user || !user.uid) return false;
   if (user.signInProvider === 'anonymous') return false;
   if (user.emailVerified !== true) return false;
-
-  if (user.role === 'super_admin') return true;
 
   const email = (user.email || '').trim().toLowerCase();
   if (!email) return false;
@@ -62,16 +184,12 @@ export function isSuperAdminAuthorized(user: VerifiedFirebaseUser | null | undef
 }
 
 export function isAdminOrSuperAdminAuthorized(user: VerifiedFirebaseUser | null | undefined): boolean {
-  if (!user || !user.uid) return false;
-  if (isSuperAdminAuthorized(user)) return true;
-  return user.emailVerified === true && user.role === 'admin';
+  return isSuperAdminAuthorized(user);
 }
 
 export function resolveEffectivePlatformRole(user: VerifiedFirebaseUser): PlatformRole {
   if (isSuperAdminAuthorized(user)) return 'super_admin';
-  if (user.role && ALLOWED_PLATFORM_ROLES.has(user.role as PlatformRole)) {
-    return user.role as PlatformRole;
-  }
+  if (user.role === 'teacher') return 'teacher';
   return 'student';
 }
 

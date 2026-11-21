@@ -1,14 +1,15 @@
-# BÁO CÁO KIỂM TOÁN TỔNG THỂ SẢN PHẨM — DON DON HSK (MASTER AUDIT REPORT V1)
+# BÁO CÁO KIỂM TOÁN TỔNG THỂ SẢN PHẨM — DON DON HSK (MASTER AUDIT REPORT — ĐỒNG BỘ V10)
 
-- **Dự án**: Don Don HSK (咚咚汉语 / 汉萌羊 HSK) — `tubinbin-sketch/Don-Don-hsk`
-- **Quy mô mã nguồn thực đo**: `100.016` dòng (`src/`, `server/`, `api/`, `scripts/`), `24` API endpoints, `16` phân hệ sản phẩm, `15+` Firestore collections/subcollections.
-- **Trạng thái kiểm chứng sau vòng ổn định V9**:
-  - `npm test`: **299 / 299 PASS** (`0` fail)
+- **Dự án**: Don Don HSK (咚咚汉语 / 汉萌羊 HSK) — `tubinbin-sketch/Don-Don-hsk` (`v1.0.0`)
+- **Bản lưu lịch sử V1/V9**: [`docs/archive/v9-v10-pre-verification/MASTER_AUDIT_REPORT.md`](../archive/v9-v10-pre-verification/MASTER_AUDIT_REPORT.md) · **Báo cáo nghiệm thu V10**: [`docs/ENGINEERING_VERIFICATION_REPORT.md`](../ENGINEERING_VERIFICATION_REPORT.md)
+- **Trạng thái kiểm chứng đồng bộ V10 (`2026-11-21`)**:
+  - `bun install --frozen-lockfile`: **PASS** (`735` installs checked, `54ms`)
+  - `npm test`: **329 / 329 PASS** (`13` suites, `0` fail, `0` skip, `25,83s`)
   - `npm run lint`: **PASS** (`0` lỗi TypeScript strict)
-  - `npm run test:rules`: **PASS cục bộ** (`eslint firestore.rules` = `0` lỗi + `10/10` local mirror PASS; *chưa chạy live Firestore Emulator*)
-  - `npm run build` & `npm run build:server`: **PASS** (`index-*.js` `79,96 kB` gzip; PWA precache `3.860,92 KiB`, đã giảm `1,18 MB`; `dist-server/server.js` `609,3 kB`)
-  - `npm run test:e2e`: **PASS 4 / 4 luồng Chromium thật** (`0` `pageerror`)
-  - `npm audit`: **Không chạy được (`ENOLOCK`)** do repo sử dụng `bun.lock` thay vì `package-lock.json`
+  - `npm run test:rules`: **PASS cục bộ** (`eslint firestore.rules` = `0` lỗi + `10/10` local mirror PASS; **CHƯA chạy Live Firestore Emulator** do container thiếu Java JDK)
+  - `npm run build` & `npm run build:server`: **PASS** (`1.880` modules, `4,31s`, `index-*.js` `334,45 kB` / `92,31 kB` gzip; PWA precache `189` entries `4.026,14 KiB`; `dist-server/server.js` `694,3 kB` / `64ms`)
+  - `npm run test:e2e`: **PASS 4 / 4 luồng Chromium thật** (`0` `pageerror`, `48,94s`) + `playwright-cli` **48 / 48** kiểm tra responsive (12 tuyến × 4 viewport, `0` lỗi console)
+  - `bun audit --prod`: **EXIT 1 — 5 lỗ hổng bắc cầu** (`1 high`, `2 moderate`, `2 low` — xem chi tiết tại `docs/ENGINEERING_VERIFICATION_REPORT.md`)
 
 ---
 

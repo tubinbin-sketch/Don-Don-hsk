@@ -1,16 +1,25 @@
-import { Express } from 'express';
+import express, { Express } from 'express';
 import { authenticateBearerRequest } from '../middleware/authAndRateLimitMiddleware';
 import { isSuperAdminAuthorized } from '../services/adminAndAuditService';
 import { getAiGatewayMetrics } from '../services/aiGatewayService';
 import {
   computeRealSaasMetrics,
   getServerPlanCatalog,
+  getUserSubscriptionFromStore,
   isPaymentGatewayConfigured,
-  sharedPaymentLedger,
-  verifyPaymentWebhookSignature,
+  isValidPaymentDocId,
+  processVerifiedPaymentWebhook,
+  verifyPaymentWebhookTimestamp,
+  verifyRawPaymentWebhookHmac,
   type PaymentWebhookPayload,
 } from '../services/saasBillingService';
 import { getActiveServerStore } from '../services/storeAndGradingService';
+
+export const PAYMENT_WEBHOOK_PATH = '/api/payments/webhook';
+export const paymentWebhookRawBodyParser = express.raw({
+  type: 'application/json',
+  limit: '256kb',
+});
 
 export function registerSaasRoutes(app: Express): void {
   app.get('/api/plans', (_req, res) => {
@@ -25,22 +34,27 @@ export function registerSaasRoutes(app: Express): void {
     const user = await authenticateBearerRequest(req, res);
     if (!user) return;
 
-    const subscription = sharedPaymentLedger.getSubscription(user.uid);
-    const catalog = getServerPlanCatalog();
-    const plan = catalog.find((p) => p.id === subscription.planId) || catalog[0];
+    try {
+      const subscription = await getUserSubscriptionFromStore(user.uid);
+      const catalog = getServerPlanCatalog();
+      const plan = catalog.find((p) => p.id === subscription.planId) || catalog[0];
 
-    res.status(200).json({
-      ok: true,
-      subscription,
-      entitlements: {
-        aiDailyQuota: plan.aiDailyQuota,
-        maxClasses: plan.maxClasses,
-        maxStudentsPerClass: plan.maxStudentsPerClass,
-      },
-    });
+      res.status(200).json({
+        ok: true,
+        subscription,
+        entitlements: {
+          aiDailyQuota: plan.aiDailyQuota,
+          maxClasses: plan.maxClasses,
+          maxStudentsPerClass: plan.maxStudentsPerClass,
+        },
+      });
+    } catch (error) {
+      console.error('[saas] subscription lookup error', error);
+      res.status(500).json({ error: 'Không thể tải thông tin gói đăng ký.' });
+    }
   });
 
-  app.post('/api/payments/webhook', (req, res) => {
+  app.post(PAYMENT_WEBHOOK_PATH, async (req, res) => {
     const secret = (process.env.PAYMENT_WEBHOOK_SECRET || '').trim();
     if (!secret || secret.length < 16) {
       res.status(503).json({
@@ -49,34 +63,66 @@ export function registerSaasRoutes(app: Express): void {
       return;
     }
 
-    const signature = String(req.header('x-dondon-signature') || '');
-    const payload = req.body as Partial<PaymentWebhookPayload>;
-    const rawBody = JSON.stringify(payload || {});
-
-    const verify = verifyPaymentWebhookSignature({
-      rawBody,
-      signatureHex: signature,
-      secret,
-      timestampMs: Number(payload?.timestampMs),
-    });
-
-    if (!verify.valid) {
-      res.status(401).json({
-        error: 'Chữ ký webhook thanh toán không hợp lệ hoặc đã hết cửa sổ thời gian.',
-        reason: verify.reason,
+    if (!Buffer.isBuffer(req.body)) {
+      res.status(400).json({
+        error: 'Webhook yêu cầu payload JSON dạng raw buffer với Content-Type: application/json.',
       });
       return;
     }
 
-    if (!payload.eventId || !payload.uid || !payload.planId || !payload.eventType) {
-      res.status(400).json({ error: 'Thiếu trường bắt buộc trong sự kiện thanh toán.' });
+    const rawBodyBuffer: Buffer = req.body;
+    const signature = String(req.header('x-dondon-signature') || '');
+
+    // Kiểm tra HMAC-SHA256 trên Buffer GỐC trước khi gọi JSON.parse
+    const hmacCheck = verifyRawPaymentWebhookHmac({
+      rawBody: rawBodyBuffer,
+      signatureHex: signature,
+      secret,
+    });
+    if (!hmacCheck.valid) {
+      res.status(401).json({
+        error: 'Chữ ký webhook thanh toán không hợp lệ.',
+        reason: hmacCheck.reason,
+      });
+      return;
+    }
+
+    let payload: Partial<PaymentWebhookPayload>;
+    try {
+      const parsed = JSON.parse(rawBodyBuffer.toString('utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        res.status(400).json({ error: 'Nội dung JSON của webhook không hợp lệ.' });
+        return;
+      }
+      payload = parsed as Partial<PaymentWebhookPayload>;
+    } catch {
+      res.status(400).json({ error: 'Không thể giải mã JSON từ webhook thanh toán.' });
+      return;
+    }
+
+    const timestampCheck = verifyPaymentWebhookTimestamp(Number(payload.timestampMs));
+    if (!timestampCheck.valid) {
+      res.status(401).json({
+        error: 'Webhook thanh toán đã hết cửa sổ thời gian hợp lệ.',
+        reason: timestampCheck.reason,
+      });
+      return;
+    }
+
+    if (
+      !payload.eventId ||
+      !payload.uid ||
+      !payload.planId ||
+      !payload.eventType ||
+      !isValidPaymentDocId(String(payload.eventId)) ||
+      !isValidPaymentDocId(String(payload.uid))
+    ) {
+      res.status(400).json({ error: 'Thiếu trường bắt buộc hoặc mã định danh không hợp lệ trong sự kiện thanh toán.' });
       return;
     }
 
     try {
-      const result = sharedPaymentLedger.processVerifiedWebhook(
-        payload as PaymentWebhookPayload
-      );
+      const result = await processVerifiedPaymentWebhook(payload as PaymentWebhookPayload);
       res.status(200).json({
         ok: true,
         duplicate: result.duplicate,
@@ -101,11 +147,10 @@ export function registerSaasRoutes(app: Express): void {
       const store = getActiveServerStore();
       const users = await store.listCollection('platformUsers');
       const aiMetrics = getAiGatewayMetrics();
-      const metrics = computeRealSaasMetrics({
-        subscriptions: sharedPaymentLedger.listSubscriptions(),
-        transactions: sharedPaymentLedger.getTransactions(),
+      const metrics = await computeRealSaasMetrics({
         totalUsers: users.length,
         totalAiCostUsd: aiMetrics.totals.totalEstimatedCostUsd,
+        store,
       });
       res.status(200).json({ ok: true, metrics });
     } catch (error) {

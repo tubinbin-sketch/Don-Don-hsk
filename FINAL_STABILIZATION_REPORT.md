@@ -1,24 +1,24 @@
-# BÁO CÁO ỔN ĐỊNH HỆ THỐNG CUỐI CÙNG — DON DON HSK V9 (FINAL STABILIZATION REPORT)
+# BÁO CÁO ỔN ĐỊNH HỆ THỐNG CUỐI CÙNG — DON DON HSK V9 → V10 (FINAL STABILIZATION REPORT)
 
-- **Dự án**: Don Don HSK (咚咚汉语 / 汉萌羊 HSK) — `tubinbin-sketch/Don-Don-hsk`
+- **Dự án**: Don Don HSK (咚咚汉语 / 汉萌羊 HSK) — `tubinbin-sketch/Don-Don-hsk` (`package.json` v`1.0.0`)
 - **Ngăn xếp thực tế**: React 19.0.1 + TypeScript 7.0.2 (`strict: true`) + Vite 8.3.5 + Tailwind CSS v4.3.3 + Express 4.21.2 (`server.ts`, Cloud Run / Vercel serverless) + Firebase Auth / Cloud Firestore / App Check + Hybrid AI (`@google/genai`, `@anthropic-ai/sdk`, Groq REST) + Workbox PWA (`vite-plugin-pwa 2.0.0`)
-- **Nguyên tắc kiểm toán**: Đọc mã nguồn thực tế, sửa lỗi gốc (root cause), không thay đổi schema Firestore / `firestore.rules` / dependency trong `package.json` / bố cục UI, không tự nhận PASS cho bất kỳ hạng mục nào chưa chạy kiểm chứng.
+- **Đồng bộ kiểm chứng V10 (ngày `2026-11-21`)**: Bản chụp lịch sử V9 gốc được lưu tại [`docs/archive/v9-v10-pre-verification/FINAL_STABILIZATION_REPORT.md`](./docs/archive/v9-v10-pre-verification/FINAL_STABILIZATION_REPORT.md). Báo cáo nghiệm thu kỹ thuật V10 đầy đủ xem tại [`docs/ENGINEERING_VERIFICATION_REPORT.md`](./docs/ENGINEERING_VERIFICATION_REPORT.md).
 
 ---
 
-## 1. Tóm tắt điều hành (Executive Summary)
+## 1. Tóm tắt điều hành (Executive Summary — Số liệu đồng bộ V10 ngày `2026-11-21`)
 
-Qua vòng kiểm toán mã nguồn thực tế (`100.016` dòng mã trên `src/`, `server/`, `api/`, `scripts/`), chúng tôi phát hiện **9 vấn đề kỹ thuật và bảo mật đang tồn tại trong bản chạy thực tế** (gồm **2 lỗi P0 nghiêm trọng**, **5 lỗi P1** và **2 lỗi P2**), đồng thời đối chiếu sự sai lệch giữa các báo cáo audit cũ với hiện trạng hệ thống.
+Sau vòng ổn định V9 (9 lỗi P0/P1/P2) và vòng nâng cấp/cứng hóa bảo mật V10 (Firestore billing/webhook raw HMAC, AI Gateway Firestore pause + hạn mức theo gói dùng chung, Admin Auth `updateUser(disabled)` + `revokeRefreshTokens` + `SUPER_ADMIN_EMAIL_ALLOWLIST` nghiêm ngặt, `X-Request-Id` tracing, đồng nhất thương hiệu/SEO và đăng ký `storage.rules` trong `firebase.json`), kết quả chạy lại đồng bộ toàn bộ 8 lệnh kiểm chứng thực tế như sau:
 
-Toàn bộ các lỗi gốc đã được khắc phục trực tiếp trong mã nguồn, bổ sung bộ kiểm thử hồi quy (`Subtest 18` trong `src/utils/serverSecurity.test.ts`), sửa bộ E2E trình duyệt thật (`scripts/e2e-browser-flows.mjs`) và kiểm chứng lại bằng **7 lệnh kiểm tra bắt buộc**:
-
-- `npm test`: **PASS — 299 / 299 bài test** (6 suites, 0 fail, 19,05 giây).
-- `npm run lint` (`tsc --noEmit`): **PASS — 0 lỗi**.
-- `npm run test:rules`: **PASS cục bộ — `eslint firestore.rules` 0 lỗi + 10/10 test qua `FirestoreRulesLocalVerifier`** *(chưa chạy trên live Firebase Firestore Emulator do `FIRESTORE_EMULATOR_HOST` chưa bật trong môi trường container)*.
-- `npm run build`: **PASS** — `index-*.js` giảm từ `313,47 kB` xuống `284,88 kB` (`79,96 kB` gzip); PWA SW precache giảm từ `5.045,24 KiB` xuống `3.860,92 KiB` (**tiết kiệm 1.184,32 KiB / -23,5%**).
-- `npm run build:server`: **PASS** — `dist-server/server.js` `609,3 kB` (64ms).
-- `npm run test:e2e`: **PASS — 4 / 4 luồng trình duyệt Chromium thật** (0 `pageerror` runtime).
-- `npm audit`: **KHÔNG THỂ CHẠY (`ENOLOCK`, exit 1)** vì dự án sử dụng `bun.lock` và không có `package-lock.json`.
+- `bun install --frozen-lockfile`: **PASS** (exit `0`, `Checked 735 installs across 830 packages`, `54ms`).
+- `npm test`: **PASS — 329 / 329 bài test** (`13` suites, `0` fail, `0` skip, `25,83s`).
+- `npm run lint` (`tsc --noEmit`): **PASS — 0 lỗi** (exit `0`).
+- `npm run test:rules`: **PASS CỤC BỘ (Static Analysis + Local Mirror)** — `eslint firestore.rules` `0` lỗi + `10/10` test qua `FirestoreRulesLocalVerifier` (`1,29s`). **CHƯA chạy Live Firebase Firestore Emulator** do container thiếu Java JDK (`which java` rỗng, `FIRESTORE_EMULATOR_HOST` chưa bật).
+- `npm run build`: **PASS** (exit `0`) — `1.880` modules (`4,31s`), `dist/assets/index-*.js` `334,45 kB` (`92,31 kB` gzip), PWA Workbox precache `189` entries (`4.026,14 KiB`), `dictionaryWorker-*.js` (`1.213,10 kB`) giữ ngoài precache (`CacheFirst`).
+- `npm run build:server`: **PASS** (exit `0`) — `dist-server/server.js` `694,3 kB` (`64ms`).
+- `npm run test:e2e`: **PASS — 4 / 4 luồng trình duyệt Chromium thật** (`0` `pageerror`, `48,94s`).
+- `playwright-cli` đa màn hình: **PASS — 48 / 48 tổ hợp** (12 tuyến × 4 viewport `1440×900`, `1366×768`, `768×1024`, `390×844`), `0` tràn ngang, `0` lỗi console.
+- `bun audit --prod`: **EXIT 1 — 5 lỗ hổng bắc cầu** (`1 high`, `2 moderate`, `2 low`: `@grpc/grpc-js@1.9.16`, `fast-xml-parser@5.11.2`, `glob`, `minimatch` — xem phân tích chi tiết tại `docs/ENGINEERING_VERIFICATION_REPORT.md`).
 
 ---
 

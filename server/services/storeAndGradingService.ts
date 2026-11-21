@@ -342,11 +342,18 @@ export type SubmitAssignmentTransactionResult =
       error: string;
     };
 
+export interface ServerStoreTransaction {
+  get(docPath: string): Promise<Record<string, any> | null>;
+  set(docPath: string, data: Record<string, any>, options?: { merge?: boolean }): void;
+  delete(docPath: string): void;
+}
+
 export interface ServerStoreAdapter {
   getDoc(docPath: string): Promise<Record<string, any> | null>;
   setDoc(docPath: string, data: Record<string, any>, options?: { merge?: boolean }): Promise<void>;
   deleteDoc(docPath: string): Promise<void>;
   listCollection(collectionPath: string): Promise<Array<{ id: string; data: Record<string, any> }>>;
+  runTransaction<T>(fn: (tx: ServerStoreTransaction) => Promise<T>): Promise<T>;
   incrementAiUsageTransaction(
     usageId: string,
     uid: string,
@@ -880,6 +887,34 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
     } catch (err) {
       if (isCrossProjectAdminCredentialError(err)) {
         return await getFallbackMemoryStore().listCollection(collectionPath);
+      }
+      throw err;
+    }
+  },
+  async runTransaction<T>(fn: (tx: ServerStoreTransaction) => Promise<T>): Promise<T> {
+    try {
+      return await adminDb.runTransaction(async (fsTx) => {
+        const adapterTx: ServerStoreTransaction = {
+          async get(docPath: string) {
+            const snap = await fsTx.get(adminDb.doc(docPath));
+            return snap.exists ? (snap.data() as Record<string, any>) : null;
+          },
+          set(docPath: string, data: Record<string, any>, options?: { merge?: boolean }) {
+            if (options?.merge) {
+              fsTx.set(adminDb.doc(docPath), data, { merge: true });
+            } else {
+              fsTx.set(adminDb.doc(docPath), data);
+            }
+          },
+          delete(docPath: string) {
+            fsTx.delete(adminDb.doc(docPath));
+          },
+        };
+        return await fn(adapterTx);
+      });
+    } catch (err) {
+      if (isCrossProjectAdminCredentialError(err)) {
+        return await getFallbackMemoryStore().runTransaction(fn);
       }
       throw err;
     }
@@ -1752,6 +1787,43 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
         }
       }
       return results;
+    },
+    async runTransaction<T>(fn: (tx: ServerStoreTransaction) => Promise<T>): Promise<T> {
+      return await runAtomic(async () => {
+        const writes: Array<
+          | { op: 'set'; key: string; data: Record<string, any>; merge?: boolean }
+          | { op: 'delete'; key: string }
+        > = [];
+        const adapterTx: ServerStoreTransaction = {
+          async get(docPath: string) {
+            const key = normalize(docPath);
+            const found = docs.get(key);
+            return found ? structuredClone(found) : null;
+          },
+          set(docPath: string, data: Record<string, any>, options?: { merge?: boolean }) {
+            writes.push({
+              op: 'set',
+              key: normalize(docPath),
+              data: structuredClone(data),
+              merge: options?.merge,
+            });
+          },
+          delete(docPath: string) {
+            writes.push({ op: 'delete', key: normalize(docPath) });
+          },
+        };
+        const result = await fn(adapterTx);
+        for (const w of writes) {
+          if (w.op === 'delete') {
+            docs.delete(w.key);
+          } else if (w.merge && docs.has(w.key)) {
+            docs.set(w.key, { ...structuredClone(docs.get(w.key)!), ...w.data });
+          } else {
+            docs.set(w.key, w.data);
+          }
+        }
+        return result;
+      });
     },
     async incrementAiUsageTransaction(
       usageId: string,

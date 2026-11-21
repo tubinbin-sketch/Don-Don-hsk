@@ -9,10 +9,27 @@ export interface RouteSeoMeta {
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
-const SITE_NAME = 'DonDon HSK';
-const DEFAULT_ORIGIN = 'https://dondonhsk.vn';
+export const SITE_NAME = '汉萌羊 HSK';
+export const DEFAULT_ORIGIN = 'https://don-don-hsk.vercel.app';
 
-export function resolveSiteOrigin(): string {
+export function resolveSiteOrigin(envSiteUrl?: string): string {
+  const configuredRaw =
+    typeof envSiteUrl === 'string'
+      ? envSiteUrl.trim()
+      : typeof import.meta !== 'undefined' &&
+        typeof (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_SITE_URL === 'string'
+      ? String((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_SITE_URL).trim()
+      : '';
+  if (configuredRaw) {
+    try {
+      const parsed = new URL(configuredRaw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore invalid VITE_SITE_URL and fall back below
+    }
+  }
   if (typeof window !== 'undefined' && window.location?.origin && window.location.origin.startsWith('http')) {
     return window.location.origin;
   }
@@ -37,7 +54,7 @@ export function isPrivateSeoRoute(pathname: string): boolean {
 export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
   if (pathname === '/gioi-thieu') {
     return {
-      title: 'DonDon HSK — Nền tảng học tiếng Trung HSK 1–6 thông minh & quản lý lớp học',
+      title: `${SITE_NAME} — Nền tảng học tiếng Trung HSK 1–6 thông minh & quản lý lớp học`,
       description:
         'Học tiếng Trung HSK bài bản với Flashcard SRS, luyện viết chữ Hán 米字格, Shadowing, luyện đề, trợ giảng AI 咚咚 và nền tảng quản lý lớp học cho giáo viên.',
       canonicalPath: '/gioi-thieu',
@@ -47,8 +64,8 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
         {
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
-          name: 'DonDon HSK',
-          alternateName: '汉萌羊 HSK',
+          name: SITE_NAME,
+          alternateName: 'DonDon HSK',
           applicationCategory: 'EducationalApplication',
           operatingSystem: 'Web, PWA',
           inLanguage: ['vi', 'zh-CN'],
@@ -58,12 +75,12 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
         {
           '@context': 'https://schema.org',
           '@type': 'Course',
-          name: 'Lộ trình học tiếng Trung HSK 1–6 trên DonDon HSK',
+          name: `Lộ trình học tiếng Trung HSK 1–6 trên ${SITE_NAME}`,
           description:
             'Hệ thống luyện từ vựng, ngữ pháp, đọc hiểu, nghe, nói Shadowing, luyện viết chữ Hán và luyện đề theo lộ trình HSK 1–6.',
           provider: {
             '@type': 'Organization',
-            name: 'DonDon HSK',
+            name: SITE_NAME,
           },
           inLanguage: 'vi',
         },
@@ -73,7 +90,7 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   if (pathname === '/tu-dien') {
     return {
-      title: 'Từ điển HSK 1–6 có Pinyin, Hán Việt & Thứ tự nét — DonDon HSK',
+      title: `Từ điển HSK 1–6 có Pinyin, Hán Việt & Thứ tự nét — ${SITE_NAME}`,
       description:
         'Tra cứu từ vựng tiếng Trung HSK 1–6 theo chữ Hán, Pinyin hoặc nghĩa tiếng Việt, kèm ví dụ thực tế, phân tách bộ thủ và luyện viết.',
       canonicalPath: '/tu-dien',
@@ -83,9 +100,9 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   if (pathname === '/bang-gia') {
     return {
-      title: 'Gói học & Giải pháp Lớp học tiếng Trung — DonDon HSK',
+      title: `Gói học & Giải pháp Lớp học tiếng Trung — ${SITE_NAME}`,
       description:
-        'So sánh gói Tự học miễn phí, gói Pro cho học viên và giải pháp Giáo viên / Trung tâm tiếng Trung trên DonDon HSK.',
+        `So sánh gói Tự học miễn phí, gói Pro cho học viên và giải pháp Giáo viên / Trung tâm tiếng Trung trên ${SITE_NAME}.`,
       canonicalPath: '/bang-gia',
       robots: 'index, follow',
     };
@@ -93,7 +110,7 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   if (pathname === '/huong-dan') {
     return {
-      title: 'Hướng dẫn sử dụng — DonDon HSK',
+      title: `Hướng dẫn sử dụng — ${SITE_NAME}`,
       description:
         'Hướng dẫn từng bước bắt đầu học tiếng Trung HSK, ôn tập Flashcard SRS, luyện viết chữ Hán và sử dụng lớp học trực tuyến.',
       canonicalPath: '/huong-dan',
@@ -103,9 +120,9 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   if (pathname === '/dieu-khoan') {
     return {
-      title: 'Điều khoản sử dụng & Chính sách dịch vụ — DonDon HSK',
+      title: `Điều khoản sử dụng & Chính sách dịch vụ — ${SITE_NAME}`,
       description:
-        'Điều khoản sử dụng, quy định tài khoản, chính sách gói đăng ký, hoàn tiền và quyền xóa dữ liệu tại DonDon HSK.',
+        `Điều khoản sử dụng, quy định tài khoản, chính sách gói đăng ký, hoàn tiền và quyền xóa dữ liệu tại ${SITE_NAME}.`,
       canonicalPath: '/dieu-khoan',
       robots: 'index, follow',
     };
@@ -113,9 +130,9 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   if (pathname === '/chinh-sach-rieng-tu') {
     return {
-      title: 'Chính sách quyền riêng tư — DonDon HSK',
+      title: `Chính sách quyền riêng tư — ${SITE_NAME}`,
       description:
-        'Cách DonDon HSK thu thập, bảo vệ, đồng bộ và cho phép người dùng xuất hoặc xóa dữ liệu học tập cá nhân.',
+        `Cách ${SITE_NAME} thu thập, bảo vệ, đồng bộ và cho phép người dùng xuất hoặc xóa dữ liệu học tập cá nhân.`,
       canonicalPath: '/chinh-sach-rieng-tu',
       robots: 'index, follow',
     };
@@ -123,17 +140,17 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   if (isPrivateSeoRoute(pathname)) {
     const titleMap: Array<[string, string]> = [
-      ['/giao-vien/soan-bai', 'Soạn bài giảng — DonDon HSK'],
-      ['/giao-vien', 'Quản lý lớp học — DonDon HSK'],
-      ['/admin', 'Bảng điều khiển Quản trị — DonDon HSK'],
-      ['/bai-tap', 'Bài tập lớp học — DonDon HSK'],
-      ['/ho-so', 'Hồ sơ học viên — DonDon HSK'],
-      ['/cai-dat', 'Cài đặt tài khoản — DonDon HSK'],
+      ['/giao-vien/soan-bai', `Soạn bài giảng — ${SITE_NAME}`],
+      ['/giao-vien', `Quản lý lớp học — ${SITE_NAME}`],
+      ['/admin', `Bảng điều khiển Quản trị — ${SITE_NAME}`],
+      ['/bai-tap', `Bài tập lớp học — ${SITE_NAME}`],
+      ['/ho-so', `Hồ sơ học viên — ${SITE_NAME}`],
+      ['/cai-dat', `Cài đặt tài khoản — ${SITE_NAME}`],
     ];
     const matched = titleMap.find(([prefix]) => pathname.startsWith(prefix));
     return {
       title: matched ? matched[1] : `Khu vực cá nhân — ${SITE_NAME}`,
-      description: 'Khu vực học tập và quản lý lớp học riêng tư của người dùng DonDon HSK.',
+      description: `Khu vực học tập và quản lý lớp học riêng tư của người dùng ${SITE_NAME}.`,
       canonicalPath: pathname,
       robots: 'noindex, nofollow',
     };
@@ -142,37 +159,37 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
   const publicStudyTitles: Array<[string, string, string]> = [
     [
       '/',
-      'Tổng quan học tập HSK — DonDon HSK',
+      `Tổng quan học tập HSK — ${SITE_NAME}`,
       'Kế hoạch học tiếng Trung hôm nay, tiến độ HSK 1–6, ôn tập Flashcard SRS và theo dõi điểm yếu cá nhân.',
     ],
     [
       '/hoc',
-      'Bài học & Luyện viết chữ Hán — DonDon HSK',
+      `Bài học & Luyện viết chữ Hán — ${SITE_NAME}`,
       'Học từ vựng HSK theo slide, xem ví dụ ngữ cảnh và luyện viết thứ tự nét chữ Hán.',
     ],
     [
       '/flashcard',
-      'Flashcard SRS ôn từ vựng HSK — DonDon HSK',
+      `Flashcard SRS ôn từ vựng HSK — ${SITE_NAME}`,
       'Ôn tập từ vựng tiếng Trung theo thuật toán lặp lại ngắt quãng SM-2 và sổ từ dễ quên.',
     ],
     [
       '/shadowing',
-      'Luyện nghe nói Shadowing & Văn học Trung Hoa — DonDon HSK',
+      `Luyện nghe nói Shadowing & Văn học Trung Hoa — ${SITE_NAME}`,
       'Luyện nghe đọc theo câu tiếng Trung HSK, video hội thoại và tác phẩm văn học Trung Hoa chọn lọc.',
     ],
     [
       '/van-hoc',
-      'Thư viện Ngữ pháp HSK & Văn học Trung Hoa — DonDon HSK',
+      `Thư viện Ngữ pháp HSK & Văn học Trung Hoa — ${SITE_NAME}`,
       'Đọc thơ Đường và thành ngữ Trung Hoa (Public Domain) có Pinyin, dịch nghĩa, giải thích văn hóa và cấu trúc ngữ pháp HSK.',
     ],
     [
       '/luyen-tap',
-      'Luyện đề & Kỹ năng HSK 1–6 — DonDon HSK',
+      `Luyện đề & Kỹ năng HSK 1–6 — ${SITE_NAME}`,
       'Luyện đề mô phỏng HSK 1–6, ghép câu, trắc nghiệm nhanh và kho đề cá nhân.',
     ],
     [
       '/dang-nhap',
-      'Đăng nhập — DonDon HSK',
+      `Đăng nhập — ${SITE_NAME}`,
       'Đăng nhập tài khoản học viên hoặc giáo viên để đồng bộ dữ liệu học tiếng Trung HSK.',
     ],
   ];
@@ -191,7 +208,7 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
 
   return {
     title: `${SITE_NAME} — Học tiếng Trung HSK`,
-    description: 'Nền tảng học tiếng Trung HSK 1–6 và quản lý lớp học DonDon HSK.',
+    description: `Nền tảng học tiếng Trung HSK 1–6 và quản lý lớp học ${SITE_NAME}.`,
     canonicalPath: pathname,
     robots: 'noindex, follow',
   };

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getActiveServerStore, type ServerStoreAdapter } from './storeAndGradingService';
 
 export type SubscriptionPlanId = 'free' | 'pro' | 'teacher' | 'school' | 'enterprise';
 
@@ -264,30 +265,27 @@ export function transitionSubscriptionState(
   };
 }
 
-export function signPaymentWebhookPayload(rawBody: string, secret: string): string {
+export function isValidPaymentDocId(raw: string): boolean {
+  const clean = String(raw || '').trim();
+  if (!clean || clean === '.' || clean === '..') return false;
+  return /^[a-zA-Z0-9._:-]{1,128}$/.test(clean);
+}
+
+export function signPaymentWebhookPayload(rawBody: string | Buffer, secret: string): string {
   return crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
 }
 
-export function verifyPaymentWebhookSignature(params: {
-  rawBody: string;
+export function verifyRawPaymentWebhookHmac(params: {
+  rawBody: string | Buffer;
   signatureHex: string;
   secret: string;
-  timestampMs: number;
-  nowMs?: number;
-  maxSkewMs?: number;
 }): { valid: boolean; reason?: string } {
-  const { rawBody, signatureHex, secret, timestampMs } = params;
-  const nowMs = params.nowMs ?? Date.now();
-  const maxSkewMs = params.maxSkewMs ?? 5 * 60 * 1000;
-
+  const { rawBody, signatureHex, secret } = params;
   if (!secret || secret.length < 16) {
     return { valid: false, reason: 'PAYMENT_WEBHOOK_SECRET_NOT_CONFIGURED' };
   }
-  if (!Number.isFinite(timestampMs) || Math.abs(nowMs - timestampMs) > maxSkewMs) {
-    return { valid: false, reason: 'WEBHOOK_TIMESTAMP_OUT_OF_WINDOW' };
-  }
   const expected = signPaymentWebhookPayload(rawBody, secret);
-  const providedBuf = Buffer.from(String(signatureHex || '').trim(), 'utf8');
+  const providedBuf = Buffer.from(String(signatureHex || '').trim().toLowerCase(), 'utf8');
   const expectedBuf = Buffer.from(expected, 'utf8');
   if (providedBuf.length !== expectedBuf.length) {
     return { valid: false, reason: 'INVALID_SIGNATURE' };
@@ -298,74 +296,151 @@ export function verifyPaymentWebhookSignature(params: {
   return { valid: true };
 }
 
-export class PaymentLedgerProcessor {
-  private processedEventIds = new Set<string>();
-  private subscriptions = new Map<string, SubscriptionRecord>();
-  private transactions: PaymentTransactionRecord[] = [];
+export function verifyPaymentWebhookTimestamp(
+  timestampMs: number,
+  nowMs = Date.now(),
+  maxSkewMs = 5 * 60 * 1000
+): { valid: boolean; reason?: string } {
+  if (!Number.isFinite(timestampMs) || Math.abs(nowMs - timestampMs) > maxSkewMs) {
+    return { valid: false, reason: 'WEBHOOK_TIMESTAMP_OUT_OF_WINDOW' };
+  }
+  return { valid: true };
+}
 
-  getSubscription(uid: string): SubscriptionRecord {
-    return (
-      this.subscriptions.get(uid) ||
-      createSubscriptionRecord({ uid, planId: 'free', status: 'active' })
-    );
+export function verifyPaymentWebhookSignature(params: {
+  rawBody: string | Buffer;
+  signatureHex: string;
+  secret: string;
+  timestampMs: number;
+  nowMs?: number;
+  maxSkewMs?: number;
+}): { valid: boolean; reason?: string } {
+  const hmacResult = verifyRawPaymentWebhookHmac({
+    rawBody: params.rawBody,
+    signatureHex: params.signatureHex,
+    secret: params.secret,
+  });
+  if (!hmacResult.valid) {
+    return hmacResult;
+  }
+  return verifyPaymentWebhookTimestamp(params.timestampMs, params.nowMs, params.maxSkewMs);
+}
+
+const SUBSCRIPTIONS_COLLECTION = 'subscriptions';
+const PAYMENT_EVENTS_COLLECTION = 'paymentEvents';
+
+function parseStoredSubscription(
+  uid: string,
+  raw: Record<string, any> | null | undefined
+): SubscriptionRecord {
+  if (!raw || typeof raw !== 'object' || !raw.planId || !raw.status) {
+    return createSubscriptionRecord({ uid, planId: 'free', status: 'active' });
+  }
+  return {
+    id: String(raw.id || `sub_${uid}`),
+    uid: String(raw.uid || uid),
+    organizationId: raw.organizationId ?? null,
+    planId: raw.planId as SubscriptionPlanId,
+    status: raw.status as SubscriptionStatus,
+    startedAt: String(raw.startedAt || new Date().toISOString()),
+    currentPeriodEndAt: String(raw.currentPeriodEndAt || new Date().toISOString()),
+    graceUntilAt: raw.graceUntilAt ?? null,
+    canceledAt: raw.canceledAt ?? null,
+    updatedAt: String(raw.updatedAt || new Date().toISOString()),
+  };
+}
+
+export async function getUserSubscriptionFromStore(
+  uid: string,
+  store: ServerStoreAdapter = getActiveServerStore()
+): Promise<SubscriptionRecord> {
+  const safeUid = String(uid || '').trim();
+  if (!isValidPaymentDocId(safeUid)) {
+    return createSubscriptionRecord({ uid: safeUid || 'unknown', planId: 'free', status: 'active' });
+  }
+  const doc = await store.getDoc(`${SUBSCRIPTIONS_COLLECTION}/${safeUid}`);
+  return parseStoredSubscription(safeUid, doc);
+}
+
+export async function listSubscriptionsFromStore(
+  store: ServerStoreAdapter = getActiveServerStore()
+): Promise<SubscriptionRecord[]> {
+  const docs = await store.listCollection(SUBSCRIPTIONS_COLLECTION);
+  return docs
+    .filter((d) => Boolean(d.data && d.data.planId && d.data.status))
+    .map((d) => parseStoredSubscription(d.id, d.data));
+}
+
+export async function listPaymentEventsFromStore(
+  store: ServerStoreAdapter = getActiveServerStore()
+): Promise<PaymentTransactionRecord[]> {
+  const docs = await store.listCollection(PAYMENT_EVENTS_COLLECTION);
+  return docs
+    .map((d) => d.data as PaymentTransactionRecord)
+    .filter((item) => Boolean(item && item.eventId && item.status));
+}
+
+export async function processVerifiedPaymentWebhook(
+  payload: PaymentWebhookPayload,
+  nowMs = Date.now(),
+  store: ServerStoreAdapter = getActiveServerStore()
+): Promise<{
+  duplicate: boolean;
+  subscription: SubscriptionRecord;
+  transaction?: PaymentTransactionRecord;
+}> {
+  const safeEventId = String(payload.eventId || '').trim();
+  const safeUid = String(payload.uid || '').trim();
+  if (!isValidPaymentDocId(safeEventId) || !isValidPaymentDocId(safeUid)) {
+    throw new Error('Mã sự kiện hoặc mã người dùng không hợp lệ.');
   }
 
-  getTransactions(): PaymentTransactionRecord[] {
-    return [...this.transactions];
-  }
+  const eventDocPath = `${PAYMENT_EVENTS_COLLECTION}/${safeEventId}`;
+  const subDocPath = `${SUBSCRIPTIONS_COLLECTION}/${safeUid}`;
 
-  listSubscriptions(): SubscriptionRecord[] {
-    return Array.from(this.subscriptions.values());
-  }
+  return await store.runTransaction(async (tx) => {
+    const [existingEvent, existingSubDoc] = await Promise.all([
+      tx.get(eventDocPath),
+      tx.get(subDocPath),
+    ]);
 
-  processVerifiedWebhook(
-    payload: PaymentWebhookPayload,
-    nowMs = Date.now()
-  ): {
-    duplicate: boolean;
-    subscription: SubscriptionRecord;
-    transaction?: PaymentTransactionRecord;
-  } {
-    const current = this.getSubscription(payload.uid);
-    if (this.processedEventIds.has(payload.eventId)) {
-      return { duplicate: true, subscription: current };
+    const currentSub = parseStoredSubscription(safeUid, existingSubDoc);
+    if (existingEvent) {
+      return { duplicate: true, subscription: currentSub };
     }
-    this.processedEventIds.add(payload.eventId);
 
-    let nextSub = current;
+    let nextSub = currentSub;
     let txStatus: PaymentTransactionRecord['status'] = 'succeeded';
 
     if (payload.eventType === 'payment.succeeded') {
       nextSub = transitionSubscriptionState(
-        current,
+        currentSub,
         { type: 'activate', planId: payload.planId, extendDays: 30 },
         nowMs
       );
       txStatus = 'succeeded';
     } else if (payload.eventType === 'subscription.renewed') {
       nextSub = transitionSubscriptionState(
-        current,
+        currentSub,
         { type: 'renew', planId: payload.planId, extendDays: 30 },
         nowMs
       );
       txStatus = 'succeeded';
     } else if (payload.eventType === 'payment.failed') {
-      nextSub = transitionSubscriptionState(current, { type: 'mark_past_due' }, nowMs);
+      nextSub = transitionSubscriptionState(currentSub, { type: 'mark_past_due' }, nowMs);
       txStatus = 'failed';
     } else if (payload.eventType === 'subscription.canceled') {
-      nextSub = transitionSubscriptionState(current, { type: 'cancel' }, nowMs);
+      nextSub = transitionSubscriptionState(currentSub, { type: 'cancel' }, nowMs);
       txStatus = 'succeeded';
     } else if (payload.eventType === 'payment.refunded') {
-      nextSub = transitionSubscriptionState(current, { type: 'expire' }, nowMs);
+      nextSub = transitionSubscriptionState(currentSub, { type: 'expire' }, nowMs);
       txStatus = 'refunded';
     }
 
-    this.subscriptions.set(payload.uid, nextSub);
-
-    const tx: PaymentTransactionRecord = {
-      id: `tx_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-      eventId: payload.eventId,
-      uid: payload.uid,
+    const txRecord: PaymentTransactionRecord = {
+      id: `tx_${nowMs}_${crypto.randomBytes(3).toString('hex')}`,
+      eventId: safeEventId,
+      uid: safeUid,
       planId: payload.planId,
       amountVnd: Math.max(0, Math.round(payload.amountVnd || 0)),
       currency: 'VND',
@@ -373,10 +448,16 @@ export class PaymentLedgerProcessor {
       status: txStatus,
       createdAt: new Date(nowMs).toISOString(),
     };
-    this.transactions.unshift(tx);
 
-    return { duplicate: false, subscription: nextSub, transaction: tx };
-  }
+    tx.set(eventDocPath, {
+      ...txRecord,
+      eventType: payload.eventType,
+      timestampMs: payload.timestampMs,
+    });
+    tx.set(subDocPath, nextSub);
+
+    return { duplicate: false, subscription: nextSub, transaction: txRecord };
+  });
 }
 
 export function assertTenantIsolation(params: {
@@ -433,7 +514,7 @@ export function validatePromotionCode(
   };
 }
 
-export function computeRealSaasMetrics(params: {
+export function calculateRealSaasMetrics(params: {
   subscriptions: SubscriptionRecord[];
   transactions: PaymentTransactionRecord[];
   totalUsers: number;
@@ -475,4 +556,20 @@ export function computeRealSaasMetrics(params: {
   };
 }
 
-export const sharedPaymentLedger = new PaymentLedgerProcessor();
+export async function computeRealSaasMetrics(params: {
+  totalUsers: number;
+  totalAiCostUsd: number;
+  store?: ServerStoreAdapter;
+}) {
+  const store = params.store ?? getActiveServerStore();
+  const [subscriptions, transactions] = await Promise.all([
+    listSubscriptionsFromStore(store),
+    listPaymentEventsFromStore(store),
+  ]);
+  return calculateRealSaasMetrics({
+    subscriptions,
+    transactions,
+    totalUsers: params.totalUsers,
+    totalAiCostUsd: params.totalAiCostUsd,
+  });
+}

@@ -1,8 +1,9 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { ROOT_DIR } from './server/services/storeAndGradingService';
+import { ROOT_DIR, sanitizeForLog } from './server/services/storeAndGradingService';
 import {
   apiRateLimiter,
   logProductionAppCheckReadinessWarning,
@@ -22,7 +23,11 @@ import {
 } from './server/routes/hskExamRoutes';
 import { registerTeacherPlatformRoutes } from './server/routes/teacherPlatformRoutes';
 import { registerAdminRoutes } from './server/routes/adminRoutes';
-import { registerSaasRoutes } from './server/routes/saasRoutes';
+import {
+  PAYMENT_WEBHOOK_PATH,
+  paymentWebhookRawBodyParser,
+  registerSaasRoutes,
+} from './server/routes/saasRoutes';
 
 export * from './server/services/storeAndGradingService';
 export * from './server/services/geminiAiService';
@@ -43,7 +48,11 @@ const __filename = fileURLToPath(import.meta.url);
 export const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  const incomingId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'].trim() : '';
+  const requestId = /^[a-zA-Z0-9_-]{8,64}$/.test(incomingId) ? incomingId : crypto.randomUUID();
+  (req as Request & { requestId?: string }).requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
@@ -63,6 +72,8 @@ app.use((_req, res, next) => {
 // File đề HSK gửi lên để AI đọc lớn hơn 1 MB: đọc riêng trước bộ đọc chung.
 app.use(HSK_ANALYZE_PATH, hskAnalyzeBodyParser);
 app.use(HSK_UPLOAD_CHUNK_PATH, hskChunkBodyParser);
+// Webhook thanh toán phải giữ nguyên raw Buffer để kiểm tra HMAC trước khi JSON.parse.
+app.use(PAYMENT_WEBHOOK_PATH, paymentWebhookRawBodyParser);
 app.use(express.json({ limit: '1mb' }));
 
 // 1. Health check & self-hosted Hanzi stroke order static/API routes
@@ -109,7 +120,13 @@ export function registerFinalErrorHandler(target: express.Express): void {
         : (err as { type?: string })?.type === 'entity.too.large'
         ? 413
         : 500;
-    if (status === 500) console.error('[server] unhandled error on', req.method, req.path, err);
+    const requestId = (req as Request & { requestId?: string }).requestId || 'unknown';
+    if (status === 500) {
+      console.error(
+        `[server] unhandled error [reqId=${requestId}] on ${req.method} ${req.path}:`,
+        sanitizeForLog(err)
+      );
+    }
     res.status(status).json({
       error:
         status === 400
@@ -117,6 +134,7 @@ export function registerFinalErrorHandler(target: express.Express): void {
           : status === 413
           ? 'Dữ liệu gửi lên quá lớn.'
           : 'Máy chủ gặp lỗi, vui lòng thử lại.',
+      requestId,
     });
   });
 }

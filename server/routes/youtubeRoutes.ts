@@ -4,7 +4,6 @@ import { pinyin } from 'pinyin-pro';
 import { adminDb } from '../services/storeAndGradingService';
 import {
   BINBIN_SYSTEM_INSTRUCTION,
-  getAiDailyLimit,
   getGeminiClient,
   parseModelJson,
   sanitizeAiOutputObject,
@@ -818,10 +817,7 @@ async function checkOptionalAiPermission(req: Request): Promise<boolean> {
     if (!(await isUserAuthorizedForAi(verifiedUser, hintClassId))) {
       return false;
     }
-    const quota = await checkAndIncrementAiFirestoreQuota(
-      verifiedUser.uid,
-      getAiDailyLimit()
-    );
+    const quota = await checkAndIncrementAiFirestoreQuota(verifiedUser.uid);
     return quota.allowed;
   } catch {
     return false;

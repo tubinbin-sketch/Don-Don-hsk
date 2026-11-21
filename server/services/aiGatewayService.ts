@@ -1,8 +1,13 @@
 import { sanitizeAiUserInput, sanitizeAiOutputObject } from './geminiAiService';
 import { anthropicModelChain, geminiModelChain, groqModelChain } from './aiModelConfig';
+import { getActiveServerStore, RATE_LIMIT_TTL_RETENTION_MS } from './storeAndGradingService';
+import { getPlanDefinition, getUserSubscriptionFromStore } from './saasBillingService';
 
 export type GatewayProviderId = 'gemini' | 'anthropic' | 'groq';
 export type TutorDifficultyBand = 'hsk1-2' | 'hsk3-4' | 'hsk5-6' | 'advanced';
+
+export const AI_PROVIDER_SETTINGS_DOC_PATH = 'platformSettings/aiProviders';
+export const AI_PROVIDER_SETTINGS_CACHE_TTL_MS = 30_000;
 
 export interface AiGatewayRequest {
   providerOrder?: GatewayProviderId[];
@@ -15,6 +20,11 @@ export interface AiGatewayRequest {
   timeoutMs?: number;
   creditCost?: number;
   dailyQuotaLimit?: number;
+  skipQuotaCheck?: boolean;
+  skipPromptSanitization?: boolean;
+  parallel?: boolean;
+  task?: 'chat' | 'fast';
+  nowMs?: number;
 }
 
 export interface AiGatewayLogEntry {
@@ -54,12 +64,14 @@ export interface AiGatewayExecutionResult<T = string> {
   errorMessage?: string;
 }
 
+export type ProviderInvokerResult = string | { text: string; model?: string };
+
 export type ProviderInvoker = (params: {
   provider: GatewayProviderId;
   model: string;
   sanitizedPrompt: string;
   signal?: AbortSignal;
-}) => Promise<string>;
+}) => Promise<ProviderInvokerResult>;
 
 const DEFAULT_MAX_INPUT_CHARS = 4_000;
 const DEFAULT_MAX_INPUT_TOKENS = 2_400;
@@ -74,10 +86,56 @@ const ESTIMATED_USD_PER_1M_TOKENS: Record<GatewayProviderId, { input: number; ou
   groq: { input: 0.08, output: 0.24 },
 };
 
-const pausedProviders = new Set<GatewayProviderId>();
+interface ProviderPauseCacheEntry {
+  paused: Record<GatewayProviderId, boolean>;
+  fetchedAtMs: number;
+}
+
+let providerPauseCache: ProviderPauseCacheEntry | null = null;
 const providerFailures = new Map<GatewayProviderId, { count: number; openUntilMs: number }>();
 const requestLogs: AiGatewayLogEntry[] = [];
-const perUidDailyCredits = new Map<string, { dayKey: string; used: number }>();
+
+function emptyPauseState(): Record<GatewayProviderId, boolean> {
+  return { gemini: false, anthropic: false, groq: false };
+}
+
+function parsePauseDoc(doc: Record<string, any> | null | undefined): Record<GatewayProviderId, boolean> {
+  if (!doc || typeof doc !== 'object') {
+    return emptyPauseState();
+  }
+  const nested = doc.paused && typeof doc.paused === 'object' ? doc.paused : doc;
+  return {
+    gemini: Boolean(nested.gemini),
+    anthropic: Boolean(nested.anthropic),
+    groq: Boolean(nested.groq),
+  };
+}
+
+export async function loadAiProviderPauseState(
+  nowMs = Date.now(),
+  forceRefresh = false
+): Promise<Record<GatewayProviderId, boolean>> {
+  if (
+    !forceRefresh &&
+    providerPauseCache &&
+    nowMs - providerPauseCache.fetchedAtMs < AI_PROVIDER_SETTINGS_CACHE_TTL_MS
+  ) {
+    return { ...providerPauseCache.paused };
+  }
+
+  try {
+    const doc = await getActiveServerStore().getDoc(AI_PROVIDER_SETTINGS_DOC_PATH);
+    const paused = parsePauseDoc(doc);
+    providerPauseCache = { paused, fetchedAtMs: nowMs };
+    return { ...paused };
+  } catch {
+    return providerPauseCache ? { ...providerPauseCache.paused } : emptyPauseState();
+  }
+}
+
+export function invalidateAiProviderPauseCacheForTest(): void {
+  providerPauseCache = null;
+}
 
 export function estimateTokenCount(text: string): number {
   if (!text) return 0;
@@ -127,17 +185,43 @@ export function isProviderConfigured(provider: GatewayProviderId): boolean {
   return Boolean(key && !/^(my|your)[_-]?groq|^<.*>$|^changeme$/i.test(key));
 }
 
-export function setAiProviderPausedByAdmin(provider: GatewayProviderId, paused: boolean): void {
-  if (paused) {
-    pausedProviders.add(provider);
-  } else {
-    pausedProviders.delete(provider);
+export async function setAiProviderPausedByAdmin(
+  provider: GatewayProviderId,
+  paused: boolean,
+  nowMs = Date.now()
+): Promise<Record<GatewayProviderId, boolean>> {
+  const current = await loadAiProviderPauseState(nowMs, true);
+  const nextPaused: Record<GatewayProviderId, boolean> = {
+    ...current,
+    [provider]: Boolean(paused),
+  };
+
+  await getActiveServerStore().setDoc(
+    AI_PROVIDER_SETTINGS_DOC_PATH,
+    {
+      paused: nextPaused,
+      updatedAt: new Date(nowMs).toISOString(),
+    },
+    { merge: true }
+  );
+
+  providerPauseCache = { paused: nextPaused, fetchedAtMs: nowMs };
+  if (!paused) {
     providerFailures.delete(provider);
   }
+  return { ...nextPaused };
 }
 
 export function isAiProviderPaused(provider: GatewayProviderId): boolean {
-  return pausedProviders.has(provider);
+  return Boolean(providerPauseCache?.paused[provider]);
+}
+
+export async function isAiProviderPausedAsync(
+  provider: GatewayProviderId,
+  nowMs = Date.now()
+): Promise<boolean> {
+  const state = await loadAiProviderPauseState(nowMs);
+  return Boolean(state[provider]);
 }
 
 function recordProviderFailure(provider: GatewayProviderId, nowMs = Date.now()): void {
@@ -160,30 +244,91 @@ function appendGatewayLog(entry: AiGatewayLogEntry): void {
   }
 }
 
-export function consumeGatewayCredit(
+export async function resolveUserPlanAiDailyQuota(
   uid: string,
-  creditCost: number,
-  dailyLimit: number,
-  nowMs = Date.now()
-): { allowed: boolean; used: number; remaining: number } {
-  const dayKey = currentUtcDayKey(nowMs);
-  const key = `${uid}:${dayKey}`;
-  const current = perUidDailyCredits.get(key);
-  const usedBefore = current && current.dayKey === dayKey ? current.used : 0;
-  if (usedBefore + creditCost > dailyLimit) {
+  explicitDailyLimit?: number
+): Promise<number> {
+  if (typeof explicitDailyLimit === 'number' && Number.isFinite(explicitDailyLimit) && explicitDailyLimit > 0) {
+    return Math.floor(explicitDailyLimit);
+  }
+  const cleanUid = String(uid || '').trim();
+  const freePlanQuota = getPlanDefinition('free').aiDailyQuota;
+  const rawEnvLimit = (process.env.AI_DAILY_LIMIT || '').trim();
+  const parsedEnvLimit = rawEnvLimit ? Number(rawEnvLimit) : NaN;
+  const effectiveFreeQuota =
+    Number.isFinite(parsedEnvLimit) && parsedEnvLimit >= 1 && parsedEnvLimit <= 5000
+      ? Math.floor(parsedEnvLimit)
+      : freePlanQuota;
+
+  if (!cleanUid) {
+    return effectiveFreeQuota;
+  }
+  const sub = await getUserSubscriptionFromStore(cleanUid);
+  const isEntitled =
+    sub.status === 'active' || sub.status === 'trial' || sub.status === 'grace_period';
+  if (!isEntitled || sub.planId === 'free') {
+    return effectiveFreeQuota;
+  }
+  return getPlanDefinition(sub.planId).aiDailyQuota;
+}
+
+export async function consumeSharedAiDailyQuota(params: {
+  uid: string;
+  creditCost?: number;
+  dailyQuotaLimit?: number;
+  nowMs?: number;
+}): Promise<{ allowed: boolean; used: number; remaining: number; dailyLimit: number }> {
+  const cleanUid = String(params.uid || '').trim() || 'unknown';
+  const creditCost = Math.max(1, Math.floor(params.creditCost ?? 1));
+  const nowMs = params.nowMs ?? Date.now();
+  const dailyLimit = await resolveUserPlanAiDailyQuota(cleanUid, params.dailyQuotaLimit);
+  const dateStr = currentUtcDayKey(nowMs);
+  const usageId = `${cleanUid}_${dateStr}`;
+  const store = getActiveServerStore();
+
+  if (creditCost === 1 && typeof store.incrementAiUsageTransaction === 'function') {
+    const res = await store.incrementAiUsageTransaction(usageId, cleanUid, dateStr, dailyLimit);
     return {
-      allowed: false,
-      used: usedBefore,
-      remaining: Math.max(0, dailyLimit - usedBefore),
+      allowed: res.allowed,
+      used: res.count,
+      remaining: Math.max(0, dailyLimit - res.count),
+      dailyLimit,
     };
   }
-  const nextUsed = usedBefore + creditCost;
-  perUidDailyCredits.set(key, { dayKey, used: nextUsed });
-  return {
-    allowed: true,
-    used: nextUsed,
-    remaining: Math.max(0, dailyLimit - nextUsed),
-  };
+
+  return await store.runTransaction(async (tx) => {
+    const docPath = `aiUsage/${usageId}`;
+    const existing = await tx.get(docPath);
+    const currentCount = existing ? Number(existing.count || 0) : 0;
+    if (currentCount + creditCost > dailyLimit) {
+      return {
+        allowed: false,
+        used: currentCount,
+        remaining: Math.max(0, dailyLimit - currentCount),
+        dailyLimit,
+      };
+    }
+    const nextCount = currentCount + creditCost;
+    const expiresAtDate = new Date(nowMs + 2 * RATE_LIMIT_TTL_RETENTION_MS);
+    tx.set(
+      docPath,
+      {
+        uid: cleanUid,
+        date: dateStr,
+        count: nextCount,
+        updatedAt: new Date(nowMs).toISOString(),
+        expiresAt: expiresAtDate,
+        expiresAtIso: expiresAtDate.toISOString(),
+      },
+      { merge: true }
+    );
+    return {
+      allowed: true,
+      used: nextCount,
+      remaining: Math.max(0, dailyLimit - nextCount),
+      dailyLimit,
+    };
+  });
 }
 
 export function buildLevelAdaptiveTutorPrompt(band: TutorDifficultyBand): string {
@@ -235,6 +380,19 @@ export function wrapTeacherAiGeneratedDraft<T extends Record<string, unknown>>(p
   };
 }
 
+function normalizeProviderInvokerOutput(
+  res: ProviderInvokerResult,
+  fallbackModel: string
+): { text: string; model: string } {
+  if (typeof res === 'string') {
+    return { text: res, model: fallbackModel };
+  }
+  return {
+    text: typeof res?.text === 'string' ? res.text : '',
+    model: typeof res?.model === 'string' && res.model.trim() ? res.model.trim() : fallbackModel,
+  };
+}
+
 export async function executeAiGatewayCall<T = string>(params: {
   request: AiGatewayRequest;
   invokeProvider: ProviderInvoker;
@@ -243,12 +401,13 @@ export async function executeAiGatewayCall<T = string>(params: {
 }): Promise<AiGatewayExecutionResult<T>> {
   const startedAt = Date.now();
   const { request, invokeProvider, parseOutput, isProviderAvailableOverride } = params;
+  const nowMs = request.nowMs ?? startedAt;
 
   const maxChars = request.maxInputChars ?? DEFAULT_MAX_INPUT_CHARS;
   const maxTokens = request.maxInputTokens ?? DEFAULT_MAX_INPUT_TOKENS;
   const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const creditCost = Math.max(1, request.creditCost ?? 1);
-  const dailyQuotaLimit = Math.max(1, request.dailyQuotaLimit ?? 60);
+  const taskKind = request.task ?? 'fast';
 
   if (typeof request.prompt !== 'string' || !request.prompt.trim()) {
     appendGatewayLog({
@@ -288,7 +447,9 @@ export async function executeAiGatewayCall<T = string>(params: {
     };
   }
 
-  const sanitizedPrompt = sanitizeAiUserInput(request.prompt, maxChars);
+  const sanitizedPrompt = request.skipPromptSanitization
+    ? request.prompt.slice(0, maxChars)
+    : sanitizeAiUserInput(request.prompt, maxChars);
   if (!sanitizedPrompt) {
     return {
       ok: false,
@@ -314,37 +475,56 @@ export async function executeAiGatewayCall<T = string>(params: {
     };
   }
 
-  const quota = consumeGatewayCredit(request.uid, creditCost, dailyQuotaLimit);
-  if (!quota.allowed) {
-    appendGatewayLog({
-      id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      timestamp: new Date().toISOString(),
-      endpoint: request.endpoint,
-      uidHash: hashUidForLogs(request.uid),
-      provider: 'none',
-      model: 'none',
-      status: 'quota_exceeded',
-      latencyMs: Date.now() - startedAt,
-      inputTokens,
-      outputTokens: 0,
-      estimatedCostUsd: 0,
-      errorCode: 'QUOTA_EXCEEDED',
-    });
-    return {
-      ok: false,
-      inputTokens,
-      outputTokens: 0,
-      estimatedCostUsd: 0,
-      latencyMs: Date.now() - startedAt,
-      errorStatus: 429,
-      errorMessage: 'Bạn đã hết hạn mức lượt gọi AI trong ngày hôm nay.',
-    };
+  if (!request.skipQuotaCheck) {
+    try {
+      const quota = await consumeSharedAiDailyQuota({
+        uid: request.uid,
+        creditCost,
+        dailyQuotaLimit: request.dailyQuotaLimit,
+        nowMs,
+      });
+      if (!quota.allowed) {
+        appendGatewayLog({
+          id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          endpoint: request.endpoint,
+          uidHash: hashUidForLogs(request.uid),
+          provider: 'none',
+          model: 'none',
+          status: 'quota_exceeded',
+          latencyMs: Date.now() - startedAt,
+          inputTokens,
+          outputTokens: 0,
+          estimatedCostUsd: 0,
+          errorCode: 'QUOTA_EXCEEDED',
+        });
+        return {
+          ok: false,
+          inputTokens,
+          outputTokens: 0,
+          estimatedCostUsd: 0,
+          latencyMs: Date.now() - startedAt,
+          errorStatus: 429,
+          errorMessage: `Bạn đã hết hạn mức lượt gọi AI trong ngày hôm nay (${quota.dailyLimit} lượt/ngày).`,
+        };
+      }
+    } catch {
+      return {
+        ok: false,
+        inputTokens,
+        outputTokens: 0,
+        estimatedCostUsd: 0,
+        latencyMs: Date.now() - startedAt,
+        errorStatus: 503,
+        errorMessage: 'Hệ thống kiểm soát hạn mức AI tạm thời gián đoạn. Vui lòng thử lại sau.',
+      };
+    }
   }
 
+  const pausedState = await loadAiProviderPauseState(nowMs);
   const order: GatewayProviderId[] = request.providerOrder || ['gemini', 'anthropic', 'groq'];
-  const nowMs = Date.now();
   const candidates = order.filter((provider) => {
-    if (pausedProviders.has(provider)) return false;
+    if (pausedState[provider]) return false;
     const circuit = providerFailures.get(provider);
     if (circuit && circuit.openUntilMs > nowMs) return false;
     return isProviderAvailableOverride
@@ -378,24 +558,23 @@ export async function executeAiGatewayCall<T = string>(params: {
     };
   }
 
-  let lastErrorStatus = 502;
-  let lastErrorMessage = 'AI phản hồi không hợp lệ, vui lòng thử lại.';
-
-  for (const provider of candidates) {
-    const model =
+  const invokeSingleProvider = async (
+    provider: GatewayProviderId
+  ): Promise<AiGatewayExecutionResult<T>> => {
+    const defaultModel =
       provider === 'gemini'
-        ? geminiModelChain('fast')[0]
+        ? geminiModelChain(taskKind)[0]
         : provider === 'anthropic'
-        ? anthropicModelChain('fast')[0]
-        : groqModelChain('fast')[0];
+        ? anthropicModelChain(taskKind)[0]
+        : groqModelChain(taskKind)[0];
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      const rawText = await Promise.race<string>([
-        invokeProvider({ provider, model, sanitizedPrompt, signal: controller.signal }),
-        new Promise<string>((_, reject) => {
+      const invokerOutput = await Promise.race<ProviderInvokerResult>([
+        invokeProvider({ provider, model: defaultModel, sanitizedPrompt, signal: controller.signal }),
+        new Promise<ProviderInvokerResult>((_, reject) => {
           timer = setTimeout(() => {
             controller.abort();
             reject(new Error('AI_GATEWAY_TIMEOUT'));
@@ -404,12 +583,19 @@ export async function executeAiGatewayCall<T = string>(params: {
       ]);
       if (timer) clearTimeout(timer);
 
+      const { text: rawText, model: resolvedModel } = normalizeProviderInvokerOutput(
+        invokerOutput,
+        defaultModel
+      );
+
       if (typeof rawText !== 'string' || !rawText.trim()) {
         throw new SyntaxError('Empty AI response');
       }
 
       const parsed = parseOutput
         ? parseOutput(rawText)
+        : request.skipPromptSanitization
+        ? (rawText as unknown as T)
         : (sanitizeAiOutputObject(rawText) as unknown as T);
       const outputTokens = estimateTokenCount(rawText);
       const costUsd = estimateRequestCostUsd(provider, inputTokens, outputTokens);
@@ -422,7 +608,7 @@ export async function executeAiGatewayCall<T = string>(params: {
         endpoint: request.endpoint,
         uidHash: hashUidForLogs(request.uid),
         provider,
-        model,
+        model: resolvedModel,
         status: 'ok',
         latencyMs,
         inputTokens,
@@ -433,7 +619,7 @@ export async function executeAiGatewayCall<T = string>(params: {
       return {
         ok: true,
         provider,
-        model,
+        model: resolvedModel,
         output: parsed,
         inputTokens,
         outputTokens,
@@ -442,12 +628,16 @@ export async function executeAiGatewayCall<T = string>(params: {
       };
     } catch (err) {
       if (timer) clearTimeout(timer);
-      const isTimeout = err instanceof Error && err.message === 'AI_GATEWAY_TIMEOUT';
+      const isTimeout =
+        err instanceof Error &&
+        (err.message === 'AI_GATEWAY_TIMEOUT' ||
+          /timeout|timed out|deadline/i.test(err.message) ||
+          (err as { status?: number }).status === 504);
       const isParseError = err instanceof SyntaxError;
-      recordProviderFailure(provider);
+      recordProviderFailure(provider, nowMs);
 
-      lastErrorStatus = isTimeout ? 504 : isParseError ? 502 : 503;
-      lastErrorMessage = isTimeout
+      const errorStatus = isTimeout ? 504 : isParseError ? 502 : 503;
+      const errorMessage = isTimeout
         ? 'Yêu cầu AI quá thời gian chờ. Vui lòng thử lại.'
         : isParseError
         ? 'Phản hồi từ AI không đúng định dạng dữ liệu.'
@@ -459,7 +649,7 @@ export async function executeAiGatewayCall<T = string>(params: {
         endpoint: request.endpoint,
         uidHash: hashUidForLogs(request.uid),
         provider,
-        model,
+        model: defaultModel,
         status: isTimeout ? 'timeout' : 'error',
         latencyMs: Date.now() - startedAt,
         inputTokens,
@@ -467,7 +657,65 @@ export async function executeAiGatewayCall<T = string>(params: {
         estimatedCostUsd: 0,
         errorCode: isTimeout ? 'TIMEOUT' : isParseError ? 'INVALID_RESPONSE' : 'PROVIDER_ERROR',
       });
+
+      return {
+        ok: false,
+        inputTokens,
+        outputTokens: 0,
+        estimatedCostUsd: 0,
+        latencyMs: Date.now() - startedAt,
+        errorStatus,
+        errorMessage,
+      };
     }
+  };
+
+  if (request.parallel && candidates.length >= 2) {
+    const parallelPair = candidates.slice(0, 2);
+    try {
+      const winner = await Promise.any(
+        parallelPair.map(async (provider) => {
+          const outcome = await invokeSingleProvider(provider);
+          if (!outcome.ok) {
+            throw outcome;
+          }
+          return outcome;
+        })
+      );
+      return winner;
+    } catch (aggErr: any) {
+      const firstErr = Array.isArray(aggErr?.errors) ? aggErr.errors[0] : aggErr;
+      if (candidates.length > 2) {
+        for (const fallbackProvider of candidates.slice(2)) {
+          const fallbackRes = await invokeSingleProvider(fallbackProvider);
+          if (fallbackRes.ok) return fallbackRes;
+        }
+      }
+      if (firstErr && typeof firstErr === 'object' && 'ok' in firstErr) {
+        return firstErr as AiGatewayExecutionResult<T>;
+      }
+      return {
+        ok: false,
+        inputTokens,
+        outputTokens: 0,
+        estimatedCostUsd: 0,
+        latencyMs: Date.now() - startedAt,
+        errorStatus: 503,
+        errorMessage: 'Nhà cung cấp AI tạm thời gián đoạn.',
+      };
+    }
+  }
+
+  let lastErrorStatus = 502;
+  let lastErrorMessage = 'AI phản hồi không hợp lệ, vui lòng thử lại.';
+
+  for (const provider of candidates) {
+    const attempt = await invokeSingleProvider(provider);
+    if (attempt.ok) {
+      return attempt;
+    }
+    lastErrorStatus = attempt.errorStatus ?? 503;
+    lastErrorMessage = attempt.errorMessage ?? lastErrorMessage;
   }
 
   return {
@@ -483,13 +731,14 @@ export async function executeAiGatewayCall<T = string>(params: {
 
 export function getAiGatewayMetrics() {
   const nowMs = Date.now();
+  const paused = providerPauseCache?.paused ?? emptyPauseState();
   const providers: ProviderRuntimeState[] = (['gemini', 'anthropic', 'groq'] as const).map(
     (id) => {
       const fail = providerFailures.get(id);
       return {
         id,
         configured: isProviderConfigured(id),
-        pausedByAdmin: pausedProviders.has(id),
+        pausedByAdmin: Boolean(paused[id]),
         consecutiveFailures: fail?.count || 0,
         circuitOpenUntilMs: fail && fail.openUntilMs > nowMs ? fail.openUntilMs : 0,
         models:
@@ -523,9 +772,13 @@ export function getAiGatewayMetrics() {
   };
 }
 
+export async function getAiGatewayMetricsAsync(nowMs = Date.now()) {
+  await loadAiProviderPauseState(nowMs);
+  return getAiGatewayMetrics();
+}
+
 export function resetAiGatewayStateForTest(): void {
-  pausedProviders.clear();
+  providerPauseCache = null;
   providerFailures.clear();
   requestLogs.length = 0;
-  perUidDailyCredits.clear();
 }

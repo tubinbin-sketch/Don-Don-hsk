@@ -1,45 +1,32 @@
 # Báo cáo Sẵn sàng Sản xuất — DonDon HSK (`PRODUCTION_READINESS_REPORT`)
 
-**Phán quyết tổng thể**: **CONDITIONAL GO (Đạt điều kiện phát hành sau khi hoàn tất cấu hình hạ tầng Production bởi chủ sở hữu dự án)**
+- **Ngày kiểm chứng đồng bộ**: `2026-11-21` (Phiên bản `package.json`: `1.0.0`)
+- **Bản lưu lịch sử trước nghiệm thu V10**: [`docs/archive/v9-v10-pre-verification/PRODUCTION_READINESS_REPORT.md`](./archive/v9-v10-pre-verification/PRODUCTION_READINESS_REPORT.md)
+- **Phán quyết tổng thể**: **CONDITIONAL GO** — Mã nguồn đạt chất lượng cao và đã vượt qua toàn bộ kiểm thử tự động trong sandbox; **CHƯA được phép mở Production công khai** trước khi chủ sở hữu hoàn tất các hạng mục hạ tầng, bảo mật và cấu hình môi trường bên ngoài ở Mục 2 (xem chi tiết tại [`PRODUCTION_DEPLOYMENT_REPORT.md`](./PRODUCTION_DEPLOYMENT_REPORT.md) và [`ENGINEERING_VERIFICATION_REPORT.md`](./ENGINEERING_VERIFICATION_REPORT.md)).
 
 ---
 
-## 1. Tổng hợp Kết quả Kiểm định Thực tế (Đã chạy trực tiếp)
+## 1. Tổng hợp Kết quả Kiểm định Thực tế (Cùng 1 lượt chạy ngày `2026-11-21`)
 
-Mọi hạng mục dưới đây đều được thực thi trực tiếp trên mã nguồn sau cùng — **không suy đoán, không bỏ qua lỗi**:
-
-| Hạng mục kiểm định | Lệnh thực thi | Kết quả thực tế | Trạng thái |
-| :--- | :--- | :--- | :---: |
-| Kiểm tra kiểu tĩnh TypeScript (`strict`) | `npm run lint` (`tsc --noEmit`) | `0` lỗi trên cả Frontend (`src/`) và Backend (`server/`) | **PASS** |
-| Kiểm thử đơn vị, tích hợp & bảo mật | `npm test` | **322 / 322** tests PASS, `12` suites, `0` fail, `0` skip (`20.67s`) | **PASS** |
-| Kiểm tra Firestore Security Rules | `npm run test:rules` | `eslint firestore.rules`: `0` lỗi; `10 / 10` tests PASS (`0.75s`) | **PASS** |
-| Đóng gói Production Frontend + PWA | `npm run build` (`vite build`) | Thành công trong `3.45s`, `1880` modules, Workbox precache `189` entries (`4025.95 KiB`) | **PASS** |
-| Đóng gói Production Backend | `npm run build:server` (`esbuild`) | `dist-server/server.js` (`674.9 kB`) trong `49ms` | **PASS** |
-| Kiểm thử E2E trình duyệt thật (Chromium) | `npm run test:e2e` | **4 / 4** luồng trọng yếu PASS, `0` pageerrors | **PASS** |
-| Kiểm định giao diện & responsive (`playwright-cli`) | Desktop `1440×900` & Mobile `390×844` | 7 tuyến (`/gioi-thieu`, `/`, `/van-hoc`, `/bang-gia`, `/ho-so`, `/admin`): `0` lỗi console, `0` tràn ngang | **PASS** |
-| Kiểm toán gói phụ thuộc (`bun.lock`) | `bun audit --prod` | 5 lỗ hổng bắc cầu (1 high, 2 moderate, 2 low) — xem chi tiết mục 2 & `SECURITY_FINAL_REPORT.md` | **CẦN LƯU Ý** |
-
----
-
-## 2. Những hạng mục CHƯA thể tự xác minh trong Sandbox (Điều kiện trước Go-Live)
-
-Để giữ tuyệt đối tính trung thực kỹ thuật, các hạng mục phụ thuộc hạ tầng bên ngoài sau đây cần chủ sở hữu dự án thực hiện trước khi mở traffic thật:
-
-1. **Triển khai `firestore.rules` và kiểm thử trên Firebase Firestore Emulator / Staging thật**: Chạy `npm run deploy:rules` trên project Firebase đích (`gen-lang-client-0729047629`).
-2. **Thiết lập Secret Manager / biến môi trường Production**: `GEMINI_API_KEY`, `TEACHER_EMAIL_ALLOWLIST`, `SUPER_ADMIN_EMAIL_ALLOWLIST`, `RATE_LIMIT_HMAC_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `ALLOWED_ORIGINS`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, `ENFORCE_APP_CHECK=true`.
-3. **Đo Lighthouse thực tế trên URL HTTPS đã triển khai**: Đo Performance, Accessibility, Best Practices, SEO trên Cloud Run / Vercel thật (không ước lượng bằng tay).
-4. **Rà soát gói phụ thuộc bắc cầu**: 1 cảnh báo `high` ở `@grpc/grpc-js@1.9.16` (đi qua nhánh `firebase > @firebase/firestore-compat > @firebase/firestore` — lưu ý `firebase-admin` đang dùng bản đã vá `@grpc/grpc-js@1.14.7`) cùng `glob`/`minimatch`/`fast-xml-parser`. Cần khóa/nâng cấp phiên bản tương thích trong bước release CI trước khi gắn nhãn production.
-5. **Kiểm thử cổng thanh toán Sandbox thực**: Xác minh webhook thực tế với đối tác thanh toán nếu bật bán gói trả phí (hiện trang `/bang-gia` đã công khai minh bạch trạng thái chờ kích hoạt cổng thanh toán).
+| Hạng mục kiểm định | Lệnh thực thi | Exit code | Kết quả thực tế | Trạng thái |
+| :--- | :--- | :---: | :--- | :---: |
+| Khóa gói phụ thuộc (`bun.lock`) | `bun install --frozen-lockfile` | `0` | `Checked 735 installs across 830 packages (no changes)` (`54ms`) | **PASS** |
+| Kiểm tra kiểu tĩnh TypeScript (`strict`) | `npm run lint` (`tsc --noEmit`) | `0` | `0` lỗi trên cả Frontend (`src/`) và Backend (`server/`) | **PASS** |
+| Kiểm thử đơn vị, tích hợp & bảo mật | `npm test` | `0` | **329 / 329** tests PASS, `13` suites, `0` fail, `0` skip (`25,83s`) | **PASS** |
+| Kiểm tra Firestore Security Rules | `npm run test:rules` | `0` | `eslint firestore.rules`: `0` lỗi; `10 / 10` tests PASS qua `FirestoreRulesLocalVerifier` (`1,29s`) — **KHÔNG phải Live Firebase Emulator** (container không có Java JDK) | **PASS CỤC BỘ (CHƯA EMULATOR)** |
+| Đóng gói Production Frontend + PWA | `npm run build` (`vite build && npm run build:server`) | `0` | `1.880` modules (`4,31s`); `index-*.js` `334,45 kB` (`92,31 kB` gzip); Workbox precache `189` entries (`4.026,14 KiB`) | **PASS** |
+| Đóng gói Production Backend | `npm run build:server` (`esbuild`) | `0` | `dist-server/server.js` (`694,3 kB`) trong `64ms` | **PASS** |
+| Kiểm thử E2E trình duyệt thật (Chromium) | `npm run test:e2e` | `0` | **4 / 4** luồng trọng yếu PASS, `0` pageerrors (`48,94s`) | **PASS** |
+| Kiểm định giao diện & responsive (`playwright-cli`) | 12 tuyến × 4 viewport (`1440×900`, `1366×768`, `768×1024`, `390×844`) | `0` | **48 / 48** tổ hợp: `0` tràn ngang (`scrollWidth === innerWidth`), `0` lỗi console | **PASS** |
+| Kiểm toán gói phụ thuộc Production | `bun audit --prod` | `1` | **5 lỗ hổng bắc cầu** (`1 high`: `@grpc/grpc-js@1.9.16`, `2 moderate`: `glob`, `minimatch`, `2 low`: `@grpc/grpc-js`, `fast-xml-parser`) | **CẦN XỬ LÝ / THEO DÕI** |
 
 ---
 
-## 3. Đánh giá tổng thể theo 9 phân hệ đã nâng cấp (Prompts 02–09)
+## 2. Những hạng mục CHƯA thể tự xác minh trong Sandbox (Điều kiện Bắt buộc trước Go-Live)
 
-- **Design System & Layouts (Prompt 02)**: Đầy đủ 5 layout thống nhất, bộ UI primitives chuẩn hóa, trang Hồ sơ & Cài đặt có autosave và xuất/đặt lại dữ liệu an toàn.
-- **Public Landing & SEO (Prompt 03)**: Trang `/gioi-thieu`, `/bang-gia`, `/huong-dan`, `/dieu-khoan`, `robots.txt`, `sitemap.xml`, `usePageSeo` động + JSON-LD tuân thủ CSP nghiêm ngặt.
-- **Intelligent Learning Dashboard (Prompt 04)**: Trả lời đủ 5 câu hỏi học tập bằng động cơ thuần xác định, không số liệu ảo.
-- **HSK Content & Literature Engine (Prompt 05)**: 12 loại học liệu, thư viện Thơ Đường – Thành ngữ Public Domain & Ngữ pháp HSK (`/van-hoc`), quy trình kiểm duyệt bản nháp AI bắt buộc.
-- **Don Don AI Platform (Prompt 06)**: AI Gateway đa nhà cung cấp, circuit breaker, tạm dừng khẩn cấp, quota nguyên tử, niêm phong chấm AI (AES-256-GCM), minh bạch giới hạn chấm thanh điệu.
-- **Teacher & Classroom Platform (Prompt 07)**: Tổng quan giáo viên, lưu trữ lớp, duyệt điểm & lịch sử chấm, thông báo lớp cô lập quyền riêng tư học viên, lọc tệp tải lên nghiêm ngặt.
-- **Super Admin Console (Prompt 08)**: RBAC cưỡng chế ở máy chủ, nhật ký kiểm toán chuỗi băm SHA-256 bất biến, 0 rò rỉ API key.
-- **SaaS Commercialization (Prompt 09)**: Danh mục 4 gói từ máy chủ, máy trạng thái đăng ký, xác thực webhook HMAC-SHA256 chống replay & idempotent, cô lập multi-tenant.
+1. **Live Firebase Firestore Emulator & Triển khai Rules thật**: Container không có Java JDK nên `firestore.rules` và `storage.rules` mới kiểm tra bằng phân tích tĩnh (`eslint`) + bộ mô phỏng cục bộ (`FirestoreRulesLocalVerifier`). Bắt buộc chạy GitHub Actions CI (có Java 21 + `firebase-tools emulators:exec`) và triển khai `firebase deploy --only firestore:rules,storage` trên Firebase Project thật.
+2. **Biến môi trường & Secret Manager Production**: Thiết lập đầy đủ `GEMINI_API_KEY` (khuyến nghị thêm `ANTHROPIC_API_KEY`/`GROQ_API_KEY`), `TEACHER_EMAIL_ALLOWLIST`, `SUPER_ADMIN_EMAIL_ALLOWLIST`, `RATE_LIMIT_HMAC_SECRET`, `ALLOWED_ORIGINS`, `FIRESTORE_DATABASE_ID=ai-studio-hanu-09644848-ee7d-4963-8297-ede951f557d7`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, `ENFORCE_APP_CHECK=true`, `VITE_SITE_URL`.
+3. **Cập nhật workflow Cloud Run (`deploy-cloud-run.yml`)**: Hiện workflow chưa truyền `SUPER_ADMIN_EMAIL_ALLOWLIST`, `FIRESTORE_DATABASE_ID`, `ANTHROPIC_API_KEY`/`GROQ_API_KEY` và `PAYMENT_WEBHOOK_SECRET`.
+4. **Rà soát lỗ hổng bắc cầu (`bun audit --prod`)**: `@grpc/grpc-js@1.9.16` (`high`) xuất phát từ nhánh `firebase > @firebase/firestore-compat > @firebase/firestore` (còn `firebase-admin` đang dùng `1.14.7` đã vá). Cần theo dõi bản nâng cấp `firebase` hoặc kiểm tra loại bỏ nhánh compat trong vòng phát hành tiếp theo.
+5. **Kiểm thử trên thiết bị thật & URL HTTPS thật**: Chưa kiểm chứng iPhone Safari thực tế, Android Chrome thực tế, Lighthouse trên URL HTTPS thật, GCP Billing Budget Alert, Firestore PITR/Backup & TTL Policy trên `expiresAt`.
+6. **Cổng thanh toán thực tế (chỉ khi bật thương mại hóa)**: Hiện hệ thống chỉ sẵn sàng hạ tầng webhook HMAC-SHA256 trên raw body + lưu Firestore transactional (`subscriptions/{uid}`, `paymentEvents/{eventId}`), chưa kết nối đối tác thanh toán live; trang `/bang-gia` công khai trung thực trạng thái này.

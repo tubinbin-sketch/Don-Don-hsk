@@ -16,4 +16,4 @@ Disallow: /ho-so
 Disallow: /cai-dat
 Disallow: /api/
 
-Sitemap: https://dondonhsk.vn/sitemap.xml
+Sitemap: https://don-don-hsk.vercel.app/sitemap.xml

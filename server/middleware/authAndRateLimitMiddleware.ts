@@ -8,6 +8,7 @@ import {
   MAX_IN_MEMORY_RATE_LIMIT_DOCS,
 } from '../services/storeAndGradingService';
 import { getAiDailyLimit } from '../services/geminiAiService';
+import { resolveUserPlanAiDailyQuota } from '../services/aiGatewayService';
 
 // ============================================================================
 // 1. MULTI-INSTANCE RATE LIMITING VIA FIRESTORE (COLLECTION `rateLimits`)
@@ -419,27 +420,53 @@ export function isEmailInTeacherAllowlist(email?: string): boolean {
 }
 
 /**
- * Verifies teacher privileges on the server by checking BOTH:
- * 1. Verified email (`emailVerified === true`) AND email currently present in `TEACHER_EMAIL_ALLOWLIST`
- *    (so removing a teacher from `TEACHER_EMAIL_ALLOWLIST` blocks access immediately).
- * 2. Custom claim `user.role === 'teacher'` (or active `/teachers/{uid}` document with `role === 'teacher'`).
+ * Verifies teacher privileges on the server:
+ * - Always requires verified, non-anonymous Firebase identity (`emailVerified === true`).
+ * - Immediately rejects any user whose `/teachers/{uid}` record has `role === 'revoked'`.
+ * - Authorizes via EITHER:
+ *   1. Email currently present in `TEACHER_EMAIL_ALLOWLIST` AND (`user.role === 'teacher'` OR `/teachers/{uid}.role === 'teacher'`), OR
+ *   2. Active `/teachers/{uid}` document with `role === 'teacher'` AND server-written `approvedBy` / `approvedByEmail`
+ *      matching an active Super Admin in `SUPER_ADMIN_EMAIL_ALLOWLIST` (cannot be forged from client SDK due to firestore.rules).
  */
 export async function isTeacherUserAuthorized(user: VerifiedFirebaseUser): Promise<boolean> {
   if (!user?.uid) return false;
-  if (user.emailVerified !== true || !isEmailInTeacherAllowlist(user.email)) {
+  if (user.signInProvider === 'anonymous' || user.emailVerified !== true) {
     return false;
   }
-  if (user.role === 'teacher') {
-    return true;
-  }
+
+  let teacherDoc: Record<string, any> | null = null;
   try {
-    const teacherDoc = await getActiveServerStore().getDoc(`teachers/${user.uid}`);
-    if (teacherDoc && teacherDoc.role === 'teacher') {
+    teacherDoc = await getActiveServerStore().getDoc(`teachers/${user.uid}`);
+  } catch {
+    return false;
+  }
+
+  if (teacherDoc && teacherDoc.role === 'revoked') {
+    return false;
+  }
+
+  if (isEmailInTeacherAllowlist(user.email)) {
+    if (user.role === 'teacher' || teacherDoc?.role === 'teacher') {
       return true;
     }
-  } catch {
-    // Deny if Firestore lookup fails
   }
+
+  if (teacherDoc && teacherDoc.role === 'teacher') {
+    const approvedBy = typeof teacherDoc.approvedBy === 'string' ? teacherDoc.approvedBy.trim() : '';
+    const approvedByEmail =
+      typeof teacherDoc.approvedByEmail === 'string'
+        ? teacherDoc.approvedByEmail.trim().toLowerCase()
+        : '';
+    const superAdmins = (process.env.SUPER_ADMIN_EMAIL_ALLOWLIST || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (approvedBy && approvedByEmail && superAdmins.includes(approvedByEmail)) {
+      return true;
+    }
+  }
+
   return false;
 }
 
@@ -643,13 +670,30 @@ export async function checkAndIncrementAiFirestoreQuota(
   const now = nowOrCustomLimit instanceof Date ? nowOrCustomLimit : new Date();
   const customLimit =
     typeof nowOrCustomLimit === 'number' ? nowOrCustomLimit : explicitCustomLimit;
-  const dailyLimit =
-    typeof customLimit === 'number' && customLimit > 0
-      ? Math.floor(customLimit)
-      : getAiDailyLimit();
   const nowMs = now.getTime();
   const activeServerStore = getActiveServerStore();
   const strictQuota = isStrictFirestoreAiQuotaEnabled();
+
+  let dailyLimit: number;
+  if (typeof customLimit === 'number' && customLimit > 0) {
+    dailyLimit = Math.floor(customLimit);
+  } else {
+    try {
+      dailyLimit = await resolveUserPlanAiDailyQuota(cleanUid);
+    } catch {
+      if (strictQuota) {
+        return {
+          allowed: false,
+          reason: 'quota_store_unavailable',
+          dailyLimit: getAiDailyLimit(),
+          remaining: 0,
+          httpStatus: 503,
+          degradedToMemory: false,
+        };
+      }
+      dailyLimit = getAiDailyLimit();
+    }
+  }
 
   if (
     typeof activeServerStore.incrementRateLimitTransaction !== 'function' ||

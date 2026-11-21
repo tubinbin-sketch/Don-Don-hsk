@@ -5,15 +5,18 @@ import {
 } from '../middleware/authAndRateLimitMiddleware';
 import { getActiveServerStore } from '../services/storeAndGradingService';
 import {
-  getAiGatewayMetrics,
+  getAiGatewayMetricsAsync,
   setAiProviderPausedByAdmin,
   type GatewayProviderId,
 } from '../services/aiGatewayService';
 import {
-  ALLOWED_PLATFORM_ROLES,
+  ADMIN_ASSIGNABLE_ROLES,
   appendImmutableAuditLog,
+  grantTeacherCustomClaimPreservingOthers,
   isSuperAdminAuthorized,
   listImmutableAuditLogs,
+  revokeTeacherCustomClaimAndTokens,
+  setUserDisabledAndRevokeTokens,
   type PlatformRole,
 } from '../services/adminAndAuditService';
 
@@ -44,7 +47,7 @@ export function registerAdminRoutes(app: Express): void {
         listImmutableAuditLogs(15),
       ]);
 
-      const aiMetrics = getAiGatewayMetrics();
+      const aiMetrics = await getAiGatewayMetricsAsync();
 
       res.status(200).json({
         ok: true,
@@ -145,6 +148,7 @@ export function registerAdminRoutes(app: Express): void {
     }
 
     try {
+      await setUserDisabledAndRevokeTokens(targetUid, locked);
       const store = getActiveServerStore();
       const nowIso = new Date().toISOString();
       await store.setDoc(
@@ -163,7 +167,7 @@ export function registerAdminRoutes(app: Express): void {
         action: 'user_status_changed',
         targetId: targetUid,
         summary: locked
-          ? `Đã khóa tài khoản ${targetUid}${reason ? ` (${reason})` : ''}`
+          ? `Đã khóa tài khoản ${targetUid} và thu hồi phiên đăng nhập${reason ? ` (${reason})` : ''}`
           : `Đã mở khóa tài khoản ${targetUid}`,
         metadata: { locked },
       });
@@ -182,18 +186,21 @@ export function registerAdminRoutes(app: Express): void {
     const targetUid = String(req.params.uid || '').trim();
     const nextRole = String(req.body?.role || '').trim() as PlatformRole;
 
-    if (!targetUid || !ALLOWED_PLATFORM_ROLES.has(nextRole)) {
-      res.status(400).json({ error: 'Vai trò yêu cầu không hợp lệ.' });
+    if (!targetUid || !ADMIN_ASSIGNABLE_ROLES.has(nextRole)) {
+      res.status(400).json({
+        error: 'Vai trò yêu cầu không hợp lệ. Chỉ cho phép chuyển đổi giữa "student" và "teacher".',
+      });
       return;
     }
-    if (targetUid === admin.uid && nextRole !== 'super_admin') {
-      res.status(400).json({ error: 'Không thể tự hạ quyền tài khoản Super Admin hiện tại.' });
+    if (targetUid === admin.uid) {
+      res.status(400).json({ error: 'Không thể tự thay đổi vai trò tài khoản Super Admin hiện tại.' });
       return;
     }
 
     try {
       const store = getActiveServerStore();
       const nowIso = new Date().toISOString();
+      const adminEmail = (admin.email || '').trim().toLowerCase();
       await store.setDoc(
         `platformUsers/${targetUid}`,
         {
@@ -204,10 +211,31 @@ export function registerAdminRoutes(app: Express): void {
         { merge: true }
       );
       if (nextRole === 'teacher') {
-        await store.setTeacherCustomClaim(targetUid);
+        await grantTeacherCustomClaimPreservingOthers(targetUid);
         await store.setDoc(
           `teachers/${targetUid}`,
-          { uid: targetUid, role: 'teacher', updatedAt: nowIso },
+          {
+            uid: targetUid,
+            role: 'teacher',
+            approvedBy: admin.uid,
+            approvedByEmail: adminEmail,
+            revokedBy: null,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+      } else if (nextRole === 'student') {
+        await revokeTeacherCustomClaimAndTokens(targetUid);
+        await store.setDoc(
+          `teachers/${targetUid}`,
+          {
+            uid: targetUid,
+            role: 'revoked',
+            approvedBy: null,
+            approvedByEmail: null,
+            revokedBy: admin.uid,
+            updatedAt: nowIso,
+          },
           { merge: true }
         );
       }
@@ -242,10 +270,20 @@ export function registerAdminRoutes(app: Express): void {
     try {
       const store = getActiveServerStore();
       const nowIso = new Date().toISOString();
-      await store.setTeacherCustomClaim(uid);
+      const adminEmail = (admin.email || '').trim().toLowerCase();
+      await grantTeacherCustomClaimPreservingOthers(uid);
       await store.setDoc(
         `teachers/${uid}`,
-        { uid, email, displayName, role: 'teacher', approvedBy: admin.uid, updatedAt: nowIso },
+        {
+          uid,
+          email,
+          displayName,
+          role: 'teacher',
+          approvedBy: admin.uid,
+          approvedByEmail: adminEmail,
+          revokedBy: null,
+          updatedAt: nowIso,
+        },
         { merge: true }
       );
       await store.setDoc(
@@ -280,9 +318,17 @@ export function registerAdminRoutes(app: Express): void {
     try {
       const store = getActiveServerStore();
       const nowIso = new Date().toISOString();
+      await revokeTeacherCustomClaimAndTokens(uid);
       await store.setDoc(
         `teachers/${uid}`,
-        { uid, role: 'revoked', revokedBy: admin.uid, updatedAt: nowIso },
+        {
+          uid,
+          role: 'revoked',
+          approvedBy: null,
+          approvedByEmail: null,
+          revokedBy: admin.uid,
+          updatedAt: nowIso,
+        },
         { merge: true }
       );
       await store.setDoc(
@@ -295,7 +341,7 @@ export function registerAdminRoutes(app: Express): void {
         actor: admin,
         action: 'teacher_revoked',
         targetId: uid,
-        summary: `Thu hồi quyền giáo viên của ${uid}`,
+        summary: `Thu hồi quyền giáo viên và vô hiệu hóa phiên của ${uid}`,
       });
       res.status(200).json({ ok: true, uid, role: 'student', auditId: audit.id });
     } catch (error) {
@@ -310,7 +356,7 @@ export function registerAdminRoutes(app: Express): void {
 
     res.status(200).json({
       ok: true,
-      ...getAiGatewayMetrics(),
+      ...(await getAiGatewayMetricsAsync()),
     });
   });
 
@@ -324,7 +370,7 @@ export function registerAdminRoutes(app: Express): void {
       return;
     }
     const paused = Boolean(req.body?.paused);
-    setAiProviderPausedByAdmin(provider, paused);
+    await setAiProviderPausedByAdmin(provider, paused);
 
     const audit = await appendImmutableAuditLog({
       actor: admin,

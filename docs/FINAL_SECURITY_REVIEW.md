@@ -1,18 +1,20 @@
-# ĐÁNH GIÁ BẢO MẬT TỔNG THỂ SAU NÂNG CẤP (FINAL SECURITY REVIEW)
-**Dự án:** Don Don HSK (咚咚汉语)  
-**Cập nhật đồng bộ:** V9 Final Stabilization (xem thêm `FINAL_STABILIZATION_REPORT.md` và `docs/product-audit/SECURITY_AUDIT.md`)  
-**Kết quả kiểm thử tự động thực tế:** `299/299` Unit & Security Tests PASS (`npm test`), `eslint firestore.rules` PASS (`0` lỗi) + `10/10` local rules tests (`npm run test:rules`, *chưa chạy live Firestore Emulator*), `tsc --noEmit` PASS (`0` lỗi), `4/4` Playwright E2E PASS (`npm run test:e2e`).
+# ĐÁNH GIÁ BẢO MẬT TỔNG THỂ SAU NÂNG CẤP (FINAL SECURITY REVIEW — ĐỒNG BỘ V10)
+**Dự án:** Don Don HSK (咚咚汉语 / 汉萌羊 HSK) (`v1.0.0`)  
+**Ngày kiểm chứng đồng bộ:** `2026-11-21` · **Bản lưu lịch sử V9:** [`docs/archive/v9-v10-pre-verification/FINAL_SECURITY_REVIEW.md`](./archive/v9-v10-pre-verification/FINAL_SECURITY_REVIEW.md)  
+**Báo cáo bổ trợ:** [`ENGINEERING_VERIFICATION_REPORT.md`](./ENGINEERING_VERIFICATION_REPORT.md) và [`SECURITY_HARDENING_REPORT.md`](./SECURITY_HARDENING_REPORT.md)  
+**Kết quả kiểm thử tự động thực tế (`2026-11-21`):** `329/329` Unit & Security Tests PASS (`npm test`, `13` suites, `25,83s`), `eslint firestore.rules` PASS (`0` lỗi) + `10/10` local mirror tests (`npm run test:rules`, **CHƯA chạy Live Firestore Emulator** do container thiếu Java JDK), `tsc --noEmit` PASS (`0` lỗi), `4/4` Playwright E2E PASS (`npm run test:e2e`, `48,94s`), `bun audit --prod` phát hiện `5` lỗ hổng bắc cầu (`1 high`, `2 moderate`, `2 low`).
 
 ---
 
 ## 1. Các Cơ Chế Bảo Vệ Đã Được Kiểm Chứng Bằng Kiểm Thử Tự Động
 
-### 1.1. Xác thực, Kiểm tra Thu hồi Phiên & Phân quyền Giảng viên (`POST /api/teachers/bootstrap` & `isTeacherUserAuthorized`)
+### 1.1. Xác thực, Thu hồi Phiên, Super Admin RBAC & Phân quyền Giảng viên
 - **Kiểm chứng:**
-  - Chỉ chấp nhận `verifiedUser.emailVerified === true` (từ chối cả `emailVerified: false` và `emailVerified: undefined` với HTTP `403`).
-  - Không còn bất kỳ email quản trị mặc định nào hard-code trong `server.ts`. Nếu biến môi trường `TEACHER_EMAIL_ALLOWLIST` không được thiết lập, `getTeacherEmailAllowlist()` trả về `[]` (fail-closed) và từ chối mọi yêu cầu bootstrap.
-  - **Kiểm tra thu hồi phiên (`verifyIdToken(token, true)`):** Middleware `verifyFirebaseIdToken` truyền `checkRevoked = true` và `authenticateBearerRequest` bắt lỗi `auth/id-token-revoked` để trả về HTTP `401` kèm `code: 'auth/id-token-revoked'`.
-  - **Đối chiếu kép quyền Giảng viên (`isTeacherUserAuthorized`):** Khi kiểm tra quyền Giảng viên trên server (`isUserAuthorizedForAi`, `POST /api/classes/:classId/students/:studentCode/reset-slot`), server bắt buộc đối chiếu đồng thời **cả** custom claim/bản ghi `role == 'teacher'` **lẫn** `emailVerified === true` và `isEmailInTeacherAllowlist(user.email)` để nếu một giáo viên bị xóa khỏi `TEACHER_EMAIL_ALLOWLIST`, quyền truy cập bị chặn ngay lập tức (`403 Forbidden`).
+  - `POST /api/teachers/bootstrap` chỉ chấp nhận `verifiedUser.emailVerified === true` (fail-closed) và đối chiếu `TEACHER_EMAIL_ALLOWLIST`. Không có email quản trị hay giáo viên hard-code trong `server.ts` hay `authAndRateLimitMiddleware.ts` (bỏ trống `TEACHER_EMAIL_ALLOWLIST` -> `[]`).
+  - **Super Admin RBAC nghiêm ngặt (`isSuperAdminAuthorized`):** Chỉ cho phép tài khoản không ẩn danh, `emailVerified === true`, và có email nằm trong `SUPER_ADMIN_EMAIL_ALLOWLIST`. Custom claim `role: 'super_admin'` đơn lẻ **bị từ chối (`403`)** nếu không nằm trong allowlist. API `/api/admin/users/:uid/role` chỉ cho phép chuyển đổi giữa `student` và `teacher` (chặn `400` mọi yêu cầu gán `admin`/`super_admin`).
+  - **Khóa tài khoản & Thu hồi phiên thật (`verifyIdToken(token, true)`):** `POST /api/admin/users/:uid/status` gọi `admin.auth().updateUser(uid, { disabled })` và gọi `revokeRefreshTokens(uid)` khi khóa; `POST /api/admin/teachers/revoke` xóa claim `role: null` (bảo toàn các custom claim khác), đánh dấu `teachers/{uid}.role = 'revoked'` và gọi `revokeRefreshTokens(uid)`. `authenticateBearerRequest` trả `401` (`auth/id-token-revoked`) và `403` (`auth/user-disabled`).
+  - **Phân quyền Giảng viên (`isTeacherUserAuthorized`):** Bắt buộc `emailVerified === true`, không ẩn danh, chưa bị đánh dấu `role === 'revoked'`, và thuộc `TEACHER_EMAIL_ALLOWLIST` hoặc có hồ sơ `teachers/{uid}` do Super Admin trong `SUPER_ADMIN_EMAIL_ALLOWLIST` phê duyệt (`approvedBy`/`approvedByEmail` — bị `firestore.rules` `keys().hasOnly()` khóa tuyệt đối từ Client SDK).
+  - **Thanh toán & AI Gateway bền vững trên Firestore:** Webhook `/api/payments/webhook` dùng `express.raw({ type: 'application/json' })` trước `express.json()`, xác thực HMAC-SHA256 trên Buffer gốc, chống replay 5 phút và chống xử lý trùng bằng transaction `paymentEvents/{eventId}` + `subscriptions/{uid}`. Toàn bộ lời gọi AI qua `callHybridAiModel` đi qua `executeAiGatewayCall`, lưu trạng thái tạm dừng provider tại `platformSettings/aiProviders` (cache 30s) và trừ hạn mức theo gói bằng bộ đếm Firestore dùng chung `aiUsage/{uid}_{YYYY-MM-DD}`.
 
 ### 1.2. Chống Race Condition Khi Nhận Mã Học Viên (`POST /api/classes/join`)
 - **Kiểm chứng:**
@@ -60,11 +62,12 @@
    - Tuyến `POST /api/classes/:classId/students/:studentCode/reset-slot` chạy trong giao dịch nguyên tử `resetStudentSlotTransaction`, bảo toàn 100% điểm số và lịch sử học tập của học viên khi đổi thiết bị.
    - Tuyến `POST /api/assignments/start` và `POST /api/submissions` xác minh đầy đủ 7 điều kiện ủy quyền lớp học/bài tập/đáp án, từ chối `studentUid` và `answerKey` giả mạo từ client, đồng thời chặn nộp lặp qua `submissionNonce`.
    - Tuyến `POST /api/binbin/chat` kiểm tra schema nghiêm ngặt (`validateAndSanitizeBinBinChatPayload`), lọc Prompt Injection đa ngôn ngữ (Việt / Trung / Anh), cô lập ngữ cảnh trong thẻ `<untrusted_*>`, ẩn danh hóa Email/SĐT/CCCD/JWT/API Key, và làm sạch đầu ra qua `sanitizeAiOutputObject()`.
-6. **Kết Quả Kiểm Thử Tự Động Mới Nhất (Đo thực tế V9):**
+6. **Kết Quả Kiểm Thử Tự Động Mới Nhất (Đo thực tế đồng bộ V10 ngày `2026-11-21`):**
+   - `bun install --frozen-lockfile`: **PASS** (exit `0`, `735` installs verified, `54ms`).
    - `npm run lint` (`tsc --noEmit`): **PASS** (`0` lỗi).
-   - `npm test`: **PASS** (`299/299` tests, `6` suites, gồm `18` subtests trong `serverSecurity.test.ts`).
-   - `npm run test:rules`: **PASS cục bộ** (`eslint firestore.rules` = `0` lỗi; `10/10` test trong `firestore.rules.test.ts` chạy qua `FirestoreRulesLocalVerifier` vì `FIRESTORE_EMULATOR_HOST` chưa thiết lập trong môi trường container).
-   - `npm run build` & `npm run build:server`: **PASS** (`sourcemap: false`, PWA `NetworkOnly` cho `/api/*` nhạy cảm, loại `dictionaryWorker-*.js` khỏi precache).
-   - `npm run test:e2e`: **PASS** (`4/4` luồng Chromium thật, `0` `pageerror`).
-   - `npm audit`: **Không thể chạy (`ENOLOCK`)** vì repository dùng `bun.lock` và không có `package-lock.json` — cần chạy `bun audit` hoặc `npm i --package-lock-only && npm audit` trong CI.
+   - `npm test`: **PASS** (`329/329` tests, `13` suites, `0` fail, `0` skip, `25,83s`).
+   - `npm run test:rules`: **PASS cục bộ** (`eslint firestore.rules` = `0` lỗi; `10/10` test trong `firestore.rules.test.ts` chạy qua `FirestoreRulesLocalVerifier` trong `1,29s`; **CHƯA chạy Live Firebase Emulator** vì container không có Java JDK).
+   - `npm run build` & `npm run build:server`: **PASS** (`1.880` modules, `4,31s`, Workbox precache `189` entries `4.026,14 KiB`, `dist-server/server.js` `694,3 kB` trong `64ms`).
+   - `npm run test:e2e`: **PASS** (`4/4` luồng Chromium thật, `0` `pageerror`, `48,94s`) + `playwright-cli` **48/48** kiểm tra responsive (`0` tràn ngang, `0` lỗi console).
+   - `bun audit --prod`: **EXIT 1** — `5` lỗ hổng bắc cầu (`1 high` `@grpc/grpc-js@1.9.16`, `2 moderate` `glob`/`minimatch`, `2 low` `@grpc/grpc-js`/`fast-xml-parser`). Cần theo dõi và xử lý trong CI release.
 
