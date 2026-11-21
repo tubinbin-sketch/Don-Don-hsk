@@ -94,6 +94,36 @@ if (
   );
 }
 
+/**
+ * Reads the service account from FIREBASE_SERVICE_ACCOUNT_JSON. Accepts the raw
+ * JSON file, the same JSON wrapped in quotes, or the file encoded as base64,
+ * because each of these is a common way to paste the key into a host setting.
+ */
+export function parseServiceAccountJson(raw: string): Record<string, string> {
+  let text = raw.trim();
+  if (
+    (text.startsWith("'") && text.endsWith("'")) ||
+    (text.startsWith('"') && text.endsWith('"') && !text.startsWith('"{'))
+  ) {
+    text = text.slice(1, -1).trim();
+  }
+  if (text.startsWith('"')) {
+    text = String(JSON.parse(text)).trim();
+  } else if (!text.startsWith('{')) {
+    text = Buffer.from(text, 'base64').toString('utf8').trim();
+  }
+  let parsed: unknown = JSON.parse(text);
+  if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+  const account = parsed as Record<string, string>;
+  if (!account || typeof account !== 'object' || !account.private_key || !account.client_email) {
+    throw new Error('Service account JSON has no private_key or client_email field.');
+  }
+  if (account.private_key.includes('\\n')) {
+    account.private_key = account.private_key.replace(/\\n/g, '\n');
+  }
+  return account;
+}
+
 function ensureFirebaseAdminApp() {
   const targetProjectId = defaultFirebaseProjectId || CLIENT_FIREBASE_PROJECT_ID;
   const existingApps = getAdminApps();
@@ -107,7 +137,7 @@ function ensureFirebaseAdminApp() {
   const serviceAccountJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   if (serviceAccountJson) {
     try {
-      const credentials = JSON.parse(serviceAccountJson);
+      const credentials = parseServiceAccountJson(serviceAccountJson);
       return initializeAdminApp(
         {
           credential: cert(credentials),
@@ -115,8 +145,13 @@ function ensureFirebaseAdminApp() {
         },
         existingApps.length > 0 ? `hanu-admin-${targetProjectId}` : undefined
       );
-    } catch {
-      // Fallback to application default / projectId initialization
+    } catch (error) {
+      // Never log the value. Without this line the app silently falls back to
+      // application default credentials, which do not exist on Vercel.
+      console.error(
+        '[server] FIREBASE_SERVICE_ACCOUNT_JSON could not be used:',
+        error instanceof Error ? error.message.replace(/-----BEGIN[\s\S]*$/, '') : 'unknown error'
+      );
     }
   }
   return initializeAdminApp(
