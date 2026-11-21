@@ -19,6 +19,10 @@
       "destination": "https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0.1/:path*"
     },
     {
+      "source": "/api/:path*",
+      "destination": "/api/[...path]?path=:path*"
+    },
+    {
       "source": "/((?!api/|assets/|hanzi-data/)[^.]*)",
       "destination": "/index.html"
     }
