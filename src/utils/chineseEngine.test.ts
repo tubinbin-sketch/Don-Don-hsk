@@ -224,7 +224,7 @@ test('createStudentRecord, filterClassroomStudents, and generateStudentsCsvConte
   assert.equal(s1.status, 'Đã chấm tự động');
 
   const s2 = createStudentRecord(
-    { name: 'Phạm Gia Bảo', studentCode: 'HV-9K8M2P', hskLevel: 'HSK 1', initialPoints: 82 },
+    { name: 'Phạm Gia Bảo', studentCode: 'HV-9K8M2P', hskLevel: 'HSK 1', initialPoints: 52 },
     13
   );
   assert.equal(s2.studentCode, 'HV-9K8M2P');

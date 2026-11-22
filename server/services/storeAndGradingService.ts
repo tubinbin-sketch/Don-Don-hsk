@@ -857,7 +857,7 @@ export function gradeSubmissionPayloadOnServer(params: {
   const learnedVocab = Math.max(0, Math.min(18, Math.round((score / 100) * 18)));
   const writingPct = score > 0 ? Math.min(100, Math.max(60, score)) : 0;
   const status: 'Đã chấm tự động' | 'Cần kèm thêm' =
-    score < 90 ? 'Cần kèm thêm' : 'Đã chấm tự động';
+    score < 60 ? 'Cần kèm thêm' : 'Đã chấm tự động';
   const feedback =
     reviewWords.length > 0
       ? `Chấm điểm trên Server đạt ${score}/100đ (${correctCount}/${totalQuestions} câu đúng) · Cần ôn lại: ${reviewWords.join(', ')}.`

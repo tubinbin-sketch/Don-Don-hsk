@@ -298,7 +298,7 @@ export function deriveStudentWeakSkills(
     weak.push(`Từ cần ôn (${student.reviewWords.slice(0, 3).join(', ')})`);
   }
 
-  if (weak.length === 0 && (student.totalPoints ?? 0) < 90) {
+  if (weak.length === 0 && (student.totalPoints ?? 0) < 60) {
     weak.push('Cần ôn tổng hợp');
   }
 

@@ -416,7 +416,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       }
 
       const nextStatus: ClassStudent['status'] =
-        finalPoints < 90 ? 'Cần kèm thêm' : 'Đã duyệt';
+        finalPoints < 60 ? 'Cần kèm thêm' : 'Đã duyệt';
       const updatedRoster = studentsList.map((st) =>
         st.id === student.id
           ? {
