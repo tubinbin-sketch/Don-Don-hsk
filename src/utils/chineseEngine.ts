@@ -4037,7 +4037,7 @@ export function isStudentNeedsSupport(student: {
   totalPoints: number;
   status?: string;
 }): boolean {
-  return student.totalPoints < 90 || student.status === 'Cần kèm thêm';
+  return student.totalPoints < 60 || student.status === 'Cần kèm thêm';
 }
 
 const RANDOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -4125,7 +4125,7 @@ export function createStudentRecord(
     Math.max(5, Math.round(clampedPoints / 10))
   );
 
-  const needsSupport = clampedPoints < 90;
+  const needsSupport = clampedPoints < 60;
 
   return {
     id: `st-${Date.now()}-${generateRandomAlphanumericCode(6).toLowerCase()}`,
@@ -4171,7 +4171,7 @@ export function applyStudentSubmissionToRoster(
   const clampedTotal = Math.max(0, Math.min(100, Math.round(submission.totalScore)));
   const clampedWriting = Math.max(60, Math.min(100, Math.round(submission.writingAccuracy)));
   const cleanReview = Array.from(new Set(submission.reviewWords.filter(Boolean)));
-  const needsSupport = clampedTotal < 90 || cleanReview.length >= 3;
+  const needsSupport = clampedTotal < 60 || cleanReview.length >= 3;
   const status: ClassStudentRecord['status'] = needsSupport ? 'Cần kèm thêm' : 'Đã chấm tự động';
   const nowLabel = 'Vừa nộp bài';
   const clampedTime =
@@ -4253,7 +4253,7 @@ export function awardStudentBonusPoints(
     if (!isMatch) return st;
 
     const nextPoints = Math.max(0, Math.min(100, st.totalPoints + delta));
-    const needsSupport = nextPoints < 90;
+    const needsSupport = nextPoints < 60;
     return {
       ...st,
       totalPoints: nextPoints,
@@ -4355,7 +4355,7 @@ export function generateStudentsCsvContent(
       if (st.reviewWords && st.reviewWords.length > 0) {
         weakSkillsList.push(`Ôn từ (${st.reviewWords.slice(0, 3).join(', ')})`);
       }
-      if (weakSkillsList.length === 0 && (st.totalPoints ?? 0) < 90) {
+      if (weakSkillsList.length === 0 && (st.totalPoints ?? 0) < 60) {
         weakSkillsList.push('Cần ôn tổng hợp');
       }
     }

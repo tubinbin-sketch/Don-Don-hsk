@@ -317,7 +317,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
           `classes/${classId}/students/${studentUid}`,
           {
             totalPoints: finalPoints,
-            status: finalPoints < 90 ? 'Cần kèm thêm' : 'Đã duyệt',
+            status: finalPoints < 60 ? 'Cần kèm thêm' : 'Đã duyệt',
             feedback:
               teacherComment ||
               `Giáo viên đã duyệt bài (${finalPoints}/100 điểm).`,
