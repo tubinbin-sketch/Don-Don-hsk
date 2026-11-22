@@ -399,6 +399,17 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     [activeLesson]
   );
 
+  // "Từ vựng đáng chú ý": từ HSK khó nhất trong video, kèm câu xuất hiện đầu tiên để tua tới.
+  const notableVideoWords = useMemo(() => {
+    const cues = activeLesson.cues;
+    return currentVideoWordSet
+      .map((item) => ({ item, cueIdx: cues.findIndex((c) => (c.text || '').includes(item.word)) }))
+      .filter((entry) => entry.cueIdx >= 0)
+      .sort((a, b) => b.item.hskLevel - a.item.hskLevel || a.cueIdx - b.cueIdx)
+      .slice(0, 8)
+      .sort((a, b) => a.cueIdx - b.cueIdx);
+  }, [currentVideoWordSet, activeLesson]);
+
   const currentCueSandhi = useMemo(
     () =>
       analyzeToneSandhiAndProsody(
@@ -1319,6 +1330,70 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       row.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }, [activeCueIdx]);
+
+  const renderNotableVocabPanel = (prefix: string) =>
+    notableVideoWords.length === 0 ? null : (
+      <section
+        data-testid={`${prefix}-notable-vocab`}
+        aria-label="Từ vựng đáng chú ý"
+        className="rounded-2xl liquid-glass-card border border-border p-3 space-y-2"
+      >
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <Library className="h-4 w-4 text-primary" aria-hidden="true" />
+          Từ vựng đáng chú ý
+        </h3>
+        <ul className="space-y-1.5">
+          {notableVideoWords.map(({ item, cueIdx }) => {
+            const cue = activeLesson.cues[cueIdx];
+            return (
+              <li
+                key={item.word}
+                className="flex items-start gap-2 rounded-xl px-2 py-1.5 hover:bg-surface-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (cueIdx === activeCueIdx) {
+                      playCueSegment(cue, learningMode === 'dictation');
+                    } else {
+                      goToCue(cueIdx);
+                    }
+                  }}
+                  aria-label={`Tua tới câu có từ ${item.word}`}
+                  className="min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span lang="zh-CN" className="font-hanzi text-base font-bold text-ink">
+                      {item.word}
+                    </span>
+                    <span className="font-mono text-xs text-primary">{item.pinyin}</span>
+                    {item.sinoViet && (
+                      <span className="text-[11px] uppercase tracking-wide text-ink-muted">
+                        {item.sinoViet}
+                      </span>
+                    )}
+                    <span className="ml-auto font-mono text-[11px] text-ink-muted">
+                      {formatMsTimestamp(cue.startMs)}
+                    </span>
+                  </span>
+                  {item.meaningVi && item.meaningVi !== UNKNOWN_WORD_MEANING_VI && (
+                    <span className="block text-xs text-ink-muted">{item.meaningVi}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveWordToSrs(item)}
+                  aria-label={`Lưu ${item.word} vào Flashcard`}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-primary-soft hover:text-primary cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
 
   const renderTranscriptPanel = (prefix: string) => (
     <div
@@ -3000,9 +3075,13 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             </div>
 
             {/* Cột phải (desktop): bảng transcript đồng bộ, tự cuộn theo câu đang phát */}
-            <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-[calc(var(--app-topbar-height)+1rem)]">
+            <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-[calc(var(--app-topbar-height)+1rem)] space-y-3">
               {renderTranscriptPanel('openquiz')}
+              {renderNotableVocabPanel('openquiz')}
             </aside>
+
+            {/* Điện thoại: từ vựng đáng chú ý nằm cuối trang video */}
+            <div className="lg:hidden">{renderNotableVocabPanel('openquiz-mobile')}</div>
 
             {/* Điện thoại: transcript dạng bottom-sheet kéo lên từ đáy màn hình */}
             <button
