@@ -18,6 +18,7 @@ import {
   UploadedAssignmentPackage,
 } from '../../utils/assignmentParser';
 import { isStudentNeedsSupport } from '../../utils/chineseEngine';
+import { PRESET_HSK_ASSIGNMENTS } from '../../utils/presetClassAssignments';
 import { ClassStudent } from './classroomRosterData';
 
 interface TeacherControlOverviewProps {
@@ -33,6 +34,7 @@ interface TeacherControlOverviewProps {
   onChangeCustomPastedText: (text: string) => void;
   isExtracting: boolean;
   onAssignUploadedFile: () => void;
+  onAssignPreset?: (presetId: string) => void;
   onClearAssignment: () => void;
   successBanner: string | null;
   assignError: string | null;
@@ -64,6 +66,7 @@ export const TeacherControlOverview: React.FC<TeacherControlOverviewProps> = ({
   onChangeCustomPastedText,
   isExtracting,
   onAssignUploadedFile,
+  onAssignPreset,
   onClearAssignment,
   successBanner,
   assignError,
@@ -133,6 +136,40 @@ export const TeacherControlOverview: React.FC<TeacherControlOverviewProps> = ({
           <p className="text-sm text-ink-muted">
             Chưa giao bài nào. Học viên sẽ thấy trang Bài tập trống cho tới khi bạn giao bài.
           </p>
+        )}
+
+        {onAssignPreset && (
+          <div className="space-y-2" data-testid="teacher-preset-assignments-bar">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-ink">
+                Giao nhanh từ đề HSK có sẵn
+              </span>
+              <span className="text-[11px] text-ink-muted">
+                Gồm Trắc nghiệm, Sắp xếp &amp; Tự luận AI chấm nháp
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {PRESET_HSK_ASSIGNMENTS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={isExtracting}
+                  data-testid={`assign-preset-btn-${preset.id}`}
+                  onClick={() => onAssignPreset(preset.id)}
+                  className="text-left rounded-xl border border-border bg-surface-2/60 hover:bg-primary-soft hover:border-primary/40 p-2.5 space-y-1 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold text-primary">{preset.level}</span>
+                    <span className="text-[11px] text-ink-muted">Giao ngay →</span>
+                  </div>
+                  <div className="text-xs font-semibold text-ink line-clamp-1">{preset.title}</div>
+                  <div className="text-[11px] text-ink-muted line-clamp-1">
+                    {preset.questionSummary}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_11rem] gap-3">

@@ -311,6 +311,9 @@ export interface FirestoreSubmissionDoc {
   answers: Record<string, unknown>;
   aiGrading?: StoredAiGradingMetadata;
   submittedAt: string;
+  status?: string;
+  teacherComment?: string;
+  teacherReviewedAt?: string;
 }
 
 export interface FirestoreLeaderboardDoc {
@@ -1221,6 +1224,50 @@ export async function submitStudentAssignmentToFirestore(params: {
 }
 
 /**
+ * Teacher reviews/overrides a student's submission score and leaves a comment via
+ * `POST /api/classes/:classId/submissions/:submissionId/review`.
+ */
+export async function reviewStudentSubmissionOnServer(params: {
+  classId: string;
+  submissionId: string;
+  finalPoints: number;
+  teacherComment: string;
+}): Promise<{
+  ok: true;
+  submissionId: string;
+  finalPoints: number;
+  teacherComment: string;
+  teacherReviewedAt: string;
+}> {
+  const response = await authenticatedFetchWithTokenRetry(
+    `/api/classes/${encodeURIComponent(params.classId)}/submissions/${encodeURIComponent(
+      params.submissionId
+    )}/review`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        finalPoints: Math.max(0, Math.min(100, Math.round(params.finalPoints))),
+        teacherComment: params.teacherComment.trim().slice(0, 1200),
+      }),
+    }
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      String(payload?.error || 'Không thể lưu kết quả duyệt bài lên máy chủ lúc này.')
+    );
+  }
+  return {
+    ok: true,
+    submissionId: String(payload.submissionId || params.submissionId),
+    finalPoints: Number(payload.finalPoints ?? params.finalPoints),
+    teacherComment: String(payload.teacherComment ?? params.teacherComment),
+    teacherReviewedAt: String(payload.teacherReviewedAt || new Date().toISOString()),
+  };
+}
+
+/**
  * Sends up to 20 subjective/essay questions to `POST /api/ai/grade-assignment`
  * with an AbortController timeout. Never throws — returns `{ ok: false }` on failure
  * so assignment submission always continues safely.
@@ -1615,10 +1662,13 @@ export function subscribeToClassroom(
                 studentCode: data.studentCode ? String(data.studentCode) : undefined,
                 studentName: data.studentName ? String(data.studentName) : undefined,
                 assignmentId: String(data.assignmentId || 'default-assignment'),
-                score: Number(data.score || 0),
+                score: Number(data.totalPoints ?? data.score ?? 0),
                 answers: (data.answers as Record<string, unknown>) || {},
                 aiGrading: sanitizeStoredAiGradingMetadata(data.aiGrading),
                 submittedAt: String(data.submittedAt || ''),
+                status: data.status ? String(data.status) : undefined,
+                teacherComment: data.teacherComment ? String(data.teacherComment) : undefined,
+                teacherReviewedAt: data.teacherReviewedAt ? String(data.teacherReviewedAt) : undefined,
               });
             });
             params.onSubmissionsUpdate(subs);

@@ -124,6 +124,8 @@ export function parseServiceAccountJson(raw: string): Record<string, string> {
   return account;
 }
 
+let firebaseAdminInitializedWithServiceAccount = false;
+
 function ensureFirebaseAdminApp() {
   const targetProjectId = defaultFirebaseProjectId || CLIENT_FIREBASE_PROJECT_ID;
   const existingApps = getAdminApps();
@@ -138,13 +140,15 @@ function ensureFirebaseAdminApp() {
   if (serviceAccountJson) {
     try {
       const credentials = parseServiceAccountJson(serviceAccountJson);
-      return initializeAdminApp(
+      const createdApp = initializeAdminApp(
         {
           credential: cert(credentials),
           projectId: targetProjectId,
         },
         existingApps.length > 0 ? `hanu-admin-${targetProjectId}` : undefined
       );
+      firebaseAdminInitializedWithServiceAccount = true;
+      return createdApp;
     } catch (error) {
       // Never log the value. Without this line the app silently falls back to
       // application default credentials, which do not exist on Vercel.
@@ -165,6 +169,64 @@ export const adminDb =
   defaultFirestoreDatabaseId && defaultFirestoreDatabaseId !== '(default)'
     ? getAdminFirestore(firebaseAdminApp, defaultFirestoreDatabaseId)
     : getAdminFirestore(firebaseAdminApp);
+
+let deepHealthServiceAccountOverrideForTest: boolean | null = null;
+let deepHealthFirestoreProbeOverrideForTest: (() => Promise<boolean>) | null = null;
+
+export function setDeepHealthOverridesForTest(
+  overrides: {
+    serviceAccount?: boolean | null;
+    firestoreProbe?: (() => Promise<boolean>) | null;
+  } | null
+): void {
+  if (!overrides) {
+    deepHealthServiceAccountOverrideForTest = null;
+    deepHealthFirestoreProbeOverrideForTest = null;
+    return;
+  }
+  if ('serviceAccount' in overrides) {
+    deepHealthServiceAccountOverrideForTest = overrides.serviceAccount ?? null;
+  }
+  if ('firestoreProbe' in overrides) {
+    deepHealthFirestoreProbeOverrideForTest = overrides.firestoreProbe ?? null;
+  }
+}
+
+export function isFirebaseAdminUsingServiceAccount(): boolean {
+  if (deepHealthServiceAccountOverrideForTest !== null) {
+    return deepHealthServiceAccountOverrideForTest;
+  }
+  return firebaseAdminInitializedWithServiceAccount;
+}
+
+/**
+ * Performs a direct Firestore Admin document read without falling back to the
+ * in-memory store, used exclusively by `/api/healthz?deep=1`.
+ */
+export async function probeFirestoreDeepHealth(timeoutMs = 4_000): Promise<boolean> {
+  if (deepHealthFirestoreProbeOverrideForTest) {
+    try {
+      return Boolean(await deepHealthFirestoreProbeOverrideForTest());
+    } catch {
+      return false;
+    }
+  }
+  if (!isFirebaseAdminUsingServiceAccount()) {
+    return false;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const readPromise = adminDb.doc('healthcheck/ping').get().then(() => true);
+    const timeoutPromise = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+    });
+    return await Promise.race([readPromise, timeoutPromise]);
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 // ============================================================================
 // P2: RATE LIMIT DATA PRIVACY (HMAC-SHA256 KEY HASHING & FIRESTORE TTL POLICY)

@@ -4,7 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import Anthropic from '@anthropic-ai/sdk';
 import { Type } from '@google/genai';
-import { ROOT_DIR } from '../services/storeAndGradingService';
+import {
+  isFirebaseAdminUsingServiceAccount,
+  probeFirestoreDeepHealth,
+  ROOT_DIR,
+} from '../services/storeAndGradingService';
 import {
   BINBIN_SYSTEM_INSTRUCTION,
   callGeminiModel,
@@ -25,6 +29,7 @@ import {
 import {
   checkSharedRateLimit,
   isTeacherUserAuthorized,
+  isValidRecaptchaSiteKey,
   protectAiRoute,
   shouldEnforceAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
@@ -476,12 +481,36 @@ export function validateAndSanitizeClientErrorReport(
 }
 
 export function registerHanziStaticAndHealthRoutes(app: Express): void {
-  // Liveness probe for Cloud Run / uptime monitors (no auth, no rate limit).
-  app.get('/healthz', (_req, res) => {
-    res
-      .set('Cache-Control', 'no-store')
-      .json({ ok: true, uptimeSeconds: Math.round(process.uptime()) });
-  });
+  // Liveness & deep readiness probe (no auth, no rate limit, zero leaked details).
+  const handleHealthz = async (req: express.Request, res: express.Response) => {
+    res.set('Cache-Control', 'no-store');
+    const deepParam = String(req.query?.deep ?? '').trim().toLowerCase();
+    const isDeepCheck = deepParam === '1' || deepParam === 'true';
+
+    if (!isDeepCheck) {
+      res.status(200).json({ ok: true, status: 'ok', uptimeSeconds: Math.round(process.uptime()) });
+      return;
+    }
+
+    const hasServiceAccount = isFirebaseAdminUsingServiceAccount();
+    const hasGeminiKey = Boolean(getGeminiClient());
+    const hasRecaptchaKey = isValidRecaptchaSiteKey(
+      process.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY ||
+        process.env.RECAPTCHA_ENTERPRISE_SITE_KEY
+    );
+    const canReadFirestore = hasServiceAccount ? await probeFirestoreDeepHealth() : false;
+
+    const allHealthy = hasServiceAccount && canReadFirestore && hasGeminiKey && hasRecaptchaKey;
+    if (!allHealthy) {
+      res.status(503).json({ ok: false, status: 'fail' });
+      return;
+    }
+
+    res.status(200).json({ ok: true, status: 'ok' });
+  };
+
+  app.get('/healthz', handleHealthz);
+  app.get('/api/healthz', handleHealthz);
 
   // Public runtime configuration for Firebase App Check (reCAPTCHA Enterprise Site Key is a public client identifier).
   app.get('/api/public-config', (_req, res) => {

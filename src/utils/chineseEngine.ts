@@ -3894,8 +3894,10 @@ export interface ClassStudentRecord {
   writingScore: string;
   quizScore: string;
   totalPoints: number;
-  status: 'Đã chấm tự động' | 'Đã chấm AI' | 'Đang nộp bài' | 'Cần kèm thêm' | 'Chưa nộp';
+  status: 'Đã chấm tự động' | 'Đã chấm AI' | 'Đã duyệt' | 'Đang nộp bài' | 'Cần kèm thêm' | 'Chưa nộp';
   feedback: string;
+  teacherComment?: string;
+  teacherReviewedAt?: string;
   reviewWords?: string[];
   lastSubmittedAt?: string;
   timeSeconds?: number;
@@ -4315,18 +4317,49 @@ export function generateStudentsCsvContent(
     'Quiz ngữ pháp',
     'Tổng điểm (100)',
     'Trạng thái',
+    'Kỹ năng yếu',
     'Từ vựng cần ôn',
     'Nhận xét & Chữa lỗi chi tiết',
   ];
 
   const rows = students.map((st, idx) => {
-    const statusLabel = isStudentNeedsSupport(st)
+    const isUnsubmitted = !st.status || st.status === 'Chưa nộp';
+    const statusLabel = isUnsubmitted
+      ? 'Chưa nộp'
+      : st.status === 'Đã duyệt'
+      ? 'Đã duyệt'
+      : isStudentNeedsSupport(st)
       ? 'Cần kèm thêm'
       : 'Đã hoàn thành';
     const reviewWordsText =
       st.reviewWords && st.reviewWords.length > 0
         ? st.reviewWords.join(' · ')
+        : isUnsubmitted
+        ? 'Chưa có'
         : 'Đã thuộc hết';
+    const weakSkillsList: string[] = [];
+    if (isUnsubmitted) {
+      weakSkillsList.push('Chưa nộp bài');
+    } else {
+      const vocabMatch = String(st.vocabScore || '').match(/(\d+)\s*\/\s*(\d+)/);
+      if (vocabMatch && Number(vocabMatch[2]) > 0 && Number(vocabMatch[1]) / Number(vocabMatch[2]) < 0.75) {
+        weakSkillsList.push('Từ vựng');
+      }
+      const quizMatch = String(st.quizScore || '').match(/(\d+)\s*\/\s*(\d+)/);
+      if (quizMatch && Number(quizMatch[2]) > 0 && Number(quizMatch[1]) / Number(quizMatch[2]) < 0.8) {
+        weakSkillsList.push('Trắc nghiệm & Ngữ pháp');
+      }
+      if (typeof st.pronunciationScore === 'number' && st.pronunciationScore < 75) {
+        weakSkillsList.push('Phát âm');
+      }
+      if (st.reviewWords && st.reviewWords.length > 0) {
+        weakSkillsList.push(`Ôn từ (${st.reviewWords.slice(0, 3).join(', ')})`);
+      }
+      if (weakSkillsList.length === 0 && (st.totalPoints ?? 0) < 90) {
+        weakSkillsList.push('Cần ôn tổng hợp');
+      }
+    }
+    const weakSkillsText = weakSkillsList.length > 0 ? weakSkillsList.join(' · ') : 'Ổn định';
     return [
       idx + 1,
       st.studentCode || `HV-${String(idx + 1).padStart(3, '0')}`,
@@ -4337,6 +4370,7 @@ export function generateStudentsCsvContent(
       st.quizScore,
       st.totalPoints,
       statusLabel,
+      weakSkillsText,
       reviewWordsText,
       st.feedback,
     ]

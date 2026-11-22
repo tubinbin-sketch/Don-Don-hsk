@@ -1,25 +1,44 @@
-// Stops a Vercel production build when Firebase App Check cannot work.
-//
-// The server always enforces App Check in production (see
-// shouldEnforceAppCheck in server/middleware/authAndRateLimitMiddleware.ts).
-// Without a reCAPTCHA Enterprise site key the client sends no App Check token,
-// so every authenticated /api request fails with 401. The Cloud Run pipeline
-// already checks this before it builds; this script does the same for Vercel.
-// The key rule is the same as isValidRecaptchaSiteKey().
+#!/usr/bin/env node
+/**
+ * Fail-closed build guard for Vercel production deployments.
+ *
+ * Ensures that production builds on Vercel always bundle a real reCAPTCHA
+ * Enterprise site key for Firebase App Check and never disable App Check
+ * enforcement. Local and preview builds are allowed to proceed.
+ */
 
-if (process.env.VERCEL_ENV !== 'production') {
+const isVercelProduction = process.env.VERCEL_ENV === 'production';
+
+if (!isVercelProduction) {
   process.exit(0);
 }
 
-const key = (process.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || '').trim();
-const lower = key.toLowerCase();
-const valid = key.length >= 20 && !['disabled', 'false', 'none'].includes(lower);
-
-if (!valid) {
+const enforceFlag = String(process.env.ENFORCE_APP_CHECK || '').trim().toLowerCase();
+if (enforceFlag === 'false' || enforceFlag === '0' || enforceFlag === 'off') {
   console.error(
-    '[check-vercel-app-check] VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is missing or invalid for the Production environment. ' +
-      'Production enforces Firebase App Check, so this build would answer 401 to every signed-in API request. ' +
-      'Add the reCAPTCHA Enterprise site key in Vercel → Settings → Environment Variables (Production), then redeploy.'
+    '[prebuild] BLOCKED: ENFORCE_APP_CHECK cannot be disabled in Vercel production.'
   );
   process.exit(1);
 }
+
+const siteKey = String(
+  process.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY ||
+    process.env.RECAPTCHA_ENTERPRISE_SITE_KEY ||
+    ''
+).trim();
+
+const looksInvalid =
+  !siteKey ||
+  siteKey.length < 20 ||
+  /^(your|replace|placeholder|dummy|test|example|changeme)/i.test(siteKey) ||
+  siteKey.includes('YOUR_') ||
+  siteKey.includes('REPLACE_');
+
+if (looksInvalid) {
+  console.error(
+    '[prebuild] BLOCKED: Missing or placeholder VITE_RECAPTCHA_ENTERPRISE_SITE_KEY in Vercel production environment.'
+  );
+  process.exit(1);
+}
+
+process.exit(0);

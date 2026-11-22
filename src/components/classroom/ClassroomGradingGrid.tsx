@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock3,
+  PenLine,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -29,6 +30,9 @@ function studentStatusOf(st: ClassStudent): { id: StatusId; label: string; cls: 
   }
   if (st.status === 'Đang nộp bài') {
     return { id: 'submitting', label: 'Đang nộp', cls: 'bg-primary-soft text-primary', icon: Clock3 };
+  }
+  if (st.status === 'Đã duyệt') {
+    return { id: 'done', label: 'GV đã duyệt', cls: 'bg-success-soft text-success', icon: CheckCircle2 };
   }
   if (isStudentNeedsSupport(st)) {
     return { id: 'support', label: 'Cần kèm thêm', cls: 'bg-accent-soft text-accent', icon: AlertCircle };
@@ -72,6 +76,7 @@ interface ClassroomGradingGridProps {
   onDeleteStudentClick: (student: ClassStudent, e?: React.MouseEvent) => void;
   onReissueStudentCode?: (student: ClassStudent) => void;
   onAwardBonusPoints: (studentId: string, bonusPoints: number, reason: string) => void;
+  onOpenReviewModal?: (student: ClassStudent, submission?: ClassSubmissionRecord) => void;
   studentToDelete: ClassStudent | null;
   onCloseDeleteModal: () => void;
   onConfirmDeleteStudent: () => void;
@@ -87,6 +92,7 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
   onDeleteStudentClick,
   onReissueStudentCode,
   onAwardBonusPoints,
+  onOpenReviewModal,
   studentToDelete,
   onCloseDeleteModal,
   onConfirmDeleteStudent,
@@ -342,6 +348,17 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                   {st.feedback && <p className="text-xs text-ink-muted line-clamp-2 leading-snug">{st.feedback}</p>}
 
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {onOpenReviewModal && (
+                      <button
+                        type="button"
+                        data-testid={`review-submission-btn-${st.id}`}
+                        onClick={() => onOpenReviewModal(st, latestSubmission)}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary text-on-primary hover:bg-primary-hover px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        Duyệt / Sửa điểm
+                      </button>
+                    )}
                     <button
                       type="button"
                       data-testid={`quick-bonus-btn-${st.id}`}

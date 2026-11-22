@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   Award,
+  Check,
   CheckCircle2,
+  Copy,
   Dices,
   Download,
+  Loader2,
   Mic,
   Plus,
   Printer,
@@ -17,6 +21,7 @@ import {
   awardStudentBonusPoints,
   isStudentNeedsSupport,
   filterClassroomStudents,
+  generateRandomJoinCode,
   generateRandomStudentCode,
   generateStudentsCsvContent,
   StudentStatusFilter,
@@ -31,6 +36,7 @@ import {
   saveStoredAssignment,
   UploadedAssignmentPackage,
 } from '../utils/assignmentParser';
+import { buildPresetAssignmentPackage } from '../utils/presetClassAssignments';
 import { ClassroomAddStudentModal } from './ClassroomAddStudentModal';
 import { ClassroomLuckyWheelModal } from './ClassroomLuckyWheelModal';
 import { WorksheetPreviewModal } from './WorksheetPreviewModal';
@@ -40,11 +46,13 @@ import {
   saveActiveClassroomSession,
 } from '../utils/storageService';
 import {
+  auth,
   createNewTeacherClass,
   deleteAllTeacherAssignmentsFromFirestore,
   deleteTeacherStudentSlotFromFirestore,
   importLegacyBackupToFirestore,
   resetTeacherStudentSlotInFirestore,
+  reviewStudentSubmissionOnServer,
   saveTeacherAssignmentToFirestore,
   saveTeacherStudentSlotToFirestore,
 } from '../firebase';
@@ -55,10 +63,13 @@ import {
   getStoredClassSubmissions,
   getStoredStudentRoster,
   STORAGE_KEY_STUDENTS,
+  upsertLocalClassSubmission,
 } from './classroom/classroomRosterData';
 import { TeacherControlOverview } from './classroom/TeacherControlOverview';
 import { ClassroomGradingGrid } from './classroom/ClassroomGradingGrid';
 import { ClassroomAnalyticsPanel } from './classroom/ClassroomAnalyticsPanel';
+import { StudentProgressTable } from './classroom/StudentProgressTable';
+import { SubmissionReviewModal } from './classroom/SubmissionReviewModal';
 
 export { type ClassStudent, getStoredStudentRoster, STORAGE_KEY_STUDENTS };
 
@@ -152,7 +163,16 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
 
   const [activeTab, setActiveTab] = useState<'grading' | 'analytics'>('grading');
   const [actionBanner, setActionBanner] = useState<string>('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isCreatingClass, setIsCreatingClass] = useState(false);
+  const [copiedJoinCode, setCopiedJoinCode] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<ClassStudent | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{
+    student: ClassStudent;
+    submission?: ClassSubmissionRecord;
+  } | null>(null);
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [isAddStudentModalOpen, setIsAddStudentModalOpen] = useState(false);
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
   const [studentStatusFilter, setStudentStatusFilter] = useState<StudentStatusFilter>('all');
@@ -204,12 +224,49 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     appStore.notifyStudentsUpdated(nextTotal);
   };
 
+  const handleAssignPreset = async (presetId: string) => {
+    setAssignError(null);
+    setSuccessBanner(null);
+    setActionError(null);
+    const pkg = buildPresetAssignmentPackage(presetId, {
+      teacherName: resolvedClassMeta.displayName || resolvedClassMeta.teacherName || 'Giáo viên HSK',
+      dueDate: assignmentDueDate,
+      customTitle: assignmentTitle,
+    });
+    if (!pkg) {
+      setAssignError('Không tìm thấy bộ đề HSK mẫu đã chọn.');
+      return;
+    }
+    setIsExtracting(true);
+    try {
+      const total = countAssignmentQuestions(pkg);
+      saveStoredAssignment(pkg);
+      setActivePackage(pkg);
+      const session = loadActiveClassroomSession();
+      let cloudSyncNote = '';
+      if (session?.classId && auth.currentUser && !auth.currentUser.isAnonymous) {
+        try {
+          await saveTeacherAssignmentToFirestore(session.classId, pkg);
+        } catch {
+          cloudSyncNote = ' (Đã lưu trên máy này, chưa đồng bộ lên Firestore — kiểm tra mạng rồi thử lại.)';
+        }
+      }
+      setAssignmentTitle('');
+      setAssignmentDueDate('');
+      setSuccessBanner(`Đã giao đề mẫu "${pkg.sessionTitle}" (${total} câu).${cloudSyncNote}`);
+      playGentleChime(783.99, 0.3);
+    } finally {
+      setIsExtracting(false);
+    }
+  };
+
   const handleAssignUploadedFile = async () => {
     setAssignError(null);
     setSuccessBanner(null);
+    setActionError(null);
     const pasted = customPastedText.trim();
     if (!selectedFile && !pasted) {
-      setAssignError('Chọn file đề (.txt, .docx) hoặc dán nội dung câu hỏi trước khi giao bài.');
+      setAssignError('Chọn đề HSK có sẵn, tải file đề (.txt, .docx) hoặc dán nội dung câu hỏi trước khi giao bài.');
       return;
     }
     setIsExtracting(true);
@@ -230,8 +287,13 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       saveStoredAssignment(pkg);
       setActivePackage(pkg);
       const session = loadActiveClassroomSession();
-      if (session?.classId) {
-        void saveTeacherAssignmentToFirestore(session.classId, pkg).catch(() => {});
+      let cloudSyncNote = '';
+      if (session?.classId && auth.currentUser && !auth.currentUser.isAnonymous) {
+        try {
+          await saveTeacherAssignmentToFirestore(session.classId, pkg);
+        } catch {
+          cloudSyncNote = ' (Đã lưu trên máy này, chưa đồng bộ lên Firestore.)';
+        }
       }
       setSelectedFile(null);
       setCustomPastedText('');
@@ -240,7 +302,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       setSuccessBanner(
         `Đã giao "${pkg.sessionTitle}" (${total} câu).${
           warnings.length ? ` Bỏ qua ${warnings.length} mục chưa đúng mẫu.` : ''
-        }`
+        }${cloudSyncNote}`
       );
       playGentleChime(783.99, 0.3);
     } catch (err) {
@@ -254,20 +316,36 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     saveStoredAssignment(EMPTY_ASSIGNMENT);
     setActivePackage(EMPTY_ASSIGNMENT);
     setSuccessBanner(null);
+    setActionError(null);
     setActionBanner('Đã gỡ bài tập đang giao. Học viên sẽ thấy trang bài tập trống.');
     const session = loadActiveClassroomSession();
-    if (session?.classId) {
+    if (session?.classId && auth.currentUser && !auth.currentUser.isAnonymous) {
       void deleteAllTeacherAssignmentsFromFirestore(session.classId).catch(() => {
-        setActionBanner('Đã gỡ bài trên máy này nhưng chưa xóa được trên máy chủ. Kiểm tra mạng rồi thử lại.');
+        setActionError('Đã gỡ bài trên máy này nhưng chưa xóa được trên máy chủ. Kiểm tra mạng rồi thử lại.');
       });
     }
   };
 
+  const handleCopyJoinCode = async () => {
+    const code = (resolvedClassMeta.joinCode || '').trim();
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedJoinCode(true);
+      setTimeout(() => setCopiedJoinCode(false), 1800);
+    } catch {
+      setActionBanner(`Mã lớp của bạn là: ${code}`);
+    }
+  };
+
   const handleCreateNewClassroom = async () => {
-    persistRosterAndSync([]);
+    if (isCreatingClass) return;
+    setIsCreatingClass(true);
+    setActionError(null);
     setActiveTab('grading');
     try {
       const created = await createNewTeacherClass('Lớp HSK 1–3 Thực Tế', 'HSK 1–3');
+      persistRosterAndSync([]);
       const nextSession = {
         role: 'teacher' as const,
         uid: created.teacherUid,
@@ -281,10 +359,114 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       saveActiveClassroomSession(nextSession);
       setActiveClassMeta(nextSession);
       setActionBanner(`Đã tạo lớp học mới trên Firestore (Mã lớp: ${created.joinCode}).`);
-    } catch {
-      setActionBanner('Đã tạo lớp học mới (0 học viên). Bấm "+ Thêm học viên mới" để cấp Mã HV!');
+    } catch (err) {
+      const localJoinCode = generateRandomJoinCode('HSK');
+      const localClassId = `local-class-${Date.now()}`;
+      persistRosterAndSync([]);
+      const nextSession = {
+        role: 'teacher' as const,
+        uid: resolvedClassMeta.uid || 'local-teacher',
+        displayName: resolvedClassMeta.displayName || 'Giáo viên HSK',
+        email: resolvedClassMeta.email,
+        classId: localClassId,
+        className: 'Lớp HSK 1–3 Thực Tế',
+        joinCode: localJoinCode,
+        isDemo: false,
+      };
+      saveActiveClassroomSession(nextSession);
+      setActiveClassMeta(nextSession);
+      const errDetail = err instanceof Error && err.message ? err.message : '';
+      if (auth.currentUser && !auth.currentUser.isAnonymous && errDetail) {
+        setActionError(`Chưa tạo được lớp trên Firestore (${errDetail}). Đã tạo lớp tạm trên máy với mã ${localJoinCode}.`);
+      } else {
+        setActionBanner(`Đã tạo lớp mới trên máy (Mã lớp: ${localJoinCode}). Đăng nhập Google Giáo viên để đồng bộ Firestore.`);
+      }
+    } finally {
+      setIsCreatingClass(false);
     }
     playGentleChime(587.33, 0.2);
+  };
+
+  const handleSaveSubmissionReview = async (payload: {
+    student: ClassStudent;
+    submission?: ClassSubmissionRecord;
+    finalPoints: number;
+    teacherComment: string;
+  }) => {
+    setIsSavingReview(true);
+    setReviewError(null);
+    setActionError(null);
+    const nowIso = new Date().toISOString();
+    const { student, submission, finalPoints, teacherComment } = payload;
+
+    try {
+      const session = loadActiveClassroomSession();
+      const canCallServerReview =
+        Boolean(session?.classId && !session.classId.startsWith('local-')) &&
+        Boolean(submission?.id) &&
+        Boolean(auth.currentUser && !auth.currentUser.isAnonymous);
+
+      if (canCallServerReview && session?.classId && submission?.id) {
+        await reviewStudentSubmissionOnServer({
+          classId: session.classId,
+          submissionId: submission.id,
+          finalPoints,
+          teacherComment,
+        });
+      }
+
+      const nextStatus: ClassStudent['status'] =
+        finalPoints < 90 ? 'Cần kèm thêm' : 'Đã duyệt';
+      const updatedRoster = studentsList.map((st) =>
+        st.id === student.id
+          ? {
+              ...st,
+              totalPoints: finalPoints,
+              status: nextStatus,
+              feedback:
+                teacherComment ||
+                `Giáo viên đã duyệt bài (${finalPoints}/100 điểm).`,
+              teacherComment,
+              teacherReviewedAt: nowIso,
+            }
+          : st
+      );
+      persistRosterAndSync(updatedRoster);
+
+      const nextSubmission: ClassSubmissionRecord = {
+        id: submission?.id || `${activePackage.id || 'default-assignment'}_${student.id}`,
+        studentUid: submission?.studentUid || student.id,
+        studentCode: submission?.studentCode || student.studentCode,
+        studentName: submission?.studentName || student.name,
+        assignmentId: submission?.assignmentId || activePackage.id || 'default-assignment',
+        score: finalPoints,
+        answers: submission?.answers || {},
+        aiGrading: submission?.aiGrading,
+        submittedAt: submission?.submittedAt || nowIso,
+        status: 'reviewed',
+        teacherComment,
+        teacherReviewedAt: nowIso,
+        reviewWords: submission?.reviewWords || student.reviewWords,
+      };
+      const updatedSubs = upsertLocalClassSubmission(nextSubmission);
+      setSubmissionsList(updatedSubs);
+      appStore.notifySubmissionsUpdated();
+      setReviewTarget(null);
+      setActionBanner(
+        `Đã duyệt bài của "${student.name}" (${finalPoints}/100 điểm)${
+          teacherComment ? ' kèm nhận xét giáo viên.' : '.'
+        }`
+      );
+      playGentleChime(783.99, 0.2);
+    } catch (err) {
+      setReviewError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể lưu kết quả duyệt bài lúc này. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsSavingReview(false);
+    }
   };
 
   const handleLegacyJsonBackupImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -398,14 +580,36 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
           </h2>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
             {hasClass ? (
-              <span>
-                Mã lớp:{' '}
-                <strong
-                  data-testid="active-class-join-code-badge"
-                  className="font-semibold text-primary tabular-nums tracking-wide"
-                >
-                  {resolvedClassMeta.joinCode || '—'}
-                </strong>
+              <span className="inline-flex items-center gap-2">
+                <span>
+                  Mã lớp:{' '}
+                  <strong
+                    data-testid="active-class-join-code-badge"
+                    className="font-semibold text-primary tabular-nums tracking-wide"
+                  >
+                    {resolvedClassMeta.joinCode || '—'}
+                  </strong>
+                </span>
+                {resolvedClassMeta.joinCode && (
+                  <button
+                    type="button"
+                    data-testid="copy-join-code-btn"
+                    onClick={() => void handleCopyJoinCode()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-0.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+                  >
+                    {copiedJoinCode ? (
+                      <>
+                        <Check className="w-3 h-3 text-success" aria-hidden="true" />
+                        <span>Đã chép</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                        <span>Sao chép</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </span>
             ) : (
               <span>Tạo lớp để có mã lớp gửi cho học viên.</span>
@@ -449,16 +653,21 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
           </button>
           <button
             type="button"
-            onClick={handleCreateNewClassroom}
+            disabled={isCreatingClass}
+            onClick={() => void handleCreateNewClassroom()}
             data-testid="create-new-classroom-btn"
-            className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
               hasClass
                 ? 'border border-border hover:bg-surface-2 text-ink'
                 : 'bg-primary hover:bg-primary-hover text-on-primary'
             }`}
           >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>Tạo lớp mới</span>
+            {isCreatingClass ? (
+              <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+            ) : (
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{isCreatingClass ? 'Đang tạo lớp…' : 'Tạo lớp mới'}</span>
           </button>
         </div>
       </div>
@@ -508,6 +717,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
         onChangeCustomPastedText={setCustomPastedText}
         isExtracting={isExtracting}
         onAssignUploadedFile={handleAssignUploadedFile}
+        onAssignPreset={handleAssignPreset}
         onClearAssignment={handleClearAssignment}
         successBanner={successBanner}
         assignError={assignError}
@@ -651,6 +861,17 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
         </div>
       </div>
 
+      {actionError && (
+        <div
+          role="alert"
+          data-testid="classroom-error-banner"
+          className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger animate-rise-in"
+        >
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+          <span className="leading-snug">{actionError}</span>
+        </div>
+      )}
+
       {actionBanner && (
         <div
           role="status"
@@ -663,26 +884,47 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       )}
 
       {activeTab === 'grading' ? (
-        <ClassroomGradingGrid
-          studentsList={studentsList}
-          filteredStudents={filteredStudents}
-          submissionsList={submissionsList}
-          activeAssignment={activePackage}
-          onResetFilters={() => {
-            setStudentSearchQuery('');
-            setStudentStatusFilter('all');
-          }}
-          onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
-          onDeleteStudentClick={(st, e) => {
-            e?.stopPropagation();
-            setStudentToDelete(st);
-          }}
-          onReissueStudentCode={handleReissueStudentCode}
-          onAwardBonusPoints={handleAwardBonusPoints}
-          studentToDelete={studentToDelete}
-          onCloseDeleteModal={() => setStudentToDelete(null)}
-          onConfirmDeleteStudent={handleConfirmDelete}
-        />
+        <div className="space-y-6">
+          <StudentProgressTable
+            studentsList={studentsList}
+            filteredStudents={filteredStudents}
+            submissionsList={submissionsList}
+            onExportCsv={handleExportCsv}
+            onOpenReviewModal={(st, sub) => {
+              setReviewError(null);
+              setReviewTarget({ student: st, submission: sub });
+            }}
+            onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
+            onResetFilters={() => {
+              setStudentSearchQuery('');
+              setStudentStatusFilter('all');
+            }}
+          />
+          <ClassroomGradingGrid
+            studentsList={studentsList}
+            filteredStudents={filteredStudents}
+            submissionsList={submissionsList}
+            activeAssignment={activePackage}
+            onResetFilters={() => {
+              setStudentSearchQuery('');
+              setStudentStatusFilter('all');
+            }}
+            onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
+            onDeleteStudentClick={(st, e) => {
+              e?.stopPropagation();
+              setStudentToDelete(st);
+            }}
+            onReissueStudentCode={handleReissueStudentCode}
+            onAwardBonusPoints={handleAwardBonusPoints}
+            onOpenReviewModal={(st, sub) => {
+              setReviewError(null);
+              setReviewTarget({ student: st, submission: sub });
+            }}
+            studentToDelete={studentToDelete}
+            onCloseDeleteModal={() => setStudentToDelete(null)}
+            onConfirmDeleteStudent={handleConfirmDelete}
+          />
+        </div>
       ) : (
         <ClassroomAnalyticsPanel
           readingHistory={readingHistory}
@@ -690,6 +932,22 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
           onOpenWorksheetModal={() => setIsWorksheetModalOpen(true)}
         />
       )}
+
+      <SubmissionReviewModal
+        isOpen={Boolean(reviewTarget)}
+        student={reviewTarget?.student || null}
+        submission={reviewTarget?.submission}
+        activeAssignment={activePackage}
+        isSaving={isSavingReview}
+        errorMessage={reviewError}
+        onClose={() => {
+          if (!isSavingReview) {
+            setReviewTarget(null);
+            setReviewError(null);
+          }
+        }}
+        onSaveReview={handleSaveSubmissionReview}
+      />
 
       <ClassroomAddStudentModal
         isOpen={isAddStudentModalOpen}

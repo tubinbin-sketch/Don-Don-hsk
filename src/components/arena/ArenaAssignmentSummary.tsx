@@ -31,6 +31,11 @@ export interface ArenaSubmissionResult {
   error?: string;
   aiGradingStatus?: 'idle' | 'grading' | 'done' | 'failed';
   aiGradingNote?: string;
+  teacherReview?: {
+    finalPoints: number;
+    teacherComment: string;
+    teacherReviewedAt?: string;
+  };
 }
 
 function formatDueDate(value: string): string {
@@ -181,13 +186,16 @@ export const ArenaResultCard: React.FC<{
   onSaveMistakes?: () => void;
   mistakesSaved?: boolean;
 }> = ({ result, resultRef, onRetry, onResubmit, onOpenLeaderboard, onAskBinBin, onSaveMistakes, mistakesSaved }) => {
-  const { score } = result;
+  const effectiveScore =
+    result.teacherReview !== undefined ? result.teacherReview.finalPoints : result.score;
   const verdict =
-    score === null
+    result.teacherReview !== undefined
+      ? 'Giáo viên đã duyệt và chấm điểm chính thức'
+      : effectiveScore === null
       ? 'Đã nộp bài, máy chủ đang chấm…'
-      : score >= 85
+      : effectiveScore >= 85
       ? 'Rất tốt!'
-      : score >= 60
+      : effectiveScore >= 60
       ? 'Khá ổn, xem lại các câu sai nhé.'
       : 'Đã nộp. Ôn lại các từ bên dưới rồi thử lại.';
 
@@ -201,7 +209,9 @@ export const ArenaResultCard: React.FC<{
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-medium text-ink-muted">
-            {result.source === 'server'
+            {result.teacherReview
+              ? 'Điểm chính thức do giáo viên duyệt'
+              : result.source === 'server'
               ? 'Điểm do máy chủ chấm'
               : result.source === 'local'
               ? 'Điểm tự chấm trên máy này'
@@ -222,10 +232,47 @@ export const ArenaResultCard: React.FC<{
           )}
         </div>
         <div className="flex items-baseline gap-1 shrink-0" data-testid="submitted-total-score">
-          <span className="text-4xl font-semibold text-ink tabular-nums">{score ?? '…'}</span>
+          <span className="text-4xl font-semibold text-ink tabular-nums">{effectiveScore ?? '…'}</span>
           <span className="text-sm text-ink-muted">/100</span>
         </div>
       </div>
+
+      {result.teacherReview && (
+        <div
+          data-testid="student-teacher-review-card"
+          role="status"
+          className="rounded-xl border border-success/35 bg-success-soft/60 p-3.5 space-y-1.5 text-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-success">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Kết quả giáo viên đã duyệt</span>
+            </span>
+            <span
+              data-testid="student-teacher-reviewed-score"
+              className="font-bold text-ink tabular-nums"
+            >
+              {result.teacherReview.finalPoints}/100 điểm
+            </span>
+          </div>
+          {result.teacherReview.teacherComment ? (
+            <p
+              data-testid="student-teacher-reviewed-comment"
+              className="text-ink leading-relaxed"
+            >
+              <strong className="font-semibold">Nhận xét giáo viên:</strong>{' '}
+              {result.teacherReview.teacherComment}
+            </p>
+          ) : (
+            <p
+              data-testid="student-teacher-reviewed-comment"
+              className="text-ink-muted text-xs"
+            >
+              Giáo viên đã xác nhận điểm bài làm của bạn.
+            </p>
+          )}
+        </div>
+      )}
 
       {result.aiGradingStatus === 'grading' && (
         <div

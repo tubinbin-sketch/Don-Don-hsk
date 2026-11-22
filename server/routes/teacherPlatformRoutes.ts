@@ -299,6 +299,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
       await store.setDoc(
         subPath,
         {
+          score: finalPoints,
           totalPoints: finalPoints,
           teacherReviewedAt: nowIso,
           teacherReviewedBy: verifiedUser.uid,
@@ -309,6 +310,32 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         },
         { merge: true }
       );
+
+      if (typeof existing.studentUid === 'string' && existing.studentUid.trim()) {
+        const studentUid = existing.studentUid.trim();
+        await store.setDoc(
+          `classes/${classId}/students/${studentUid}`,
+          {
+            totalPoints: finalPoints,
+            status: finalPoints < 90 ? 'Cần kèm thêm' : 'Đã duyệt',
+            feedback:
+              teacherComment ||
+              `Giáo viên đã duyệt bài (${finalPoints}/100 điểm).`,
+            teacherComment,
+            teacherReviewedAt: nowIso,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+        await store.setDoc(
+          `classes/${classId}/leaderboard/${studentUid}`,
+          {
+            score: finalPoints,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+      }
 
       const notifId = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       await store.setDoc(`classes/${classId}/notifications/${notifId}`, {

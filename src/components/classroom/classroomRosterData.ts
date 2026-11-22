@@ -16,6 +16,10 @@ export interface ClassSubmissionRecord {
   answers: Record<string, unknown>;
   aiGrading?: StoredAiGradingMetadata;
   submittedAt: string;
+  status?: string;
+  teacherComment?: string;
+  teacherReviewedAt?: string;
+  reviewWords?: string[];
 }
 
 export const STORAGE_KEY_STUDENTS = 'hanu_classroom_students_roster_v2';
@@ -86,13 +90,19 @@ export function getStoredClassSubmissions(): ClassSubmissionRecord[] {
         studentCode: obj.studentCode ? String(obj.studentCode) : undefined,
         studentName: obj.studentName ? String(obj.studentName) : undefined,
         assignmentId: String(obj.assignmentId || 'default-assignment'),
-        score: Number(obj.score || 0),
+        score: Number(obj.score ?? obj.totalPoints ?? 0),
         answers:
           obj.answers && typeof obj.answers === 'object' && !Array.isArray(obj.answers)
             ? (obj.answers as Record<string, unknown>)
             : {},
         aiGrading: sanitizeStoredAiGradingMetadata(obj.aiGrading),
         submittedAt: String(obj.submittedAt || ''),
+        status: obj.status ? String(obj.status) : undefined,
+        teacherComment: obj.teacherComment ? String(obj.teacherComment) : undefined,
+        teacherReviewedAt: obj.teacherReviewedAt ? String(obj.teacherReviewedAt) : undefined,
+        reviewWords: Array.isArray(obj.reviewWords)
+          ? obj.reviewWords.map((w) => String(w)).filter(Boolean)
+          : undefined,
       });
     }
     return normalized.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
@@ -108,6 +118,28 @@ export function saveStoredClassSubmissions(submissions: ClassSubmissionRecord[])
   } catch {
     // ignore storage quota errors
   }
+}
+
+export function upsertLocalClassSubmission(
+  record: ClassSubmissionRecord
+): ClassSubmissionRecord[] {
+  const existing = getStoredClassSubmissions();
+  const next = [
+    record,
+    ...existing.filter(
+      (item) =>
+        item.id !== record.id &&
+        !(
+          item.assignmentId === record.assignmentId &&
+          ((record.studentUid && item.studentUid === record.studentUid) ||
+            (record.studentName &&
+              item.studentName &&
+              item.studentName.trim().toLowerCase() === record.studentName.trim().toLowerCase()))
+        )
+    ),
+  ];
+  saveStoredClassSubmissions(next);
+  return next;
 }
 
 export function findLatestSubmissionForStudent(

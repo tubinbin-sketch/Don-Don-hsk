@@ -11,6 +11,11 @@ import {
   UploadedAssignmentPackage,
 } from '../utils/assignmentParser';
 import { getStoredStudentRoster, STORAGE_KEY_STUDENTS } from './ClassroomManager';
+import {
+  getStoredClassSubmissions,
+  upsertLocalClassSubmission,
+  type ClassSubmissionRecord,
+} from './classroom/classroomRosterData';
 import { applyStudentSubmissionToRoster, SMART_HANZI_DICTIONARY } from '../utils/chineseEngine';
 import {
   applySrsRatingToRecords,
@@ -91,6 +96,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
 }) => {
   const navigate = useNavigate();
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
+  const submissionsVersion = useAppStoreSelector((s) => s.submissionsVersion);
 
   const [assignmentPackage, setAssignmentPackage] = useState<UploadedAssignmentPackage>(() =>
     onlyTeacherAssignment(getStoredAssignment())
@@ -101,6 +107,24 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
       setAssignmentPackage(onlyTeacherAssignment(latestAssignment));
     }
   }, [latestAssignment]);
+
+  const matchedReviewedSubmission = useMemo<ClassSubmissionRecord | undefined>(() => {
+    const subs = getStoredClassSubmissions();
+    const session = loadActiveClassroomSession();
+    const cleanName = studentName.trim().toLowerCase();
+    const cleanCode = (session?.studentCode || '').trim().toUpperCase();
+    const uid = auth.currentUser?.uid || session?.uid || '';
+    return subs.find((sub) => {
+      if (assignmentPackage.id && sub.assignmentId && sub.assignmentId !== assignmentPackage.id) {
+        return false;
+      }
+      if (!sub.teacherReviewedAt && sub.status !== 'reviewed') return false;
+      if (uid && sub.studentUid && sub.studentUid === uid) return true;
+      if (cleanCode && sub.studentCode && sub.studentCode.trim().toUpperCase() === cleanCode) return true;
+      if (cleanName && sub.studentName && sub.studentName.trim().toLowerCase() === cleanName) return true;
+      return false;
+    });
+  }, [assignmentPackage.id, studentName, submissionsVersion]);
 
   const [mistakesSaved, setMistakesSaved] = useState(false);
 
@@ -384,6 +408,28 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         };
 
     setResult(postAiResult);
+    const rosterSnapshot = getStoredStudentRoster();
+    const matchedMe = rosterSnapshot.find(
+      (s) => s.name.trim().toLowerCase() === studentName.trim().toLowerCase()
+    );
+    const aiMetadataForStorage =
+      hasEssays && nextAiStatus === 'done'
+        ? {
+            status: 'graded' as const,
+            results: Object.values(nextAiResultsMap),
+            averageScore:
+              Object.values(nextAiResultsMap).length > 0
+                ? Math.round(
+                    Object.values(nextAiResultsMap).reduce((sum, r) => sum + r.score, 0) /
+                      Object.values(nextAiResultsMap).length
+                  )
+                : 0,
+            correctCount: Object.values(nextAiResultsMap).filter((r) => r.isCorrect).length,
+            totalCount: Object.values(nextAiResultsMap).length,
+            gradedAt: new Date().toISOString(),
+          }
+        : undefined;
+
     if (postAiResult.score !== null) {
       saveToLocalRoster(
         postAiResult.score,
@@ -392,16 +438,28 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         postAiResult.reviewWords,
         seconds
       );
+      upsertLocalClassSubmission({
+        id: `${assignmentPackage.id}_${matchedMe?.id || auth.currentUser?.uid || session?.uid || 'student'}`,
+        studentUid: matchedMe?.id || auth.currentUser?.uid || session?.uid || '',
+        studentCode: session?.studentCode || matchedMe?.studentCode || '',
+        studentName,
+        assignmentId: assignmentPackage.id,
+        score: postAiResult.score,
+        answers: answersPayload,
+        aiGrading: aiMetadataForStorage,
+        submittedAt: new Date().toISOString(),
+        reviewWords: postAiResult.reviewWords,
+      });
+      appStore.notifySubmissionsUpdated();
     }
 
     // 3. Persist submission (and AI grading metadata if available) to classroom server.
-    if (!session?.classId) {
+    if (!session?.classId || session.classId.startsWith('local-')) {
       setIsGrading(false);
       return;
     }
 
-    const roster = getStoredStudentRoster();
-    const me = roster.find((s) => s.name.trim().toLowerCase() === studentName.trim().toLowerCase());
+    const me = matchedMe;
     try {
       const res = await submitStudentAssignmentToFirestore({
         classId: session.classId,
@@ -436,6 +494,19 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         reviewWords,
         res.timeSeconds || seconds
       );
+      upsertLocalClassSubmission({
+        id: res.submissionId || `${assignmentPackage.id}_${auth.currentUser?.uid || session.uid}`,
+        studentUid: auth.currentUser?.uid || session.uid,
+        studentCode: session.studentCode || me?.studentCode || '',
+        studentName,
+        assignmentId: assignmentPackage.id,
+        score: res.score,
+        answers: answersPayload,
+        aiGrading: aiMetadataForStorage,
+        submittedAt: new Date().toISOString(),
+        reviewWords,
+      });
+      appStore.notifySubmissionsUpdated();
     } catch (err: unknown) {
       setResult((prev) => ({
         ...(prev || postAiResult),
@@ -617,29 +688,63 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         }}
       />
 
-      {result && (
+      {(result || matchedReviewedSubmission) && (
         <ArenaResultCard
-          result={result}
+          result={
+            result
+              ? {
+                  ...result,
+                  ...(matchedReviewedSubmission
+                    ? {
+                        teacherReview: {
+                          finalPoints: matchedReviewedSubmission.score,
+                          teacherComment: matchedReviewedSubmission.teacherComment || '',
+                          teacherReviewedAt: matchedReviewedSubmission.teacherReviewedAt,
+                        },
+                      }
+                    : {}),
+                }
+              : {
+                  score: matchedReviewedSubmission!.score,
+                  correctCount: null,
+                  totalQuestions:
+                    assignmentPackage.multipleChoiceList.length +
+                    assignmentPackage.sentenceOrderingList.length +
+                    assignmentPackage.essayList.length,
+                  reviewWords: matchedReviewedSubmission!.reviewWords || [],
+                  source: 'server',
+                  teacherReview: {
+                    finalPoints: matchedReviewedSubmission!.score,
+                    teacherComment: matchedReviewedSubmission!.teacherComment || '',
+                    teacherReviewedAt: matchedReviewedSubmission!.teacherReviewedAt,
+                  },
+                }
+          }
           resultRef={resultRef}
           onRetry={() => resetAnswers(assignmentPackage)}
           mistakesSaved={mistakesSaved}
           onSaveMistakes={() => {
-            addWordsToMistakeBook(result.reviewWords);
+            const wordsToSave =
+              result?.reviewWords || matchedReviewedSubmission?.reviewWords || [];
+            addWordsToMistakeBook(wordsToSave);
             setMistakesSaved(true);
           }}
           onResubmit={() => {
             void handleSubmitAssignment();
           }}
           onOpenLeaderboard={() => navigate('/bai-tap/leaderboard')}
-          onAskBinBin={() =>
+          onAskBinBin={() => {
+            const displayScore =
+              matchedReviewedSubmission?.score ?? result?.score ?? null;
+            const words = result?.reviewWords || matchedReviewedSubmission?.reviewWords || [];
             appStore.askBinBinQuestion({
               questionPrompt: `Mình vừa làm bài "${assignmentPackage.sessionTitle}"${
-                result.score !== null ? ` được ${result.score}/100 điểm` : ''
+                displayScore !== null ? ` được ${displayScore}/100 điểm` : ''
               }.${
-                result.reviewWords.length ? ` Các từ còn sai: ${result.reviewWords.join(', ')}.` : ''
+                words.length ? ` Các từ còn sai: ${words.join(', ')}.` : ''
               } Bạn giúp mình ôn lại nhé.`,
-            })
-          }
+            });
+          }}
         />
       )}
 
