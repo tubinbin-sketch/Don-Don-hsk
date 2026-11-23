@@ -34,6 +34,7 @@ const KIND_LABEL: Record<LiteratureKind, string> = {
   idiom: 'Thành ngữ',
   essay: 'Văn cổ',
 };
+const HAS_HANZI = /[\u4e00-\u9fff]/;
 const PROGRESS_KEY = 'hanmeng-library-progress-v1';
 
 interface LibraryProgress {
@@ -191,8 +192,8 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
         className="mt-4 space-y-4"
       >
         {/* Bộ lọc */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4 lg:flex-row lg:items-center">
-          <div className="lg:w-72">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border bg-surface p-3 sm:p-4">
+          <div className="w-full sm:w-64">
             <SearchBar
               size="sm"
               aria-label={tab === 'grammar' ? 'Tìm điểm ngữ pháp' : 'Tìm tác phẩm'}
@@ -228,7 +229,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
             value={learnedCount}
             max={total}
             tone="success"
-            className="min-w-[11rem] lg:ml-auto"
+            className="w-full sm:ml-auto sm:w-44"
             label={`Đã học ${learnedCount}/${total}`}
           />
         </div>
@@ -443,7 +444,7 @@ function GrammarLessonView({
           </div>
         </div>
         <h2 className="text-xl font-bold text-ink sm:text-2xl">{lesson.title}</h2>
-        <p className="rounded-xl bg-primary-soft px-4 py-3 font-hanzi text-base font-semibold text-primary">
+        <p className="rounded-xl bg-primary-soft px-4 py-3 text-base font-semibold text-primary">
           {lesson.pattern}
         </p>
         <p className="text-sm leading-relaxed text-ink">{lesson.explanationVi}</p>
@@ -575,7 +576,7 @@ function ExerciseBlock({
               type="button"
               disabled={answered}
               onClick={() => onAnswer(idx)}
-              className={`rounded-lg border px-3 py-2 text-left font-hanzi text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+              className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${HAS_HANZI.test(opt) ? 'font-hanzi' : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                 isRight
                   ? 'border-success bg-success-soft text-ink'
                   : isWrongPick
