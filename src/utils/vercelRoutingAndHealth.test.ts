@@ -58,7 +58,7 @@ function createVercelSimulatedServer(baseApp: express.Express): {
   start: () => Promise<string>;
   stop: () => Promise<void>;
 } {
-  // Mirror api/[...path].js + api/healthz.js + 404 fallback without mutating the exported app stack.
+  // Mirror api/[...path].js (which also serves the /healthz rewrite) + 404 fallback without mutating the exported app stack.
   const wrapper = express();
   wrapper.use((req, res, next) => {
     const rawUrl = req.url || '/';
