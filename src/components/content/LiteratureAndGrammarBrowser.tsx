@@ -203,7 +203,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
               onClear={() => setQuery('')}
             />
           </div>
-          <div role="group" aria-label="Lọc theo cấp HSK" className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label="Lọc theo cấp HSK" className="flex flex-wrap gap-1.5 sm:flex-nowrap">
             <FilterChip active={level === null} onClick={() => setLevel(null)}>
               Tất cả
             </FilterChip>
@@ -214,7 +214,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
             ))}
           </div>
           {tab === 'literature' && (
-            <div role="group" aria-label="Lọc theo thể loại" className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label="Lọc theo thể loại" className="flex flex-wrap gap-1.5 sm:flex-nowrap">
               <FilterChip active={kind === 'all'} onClick={() => setKind('all')}>
                 Mọi thể loại
               </FilterChip>
@@ -379,7 +379,7 @@ function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-8 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
         active ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted hover:text-ink'
       }`}
     >
