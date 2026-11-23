@@ -1,332 +1,754 @@
-import React, { useState } from 'react';
-import { BookOpen, CheckCircle2, Eye, EyeOff, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  PUBLIC_DOMAIN_LITERATURE,
-  STRUCTURED_GRAMMAR_LIBRARY,
-  type LiteratureWorkEntry,
-  type StructuredGrammarEntry,
-} from '../../utils/hskContentEngine';
+  ArrowLeft,
+  BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  PenLine,
+  RotateCcw,
+  Volume2,
+} from 'lucide-react';
+import { PUBLIC_DOMAIN_LITERATURE, type LiteratureWorkEntry } from '../../utils/hskContentEngine';
+import { buildGrammarLessons, type GrammarExercise, type GrammarLesson } from '../../data/grammarPractice';
 import { speakChinese } from '../../utils/speech';
-import { Badge, Button, Card, CardHeader, PageHeader, Tabs } from '../ui';
+import { Badge, Button, Card, IconButton, PageHeader, ProgressBar, SearchBar, Tabs } from '../ui';
 import { StudentLayout } from '../layout/Layouts';
 
 export interface LiteratureAndGrammarBrowserProps {
   onLookupWord?: (hanzi: string) => void;
 }
 
-/**
- * Thư viện Ngữ pháp cấu trúc & Văn học Trung Hoa (Prompt 05):
- * - Bật/tắt Pinyin và bản dịch tiếng Việt
- * - Nghe phát âm từng câu, tra từ trực tiếp trong bài
- * - Ghi chú văn hóa và câu hỏi đọc hiểu tương tác
- * - 100% tác phẩm văn học sử dụng nguồn Public Domain
- */
-export function LiteratureAndGrammarBrowser({
-  onLookupWord,
-}: LiteratureAndGrammarBrowserProps) {
-  const [tab, setTab] = useState<'literature' | 'grammar'>('literature');
-  const [selectedLitId, setSelectedLitId] = useState<string>(PUBLIC_DOMAIN_LITERATURE[0].id);
-  const [selectedGrammarId, setSelectedGrammarId] = useState<string>(STRUCTURED_GRAMMAR_LIBRARY[0].id);
-  const [showPinyin, setShowPinyin] = useState(true);
-  const [showTranslation, setShowTranslation] = useState(true);
-  const [litAnswerIdx, setLitAnswerIdx] = useState<number | null>(null);
-  const [gramAnswerIdx, setGramAnswerIdx] = useState<number | null>(null);
+type LibraryTab = 'grammar' | 'literature';
+type LiteratureKind = LiteratureWorkEntry['kind'];
 
-  const activeLit: LiteratureWorkEntry =
-    PUBLIC_DOMAIN_LITERATURE.find((w) => w.id === selectedLitId) || PUBLIC_DOMAIN_LITERATURE[0];
-  const activeGrammar: StructuredGrammarEntry =
-    STRUCTURED_GRAMMAR_LIBRARY.find((g) => g.id === selectedGrammarId) || STRUCTURED_GRAMMAR_LIBRARY[0];
+const GRAMMAR_LESSONS: GrammarLesson[] = buildGrammarLessons();
+const LITERATURE_WORKS: LiteratureWorkEntry[] = [...PUBLIC_DOMAIN_LITERATURE].sort(
+  (a, b) => a.hskLevel - b.hskLevel
+);
+const LEVELS = [1, 2, 3, 4, 5, 6] as const;
+const KIND_LABEL: Record<LiteratureKind, string> = {
+  poem: 'Thơ',
+  idiom: 'Thành ngữ',
+  essay: 'Văn cổ',
+};
+const PROGRESS_KEY = 'hanmeng-library-progress-v1';
+
+interface LibraryProgress {
+  grammar: string[];
+  literature: string[];
+}
+
+function readProgress(): LibraryProgress {
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return { grammar: [], literature: [] };
+    const parsed = JSON.parse(raw) as Partial<LibraryProgress>;
+    return {
+      grammar: Array.isArray(parsed.grammar) ? parsed.grammar : [],
+      literature: Array.isArray(parsed.literature) ? parsed.literature : [],
+    };
+  } catch {
+    return { grammar: [], literature: [] };
+  }
+}
+
+function writeProgress(progress: LibraryProgress) {
+  try {
+    window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    // Storage can be full or blocked. Progress then lasts only for this visit.
+  }
+}
+
+function initialTab(): LibraryTab {
+  try {
+    return new URLSearchParams(window.location.search).get('muc') === 'van-hoc' ? 'literature' : 'grammar';
+  } catch {
+    return 'grammar';
+  }
+}
+
+function matchesQuery(fields: string[], query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return fields.some((field) => field.toLowerCase().includes(q));
+}
+
+/** Thư viện Ngữ pháp HSK và Văn học Trung Hoa (tác phẩm thuộc phạm vi công cộng). */
+export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGrammarBrowserProps) {
+  const [tab, setTab] = useState<LibraryTab>(initialTab);
+  const [query, setQuery] = useState('');
+  const [level, setLevel] = useState<number | null>(null);
+  const [kind, setKind] = useState<LiteratureKind | 'all'>('all');
+  const [selectedId, setSelectedId] = useState<Record<LibraryTab, string>>({
+    grammar: GRAMMAR_LESSONS[0]?.id ?? '',
+    literature: LITERATURE_WORKS[0]?.id ?? '',
+  });
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const [progress, setProgress] = useState<LibraryProgress>(readProgress);
+
+  const grammarList = useMemo(
+    () =>
+      GRAMMAR_LESSONS.filter(
+        (g) =>
+          (level === null || g.level === level) &&
+          matchesQuery([g.title, g.pattern, g.explanationVi, ...g.keywords], query)
+      ),
+    [level, query]
+  );
+  const literatureList = useMemo(
+    () =>
+      LITERATURE_WORKS.filter(
+        (w) =>
+          (level === null || w.hskLevel === level) &&
+          (kind === 'all' || w.kind === kind) &&
+          matchesQuery([w.titleHanzi, w.titlePinyin, w.titleVi, w.author], query)
+      ),
+    [level, kind, query]
+  );
+
+  const visibleIds = tab === 'grammar' ? grammarList.map((g) => g.id) : literatureList.map((w) => w.id);
+  const currentId = visibleIds.includes(selectedId[tab]) ? selectedId[tab] : visibleIds[0];
+  const currentIndex = currentId ? visibleIds.indexOf(currentId) : -1;
+  const learned = new Set(progress[tab]);
+  const total = tab === 'grammar' ? GRAMMAR_LESSONS.length : LITERATURE_WORKS.length;
+  const learnedCount = progress[tab].length;
+
+  useEffect(() => {
+    writeProgress(progress);
+  }, [progress]);
+
+  const select = (id: string) => {
+    setSelectedId((prev) => ({ ...prev, [tab]: id }));
+    setMobileDetail(true);
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const setLearned = (section: LibraryTab, id: string, value: boolean) => {
+    setProgress((prev) => {
+      const has = prev[section].includes(id);
+      if (has === value) return prev;
+      return {
+        ...prev,
+        [section]: value ? [...prev[section], id] : prev[section].filter((x) => x !== id),
+      };
+    });
+  };
+
+  const goRelative = (delta: number) => {
+    const next = visibleIds[currentIndex + delta];
+    if (next) select(next);
+  };
+
+  const groups = LEVELS.map((lv) => ({
+    level: lv,
+    items:
+      tab === 'grammar'
+        ? grammarList.filter((g) => g.level === lv).map((g) => ({ id: g.id, primary: g.title, secondary: g.category }))
+        : literatureList
+            .filter((w) => w.hskLevel === lv)
+            .map((w) => ({ id: w.id, primary: `${w.titleHanzi}`, secondary: `${w.titleVi} · ${KIND_LABEL[w.kind]}` })),
+  })).filter((g) => g.items.length > 0);
+
+  const activeGrammar = tab === 'grammar' ? GRAMMAR_LESSONS.find((g) => g.id === currentId) : undefined;
+  const activeWork = tab === 'literature' ? LITERATURE_WORKS.find((w) => w.id === currentId) : undefined;
 
   return (
     <StudentLayout
       breadcrumbs={[
         { label: 'Tổng quan', to: '/' },
-        { label: 'Thư viện Ngữ pháp & Văn học HSK' },
+        { label: 'Ngữ pháp & Văn học' },
       ]}
     >
       <PageHeader
-        title="Thư viện Ngữ pháp &amp; Văn học Trung Hoa"
-        description="Luyện đọc tác phẩm thơ Đường – thành ngữ phạm vi công cộng (Public Domain) kèm chú giải văn hóa và học cấu trúc ngữ pháp HSK có bài tập đối chiếu lỗi thường gặp."
+        title="Ngữ pháp & Văn học"
+        description="Học từng điểm ngữ pháp HSK 1–6 kèm bài tập, đọc thơ Đường, thành ngữ và văn cổ có pinyin, bản dịch và câu hỏi."
       />
 
       <Tabs
-        label="Chuyển mục Văn học và Ngữ pháp"
-        items={[
-          { id: 'literature', label: 'Văn học & Thành ngữ (成语)', icon: BookOpen, count: PUBLIC_DOMAIN_LITERATURE.length },
-          { id: 'grammar', label: 'Ngữ pháp HSK chuẩn hóa', icon: CheckCircle2, count: STRUCTURED_GRAMMAR_LIBRARY.length },
-        ]}
+        label="Chọn thư viện"
+        idPrefix="library"
         activeId={tab}
-        onChange={(id) => setTab(id as 'literature' | 'grammar')}
+        onChange={(id) => {
+          setTab(id);
+          setMobileDetail(false);
+        }}
+        items={[
+          { id: 'grammar', label: 'Ngữ pháp', icon: PenLine, count: GRAMMAR_LESSONS.length },
+          { id: 'literature', label: 'Văn học', icon: BookOpen, count: LITERATURE_WORKS.length },
+        ]}
       />
 
-      {tab === 'literature' ? (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-4">
-            {PUBLIC_DOMAIN_LITERATURE.map((work) => {
-              const active = work.id === activeLit.id;
-              return (
-                <button
-                  key={work.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedLitId(work.id);
-                    setLitAnswerIdx(null);
-                  }}
-                  className={`w-full rounded-2xl border p-4 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'border-primary bg-primary-soft/50'
-                      : 'border-border bg-surface hover:bg-surface-2/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span lang="zh-CN" className="text-lg font-bold font-serif text-ink">
-                      {work.titleHanzi}
-                    </span>
-                    <Badge tone="neutral">HSK {work.hskLevel}</Badge>
-                  </div>
-                  <p className="mt-1 text-sm font-semibold text-ink">{work.titleVi}</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    {work.author} · {work.era}
-                  </p>
-                </button>
-              );
-            })}
+      <div
+        role="tabpanel"
+        id={`library-panel-${tab}`}
+        aria-labelledby={`library-tab-${tab}`}
+        className="mt-4 space-y-4"
+      >
+        {/* Bộ lọc */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4 lg:flex-row lg:items-center">
+          <div className="lg:w-72">
+            <SearchBar
+              size="sm"
+              aria-label={tab === 'grammar' ? 'Tìm điểm ngữ pháp' : 'Tìm tác phẩm'}
+              placeholder={tab === 'grammar' ? 'Tìm: 把, so sánh, bị động…' : 'Tìm: 李白, 春晓, thành ngữ…'}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onClear={() => setQuery('')}
+            />
           </div>
+          <div role="group" aria-label="Lọc theo cấp HSK" className="flex flex-wrap gap-1.5">
+            <FilterChip active={level === null} onClick={() => setLevel(null)}>
+              Tất cả
+            </FilterChip>
+            {LEVELS.map((lv) => (
+              <FilterChip key={lv} active={level === lv} onClick={() => setLevel(lv)}>
+                HSK {lv}
+              </FilterChip>
+            ))}
+          </div>
+          {tab === 'literature' && (
+            <div role="group" aria-label="Lọc theo thể loại" className="flex flex-wrap gap-1.5">
+              <FilterChip active={kind === 'all'} onClick={() => setKind('all')}>
+                Mọi thể loại
+              </FilterChip>
+              {(Object.keys(KIND_LABEL) as LiteratureKind[]).map((k) => (
+                <FilterChip key={k} active={kind === k} onClick={() => setKind(k)}>
+                  {KIND_LABEL[k]}
+                </FilterChip>
+              ))}
+            </div>
+          )}
+          <ProgressBar
+            value={learnedCount}
+            max={total}
+            tone="success"
+            className="min-w-[11rem] lg:ml-auto"
+            label={`Đã học ${learnedCount}/${total}`}
+          />
+        </div>
 
-          <div className="space-y-5 lg:col-span-8">
-            <Card>
-              <CardHeader
-                title={
-                  <span>
-                    <span lang="zh-CN" className="font-serif text-xl">{activeLit.titleHanzi}</span>{' '}
-                    <span className="text-sm font-normal text-ink-muted">({activeLit.titlePinyin})</span>
-                  </span>
-                }
-                description={`${activeLit.titleVi} · ${activeLit.author} (${activeLit.era}) · Nguồn: ${activeLit.license}`}
-                action={
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={showPinyin ? EyeOff : Eye}
-                      onClick={() => setShowPinyin((v) => !v)}
-                    >
-                      Pinyin
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={showTranslation ? EyeOff : Eye}
-                      onClick={() => setShowTranslation((v) => !v)}
-                    >
-                      Dịch nghĩa
-                    </Button>
-                  </div>
-                }
+        <div className="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+          {/* Danh sách */}
+          <nav
+            aria-label={tab === 'grammar' ? 'Danh sách điểm ngữ pháp' : 'Danh sách tác phẩm'}
+            className={`${mobileDetail ? 'hidden lg:block' : ''} lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto rounded-2xl border border-border bg-surface p-2`}
+          >
+            {groups.length === 0 ? (
+              <p className="p-4 text-sm text-ink-muted">
+                Không có mục nào khớp bộ lọc. Hãy xóa từ khóa hoặc chọn “Tất cả”.
+              </p>
+            ) : (
+              groups.map((group) => {
+                const done = group.items.filter((it) => learned.has(it.id)).length;
+                return (
+                  <section key={group.level} className="mb-2 last:mb-0">
+                    <h3 className="flex items-center justify-between px-3 pb-1 pt-2 text-xs font-bold text-ink-muted">
+                      <span>HSK {group.level}</span>
+                      <span className="font-medium tabular-nums">
+                        {done}/{group.items.length}
+                      </span>
+                    </h3>
+                    <ul className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const isActive = item.id === currentId;
+                        const isDone = learned.has(item.id);
+                        return (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => select(item.id)}
+                              aria-current={isActive ? 'true' : undefined}
+                              className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                                isActive ? 'bg-primary-soft text-primary' : 'hover:bg-surface-2 text-ink'
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                  isDone ? 'border-success bg-success text-white' : 'border-border'
+                                }`}
+                              >
+                                {isDone && <Check className="h-3 w-3" />}
+                              </span>
+                              <span className="min-w-0">
+                                <span
+                                  className={`block truncate text-sm font-semibold ${tab === 'literature' ? 'font-hanzi' : ''}`}
+                                >
+                                  {item.primary}
+                                </span>
+                                <span className="block truncate text-xs text-ink-muted">{item.secondary}</span>
+                              </span>
+                              {isDone && <span className="sr-only">(đã học)</span>}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })
+            )}
+          </nav>
+
+          {/* Nội dung */}
+          <div className={`${mobileDetail ? '' : 'hidden lg:block'} min-w-0`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={ArrowLeft}
+              className="mb-2 lg:hidden"
+              onClick={() => setMobileDetail(false)}
+            >
+              Danh sách
+            </Button>
+
+            {activeGrammar && (
+              <GrammarLessonView
+                key={activeGrammar.id}
+                lesson={activeGrammar}
+                learned={learned.has(activeGrammar.id)}
+                onLearnedChange={(v) => setLearned('grammar', activeGrammar.id, v)}
+                onLookupWord={onLookupWord}
               />
+            )}
+            {activeWork && (
+              <LiteratureWorkView
+                key={activeWork.id}
+                work={activeWork}
+                learned={learned.has(activeWork.id)}
+                onLearnedChange={(v) => setLearned('literature', activeWork.id, v)}
+                onLookupWord={onLookupWord}
+              />
+            )}
+            {!activeGrammar && !activeWork && (
+              <Card>
+                <p className="text-sm text-ink-muted">Chọn một mục trong danh sách để bắt đầu.</p>
+              </Card>
+            )}
 
-              <div className="mt-5 space-y-3">
-                {activeLit.lines.map((line, i) => (
-                  <div
-                    key={i}
-                    className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-canvas/60 p-4"
-                  >
-                    <div className="space-y-1">
-                      <p lang="zh-CN" className="text-xl font-serif font-semibold text-ink">
-                        {line.hanzi}
-                      </p>
-                      {showPinyin && <p className="text-sm text-primary-text">{line.pinyin}</p>}
-                      {showTranslation && <p className="text-sm text-ink-muted">{line.vi}</p>}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={Volume2}
-                      onClick={() => speakChinese(line.hanzi)}
-                      aria-label={`Nghe câu ${i + 1}`}
-                    >
-                      Nghe
-                    </Button>
-                  </div>
-                ))}
+            {currentIndex >= 0 && (
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={ChevronLeft}
+                  disabled={currentIndex <= 0}
+                  onClick={() => goRelative(-1)}
+                >
+                  Bài trước
+                </Button>
+                <span className="text-xs text-ink-muted tabular-nums">
+                  {currentIndex + 1}/{visibleIds.length}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentIndex >= visibleIds.length - 1}
+                  onClick={() => goRelative(1)}
+                >
+                  Bài sau
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
               </div>
-
-              {/* Từ khóa tra cứu trực tiếp */}
-              <div className="mt-5 border-t border-border pt-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-subtle">
-                  Từ vựng trọng tâm (bấm để tra chi tiết)
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {activeLit.keyVocabulary.map((vocab) => (
-                    <button
-                      key={vocab.hanzi}
-                      type="button"
-                      onClick={() => onLookupWord?.(vocab.hanzi)}
-                      className="rounded-xl border border-border bg-surface-2/60 px-3 py-1.5 text-xs hover:bg-primary-soft cursor-pointer transition-colors"
-                    >
-                      <span lang="zh-CN" className="font-bold text-ink">{vocab.hanzi}</span>{' '}
-                      <span className="text-ink-muted">({vocab.pinyin}) — {vocab.meaningVi}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Ghi chú văn hóa */}
-              <div className="mt-5 rounded-2xl bg-primary-soft/40 p-4 text-sm leading-relaxed text-ink">
-                <p className="text-xs font-bold uppercase tracking-wider text-primary-text">Ghi chú văn hóa</p>
-                <p className="mt-1 text-ink-muted">{activeLit.culturalNoteVi}</p>
-              </div>
-
-              {/* Câu hỏi kiểm tra đọc hiểu */}
-              <div className="mt-5 border-t border-border pt-4 space-y-3">
-                <p className="text-sm font-bold text-ink">
-                  Kiểm tra nhanh: {activeLit.comprehensionQuestion.questionVi}
-                </p>
-                <div className="space-y-2">
-                  {activeLit.comprehensionQuestion.options.map((opt, idx) => {
-                    const selected = litAnswerIdx === idx;
-                    const isCorrect = idx === activeLit.comprehensionQuestion.correctIndex;
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setLitAnswerIdx(idx)}
-                        className={`w-full rounded-xl border px-4 py-2.5 text-left text-sm cursor-pointer transition-colors ${
-                          litAnswerIdx === null
-                            ? 'border-border bg-canvas hover:bg-surface-2'
-                            : isCorrect
-                            ? 'border-success bg-success-soft/60 text-ink font-semibold'
-                            : selected
-                            ? 'border-danger bg-accent-soft/60 text-ink'
-                            : 'border-border bg-canvas opacity-70'
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
-                </div>
-                {litAnswerIdx !== null && (
-                  <p className="text-xs text-ink-muted">
-                    <strong className="text-ink">Giải thích:</strong> {activeLit.comprehensionQuestion.explanationVi}
-                  </p>
-                )}
-              </div>
-            </Card>
+            )}
           </div>
         </div>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-4">
-            {STRUCTURED_GRAMMAR_LIBRARY.map((entry) => {
-              const active = entry.id === activeGrammar.id;
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedGrammarId(entry.id);
-                    setGramAnswerIdx(null);
-                  }}
-                  className={`w-full rounded-2xl border p-4 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'border-primary bg-primary-soft/50'
-                      : 'border-border bg-surface hover:bg-surface-2/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-primary-text">{entry.hsk30Band}</span>
-                    <Badge tone="neutral">HSK {entry.hskLevel}</Badge>
-                  </div>
-                  <p lang="zh-CN" className="mt-1.5 text-base font-bold text-ink">{entry.pattern}</p>
-                  <p className="mt-0.5 text-xs text-ink-muted line-clamp-2">{entry.meaningVi}</p>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-5 lg:col-span-8">
-            <Card>
-              <CardHeader
-                title={<span lang="zh-CN">{activeGrammar.pattern}</span>}
-                description={`${activeGrammar.pinyin} · ${activeGrammar.meaningVi}`}
-              />
-              <p className="mt-4 text-sm leading-relaxed text-ink-muted">{activeGrammar.usage}</p>
-
-              <div className="mt-4 space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Ví dụ chuẩn</p>
-                {activeGrammar.examples.map((ex, i) => (
-                  <div key={i} className="flex items-start justify-between gap-3 rounded-xl border border-border bg-canvas/60 p-3.5">
-                    <div>
-                      <p lang="zh-CN" className="text-base font-bold text-ink">{ex.hanzi}</p>
-                      <p className="text-xs text-primary-text mt-0.5">{ex.pinyin}</p>
-                      <p className="text-xs text-ink-muted mt-0.5">{ex.vi}</p>
-                    </div>
-                    <Button size="sm" variant="ghost" icon={Volume2} onClick={() => speakChinese(ex.hanzi)}>
-                      Nghe
-                    </Button>
-                  </div>
-                ))}
-              </div>
-
-              {activeGrammar.comparison && (
-                <div className="mt-4 rounded-xl border border-border bg-surface-2/40 p-3.5 text-xs leading-relaxed">
-                  <p className="font-bold text-ink">
-                    Phân biệt với: {activeGrammar.comparison.confusableWith}
-                  </p>
-                  <p className="mt-1 text-ink-muted">{activeGrammar.comparison.differenceVi}</p>
-                </div>
-              )}
-
-              {activeGrammar.commonMistakes.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Lỗi thường gặp</p>
-                  {activeGrammar.commonMistakes.map((m, idx) => (
-                    <div key={idx} className="rounded-xl border border-border bg-canvas p-3 text-xs space-y-1">
-                      <p className="text-danger">Sai: <span lang="zh-CN">{m.wrong}</span></p>
-                      <p className="text-success font-semibold">Đúng: <span lang="zh-CN">{m.right}</span></p>
-                      <p className="text-ink-muted">{m.explanationVi}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activeGrammar.exercises[0] && (
-                <div className="mt-5 border-t border-border pt-4 space-y-2.5">
-                  <p className="text-sm font-bold text-ink">{activeGrammar.exercises[0].prompt}</p>
-                  {activeGrammar.exercises[0].options.map((opt, idx) => {
-                    const selected = gramAnswerIdx === idx;
-                    const isCorrect = idx === activeGrammar.exercises[0].correctIndex;
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setGramAnswerIdx(idx)}
-                        className={`w-full rounded-xl border px-4 py-2.5 text-left text-sm cursor-pointer transition-colors ${
-                          gramAnswerIdx === null
-                            ? 'border-border bg-canvas hover:bg-surface-2'
-                            : isCorrect
-                            ? 'border-success bg-success-soft/60 text-ink font-semibold'
-                            : selected
-                            ? 'border-danger bg-accent-soft/60 text-ink'
-                            : 'border-border bg-canvas opacity-70'
-                        }`}
-                      >
-                        <span lang="zh-CN">{opt}</span>
-                      </button>
-                    );
-                  })}
-                  {gramAnswerIdx !== null && (
-                    <p className="text-xs text-ink-muted">
-                      <strong className="text-ink">Giải thích:</strong> {activeGrammar.exercises[0].explanationVi}
-                    </p>
-                  )}
-                </div>
-              )}
-            </Card>
-          </div>
-        </div>
-      )}
+      </div>
     </StudentLayout>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`min-h-8 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+        active ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted hover:text-ink'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="mb-2 text-sm font-bold text-ink">{children}</h3>;
+}
+
+function ListenButton({ text, label }: { text: string; label: string }) {
+  return <IconButton size="sm" variant="ghost" icon={Volume2} label={label} onClick={() => speakChinese(text)} />;
+}
+
+function LearnedToggle({ learned, onChange }: { learned: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Button
+      variant={learned ? 'secondary' : 'outline'}
+      size="sm"
+      icon={learned ? Check : undefined}
+      aria-pressed={learned}
+      onClick={() => onChange(!learned)}
+    >
+      {learned ? 'Đã học' : 'Đánh dấu đã học'}
+    </Button>
+  );
+}
+
+/* -------------------------------------------------------------- Grammar */
+
+function GrammarLessonView({
+  lesson,
+  learned,
+  onLearnedChange,
+  onLookupWord,
+}: {
+  lesson: GrammarLesson;
+  learned: boolean;
+  onLearnedChange: (v: boolean) => void;
+  onLookupWord?: (hanzi: string) => void;
+}) {
+  const [answers, setAnswers] = useState<(number | null)[]>(() => lesson.exercises.map(() => null));
+  const correctCount = answers.filter((a, i) => a === lesson.exercises[i]?.correctIndex).length;
+  const allAnswered = answers.every((a) => a !== null);
+
+  useEffect(() => {
+    if (lesson.exercises.length > 0 && correctCount === lesson.exercises.length) onLearnedChange(true);
+    // onLearnedChange is a new function on each render of the parent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [correctCount, lesson.exercises.length]);
+
+  return (
+    <Card className="animate-fade-in space-y-6">
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="primary">HSK {lesson.level}</Badge>
+          <Badge>{lesson.category}</Badge>
+          <div className="ml-auto">
+            <LearnedToggle learned={learned} onChange={onLearnedChange} />
+          </div>
+        </div>
+        <h2 className="text-xl font-bold text-ink sm:text-2xl">{lesson.title}</h2>
+        <p className="rounded-xl bg-primary-soft px-4 py-3 font-hanzi text-base font-semibold text-primary">
+          {lesson.pattern}
+        </p>
+        <p className="text-sm leading-relaxed text-ink">{lesson.explanationVi}</p>
+        {onLookupWord && lesson.keywords.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-ink-muted">Tra từ:</span>
+            {lesson.keywords.map((kw) => (
+              <button
+                key={kw}
+                type="button"
+                onClick={() => onLookupWord(kw)}
+                className="rounded-lg border border-border bg-surface-2 px-2 py-0.5 font-hanzi text-sm text-ink hover:border-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                {kw}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <section>
+        <SectionTitle>Ví dụ</SectionTitle>
+        <ul className="divide-y divide-border rounded-xl border border-border">
+          {lesson.examples.map((ex) => (
+            <li key={ex.zh} className="flex items-start gap-2 px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="font-hanzi text-base text-ink">{ex.zh}</p>
+                <p className="text-xs text-ink-muted">{ex.pinyin}</p>
+                <p className="text-sm text-ink">{ex.vi}</p>
+              </div>
+              <ListenButton text={ex.zh} label={`Nghe câu ${ex.zh}`} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {(lesson.comparison || lesson.mistakes.length > 0) && (
+        <section className="grid gap-3 md:grid-cols-2">
+          {lesson.comparison && (
+            <div className="rounded-xl border border-border bg-surface-2 p-3">
+              <SectionTitle>Phân biệt với {lesson.comparison.with}</SectionTitle>
+              <p className="text-sm leading-relaxed text-ink">{lesson.comparison.noteVi}</p>
+            </div>
+          )}
+          {lesson.mistakes.length > 0 && (
+            <div className="rounded-xl border border-border bg-surface-2 p-3">
+              <SectionTitle>Lỗi hay gặp</SectionTitle>
+              <ul className="space-y-3">
+                {lesson.mistakes.map((m) => (
+                  <li key={m.wrong} className="space-y-0.5 text-sm">
+                    <p className="font-hanzi text-danger">
+                      <span className="sr-only">Sai: </span>
+                      <span aria-hidden="true">✗ </span>
+                      <s>{m.wrong}</s>
+                    </p>
+                    <p className="font-hanzi text-success">
+                      <span className="sr-only">Đúng: </span>
+                      <span aria-hidden="true">✓ </span>
+                      {m.right}
+                    </p>
+                    <p className="text-xs text-ink-muted">{m.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      {lesson.exercises.length > 0 && (
+        <section>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <SectionTitle>
+              Luyện tập ({correctCount}/{lesson.exercises.length} đúng)
+            </SectionTitle>
+            {allAnswered && correctCount < lesson.exercises.length && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={RotateCcw}
+                onClick={() => setAnswers(lesson.exercises.map(() => null))}
+              >
+                Làm lại
+              </Button>
+            )}
+          </div>
+          <ol className="space-y-3">
+            {lesson.exercises.map((ex, i) => (
+              <ExerciseBlock
+                key={`${lesson.id}-${i}`}
+                index={i}
+                exercise={ex}
+                answer={answers[i]}
+                onAnswer={(idx) => setAnswers((prev) => prev.map((a, j) => (j === i ? idx : a)))}
+              />
+            ))}
+          </ol>
+        </section>
+      )}
+    </Card>
+  );
+}
+
+function ExerciseBlock({
+  index,
+  exercise,
+  answer,
+  onAnswer,
+}: {
+  index: number;
+  exercise: GrammarExercise;
+  answer: number | null;
+  onAnswer: (idx: number) => void;
+}) {
+  const answered = answer !== null;
+  const correct = answer === exercise.correctIndex;
+  return (
+    <li className="rounded-xl border border-border p-3">
+      <p className="mb-2 text-sm font-semibold text-ink">
+        {index + 1}. {exercise.prompt}
+      </p>
+      <div className="grid gap-1.5 sm:grid-cols-1">
+        {exercise.options.map((opt, idx) => {
+          const isRight = answered && idx === exercise.correctIndex;
+          const isWrongPick = answered && idx === answer && !correct;
+          return (
+            <button
+              key={opt}
+              type="button"
+              disabled={answered}
+              onClick={() => onAnswer(idx)}
+              className={`rounded-lg border px-3 py-2 text-left font-hanzi text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                isRight
+                  ? 'border-success bg-success-soft text-ink'
+                  : isWrongPick
+                    ? 'border-danger bg-tint-rose text-ink'
+                    : 'border-border text-ink enabled:hover:border-primary enabled:cursor-pointer disabled:opacity-60'
+              }`}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+      {answered && (
+        <p role="status" className={`mt-2 text-sm ${correct ? 'text-success' : 'text-danger'}`}>
+          <strong>{correct ? 'Đúng. ' : 'Chưa đúng. '}</strong>
+          <span className="text-ink">{exercise.explanationVi}</span>
+        </p>
+      )}
+    </li>
+  );
+}
+
+/* ----------------------------------------------------------- Literature */
+
+function LiteratureWorkView({
+  work,
+  learned,
+  onLearnedChange,
+  onLookupWord,
+}: {
+  work: LiteratureWorkEntry;
+  learned: boolean;
+  onLearnedChange: (v: boolean) => void;
+  onLookupWord?: (hanzi: string) => void;
+}) {
+  const [showPinyin, setShowPinyin] = useState(true);
+  const [showTranslation, setShowTranslation] = useState(true);
+  const [answer, setAnswer] = useState<number | null>(null);
+  const q = work.comprehensionQuestion;
+  const isPoem = work.kind === 'poem';
+
+  const choose = (idx: number) => {
+    setAnswer(idx);
+    if (idx === q.correctIndex) onLearnedChange(true);
+  };
+
+  return (
+    <Card className="animate-fade-in space-y-6">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="primary">HSK {work.hskLevel}</Badge>
+          <Badge>{KIND_LABEL[work.kind]}</Badge>
+          <div className="ml-auto">
+            <LearnedToggle learned={learned} onChange={onLearnedChange} />
+          </div>
+        </div>
+        <h2 className="font-hanzi text-2xl font-bold text-ink sm:text-3xl">{work.titleHanzi}</h2>
+        <p className="text-sm text-ink-muted">
+          {work.titlePinyin} · {work.titleVi}
+        </p>
+        <p className="text-sm text-ink">
+          {work.author} · {work.era}
+        </p>
+      </header>
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          size="sm"
+          icon={Volume2}
+          onClick={() => speakChinese(work.lines.map((l) => l.hanzi).join(''))}
+        >
+          Nghe cả bài
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          icon={showPinyin ? EyeOff : Eye}
+          aria-pressed={showPinyin}
+          onClick={() => setShowPinyin((v) => !v)}
+        >
+          Pinyin
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          icon={showTranslation ? EyeOff : Eye}
+          aria-pressed={showTranslation}
+          onClick={() => setShowTranslation((v) => !v)}
+        >
+          Bản dịch
+        </Button>
+      </div>
+
+      <ol className={`space-y-4 rounded-2xl bg-surface-2 px-4 py-5 ${isPoem ? 'text-center' : ''}`}>
+        {work.lines.map((line) => (
+          <li key={line.hanzi} className={`flex items-start gap-2 ${isPoem ? 'justify-center' : ''}`}>
+            <div className="min-w-0">
+              {showPinyin && <p className="text-xs text-ink-muted">{line.pinyin}</p>}
+              <p className={`font-hanzi text-ink ${isPoem ? 'text-xl tracking-wide' : 'text-lg'}`}>{line.hanzi}</p>
+              {showTranslation && <p className="text-sm text-ink-muted">{line.vi}</p>}
+            </div>
+            <ListenButton text={line.hanzi} label={`Nghe: ${line.hanzi}`} />
+          </li>
+        ))}
+      </ol>
+
+      <section>
+        <SectionTitle>Từ vựng trong bài</SectionTitle>
+        <ul className="flex flex-wrap gap-2">
+          {work.keyVocabulary.map((v) => (
+            <li key={v.hanzi}>
+              <button
+                type="button"
+                disabled={!onLookupWord}
+                onClick={() => onLookupWord?.(v.hanzi)}
+                className="rounded-xl border border-border bg-surface px-3 py-1.5 text-left enabled:hover:border-primary enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <span className="font-hanzi text-base text-ink">{v.hanzi}</span>
+                <span className="ml-1.5 text-xs text-ink-muted">{v.pinyin}</span>
+                <span className="block text-xs text-ink">{v.meaningVi}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="rounded-xl border border-border p-3">
+        <SectionTitle>Bối cảnh</SectionTitle>
+        <p className="text-sm leading-relaxed text-ink">{work.culturalNoteVi}</p>
+      </section>
+
+      <section>
+        <SectionTitle>Câu hỏi đọc hiểu</SectionTitle>
+        <p className="mb-2 text-sm text-ink">{q.questionVi}</p>
+        <div className="grid gap-1.5">
+          {q.options.map((opt, idx) => {
+            const answered = answer !== null;
+            const isRight = answered && idx === q.correctIndex;
+            const isWrongPick = answered && idx === answer && answer !== q.correctIndex;
+            return (
+              <button
+                key={opt}
+                type="button"
+                disabled={answered}
+                onClick={() => choose(idx)}
+                className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                  isRight
+                    ? 'border-success bg-success-soft text-ink'
+                    : isWrongPick
+                      ? 'border-danger bg-tint-rose text-ink'
+                      : 'border-border text-ink enabled:hover:border-primary enabled:cursor-pointer disabled:opacity-60'
+                }`}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+        {answer !== null && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <p role="status" className={`text-sm ${answer === q.correctIndex ? 'text-success' : 'text-danger'}`}>
+              <strong>{answer === q.correctIndex ? 'Đúng. ' : 'Chưa đúng. '}</strong>
+              <span className="text-ink">{q.explanationVi}</span>
+            </p>
+            {answer !== q.correctIndex && (
+              <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => setAnswer(null)}>
+                Thử lại
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+    </Card>
   );
 }
