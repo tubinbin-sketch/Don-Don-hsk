@@ -1242,7 +1242,49 @@ export const ShadowingStudio: React.FC<{
             data-testid="shadowing-setup-panel"
             className={`space-y-4 lg:block ${isSetupOpen ? 'block' : 'hidden'}`}
           >
-            {/* Feature 1: Adaptive Pinyin & HSK Highlighter Toolbar */}
+            {/* Một hàng điều khiển: chọn cấp (chế độ câu theo cấp), tiến độ và tùy chỉnh hiển thị. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {mode === 'level' ? (
+          <div role="radiogroup" aria-label="Cấp độ HSK" className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
+            {HSK_LEVELS.map((lv) => {
+              const active = lv === level;
+              return (
+                <button
+                  key={lv}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-testid={`shadowing-level-${lv}`}
+                  onClick={() => changeLevel(lv)}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 rounded-xl text-sm transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-primary text-on-primary font-semibold'
+                      : 'liquid-glass-bar text-ink hover:text-primary font-medium'
+                  }`}
+                >
+                  HSK {lv}
+                  <span className={`text-xs tabular-nums ${active ? 'opacity-80' : 'text-ink-subtle'}`}>
+                    {countByLevel[lv] || 0}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+              ) : (
+                <span aria-hidden="true" />
+              )}
+              <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+              {mode === 'level' && (
+          <p className="text-sm text-ink-muted tabular-nums">
+            Đã luyện <strong className="text-ink">{practicedCount}</strong>/{sentences.length} câu
+            {averageBest !== null && (
+              <>
+                {' '}
+                · điểm TB <strong className="text-ink">{averageBest}</strong>
+              </>
+            )}
+          </p>
+              )}
             <button
               type="button"
               data-testid="shadowing-display-settings-btn"
@@ -1251,8 +1293,8 @@ export const ShadowingStudio: React.FC<{
               className="inline-flex min-h-10 items-center gap-2 rounded-xl liquid-glass-bar px-3.5 text-sm font-medium text-ink hover:text-primary cursor-pointer"
             >
               <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
-              Tùy chỉnh hiển thị
-              <span className="text-xs text-ink-subtle">
+              Hiển thị
+              <span className="hidden text-xs text-ink-subtle xl:inline">
                 {scriptMode === 'simplified' ? 'Giản thể' : 'Phồn thể'} ·{' '}
                 {pinyinFilter === 'all' ? 'hiện pinyin' : pinyinFilter === 'none' ? 'ẩn pinyin' : `pinyin từ HSK ${pinyinFilter}`}
               </span>
@@ -1261,6 +1303,9 @@ export const ShadowingStudio: React.FC<{
                 aria-hidden="true"
               />
             </button>
+
+              </div>
+            </div>
 
             {showDisplaySettings && (
             <AdaptiveShadowingToolbar
@@ -1485,47 +1530,6 @@ export const ShadowingStudio: React.FC<{
           </div>
         )}
 
-        {/* Level picker (when in Sentence-by-Level mode) */}
-        <div
-          className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
-            mode !== 'level' ? 'hidden' : ''
-          }`}
-        >
-          <div role="radiogroup" aria-label="Cấp độ HSK" className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
-            {HSK_LEVELS.map((lv) => {
-              const active = lv === level;
-              return (
-                <button
-                  key={lv}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  data-testid={`shadowing-level-${lv}`}
-                  onClick={() => changeLevel(lv)}
-                  className={`inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 rounded-xl text-sm transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-primary text-on-primary font-semibold'
-                      : 'liquid-glass-bar text-ink hover:text-primary font-medium'
-                  }`}
-                >
-                  HSK {lv}
-                  <span className={`text-xs tabular-nums ${active ? 'opacity-80' : 'text-ink-subtle'}`}>
-                    {countByLevel[lv] || 0}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-sm text-ink-muted tabular-nums">
-            Đã luyện <strong className="text-ink">{practicedCount}</strong>/{sentences.length} câu
-            {averageBest !== null && (
-              <>
-                {' '}
-                · điểm TB <strong className="text-ink">{averageBest}</strong>
-              </>
-            )}
-          </p>
-        </div>
           </div>
 
 

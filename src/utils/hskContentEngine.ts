@@ -1,3 +1,5 @@
+import { EXTRA_LITERATURE_WORKS } from '../data/literatureLibrary';
+
 export type HskContentType =
   | 'vocabulary'
   | 'grammar'
@@ -367,6 +369,7 @@ export const PUBLIC_DOMAIN_LITERATURE: LiteratureWorkEntry[] = [
       explanationVi: '画蛇添足 mang nghĩa bóng làm việc thừa thãi, phản tác dụng.',
     },
   },
+  ...EXTRA_LITERATURE_WORKS,
 ];
 
 /**
