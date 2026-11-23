@@ -73,7 +73,6 @@ import {
   type OpenQuizTopicId,
   type ParsedSubtitleCue,
   parseVideoUrl,
-  synthesizeVietnameseSentenceLocally,
   type VideoHskWordItem,
   type VideoLessonPayload,
   type YouTubeVideoItem,
@@ -399,12 +398,27 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     [activeLesson]
   );
 
+  // Chỉ hiện nghĩa tiếng Việt thật (AI hoặc phụ đề gốc). Bản ghép từng từ cục bộ như "Tôi bạn."
+  // gây hiểu sai, nên khi chưa có bản dịch thật thì để trống.
+  const realCueVietnamese = (cue: ParsedSubtitleCue): string =>
+    !cue.isAutoTranslatedLocally && !isPlaceholderOrMissingTranslationVi(cue.translationVi)
+      ? (cue.translationVi || '').trim()
+      : '';
+  const missingVietnameseCount = activeLesson.cues.filter((c) => !realCueVietnamese(c)).length;
+
   // "Từ vựng đáng chú ý": từ HSK khó nhất trong video, kèm câu xuất hiện đầu tiên để tua tới.
   const notableVideoWords = useMemo(() => {
     const cues = activeLesson.cues;
     return currentVideoWordSet
       .map((item) => ({ item, cueIdx: cues.findIndex((c) => (c.text || '').includes(item.word)) }))
-      .filter((entry) => entry.cueIdx >= 0)
+      .filter(
+        (entry) =>
+          entry.cueIdx >= 0 &&
+          Boolean(entry.item.meaningVi) &&
+          entry.item.meaningVi !== UNKNOWN_WORD_MEANING_VI &&
+          !/ngữ cảnh/i.test(entry.item.meaningVi) &&
+          (Array.from(entry.item.word).length >= 2 || entry.item.hskLevel >= 3)
+      )
       .sort((a, b) => b.item.hskLevel - a.item.hskLevel || a.cueIdx - b.cueIdx)
       .slice(0, 8)
       .sort((a, b) => a.cueIdx - b.cueIdx);
@@ -1406,12 +1420,22 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       ref={prefix === 'openquiz' ? transcriptListRef : undefined}
       className="rounded-2xl liquid-glass-card border border-border p-3 space-y-2 max-h-[min(68vh,36rem)] overflow-y-auto"
     >
-      <div className="sticky top-0 z-10 -mx-3 -mt-3 mb-1 bg-surface/95 px-4 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted backdrop-blur flex items-center justify-between gap-2">
-        <span>Phụ đề song ngữ đồng bộ ({activeLesson.cues.length} câu)</span>
-        <span className="text-[10px] font-medium normal-case text-primary">
-          Bấm chữ Hán để tra từ · Bấm câu để tua
-        </span>
+      <div className="sticky top-0 z-10 -mx-3 -mt-3 mb-1 bg-surface/95 px-4 py-2.5 backdrop-blur">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-semibold text-ink">Phụ đề song ngữ</span>
+          <span className="text-xs text-ink-muted">{activeLesson.cues.length} câu</span>
+        </div>
+        <p className="mt-0.5 text-[11px] text-ink-muted">Bấm chữ Hán để tra từ, bấm câu để tua</p>
       </div>
+      {activeLesson.cues.length > 0 && missingVietnameseCount > activeLesson.cues.length / 2 && (
+        <p
+          data-testid={`${prefix}-missing-vi-notice`}
+          className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[11px] leading-snug text-ink-muted"
+        >
+          Chưa có nghĩa tiếng Việt cho {missingVietnameseCount}/{activeLesson.cues.length} câu: dịch vụ dịch AI
+          đang tạm lỗi. Chữ Hán và pinyin vẫn đúng.
+        </p>
+      )}
       {(activeLesson.cues.length === 0 || activeLesson.requiresManualTranscript) && (
         <div
           data-testid={`${prefix}-empty-transcript-banner`}
@@ -1445,9 +1469,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           cue.pinyin ||
           '';
         const cueWords = tokenizeShadowSentenceWithHsk(cue.text, fullCuePinyin, slides).words;
-        const fullCueViet = !isPlaceholderOrMissingTranslationVi(cue.translationVi)
-          ? cue.translationVi!
-          : synthesizeVietnameseSentenceLocally(cue.text, cueWords);
+        const fullCueViet = realCueVietnamese(cue);
 
         const handleSeekAndPlayRow = () => {
           setActiveCueIdx(idx);
@@ -1493,7 +1515,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 <div
                   lang="zh-CN"
                   data-testid={`${prefix}-cue-hanzi-${idx}`}
-                  className="font-hanzi text-sm font-semibold text-ink flex flex-wrap items-baseline"
+                  className="font-hanzi text-base leading-snug font-semibold text-ink flex flex-wrap items-baseline"
                 >
                   {cueWords.map((wTok, wIdx) => {
                     const dispHz =
@@ -1547,7 +1569,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
               {showMeaning && fullCueViet && (
                 <div
                   data-testid={`${prefix}-cue-viet-${idx}`}
-                  className="text-xs text-ink-subtle"
+                  className="text-[13px] leading-snug text-ink-muted"
                 >
                   {fullCueViet}
                 </div>
@@ -2313,14 +2335,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       })}
                     </div>
 
-                    {showMeaning && (
+                    {showMeaning && realCueVietnamese(currentCue) && (
                       <p
                         data-testid="openquiz-overlay-viet"
                         className="mt-1 text-xs sm:text-[13px] font-medium text-slate-200/95 line-clamp-2"
                       >
-                        {!isPlaceholderOrMissingTranslationVi(currentCue.translationVi)
-                          ? currentCue.translationVi
-                          : synthesizeVietnameseSentenceLocally(currentCue.text, currentCueTokens)}
+                        {realCueVietnamese(currentCue)}
                       </p>
                     )}
                   </div>
@@ -2657,9 +2677,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       data-testid="openquiz-active-cue-viet"
                       className="text-sm text-ink-muted border-t border-border/60 pt-2"
                     >
-                      {!isPlaceholderOrMissingTranslationVi(currentCue.translationVi)
-                        ? currentCue.translationVi
-                        : synthesizeVietnameseSentenceLocally(currentCue.text, currentCueTokens)}
+                      {realCueVietnamese(currentCue) || 'Chưa có nghĩa tiếng Việt cho câu này.'}
                     </p>
                   )}
                 </div>
