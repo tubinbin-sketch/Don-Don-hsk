@@ -8,6 +8,7 @@ import type { VocabSlide } from '../data/chineseData';
 import type { UploadedAssignmentPackage } from './assignmentParser';
 import type { SmartDictEntry } from './chineseEngine';
 import { recordDailyQuestProgress } from './storageService';
+import { SHADOWING_EXTRA_SENTENCES } from '../data/shadowingExtraSentences';
 
 export type HskLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export const HSK_LEVELS: HskLevel[] = [1, 2, 3, 4, 5, 6];
@@ -241,6 +242,9 @@ export function buildShadowingLibrary(params: {
 
   SHADOWING_LIBRARY.forEach((item, i) =>
     push({ ...item, id: `lib-${item.level}-${i}`, source: 'library', sourceLabel: `Câu mẫu HSK ${item.level}` })
+  );
+  SHADOWING_EXTRA_SENTENCES.forEach((item, i) =>
+    push({ ...item, id: `lib2-${item.level}-${i}`, source: 'library', sourceLabel: `Câu mẫu HSK ${item.level}` })
   );
 
   return out;

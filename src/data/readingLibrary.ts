@@ -1,3 +1,5 @@
+import type { LiteratureWorkEntry } from '../utils/hskContentEngine';
+import { EXTRA_LITERATURE_WORKS } from './literatureLibrary';
 /**
  * Kho bài đọc Shadowing, phân tầng theo năng lực HSK.
  *
@@ -449,6 +451,30 @@ export function tierForLevel(level: number): ReadingTier {
   if (level <= 4) return 'trung-cap';
   return 'cao-cap';
 }
+
+const LITERATURE_GENRE: Record<LiteratureWorkEntry['kind'], ReadingGenre> = {
+  poem: 'tho-duong',
+  idiom: 'thanh-ngu',
+  essay: 'van-xuoi',
+};
+
+/** Works from the Văn học library that are not passages here yet, so Shadowing can read them aloud. */
+const ALREADY_IN_READING = new Set(['lit-deng-guan-que-lou', 'lit-min-nong', 'lit-shou-zhu-dai-tu']);
+READING_PASSAGES.push(
+  ...EXTRA_LITERATURE_WORKS.filter((work) => !ALREADY_IN_READING.has(work.id)).map(
+    (work): ReadingPassage => ({
+      id: work.id,
+      title: work.titleHanzi,
+      titleVi: work.titleVi,
+      author: work.author,
+      tier: work.hskLevel <= 2 ? 'so-cap' : work.hskLevel <= 4 ? 'trung-cap' : 'cao-cap',
+      genre: LITERATURE_GENRE[work.kind],
+      levels: [work.hskLevel],
+      lines: work.lines.map((line) => ({ hanzi: line.hanzi, pinyin: line.pinyin, meaning: line.vi })),
+      note: work.culturalNoteVi,
+    })
+  )
+);
 
 export function passagesForLevel(level: number): ReadingPassage[] {
   return READING_PASSAGES.filter((passage) => passage.levels.includes(level));
