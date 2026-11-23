@@ -52,6 +52,7 @@ import {
   type YouTubeVideoItem,
   YouTubeDiscoveryService,
 } from '../../src/utils/don_don_hsk_youtube_openquiz_engine';
+import { toSimplifiedHanzi } from '../../src/utils/shadowingAdvancedEngine';
 
 const videoLessonMemoryCache = new Map<string, { expiresAt: number; payload: VideoLessonPayload }>();
 const VIDEO_LESSON_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -549,9 +550,22 @@ async function fetchRealSongLyricsFromLrclib(params: {
       }>;
       if (!Array.isArray(list) || list.length === 0) continue;
 
+      // Ưu tiên bản có mốc thời gian, rồi bản ít chữ phồn thể nhất (web học bằng chữ giản thể).
+      const traditionalCount = (text?: string) =>
+        Array.from(text || '').filter((ch) => toSimplifiedHanzi(ch) !== ch).length;
+      const pickLeastTraditional = (items: typeof list) =>
+        items.sort(
+          (a, b) =>
+            traditionalCount(a.syncedLyrics || a.plainLyrics) -
+            traditionalCount(b.syncedLyrics || b.plainLyrics)
+        )[0];
       const best =
-        list.find((item) => item.syncedLyrics && item.syncedLyrics.trim().length > 20) ||
-        list.find((item) => item.plainLyrics && item.plainLyrics.trim().length > 20);
+        pickLeastTraditional(
+          list.filter((item) => item.syncedLyrics && item.syncedLyrics.trim().length > 20)
+        ) ||
+        pickLeastTraditional(
+          list.filter((item) => item.plainLyrics && item.plainLyrics.trim().length > 20)
+        );
       if (!best) continue;
 
       let rawCues: ParsedSubtitleCue[] = [];
@@ -569,9 +583,11 @@ async function fetchRealSongLyricsFromLrclib(params: {
             index: idx,
             text: line,
           })),
-          params.durationSec || best.duration || 180
+          // best.duration là độ dài bài hát thật; độ dài từ danh sách đề xuất có thể sai (ví dụ 0:48 cho bài 4 phút).
+          best.duration || params.durationSec || 180
         );
       }
+      rawCues = rawCues.map((c) => ({ ...c, text: toSimplifiedHanzi(c.text || '') }));
 
       if (rawCues.length === 0) continue;
 
