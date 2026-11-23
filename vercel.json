@@ -12,7 +12,7 @@
   "rewrites": [
     {
       "source": "/healthz",
-      "destination": "/api/healthz"
+      "destination": "/api/[...path]?path=healthz"
     },
     {
       "source": "/hanzi-data/:path*",

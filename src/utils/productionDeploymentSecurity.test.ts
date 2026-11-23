@@ -277,7 +277,16 @@ test('Production Deployment & App Check Fail-Closed Regression Suite', async (t)
     // 1d. Parallel Vercel deployment config remains intact
     assert.equal(fs.existsSync(path.join(REPO_ROOT, 'vercel.json')), true);
     assert.equal(fs.existsSync(path.join(REPO_ROOT, 'api/[...path].js')), true);
-    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'api/healthz.js')), true);
+    // One function only: /healthz reaches the catch-all, so each deployment stores one copy of the server.
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'api/healthz.js')), false);
+    const vercelConfig = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'vercel.json'), 'utf8'));
+    assert.ok(
+      vercelConfig.rewrites.some(
+        (r: { source: string; destination: string }) =>
+          r.source === '/healthz' && r.destination === '/api/[...path]?path=healthz'
+      ),
+      '/healthz must be rewritten to the catch-all function'
+    );
   });
 
   await t.test('2. ENFORCE_APP_CHECK=false is ignored in production, while local development works without App Check', async () => {
