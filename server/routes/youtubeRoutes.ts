@@ -488,7 +488,11 @@ TUYỆT ĐỐI KHÔNG tự bịa nội dung khác hoặc thêm câu mẫu học 
     };
   });
 
-  return enrichSubtitleCuesLocally(merged);
+  // Câu nào vẫn chưa có chữ Hán (AI lỗi, từ điển cục bộ không dịch được) thì bỏ: hiện câu
+  // tiếng Việt/Anh vào dòng chữ Hán làm pinyin bị tách thành từng chữ cái.
+  const withChinese = merged.filter((c) => /[\u4e00-\u9fff]/.test(c.text || ''));
+  if (withChinese.length < Math.ceil(merged.length / 2)) return [];
+  return enrichSubtitleCuesLocally(withChinese);
 }
 
 /**
@@ -509,9 +513,13 @@ async function fetchRealSongLyricsFromLrclib(params: {
     .replace(/\b(?:official|channel|music|entertainment|vevo|topic)\b/gi, '')
     .trim();
 
+  // Tiêu đề kiểu "[Vietsub] Đồng thoại - Quang Lương | 童话 - 光良": phần chữ Hán là tên gốc của bài hát.
+  const chineseTitleQuery = (rawTitle.match(/[\u4e00-\u9fff]+/g) || []).join(' ').trim();
+
   const queries = Array.from(
     new Set(
       [
+        chineseTitleQuery,
         cleanedCore && cleanChannel ? `${cleanedCore} ${cleanChannel}` : '',
         cleanedCore,
         rawTitle
@@ -1224,7 +1232,15 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
             (c) => Boolean(c.sourceText) || !/[\u4e00-\u9fff]/.test(c.text)
           );
 
-        const enriched = hasNonChineseSource
+        // Video tiếng Trung có Vietsub: lấy lời gốc tiếng Trung (có mốc thời gian) thay vì dịch ngược từ tiếng Việt.
+        const originalLyrics =
+          hasNonChineseSource && /[\u4e00-\u9fff]/.test(title)
+            ? await fetchRealSongLyricsFromLrclib({ title, channelName, durationSec, canUseAi })
+            : null;
+
+        const enriched = originalLyrics && originalLyrics.length > 0
+          ? originalLyrics
+          : hasNonChineseSource
           ? await translateNonChineseCuesToChineseWithGemini(
               rawInputCues,
               title || videoId,

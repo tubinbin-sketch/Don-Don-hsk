@@ -884,7 +884,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 requiresSourceTrackTranslation: false,
                 cues: enrichSubtitleCuesLocally(scriptData.cues),
               };
-            } else if (scriptData?.requiresManualTranscript && loadedLesson.cues.length === 0) {
+            } else if (
+              scriptData?.requiresManualTranscript &&
+              (loadedLesson.cues.length === 0 ||
+                !loadedLesson.cues.some((c) => /[\u4e00-\u9fff]/.test(c.text || '')))
+            ) {
+              // Không có lời tiếng Trung: hiện ô "dán lời" thay vì phụ đề tiếng Việt trong dòng chữ Hán.
               loadedLesson = {
                 ...loadedLesson,
                 requiresManualTranscript: true,
