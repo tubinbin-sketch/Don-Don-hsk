@@ -359,7 +359,8 @@ async function runE2EFlows() {
     await page.getByTestId('openquiz-add-video-input').fill('https://youtu.be/9bZkp7q19f0');
     await page.getByTestId('openquiz-add-video-btn').click();
     await page.getByTestId('openquiz-youtube-iframe').waitFor({ state: 'visible', timeout: 10_000 });
-    await page.getByTestId('openquiz-theater-subtitle-overlay').waitFor({ state: 'visible', timeout: 5_000 });
+    // Phụ đề không còn đè lên video: chỉ hiện ở khung câu bên dưới và cột bên phải.
+    assert.equal(await page.getByTestId('openquiz-theater-subtitle-overlay').count(), 0);
     await page.getByTestId('openquiz-mode-dictation').click();
     await page.getByTestId('openquiz-dictation-workspace').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('openquiz-cloze-card').waitFor({ state: 'visible', timeout: 5_000 });
@@ -380,26 +381,23 @@ async function runE2EFlows() {
     assert.equal(await page.getByTestId('openquiz-layer-han').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.getByTestId('openquiz-cue-hanzi-0').count(), 0);
     assert.equal(await page.getByTestId('openquiz-word-hanzi-0').count(), 0);
-    assert.equal(await page.getByTestId('openquiz-overlay-hanzi-0').count(), 0);
     await page.getByTestId('openquiz-layer-han').click();
     assert.equal(await page.getByTestId('openquiz-layer-han').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.getByTestId('openquiz-cue-hanzi-0').count(), 1);
-    assert.equal(await page.getByTestId('openquiz-overlay-hanzi-0').count(), 1);
+    assert.equal(await page.getByTestId('openquiz-word-hanzi-0').count(), 1);
 
     await page.getByTestId('openquiz-layer-viet').click();
     assert.equal(await page.getByTestId('openquiz-layer-viet').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.getByTestId('openquiz-active-cue-viet').count(), 0);
     assert.equal(await page.getByTestId('openquiz-cue-viet-0').count(), 0);
-    assert.equal(await page.getByTestId('openquiz-overlay-viet').count(), 0);
     await page.getByTestId('openquiz-layer-viet').click();
     assert.equal(await page.getByTestId('openquiz-layer-viet').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.getByTestId('openquiz-overlay-viet').count(), 1);
+    assert.equal(await page.getByTestId('openquiz-active-cue-viet').count(), 1);
 
     await page.getByTestId('openquiz-layer-mask').click();
     assert.equal(await page.getByTestId('openquiz-layer-mask').getAttribute('aria-pressed'), 'true');
     assert.match((await page.getByTestId('openquiz-active-cue-mask-box').getAttribute('class')) || '', /blur-md/);
     assert.match((await page.getByTestId('openquiz-cue-content-0').getAttribute('class')) || '', /blur-md/);
-    assert.match((await page.getByTestId('openquiz-theater-subtitle-overlay').getAttribute('class')) || '', /blur-md/);
     await page.getByTestId('openquiz-layer-mask').click();
 
     // Bấm vào bất kỳ từ Hán nào ở cột phụ đề bên phải (hoặc trên video) để tra nghĩa + nghe phát âm + Lưu vào Flashcard (Trancy Word Lookup)
