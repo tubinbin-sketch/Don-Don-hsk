@@ -32,7 +32,6 @@ import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
-import { IntelligentLearningPanel } from './home/IntelligentLearningPanel';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -62,11 +61,6 @@ import {
 } from '../utils/hskStudyHelpers';
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
-import {
-  buildLearningHistorySnapshot,
-  buildNextLearningSteps,
-  type NextLearningStep,
-} from '../utils/unifiedVocab';
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -340,42 +334,6 @@ export function HomeDashboard({
     questsTotal: questItems.length,
   };
 
-  const historySnapshot = useMemo(
-    () =>
-      buildLearningHistorySnapshot({
-        slides,
-        srsRecords,
-        dailyProgress,
-        dailyQuests,
-        dueReviewCount: effectiveDueReviewCount,
-      }),
-    [slides, srsRecords, dailyProgress, dailyQuests, effectiveDueReviewCount]
-  );
-
-  const nextLearningSteps = useMemo(
-    () =>
-      buildNextLearningSteps({
-        slides,
-        srsRecords,
-        dailyProgress,
-        dailyQuests,
-        dueReviewCount: effectiveDueReviewCount,
-        pendingAssignmentCount,
-        currentSlideHanzi: current?.hanzi,
-      }),
-    [slides, srsRecords, dailyProgress, dailyQuests, effectiveDueReviewCount, pendingAssignmentCount, current?.hanzi]
-  );
-
-  const handleRunNextStep = (step: NextLearningStep) => {
-    if (step.target === 'flashcard') onOpenFlashcard();
-    else if (step.target === 'homework') onOpenHomework();
-    else if (step.target === 'writing') {
-      if (current) onPracticeWriting(current);
-      else onContinueLesson();
-    } else if (step.target === 'shadowing') onOpenShadowing();
-    else onContinueLesson();
-  };
-
   /**
    * 2. Study Overview — 4 Stat Cards (dữ liệu thật 100%):
    *    - Số từ cần ôn hôm nay
@@ -601,14 +559,15 @@ export function HomeDashboard({
           ===================================================================== */}
       <section aria-label="Tổng quan chỉ số học tập" className="space-y-3">
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
-          {statCards.map(({ testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }) => (
+          {statCards.map(({ testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }, statIdx) => (
             <button
               key={testId}
               type="button"
               data-testid={testId}
               title={hint}
               onClick={onClick}
-              className={`group stat-card-interactive ${hoverShadow} flex items-center gap-2.5 sm:gap-3.5 rounded-2xl bg-surface border border-border p-3.5 sm:p-4 text-left shadow-(--ds-shadow-card) cursor-pointer`}
+              style={{ '--stagger': statIdx + 1 } as React.CSSProperties}
+              className={`animate-rise-in group stat-card-interactive ${hoverShadow} flex items-center gap-2.5 sm:gap-3.5 rounded-2xl bg-surface border border-border p-3.5 sm:p-4 text-left shadow-(--ds-shadow-card) cursor-pointer`}
             >
               <span
                 className={`grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl sm:rounded-2xl ${tint} shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}
@@ -687,7 +646,7 @@ export function HomeDashboard({
           {current && (
             <section
               className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
-              style={{ '--stagger': 1 } as React.CSSProperties}
+              style={{ '--stagger': 5 } as React.CSSProperties}
               aria-labelledby="continue-heading"
             >
               <div className="flex items-baseline justify-between gap-3">
@@ -811,6 +770,7 @@ export function HomeDashboard({
           aria-labelledby="daily-quests-heading"
           data-testid="home-daily-quests-card"
           className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
+          style={{ '--stagger': 6 } as React.CSSProperties}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
             <h3 id="daily-quests-heading" className="text-[15px] font-semibold text-ink">
@@ -938,88 +898,12 @@ export function HomeDashboard({
           </div>
         </section>
 
-        {/* Gợi ý bước học tiếp theo & Tóm tắt lịch sử học thực tế (100% real data) */}
-        <section
-          aria-labelledby="next-steps-heading"
-          data-testid="home-next-steps-card"
-          className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h3 id="next-steps-heading" className="text-[15px] font-semibold text-ink">
-                Gợi ý học tiếp &amp; Lịch sử học tập
-              </h3>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Ưu tiên tự động theo lịch ôn SRS, sổ từ hay quên và tiến độ thực tế hôm nay
-              </p>
-            </div>
-            <span className="text-xs font-medium text-ink-muted tabular-nums">
-              Đã nắm vững {historySnapshot.masteredSrsCount} từ SRS · {historySnapshot.mistakeWordsCount} từ hay quên
-            </span>
-          </div>
-
-          <dl
-            data-testid="home-learning-history-summary"
-            className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
-          >
-            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
-              <dt className="text-ink-muted">Đã thuộc</dt>
-              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
-                {historySnapshot.learnedWordsCount}/{historySnapshot.totalDeckWordsCount}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
-              <dt className="text-ink-muted">Ôn hôm nay</dt>
-              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
-                {historySnapshot.reviewedTodayCount} từ
-              </dd>
-            </div>
-            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
-              <dt className="text-ink-muted">Luyện viết</dt>
-              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
-                {historySnapshot.writingDoneToday} chữ
-              </dd>
-            </div>
-            <div className="rounded-xl bg-surface-2/75 border border-border px-3 py-2">
-              <dt className="text-ink-muted">Shadowing</dt>
-              <dd className="mt-0.5 text-sm font-bold text-ink tabular-nums">
-                {historySnapshot.shadowingDoneToday} câu
-              </dd>
-            </div>
-          </dl>
-
-          {nextLearningSteps.length > 0 && (
-            <ul className="space-y-2" data-testid="home-next-steps-list">
-              {nextLearningSteps.map((step) => (
-                <li
-                  key={step.id}
-                  data-testid={`home-next-step-${step.id}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-border bg-surface-2/50 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">{step.title}</p>
-                    <p className="text-xs text-ink-muted mt-0.5">{step.description}</p>
-                  </div>
-                  <button
-                    type="button"
-                    data-testid={`home-next-step-btn-${step.id}`}
-                    onClick={() => handleRunNextStep(step)}
-                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer self-start sm:self-center"
-                  >
-                    <span>{step.actionLabel}</span>
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         {hasRealAssignment && (
         <section
           aria-labelledby="assignment-overview-heading"
           data-testid="home-assignment-overview"
           className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
+          style={{ '--stagger': 7 } as React.CSSProperties}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -1103,25 +987,7 @@ export function HomeDashboard({
         </section>
         )}
 
-          <IntelligentLearningPanel
-            slides={slides}
-            srsRecords={srsRecords}
-            dailyProgress={dailyProgress}
-            dailyQuests={dailyQuests}
-            hasPendingAssignment={pendingAssignmentCount > 0}
-            onNavigatePath={(targetPath) => {
-              if (onNavigatePath) {
-                onNavigatePath(targetPath);
-                return;
-              }
-              if (targetPath === '/flashcard') onOpenFlashcard();
-              else if (targetPath === '/bai-tap') onOpenHomework();
-              else if (targetPath === '/shadowing') onOpenShadowing();
-              else if (targetPath === '/tu-dien') onOpenDictionary();
-              else onContinueLesson();
-            }}
-          />
-
+          <div className="animate-rise-in" style={{ '--stagger': 8 } as React.CSSProperties}>
           <HskMasteryHeatmap
             slides={slides}
             studentId={userProfile.studentCode || userProfile.name}
@@ -1130,13 +996,14 @@ export function HomeDashboard({
             onOpenFlashcard={onOpenFlashcard}
             onPickSlide={onPickSlide}
           />
+          </div>
         </div>
 
         {/* ---------- Cột tiến độ ---------- */}
         <aside className="min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
           <section
             className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
-            style={{ '--stagger': 2 } as React.CSSProperties}
+            style={{ '--stagger': 6 } as React.CSSProperties}
             aria-labelledby="progress-heading"
             data-testid="home-progress-card"
           >
@@ -1193,33 +1060,15 @@ export function HomeDashboard({
             activeDates={dailyProgress.activeDates}
             frozenDates={dailyProgress.frozenDates}
             todayKey={dailyProgress.todayDate}
-            className="animate-rise-in"
+            className="animate-rise-in [--stagger:7]"
           />
           <AchievementShelf
             stats={achievementStats}
-            className="animate-rise-in"
+            className="animate-rise-in [--stagger:8]"
           />
         </aside>
       </div>
 
-      <IntelligentLearningPanel
-        slides={slides}
-        srsRecords={srsRecords}
-        dailyProgress={dailyProgress}
-        dailyQuests={dailyQuests}
-        hasPendingAssignment={pendingAssignmentCount > 0}
-        onNavigatePath={(targetPath) => {
-          if (onNavigatePath) {
-            onNavigatePath(targetPath);
-            return;
-          }
-          if (targetPath === '/flashcard') onOpenFlashcard();
-          else if (targetPath === '/bai-tap') onOpenHomework();
-          else if (targetPath === '/shadowing') onOpenShadowing();
-          else if (targetPath === '/tu-dien') onOpenDictionary();
-          else onContinueLesson();
-        }}
-      />
     </div>
   );
 }
