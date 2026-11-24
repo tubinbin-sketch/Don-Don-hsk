@@ -15,8 +15,9 @@ import { HskExamRunner } from './HskExamRunner';
 import { BOOK_COLORS, BookCover, LEVEL_HANZI, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 import { PersonalExamRunner } from './PersonalExamRunner';
 import { PersonalBookPage, PersonalExamsPage, PersonalShelfSection } from './PersonalExamsPage';
+import { ClassExamRunnerPage, ClassExamsSection, type ClassExamViewer } from './ClassExamsSection';
 
-export type HskHubView = 'shelf' | 'book' | 'exam' | 'skill' | 'personal';
+export type HskHubView = 'shelf' | 'book' | 'exam' | 'skill' | 'personal' | 'class';
 
 const SKILLS: { skill: HskSkill; icon: typeof Headphones; note: string }[] = [
   { skill: 'listening', icon: Headphones, note: 'Nghe từ, câu và hội thoại, chọn hình hoặc đáp án.' },
@@ -34,9 +35,10 @@ function skillSet(level: HskLevel, skill: HskSkill) {
 }
 
 /** /luyen-tap: kệ sách HSK 1–6. Bấm một cuốn để mở đề thi hỗn hợp và luyện kỹ năng của cấp đó. */
-export function HskPracticeHub({ view }: { view: HskHubView }) {
+export function HskPracticeHub({ view, viewer }: { view: HskHubView; viewer?: ClassExamViewer }) {
   const navigate = useNavigate();
-  const { examId, level: levelParam, skill: skillParam, personalId, collectionId } = useParams<{
+  const { examId, level: levelParam, skill: skillParam, personalId, collectionId, classId } = useParams<{
+    classId?: string;
     examId?: string;
     level?: string;
     skill?: string;
@@ -44,6 +46,12 @@ export function HskPracticeHub({ view }: { view: HskHubView }) {
     collectionId?: string;
   }>();
   const level = parseLevel(levelParam);
+
+  if (view === 'class' && classId && examId) {
+    return (
+      <ClassExamRunnerPage key={`${classId}/${examId}`} classId={classId} examId={examId} onBack={() => navigate('/luyen-tap')} />
+    );
+  }
 
   if (view === 'personal') {
     if (collectionId) return <PersonalBookPage key={collectionId} collectionId={collectionId} />;
@@ -80,10 +88,10 @@ export function HskPracticeHub({ view }: { view: HskHubView }) {
     }
   }
   if ((view === 'book' || view === 'skill') && level) return <BookPage level={level} />;
-  return <Shelf />;
+  return <Shelf viewer={viewer} />;
 }
 
-function Shelf() {
+function Shelf({ viewer }: { viewer?: ClassExamViewer }) {
   const navigate = useNavigate();
   return (
     <div className="space-y-6 pb-16" data-testid="hsk-shelf">
@@ -119,6 +127,8 @@ function Shelf() {
           );
         })}
       </ul>
+
+      <ClassExamsSection classId={viewer?.classId} role={viewer?.role} />
 
       <PersonalShelfSection />
     </div>

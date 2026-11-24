@@ -1750,6 +1750,7 @@ export default function App() {
               ['/luyen-tap/de-ca-nhan', 'personal'],
               ['/luyen-tap/de-ca-nhan/:personalId', 'personal'],
               ['/luyen-tap/de-ca-nhan/bo/:collectionId', 'personal'],
+              ['/luyen-tap/de-lop/:classId/:examId', 'class'],
               ['/luyen-tap/ky-nang', 'shelf'],
               ['/luyen-tap/ky-nang/:skill', 'shelf'],
             ] as const
@@ -1760,7 +1761,7 @@ export default function App() {
               element={
                 <LazyErrorBoundary fallbackLabel="Không thể tải trang Luyện tập.">
                   <Suspense fallback={<PageSkeleton label="Đang tải Luyện tập…" />}>
-                    <HskPracticeHub view={hubView} />
+                    <HskPracticeHub view={hubView} viewer={{ classId: userProfile.classId, role: userProfile.role }} />
                   </Suspense>
                 </LazyErrorBoundary>
               }
