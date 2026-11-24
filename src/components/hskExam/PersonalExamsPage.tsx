@@ -23,6 +23,9 @@ import {
 import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngine';
 import { extractAudioFromZip, isAudioName, isZipFile } from '../../utils/zipReader';
 import { BOOK_COLORS, BookCover, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
+import { invalidateSharedExams, useSharedExams } from './SharedExams';
+import { createPdfSplitter, saveSharedExams, uploadSharedExamFile } from '../../services/sharedExamApi';
+import { SHARED_EXAM_FILE_TYPES, SHARED_EXAM_MAX_FILE_BYTES, type SharedExamInput } from '../../utils/sharedExam';
 
 /** Đến 14 MB: gửi kèm thẳng trong yêu cầu. Lớn hơn (đến 128 MB): tải lên Gemini từng phần 8 MB. */
 const INLINE_MAX_BYTES = 14 * 1024 * 1024;
@@ -291,8 +294,20 @@ function baseName(name: string) {
   return name.replace(/\.[^.]+$/, '').trim() || 'Bộ đề';
 }
 
-/** /luyen-tap/de-ca-nhan: tải đề lên, AI tách đề, đặt tên và lưu; danh sách đề đã lưu. */
-export function PersonalExamsPage() {
+const SHARED_TYPES = new Set<string>(SHARED_EXAM_FILE_TYPES);
+
+function sharedAudioType(file: File): string {
+  return SHARED_TYPES.has(file.type) ? file.type : 'audio/mpeg';
+}
+
+/**
+ * Tải đề lên, AI tách đề, đặt tên và lưu.
+ * - /luyen-tap/de-ca-nhan: lưu vào Đề cá nhân trên máy này.
+ * - /luyen-tap/tai-de-hsk: giáo viên hoặc admin đăng lên kho đề HSK chung; mỗi đề được tách thành một file riêng.
+ */
+export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal' | 'shared' }) {
+  const shared = target === 'shared';
+  const sharedAccess = useSharedExams();
   const navigate = useNavigate();
   const [examFile, setExamFile] = useState<File | null>(null);
   const [audioFiles, setAudioFiles] = useState<File[]>([]);
@@ -389,9 +404,64 @@ export function PersonalExamsPage() {
   const updateDraft = (key: string, patch: Partial<DraftTest>) =>
     setDrafts((list) => (list ? list.map((d) => (d.key === key ? { ...d, ...patch } : d)) : list));
 
+  const saveShared = async () => {
+    if (!examFile || !drafts?.length) return;
+    const examType = guessMime(examFile);
+    if (!SHARED_TYPES.has(examType)) throw new Error('Kho đề HSK chung chỉ nhận file đề PDF hoặc ảnh.');
+    const isPdf = examType === 'application/pdf';
+    setNotice(isPdf ? 'Đang tách file đề theo từng đề…' : '');
+    const split = isPdf ? await createPdfSplitter(examFile) : null;
+    const audioIds = new Map<string, string>();
+    const inputs: SharedExamInput[] = [];
+    for (const [i, d] of drafts.entries()) {
+      const name = d.title.trim() || `Đề số ${i + 1}`;
+      setNotice(`Đang tải lên ${name} (${i + 1}/${drafts.length})…`);
+      const part = split ? await split(d.startPage, Math.max(d.startPage, d.endPage)) : examFile;
+      if (part.size > SHARED_EXAM_MAX_FILE_BYTES) {
+        throw new Error(`${name} nặng hơn 30 MB sau khi tách. Hãy kiểm tra lại khoảng trang.`);
+      }
+      const partName = isPdf ? `${baseName(examFile.name)}-${String(i + 1).padStart(2, '0')}.pdf` : examFile.name;
+      const fileId = await uploadSharedExamFile(part, partName, examType);
+      const audio = audioFiles.find((a) => a.name === d.audioName);
+      let audioFileId = '';
+      if (audio) {
+        if (audio.size > SHARED_EXAM_MAX_FILE_BYTES) throw new Error(`File nghe ${audio.name} nặng hơn 30 MB.`);
+        audioFileId = audioIds.get(audio.name) || (await uploadSharedExamFile(audio, audio.name, sharedAudioType(audio)));
+        audioIds.set(audio.name, audioFileId);
+      }
+      inputs.push({
+        name,
+        level: d.level,
+        version: d.level >= 7 ? '3.0' : d.version,
+        fileId,
+        fileName: partName,
+        fileType: examType,
+        audioFileId,
+        audioName: audio?.name || '',
+        rows: d.rows,
+        answers: d.answers,
+      });
+    }
+    setNotice('Đang lưu bộ đề…');
+    await saveSharedExams(collectionName.trim() || baseName(examFile.name), inputs);
+    invalidateSharedExams();
+    const level = drafts[0]?.level || 0;
+    navigate(level >= 1 && level <= 6 ? `/luyen-tap/sach/${level}` : '/luyen-tap');
+  };
+
   const save = async () => {
     if (!examFile || !drafts?.length) return;
     setBusy(true);
+    if (shared) {
+      try {
+        await saveShared();
+      } catch (e) {
+        setNotice(e instanceof Error ? `Không đăng được: ${e.message}` : 'Không đăng được đề.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const collectionId = newId('col');
       const fileRecord: StoredFile = {
@@ -482,14 +552,24 @@ export function PersonalExamsPage() {
       </button>
 
       <div>
-        <h1 className="text-2xl font-extrabold text-ink">Tải đề cá nhân lên</h1>
+        <h1 className="text-2xl font-extrabold text-ink">{shared ? 'Tải đề HSK lên' : 'Tải đề cá nhân lên'}</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; AI chỉ đọc file đề để tách đề và lấy đáp án.
+          {shared
+            ? 'Đề đăng lên kho đề HSK chung: mọi người dùng thấy trong cuốn sách đúng cấp. Tải file đề (PDF hoặc ảnh, có thể cả cuốn sách) và file nghe (MP3 hoặc ZIP). AI tách đề, đọc đáp án và ghép file nghe; mỗi đề được lưu thành một file riêng. Chỉ đăng tài liệu bạn có quyền chia sẻ.'
+            : 'Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; AI chỉ đọc file đề để tách đề và lấy đáp án.'}
         </p>
       </div>
 
+      {shared && !sharedAccess.canUpload && (
+        <p role="status" className="lg-solid rounded-2xl border border-border bg-surface p-5 text-sm text-ink-muted">
+          {sharedAccess.loaded
+            ? 'Chỉ giáo viên hoặc admin mới tải đề HSK chung lên được. Bạn vẫn có thể tải đề cho riêng mình ở mục Đề cá nhân.'
+            : 'Đang kiểm tra quyền tải đề…'}
+        </p>
+      )}
+
       {/* Bước 1: chọn file */}
-      {!drafts && (
+      {!drafts && (!shared || sharedAccess.canUpload) && (
         <div className="lg-solid space-y-4 rounded-2xl border border-border bg-surface p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
@@ -744,7 +824,7 @@ export function PersonalExamsPage() {
                     )}
                   </div>
                   <p className="mt-2 text-xs text-ink-muted">
-                    {total} câu · {keyed > 0 ? `có đáp án ${keyed} câu` : 'chưa có đáp án (thêm được sau khi lưu)'}
+                    {total} câu · {keyed > 0 ? `có đáp án ${keyed} câu` : shared ? 'chưa có đáp án' : 'chưa có đáp án (thêm được sau khi lưu)'}
                   </p>
                 </li>
               );
@@ -758,7 +838,8 @@ export function PersonalExamsPage() {
               onClick={save}
               className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer"
             >
-              Lưu vào Đề cá nhân
+              {busy ? <Loader2 className="mr-2 inline h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {shared ? `Đăng ${drafts.length} đề lên kho HSK` : 'Lưu vào Đề cá nhân'}
             </button>
             <button
               type="button"

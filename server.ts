@@ -23,10 +23,10 @@ import {
 } from './server/routes/hskExamRoutes';
 import { registerTeacherPlatformRoutes } from './server/routes/teacherPlatformRoutes';
 import {
-  CLASS_EXAM_FILE_UPLOAD_PATH,
-  classExamFileBodyParser,
-  registerClassExamRoutes,
-} from './server/routes/classExamRoutes';
+  SHARED_EXAM_FILE_UPLOAD_PATH,
+  registerSharedExamRoutes,
+  sharedExamFileBodyParser,
+} from './server/routes/sharedExamRoutes';
 import { registerAdminRoutes } from './server/routes/adminRoutes';
 import {
   PAYMENT_WEBHOOK_PATH,
@@ -79,8 +79,8 @@ app.use(HSK_ANALYZE_PATH, hskAnalyzeBodyParser);
 app.use(HSK_UPLOAD_CHUNK_PATH, hskChunkBodyParser);
 // Webhook thanh toán phải giữ nguyên raw Buffer để kiểm tra HMAC trước khi JSON.parse.
 app.use(PAYMENT_WEBHOOK_PATH, paymentWebhookRawBodyParser);
-// File đề và file nghe của lớp gửi dạng nhị phân (tối đa 30 MB).
-app.use(CLASS_EXAM_FILE_UPLOAD_PATH, classExamFileBodyParser);
+// File đề HSK chung và file nghe gửi dạng nhị phân (tối đa 30 MB).
+app.use(SHARED_EXAM_FILE_UPLOAD_PATH, sharedExamFileBodyParser);
 app.use(express.json({ limit: '1mb' }));
 
 // 1. Health check & self-hosted Hanzi stroke order static/API routes
@@ -104,8 +104,8 @@ registerHskExamRoutes(app);
 // 7. Teacher Platform workspace summary, archive, review/override grading, class notifications
 registerTeacherPlatformRoutes(app);
 
-// 7b. Đề của lớp: file đề và file nghe lưu riêng tư trên Vercel Blob
-registerClassExamRoutes(app);
+// 7b. Đề HSK chung: giáo viên hoặc admin tải lên, file lưu riêng tư trên Vercel Blob
+registerSharedExamRoutes(app);
 
 // 8. Super Admin & Platform Management (server-verified RBAC + immutable audit logs)
 registerAdminRoutes(app);
