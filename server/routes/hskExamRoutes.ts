@@ -35,7 +35,7 @@ const ALLOWED_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'im
 /** Bộ đọc JSON riêng cho đường dẫn này, phải gắn TRƯỚC bộ đọc JSON 1 MB chung. */
 export const hskAnalyzeBodyParser = express.json({ limit: '20mb' });
 /** Một phần file (8 MB) gửi dạng nhị phân, gắn TRƯỚC bộ đọc JSON chung. */
-export const hskChunkBodyParser = express.raw({ type: 'application/octet-stream', limit: '9mb' });
+export const hskChunkBodyParser = express.raw({ type: 'application/octet-stream', limit: '5mb' });
 
 function buildPrompt(
   mode: 'multi' | 'single',

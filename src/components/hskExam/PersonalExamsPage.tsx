@@ -27,8 +27,12 @@ import { invalidateSharedExams, useSharedExams } from './SharedExams';
 import { createPdfSplitter, saveSharedExams, uploadSharedExamFile } from '../../services/sharedExamApi';
 import { SHARED_EXAM_FILE_TYPES, SHARED_EXAM_MAX_FILE_BYTES, type SharedExamInput } from '../../utils/sharedExam';
 
-/** Đến 14 MB: gửi kèm thẳng trong yêu cầu. Lớn hơn (đến 128 MB): tải lên Gemini từng phần 8 MB. */
-const INLINE_MAX_BYTES = 14 * 1024 * 1024;
+/**
+ * Đến 3 MB: gửi kèm thẳng trong yêu cầu (base64 thành khoảng 4 MB).
+ * Lớn hơn (đến 128 MB): tải lên Gemini từng phần 4 MB.
+ * Vercel Functions từ chối thân yêu cầu lớn hơn khoảng 4,5 MB.
+ */
+const INLINE_MAX_BYTES = 3 * 1024 * 1024;
 const UPLOAD_MAX_BYTES = 128 * 1024 * 1024;
 
 /** Tải file lớn lên AI qua máy chủ theo từng phần; trả về chuỗi niêm phong để gọi đọc đề. */

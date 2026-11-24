@@ -52,3 +52,15 @@ test('sharedExamAsPersonal starts at page 1 because each test is its own file', 
   assert.equal(personal.startPage, 1);
   assert.equal(personal.audioFileId, undefined);
 });
+
+test('parseSharedFileId reads the part count and rejects unsafe paths', async () => {
+  const { parseSharedFileId, sharedFileBlobPaths } = await import('./sharedExam');
+  const base = 'shared-exams/0123456789abcdef-HSK-01.pdf';
+  assert.deepEqual(parseSharedFileId(`${base}~2`), { base, parts: 2 });
+  assert.deepEqual(parseSharedFileId(base), { base, parts: 0 });
+  assert.equal(parseSharedFileId('shared-exams/../x~2'), null);
+  assert.equal(parseSharedFileId(`${base}~0`), null);
+  assert.equal(parseSharedFileId(`${base}~99`), null);
+  assert.deepEqual(sharedFileBlobPaths(`${base}~2`), [`${base}/p0`, `${base}/p1`]);
+  assert.deepEqual(sharedFileBlobPaths(base), [base]);
+});
