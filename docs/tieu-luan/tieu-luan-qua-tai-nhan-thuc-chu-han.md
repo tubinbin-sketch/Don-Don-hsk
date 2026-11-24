@@ -124,11 +124,7 @@ Tuy nhiên, các thành phần tải không tác động như nhau. Tải ngoạ
 
 **Mô hình nghiên cứu đề xuất:**
 
-| Biến độc lập | Biến trung gian | Biến phụ thuộc |
-|---|---|---|
-| Tải nội tại (ICL) (−) | Niềm tin vào năng lực học chữ Hán (SE) | Động lực học tập tiếng Trung (MOT): động lực nội tại (IM), nỗ lực học tập có chủ đích (EF) |
-| Tải ngoại lai (ECL) (−) | | |
-| Tải hữu ích (GCL) (+) | | |
+![Hình 1.1. Mô hình nghiên cứu đề xuất](mo-hinh-nghien-cuu.png){width=16cm}
 
 *Các thành phần tải nhận thức tác động đến động lực theo hai đường: trực tiếp, và gián tiếp thông qua niềm tin năng lực. Biến kiểm soát: giới tính; đã học tiếng Trung trước khi vào đại học.*
 
