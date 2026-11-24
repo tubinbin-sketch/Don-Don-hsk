@@ -197,7 +197,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <div className="inline-flex items-center gap-1 rounded-xl bg-surface-2 border border-border p-1 text-xs">
             <Sliders className="w-3.5 h-3.5 text-primary ml-1.5" aria-hidden="true" />
-            <span className="text-ink-muted px-1">Tốc độ nét:</span>
+            <span className="text-ink-muted px-1 whitespace-nowrap">Tốc độ:</span>
             {[
               { label: 'Chậm', ms: 1000 },
               { label: 'Vừa', ms: 660 },

@@ -217,7 +217,10 @@ export default defineConfig(() => {
               }
               return 'vendor-misc';
             }
-            if (moduleId.includes('/src/data/dictionary/')) {
+            // Chỉ file dữ liệu lớn vào chunk từ điển (tải khi cần). meta.ts và
+            // commonPhrases.ts nhỏ, được trang chủ import tĩnh — nếu chung chunk
+            // thì kéo theo 1,2 MB ngay lần tải đầu.
+            if (moduleId.includes('/src/data/dictionary/hskDictionary')) {
               return 'hsk-dictionary';
             }
             if (moduleId.includes('/src/data/chineseData')) {

@@ -7,12 +7,18 @@ import {
   setAnthropicCallOverrideForTesting,
   setGeminiCallOverrideForTesting,
 } from '../../server';
+import {
+  createInMemoryServerStoreAdapter,
+  setServerStoreAdapterForTest,
+} from '../../server/services/storeAndGradingService';
 
 describe('Gemini & Anthropic Claude (@anthropic-ai/sdk) Fallback and Parallel Execution', () => {
   const originalProviderMode = process.env.AI_PROVIDER_MODE;
   const originalAnthropicKey = process.env.ANTHROPIC_API_KEY;
 
   beforeEach(() => {
+    // Không chạm Firestore thật: thiếu credentials sẽ sinh unhandled rejection.
+    setServerStoreAdapterForTest(createInMemoryServerStoreAdapter());
     delete process.env.AI_PROVIDER_MODE;
     delete process.env.ANTHROPIC_API_KEY;
     setGeminiCallOverrideForTesting(null);
@@ -20,6 +26,7 @@ describe('Gemini & Anthropic Claude (@anthropic-ai/sdk) Fallback and Parallel Ex
   });
 
   afterEach(() => {
+    setServerStoreAdapterForTest(null);
     if (originalProviderMode === undefined) {
       delete process.env.AI_PROVIDER_MODE;
     } else {
