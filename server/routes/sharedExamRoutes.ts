@@ -11,9 +11,13 @@ import { isSuperAdminAuthorized } from '../services/adminAndAuditService';
 import { getActiveServerStore, sanitizeForLog } from '../services/storeAndGradingService';
 import {
   SHARED_EXAM_FILE_TYPES,
-  SHARED_EXAM_MAX_FILE_BYTES,
+  SHARED_EXAM_MAX_PARTS,
   SHARED_EXAM_MAX_TESTS,
+  SHARED_EXAM_PART_BYTES,
+  isSharedFileBase,
+  parseSharedFileId,
   sanitizeSharedExamInput,
+  sharedFileBlobPaths,
 } from '../../src/utils/sharedExam';
 
 /**
@@ -22,10 +26,10 @@ import {
  */
 export const SHARED_EXAM_FILE_UPLOAD_PATH = '/api/shared-exam-files';
 
-/** File gửi dạng nhị phân. Gắn TRƯỚC bộ đọc JSON 1 MB chung. */
+/** Mỗi phần file gửi dạng nhị phân, tối đa 4 MB. Gắn TRƯỚC bộ đọc JSON 1 MB chung. */
 export const sharedExamFileBodyParser = express.raw({
   type: () => true,
-  limit: SHARED_EXAM_MAX_FILE_BYTES + 1024,
+  limit: SHARED_EXAM_PART_BYTES + 1024,
 });
 
 const ALLOWED_FILE_TYPES = new Set<string>(SHARED_EXAM_FILE_TYPES);
@@ -47,8 +51,8 @@ async function requireUploader(req: Request, res: Response): Promise<VerifiedFir
   return user;
 }
 
-function isSharedBlobPath(pathname: unknown): pathname is string {
-  return typeof pathname === 'string' && pathname.startsWith(BLOB_PREFIX) && !pathname.includes('..') && pathname.length <= 300;
+function isSharedFileId(fileId: unknown): fileId is string {
+  return typeof fileId === 'string' && parseSharedFileId(fileId) !== null;
 }
 
 function safeFileName(name: string): string {
@@ -82,7 +86,10 @@ export function registerSharedExamRoutes(app: Express): void {
     }
   });
 
-  /** Tải một file (đề đã tách hoặc file nghe) lên. Trả về mã file để gắn vào đề. */
+  /**
+   * Tải một phần (tối đa 4 MB) của file đề hoặc file nghe lên.
+   * Phần 0 không gửi base: máy chủ tạo base mới và trả về. Các phần sau gửi lại base đó.
+   */
   app.post(SHARED_EXAM_FILE_UPLOAD_PATH, async (req, res) => {
     const user = await requireUploader(req, res);
     if (!user) return;
@@ -91,8 +98,8 @@ export function registerSharedExamRoutes(app: Express): void {
       res.status(400).json({ error: 'Không nhận được file.' });
       return;
     }
-    if (body.length > SHARED_EXAM_MAX_FILE_BYTES) {
-      res.status(413).json({ error: 'File quá lớn.' });
+    if (body.length > SHARED_EXAM_PART_BYTES) {
+      res.status(413).json({ error: 'Phần file quá lớn.' });
       return;
     }
     const contentType = String(req.query.type || '').trim();
@@ -100,11 +107,21 @@ export function registerSharedExamRoutes(app: Express): void {
       res.status(400).json({ error: 'Chỉ nhận file PDF, ảnh hoặc file âm thanh.' });
       return;
     }
-    const name = safeFileName(String(req.query.name || 'file'));
-    const pathname = `${BLOB_PREFIX}${randomBytes(8).toString('hex')}-${name}`;
+    const part = Number(req.query.part ?? 0);
+    if (!Number.isInteger(part) || part < 0 || part >= SHARED_EXAM_MAX_PARTS) {
+      res.status(400).json({ error: 'Số thứ tự phần file không hợp lệ.' });
+      return;
+    }
+    let base = String(req.query.base || '');
+    if (part === 0 && !base) {
+      base = `${BLOB_PREFIX}${randomBytes(8).toString('hex')}-${safeFileName(String(req.query.name || 'file'))}`;
+    } else if (!isSharedFileBase(base)) {
+      res.status(400).json({ error: 'Mã file không hợp lệ.' });
+      return;
+    }
     try {
-      await put(pathname, body, { access: 'private', contentType, addRandomSuffix: false });
-      res.json({ fileId: pathname, size: body.length });
+      await put(`${base}/p${part}`, body, { access: 'private', contentType, addRandomSuffix: false, allowOverwrite: true });
+      res.json({ base, part, size: body.length });
     } catch (error) {
       console.error('[shared-exams] upload error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không lưu được file. Kiểm tra kho Vercel Blob đã kết nối với dự án.' });
@@ -124,8 +141,8 @@ export function registerSharedExamRoutes(app: Express): void {
       const store = getActiveServerStore();
       for (const [index, raw] of tests.entries()) {
         const exam = sanitizeSharedExamInput(raw);
-        if (!exam || !isSharedBlobPath(exam.fileId)) continue;
-        if (exam.audioFileId && !isSharedBlobPath(exam.audioFileId)) exam.audioFileId = '';
+        if (!exam || !isSharedFileId(exam.fileId)) continue;
+        if (exam.audioFileId && !isSharedFileId(exam.audioFileId)) exam.audioFileId = '';
         const id = `${collectionId}-${String(index + 1).padStart(2, '0')}`;
         await store.setDoc(`${COLLECTION}/${id}`, {
           ...exam,
@@ -173,7 +190,9 @@ export function registerSharedExamRoutes(app: Express): void {
       // File nghe có thể dùng chung cho nhiều đề trong bộ: chỉ xóa khi không đề nào khác dùng.
       const others = (await store.listCollection(COLLECTION)).filter((d) => d.id !== examId);
       const stillUsed = new Set(others.flatMap((d) => [d.data?.fileId, d.data?.audioFileId]));
-      const files = [exam.fileId, exam.audioFileId].filter((p) => isSharedBlobPath(p) && !stillUsed.has(p));
+      const files = [exam.fileId, exam.audioFileId]
+        .filter((p) => isSharedFileId(p) && !stillUsed.has(p))
+        .flatMap((p) => sharedFileBlobPaths(p));
       if (files.length) await del(files);
       await store.deleteDoc(`${COLLECTION}/${examId}`);
       res.json({ ok: true });
@@ -183,17 +202,18 @@ export function registerSharedExamRoutes(app: Express): void {
     }
   });
 
-  /** Tải file đề hoặc file nghe về cho người dùng đã đăng nhập. */
+  /** Tải một phần của file đề hoặc file nghe về cho người dùng đã đăng nhập. X-Part-Count cho biết số phần. */
   app.get('/api/shared-exam-file', async (req, res) => {
     const user = await authenticateBearerRequest(req, res);
     if (!user) return;
-    const pathname = String(req.query.path || '');
-    if (!isSharedBlobPath(pathname)) {
+    const paths = sharedFileBlobPaths(String(req.query.path || ''));
+    const part = Number(req.query.part ?? 0);
+    if (!paths.length || !Number.isInteger(part) || part < 0 || part >= paths.length) {
       res.status(400).json({ error: 'Đường dẫn file không hợp lệ.' });
       return;
     }
     try {
-      const result = await get(pathname, { access: 'private' });
+      const result = await get(paths[part], { access: 'private' });
       if (!result || result.statusCode !== 200 || !result.stream) {
         res.status(404).json({ error: 'Không tìm thấy file.' });
         return;
@@ -201,6 +221,7 @@ export function registerSharedExamRoutes(app: Express): void {
       res.setHeader('Content-Type', result.blob.contentType || 'application/octet-stream');
       if (result.blob.size) res.setHeader('Content-Length', String(result.blob.size));
       res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Part-Count', String(paths.length));
       res.setHeader('X-Content-Type-Options', 'nosniff');
       Readable.fromWeb(result.stream as any).pipe(res);
     } catch (error) {

@@ -11,6 +11,34 @@ import {
 /** Mỗi file của đề HSK chung (đề đã tách hoặc file nghe) tối đa 30 MB. */
 export const SHARED_EXAM_MAX_FILE_BYTES = 30 * 1024 * 1024;
 export const SHARED_EXAM_MAX_TESTS = 30;
+/**
+ * Vercel Functions từ chối thân yêu cầu lớn hơn khoảng 4,5 MB, nên file được gửi và tải về theo phần 4 MB.
+ * Mã file dạng "shared-exams/<id>-<tên>~<số phần>"; mỗi phần lưu ở "<gốc>/p<i>".
+ */
+export const SHARED_EXAM_PART_BYTES = 4 * 1024 * 1024;
+export const SHARED_EXAM_MAX_PARTS = Math.ceil(SHARED_EXAM_MAX_FILE_BYTES / SHARED_EXAM_PART_BYTES);
+const SHARED_BASE_PATTERN = /^shared-exams\/[0-9a-f]{16}-[\w.\-]{1,80}$/;
+
+/** Tách mã file thành đường dẫn gốc và số phần. File cũ lưu một khối không có hậu tố, coi là 0 phần. */
+export function parseSharedFileId(fileId: string): { base: string; parts: number } | null {
+  const m = /^(.*)~(\d{1,2})$/.exec(fileId);
+  if (!m) return SHARED_BASE_PATTERN.test(fileId) ? { base: fileId, parts: 0 } : null;
+  const parts = Number(m[2]);
+  if (!SHARED_BASE_PATTERN.test(m[1]) || parts < 1 || parts > SHARED_EXAM_MAX_PARTS) return null;
+  return { base: m[1], parts };
+}
+
+export function isSharedFileBase(base: string): boolean {
+  return SHARED_BASE_PATTERN.test(base);
+}
+
+/** Đường dẫn các khối lưu trên Vercel Blob của một mã file. */
+export function sharedFileBlobPaths(fileId: string): string[] {
+  const parsed = parseSharedFileId(fileId);
+  if (!parsed) return [];
+  if (parsed.parts === 0) return [parsed.base];
+  return Array.from({ length: parsed.parts }, (_, i) => `${parsed.base}/p${i}`);
+}
 export const SHARED_EXAM_FILE_TYPES = [
   'application/pdf',
   'image/png',

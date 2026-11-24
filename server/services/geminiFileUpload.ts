@@ -1,14 +1,17 @@
 /**
  * Tải file lớn lên Gemini Files API theo từng phần (resumable upload).
- * Trình duyệt gửi từng phần 8 MB qua máy chủ; máy chủ chuyển tiếp lên Gemini.
+ * Trình duyệt gửi từng phần 4 MB qua máy chủ; máy chủ chuyển tiếp lên Gemini.
  * Đường dẫn phiên tải lên và tên file trên Gemini được niêm phong (AES-256-GCM)
  * trước khi trả cho trình duyệt, nên người dùng không đọc hay sửa được.
  */
 import crypto from 'node:crypto';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
-/** Gemini nhận phần tải lên có kích thước là bội số của 256 KB; 8 MB là kích thước SDK chính thức dùng. */
-export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
+/**
+ * Gemini nhận phần tải lên có kích thước là bội số của 256 KB.
+ * Vercel Functions từ chối thân yêu cầu lớn hơn khoảng 4,5 MB (lỗi 413), nên mỗi phần là 4 MB.
+ */
+export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
 const TOKEN_TTL_MS = 30 * 60_000;
 
 type FetchLike = typeof fetch;
