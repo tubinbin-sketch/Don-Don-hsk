@@ -6,6 +6,7 @@
 import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/HeaderQuickSearch';
 import { READING_PASSAGES } from './data/readingLibrary';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
+import { PomodoroTimer } from './components/layout/PomodoroTimer';
 import { SettingsMenuPanel } from './components/layout/SettingsMenuPanel';
 import {
   DARK_THEME_ID,
@@ -74,6 +75,7 @@ import { LazyErrorBoundary } from './components/LazyErrorBoundary';
 import { HomeDashboard } from './components/HomeDashboard';
 import { PageSkeleton } from './components/ui/PageSkeleton';
 import { EmptyState } from './components/ui/EmptyState';
+import { GlassIcon } from './components/ui/GlassIcon';
 import { ReturnToLessonBanner } from './components/ui/ReturnToLessonBanner';
 import { saveLearningReturnContext } from './utils/learningReturnContext';
 import { appStore, useAppStoreSelector } from './context/AppStoreContext';
@@ -948,14 +950,14 @@ export default function App() {
       : '';
 
   const PAGE_TITLES: Record<string, string> = {
-    home: 'Trang chủ',
+    home: 'Tổng quan',
     dictionary: 'Tra từ',
     lesson: 'Bài học',
-    flashcard: 'Ôn tập',
-    homework: 'Bài tập',
+    flashcard: 'Flashcard',
+    homework: 'Bài tập được giao',
     practice: 'Luyện tập',
     shadowing: 'Shadowing',
-    literature: 'Ngữ pháp',
+    literature: 'Ngữ pháp & Văn học',
     leaderboard: 'Bảng xếp hạng',
     profile: 'Hồ sơ',
     settings: 'Cài đặt',
@@ -1014,7 +1016,7 @@ export default function App() {
 
   const navHome: NavItem = {
     id: 'home',
-    label: 'Trang chủ',
+    label: 'Tổng quan',
     icon: Home,
     onSelect: () => {
       navigate('/');
@@ -1032,7 +1034,7 @@ export default function App() {
   };
   const navFlashcard: NavItem = {
     id: 'flashcard',
-    label: 'Ôn tập',
+    label: 'Flashcard',
     icon: Layers,
     onSelect: () => goStudent('/flashcard'),
     testId: 'student-tab-flashcard',
@@ -1062,7 +1064,7 @@ export default function App() {
   };
   const navHomework: NavItem = {
     id: 'homework',
-    label: 'Bài tập',
+    label: 'Bài tập được giao',
     shortLabel: 'Bài tập',
     icon: PenTool,
     onSelect: () => goStudent('/bai-tap'),
@@ -1099,15 +1101,15 @@ export default function App() {
 
   const navLiterature: NavItem = {
     id: 'literature',
-    label: 'Ngữ pháp',
-    shortLabel: 'Ngữ pháp',
+    label: 'Ngữ pháp & Văn học',
+    shortLabel: 'Văn học',
     icon: Sparkles,
     onSelect: () => goStudent('/van-hoc'),
     testId: 'nav-literature',
   };
   const navProfile: NavItem = {
     id: 'profile',
-    label: 'Hồ sơ',
+    label: 'Hồ sơ & Mục tiêu',
     shortLabel: 'Hồ sơ',
     icon: User,
     onSelect: () => goStudent('/ho-so'),
@@ -1115,7 +1117,7 @@ export default function App() {
   };
   const navAdmin: NavItem = {
     id: 'admin',
-    label: 'Quản trị',
+    label: 'Quản trị hệ thống',
     shortLabel: 'Admin',
     icon: ShieldCheck,
     onSelect: () => {
@@ -1126,24 +1128,23 @@ export default function App() {
   };
 
   const showTeacherSection = !teacherLocked || userProfile.role === 'teacher';
-  // Tối giản: 5 mục chính luôn thấy, phần còn lại gom vào "Thêm".
   const navSections: NavSection[] = [
     {
       id: 'learn',
-      label: 'Học',
-      items: [navHome, navLesson, navFlashcard, navDictionary, navPractice],
+      label: 'Học tập',
+      items: [navHome, navLesson, navDictionary, navFlashcard, navShadowing, navLiterature, navPractice],
     },
     {
-      id: 'more',
-      label: 'Thêm',
-      items: [navHomework, navShadowing, navLiterature, navLeaderboard, navProfile],
+      id: 'classroom-group',
+      label: 'Lớp học & Cá nhân',
+      items: [navHomework, navLeaderboard, navProfile],
     },
     ...(showTeacherSection
       ? [
           {
             id: 'teach',
-            label: 'Giáo viên',
-            items: userProfile.role === 'teacher' ? [navBuilder, navClassroom, navAdmin] : [navBuilder, navClassroom],
+            label: 'Giảng dạy',
+            items: [navBuilder, navClassroom, navAdmin],
           },
         ]
       : []),
@@ -1157,7 +1158,7 @@ export default function App() {
   const tabBarMoreItems: NavItem[] =
     userProfile.role === 'teacher'
       ? []
-      : [navPractice, navHomework, navShadowing, navLiterature, navLeaderboard, navProfile];
+      : [navShadowing, navPractice, navHomework, navLeaderboard];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1244,7 +1245,7 @@ export default function App() {
     <div
       id="top"
       className={`min-h-dvh w-full text-ink transition-[padding] duration-300 motion-reduce:transition-none ${
-        sidebarPinned ? 'lg:pl-[16.5rem]' : 'lg:pl-0'
+        sidebarPinned ? 'lg:pl-[17.75rem]' : 'lg:pl-0'
       }`}
       data-theme-dark={isDarkTheme ? 'true' : undefined}
     >
@@ -1304,7 +1305,7 @@ export default function App() {
           data-testid="floating-glass-dock"
           className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
         >
-          <div className="h-full max-w-[1200px] mx-auto rounded-2xl bg-surface border border-border px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
+          <div className="h-full max-w-[1320px] mx-auto rounded-[1.25rem] lg-pane px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
             {!sidebarPinned && (
               <button
                 type="button"
@@ -1346,15 +1347,17 @@ export default function App() {
                 thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
             <div className="ml-auto" />
 
+            <PomodoroTimer />
+
             <button
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
-              className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 px-2 sm:px-3 rounded-xl text-sm font-medium text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
+              className="interactive-spring-pill inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.96] text-sm font-medium text-ink transition cursor-pointer shrink-0"
               title="Hỏi trợ giảng 咚咚"
             >
-              <Drum className="h-5 w-5" aria-hidden="true" />
-              <span className="hidden sm:inline">Hỏi AI</span>
+              <GlassIcon icon={Drum} size="sm" tone="solid" className="companion-idle-breathe" />
+              <span className="hidden sm:inline">Hỏi 咚咚</span>
               <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
             </button>
 
@@ -1427,7 +1430,7 @@ export default function App() {
           ref={studioSectionRef}
           id="studio"
           tabIndex={-1}
-          className={`relative flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 page-bottom-safe lg:pb-16 focus:outline-none ${
+          className={`relative flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 page-bottom-safe lg:pb-16 focus:outline-none ${
             isBinBinDockedOpen ? 'lg:pr-[384px]' : ''
           }`}
         >

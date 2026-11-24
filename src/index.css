@@ -651,7 +651,8 @@ textarea:focus-visible,
 }
 
 .app-tabbar-link[aria-current="page"] svg {
-  transform: none;
+  transform: translateY(-1px) scale(1.08);
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--token-primary) 55%, transparent));
 }
 
 .app-tabbar-link:active svg { transform: scale(0.9); }
@@ -663,6 +664,7 @@ textarea:focus-visible,
   bottom: 6px;
   border-radius: 16px;
   background: var(--token-primary-soft);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 6px 18px -8px color-mix(in oklab, var(--token-primary) 60%, transparent);
   pointer-events: none;
 }
 
@@ -2518,29 +2520,222 @@ html[data-theme="sakura-pearl"]   { --lg-canvas: #F5E2EA; }
 html[data-theme="sky-pearl"]      { --lg-canvas: #DCE8F5; }
 html[data-theme="classic"]        { --lg-canvas: #0B0B13; }
 
-
-
-/* ---------- 2. Bề mặt phẳng (bản tối giản) ----------
-   Bỏ nền quầng màu trôi và lớp làm mờ: nền trang đặc, thẻ đặc, viền mảnh.
-   Chữ sắc hơn, máy yếu chạy nhẹ hơn, mắt bớt nhiễu. */
-.lg-pane,
-.lg-card {
-  background: var(--token-surface);
-  border: 1px solid var(--token-border);
-  box-shadow: var(--ds-shadow-flat, none);
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body { background-color: var(--lg-canvas); }
 }
 
+/* ---------- 2. Lớp nền chuyển động chậm ---------- */
+/* Hai lớp giả của <body> mang bốn quầng màu, trôi ngược chiều nhau. Dùng pseudo
+   element nên không phải thêm thẻ nào vào React. Chỉ chuyển động `transform`
+   (hợp thành trên GPU), không bao giờ chuyển động `filter` hay `background`. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: -25%;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Sáu quầng trải khắp khung nhìn, chồng mép lên nhau — nếu chỉ đặt ở bốn góc
+   thì giữa màn hình trơ ra một mảng phẳng và kính ở đó mất hẳn hiệu ứng. */
+body::before {
+  background:
+    radial-gradient(52% 48% at 16% 18%, var(--lg-orb-1), transparent 72%),
+    radial-gradient(56% 50% at 84% 10%, var(--lg-orb-2), transparent 74%),
+    radial-gradient(48% 44% at 50% 56%, var(--lg-orb-5), transparent 76%);
+  animation: lgDriftA 68s ease-in-out infinite alternate;
+}
+
+body::after {
+  background:
+    radial-gradient(58% 52% at 78% 80%, var(--lg-orb-3), transparent 72%),
+    radial-gradient(50% 46% at 10% 72%, var(--lg-orb-4), transparent 74%),
+    radial-gradient(44% 40% at 62% 34%, var(--lg-orb-6), transparent 76%);
+  animation: lgDriftB 86s ease-in-out infinite alternate;
+}
+
+/* Nội dung phải nằm trên lớp nền. */
 #root {
   position: relative;
   z-index: 1;
 }
 
+@keyframes lgDriftA {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(3%, 2.5%, 0) scale(1.06); }
+  100% { transform: translate3d(-2.5%, 3.5%, 0) scale(1.02); }
+}
+
+@keyframes lgDriftB {
+  0%   { transform: translate3d(0, 0, 0) scale(1.04); }
+  50%  { transform: translate3d(-3.5%, -2%, 0) scale(1); }
+  100% { transform: translate3d(2%, -3%, 0) scale(1.05); }
+}
+
+/* ---------- 3. Vật liệu kính ---------- */
+/* `.lg-pane` cho lớp điều hướng: nội dung thật sự trôi bên dưới nên cần làm mờ
+   thật. `.lg-card` cho khối nội dung. */
+.lg-pane {
+  background: var(--lg-tint-chrome);
+  border: 1px solid var(--lg-edge);
+  box-shadow:
+    inset 0 1px 0 0 var(--lg-specular),
+    var(--ds-shadow-raised);
+}
+
+.lg-card {
+  background: var(--lg-tint-card);
+  border: 1px solid var(--lg-edge);
+  box-shadow:
+    inset 0 1px 0 0 var(--lg-specular),
+    var(--ds-shadow-card);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .lg-pane {
+      -webkit-backdrop-filter: blur(var(--lg-blur-chrome)) saturate(var(--lg-saturate));
+      backdrop-filter: blur(var(--lg-blur-chrome)) saturate(var(--lg-saturate));
+    }
+    .lg-card {
+      -webkit-backdrop-filter: blur(var(--lg-blur-card)) saturate(var(--lg-saturate));
+      backdrop-filter: blur(var(--lg-blur-card)) saturate(var(--lg-saturate));
+    }
+  }
+}
+
+/* ---------- 4. Phủ kính cho toàn bộ bề mặt sẵn có ---------- */
+/* Đổi ở một chỗ thay vì sửa 649 lời gọi `bg-surface`. `.lg-solid` là lối thoát
+   cho những chỗ bắt buộc phải đục: ảnh chụp, vùng in, canvas vẽ chữ. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    /* Thẻ nội dung chỉ lấy nền trong, KHÔNG tự làm mờ.
+       Đo thật: bật blur cho thẻ nội dung chỉ đổi 0,61% điểm ảnh, lệch trung
+       bình 0,16/255 — vì phía sau thẻ vốn đã là gradient mượt, làm mờ một thứ
+       đã mượt gần như không đổi gì. Nhưng nó kéo số lớp hợp thành trong một
+       khung nhìn từ 3 lên 13, tức là trả giá hiệu năng cho thứ không nhìn thấy.
+       Chỗ nào thật sự cần khúc xạ (chrome, hộp thoại, chip nổi trên tranh vẽ)
+       thì gắn `.lg-pane` hoặc `.lg-card` để lấy blur thật. */
+    .bg-surface:not(.lg-solid) {
+      background-color: var(--lg-tint-card);
+    }
+
+    .bg-surface-2:not(.lg-solid) {
+      background-color: var(--lg-tint-sunken);
+    }
+
+    /* Mép mới là thứ làm mắt đọc ra "tấm kính". Nền kính chỉ sáng hơn nền trang
+       khoảng 18 đơn vị RGB — không đủ để thấy ranh giới — nên phải có vạch sáng
+       1px trên mép và bóng đổ rõ hơn. Gắn vạch sáng vào chính biến bóng đổ dùng
+       chung, nhờ vậy mọi thẻ đang dùng `shadow-(--ds-shadow-card)` đều có mép
+       kính mà không phải sửa một lời gọi nào. */
+    :root {
+      --ds-shadow-flat:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 1px 2px rgb(48 36 92 / 0.08);
+      --ds-shadow-card:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 2px 6px -1px rgb(48 36 92 / 0.12),
+        0 8px 24px -8px rgb(48 36 92 / 0.18);
+      --ds-shadow-raised:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 4px 12px -2px rgb(48 36 92 / 0.16),
+        0 16px 40px -12px rgb(48 36 92 / 0.24);
+      --ds-shadow-overlay:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 8px 20px -4px rgb(48 36 92 / 0.22),
+        0 32px 64px -16px rgb(48 36 92 / 0.38);
+    }
+
+    html[data-theme="classic"] {
+      --ds-shadow-flat: inset 0 1px 0 0 var(--lg-specular), 0 1px 2px rgb(0 0 0 / 0.40);
+      --ds-shadow-card:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 2px 6px -1px rgb(0 0 0 / 0.45),
+        0 8px 24px -8px rgb(0 0 0 / 0.55);
+      --ds-shadow-raised:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 4px 12px -2px rgb(0 0 0 / 0.50),
+        0 16px 40px -12px rgb(0 0 0 / 0.60);
+      --ds-shadow-overlay:
+        inset 0 1px 0 0 var(--lg-specular),
+        0 8px 20px -4px rgb(0 0 0 / 0.55),
+        0 32px 64px -16px rgb(0 0 0 / 0.72);
+    }
+
+    /* Viền mảnh đổi sang sắc của kính thay vì xám trung tính. */
+    .border-border { border-color: var(--lg-edge); }
+    .border-border-strong { border-color: var(--lg-edge-strong); }
+
+    /* Kính không khúc xạ được kính. Bề mặt lồng nhau chỉ lấy nền trong,
+       bỏ hẳn lớp làm mờ thứ hai — vừa đúng vật liệu vừa đỡ tốn GPU. */
+    /* `.lg-solid` vẫn là lối thoát ở đây: bảng nổi trong thanh kính (Cài đặt, Pomodoro) phải đục.
+       Dùng :where() để không tăng độ ưu tiên của luật. */
+    .bg-surface .bg-surface:where(:not(.lg-solid)),
+    .bg-surface .bg-surface-2:where(:not(.lg-solid)),
+    .bg-surface-2 .bg-surface:where(:not(.lg-solid)),
+    .lg-pane .bg-surface:where(:not(.lg-solid)),
+    .lg-card .bg-surface:where(:not(.lg-solid)) {
+      background-color: var(--lg-tint-nested);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    /* Hộp thoại nổi hẳn trên nội dung nên phải làm mờ thật — đây đúng là chỗ
+       kính có việc để làm. */
+    [role="dialog"] > div > .bg-surface,
+    [role="dialog"] > div > div > .bg-surface {
+      -webkit-backdrop-filter: blur(var(--lg-blur-chrome)) saturate(var(--lg-saturate));
+      backdrop-filter: blur(var(--lg-blur-chrome)) saturate(var(--lg-saturate));
+    }
+  }
+}
+
+/* ---------- 5. Lối lui ---------- */
+/* Trình duyệt không có backdrop-filter, hoặc người dùng đã bật "giảm trong
+   suốt": trả về nền đặc. Không cố mô phỏng kính bằng màu — sẽ ra đục và bẩn. */
+@media (prefers-reduced-transparency: reduce) {
+  body::before,
+  body::after { display: none; }
+
+  .lg-pane,
+  .lg-card {
+    background: var(--token-surface);
+  }
+
+  /* Quét sạch mọi lớp làm mờ, kể cả các tiện ích `backdrop-blur-*` có sẵn từ
+     trước đợt này. Người đã bật "giảm trong suốt" thì không nên còn chỗ nào mờ. */
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Giảm chuyển động: nền đứng yên, vẫn giữ quầng màu để kính còn thứ khúc xạ. */
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+/* In ấn: kính không in được, và nền quầng màu làm tốn mực. */
 @media print {
+  body::before,
+  body::after { display: none !important; }
+
   .lg-pane,
   .lg-card,
   .bg-surface,
   .bg-surface-2 {
     background: #ffffff !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     box-shadow: none !important;
   }
 }

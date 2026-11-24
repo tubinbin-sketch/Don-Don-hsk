@@ -147,7 +147,7 @@ export function AppSidebar({
         onKeyDown={(e) => {
           if (e.key === 'Escape' && !pinned) onOpenChange?.(false);
         }}
-        className={`hidden lg:flex fixed inset-y-0 left-0 z-(--ds-z-nav) w-[16.5rem] flex-col overflow-hidden bg-surface border-r border-border transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`hidden lg:flex fixed inset-y-3 left-3 z-(--ds-z-nav) w-[16.5rem] flex-col overflow-hidden rounded-[1.75rem] lg-pane transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           visible ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
         } ${
           // Khi nổi đè lên nội dung thì nền phải đục, nếu không chữ phía sau lộ qua.
@@ -181,7 +181,7 @@ export function AppSidebar({
             <span
               aria-hidden="true"
               data-testid="app-sidebar-active-pill"
-              className="pointer-events-none absolute left-3 right-3 rounded-xl bg-primary-soft transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              className="pointer-events-none absolute left-3 right-3 rounded-xl bg-primary-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--token-primary)_32%,transparent),0_8px_20px_-10px_color-mix(in_oklab,var(--token-primary)_50%,transparent)] transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               style={{
                 top: 0,
                 height: `${pillRect.height}px`,
@@ -290,7 +290,7 @@ export function AppTabBar({
           <ul
             id={sheetId}
             aria-label="Các trang khác"
-            className="absolute inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
+            className="absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
             style={{ backgroundColor: 'var(--token-canvas)' }}
           >
             {moreItems.map((item) => {
@@ -328,7 +328,7 @@ export function AppTabBar({
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-(--ds-z-nav) bg-surface border-t border-border pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom))] inset-x-2.5 z-(--ds-z-nav) rounded-[1.5rem] lg-pane"
       >
         <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {activeIndex >= 0 && (

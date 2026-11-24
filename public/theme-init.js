@@ -5,7 +5,7 @@
   var LIGHT = 'daylight-pearl';
   var DARK = 'classic';
   var MAP = {
-    'jade-pearl': LIGHT, 'sakura-pearl': LIGHT, 'sky-pearl': LIGHT,
+    'jade-pearl': 'jade-pearl', 'sakura-pearl': 'sakura-pearl', 'sky-pearl': 'sky-pearl',
     'daylight-pearl': LIGHT, 'halora-sage': LIGHT, 'minimal-ink': LIGHT,
     classic: DARK, 'warm-amber': DARK, 'moon-night': DARK, 'bamboo-jade': DARK,
     'classic-amber': DARK, 'midnight-ios': DARK, 'warm-crimson': DARK

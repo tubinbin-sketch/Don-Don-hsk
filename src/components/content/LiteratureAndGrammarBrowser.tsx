@@ -196,8 +196,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
           <div className="w-full sm:w-64">
             <SearchBar
               size="sm"
-              hideLabel
-              label={tab === 'grammar' ? 'Tìm điểm ngữ pháp' : 'Tìm tác phẩm'}
+              aria-label={tab === 'grammar' ? 'Tìm điểm ngữ pháp' : 'Tìm tác phẩm'}
               placeholder={tab === 'grammar' ? 'Tìm: 把, so sánh, bị động…' : 'Tìm: 李白, 春晓, thành ngữ…'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
