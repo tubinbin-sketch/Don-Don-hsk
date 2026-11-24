@@ -32,11 +32,18 @@ function displayAnswer(q: SheetQuestion, value: string | null | undefined) {
 export function PersonalExamRunner({
   examId,
   onBack,
+  load,
+  readOnlyKey = false,
 }: {
   examId: string;
   /** Về cuốn sách chứa đề (khóa sách), hoặc về kệ khi không có. */
   onBack: (bookKey?: string) => void;
+  /** Nguồn đề khác máy này (vd đề của lớp). Mặc định đọc đề cá nhân đã lưu trên máy. */
+  load?: () => Promise<{ exam: PersonalExam | null; file?: StoredFile; audio?: StoredFile }>;
+  /** Ẩn phần sửa đáp án (đề của lớp do giáo viên quản lý). */
+  readOnlyKey?: boolean;
 }) {
+  const [loadError, setLoadError] = useState('');
   const [exam, setExam] = useState<PersonalExam | null | undefined>(undefined);
   const [file, setFile] = useState<StoredFile | undefined>();
   const [audio, setAudio] = useState<StoredFile | undefined>();
@@ -56,6 +63,20 @@ export function PersonalExamRunner({
   useEffect(() => {
     let alive = true;
     (async () => {
+      if (load) {
+        try {
+          const loaded = await load();
+          if (!alive) return;
+          setExam(loaded.exam);
+          setFile(loaded.file);
+          setAudio(loaded.audio);
+        } catch (err) {
+          if (!alive) return;
+          setLoadError(err instanceof Error ? err.message : 'Không mở được đề.');
+          setExam(null);
+        }
+        return;
+      }
       const e = await getPersonalExam(examId).catch(() => undefined);
       if (!alive) return;
       setExam(e ?? null);
@@ -71,7 +92,7 @@ export function PersonalExamRunner({
     return () => {
       alive = false;
     };
-  }, [examId]);
+  }, [examId, load]);
 
   const fileUrl = useBlobUrl(file);
   const audioUrl = useBlobUrl(audio);
@@ -79,11 +100,13 @@ export function PersonalExamRunner({
   const hasKey = !!exam?.answers.some(Boolean);
   const showInstant = instant && hasKey && !result;
 
-  if (exam === undefined) return <p className="p-6 text-sm text-ink-muted">Đang mở đề…</p>;
+  if (exam === undefined) return <p className="p-6 text-sm text-ink-muted">{load ? "Đang tải đề và file nghe…" : "Đang mở đề…"}</p>;
   if (exam === null) {
     return (
       <div className="space-y-3 p-6">
-        <p className="text-sm text-ink">Không tìm thấy đề này trên máy. Đề cá nhân chỉ lưu trên máy đã tải lên.</p>
+        <p className="text-sm text-ink">
+          {loadError || (load ? 'Không tìm thấy đề này.' : 'Không tìm thấy đề này trên máy. Đề cá nhân chỉ lưu trên máy đã tải lên.')}
+        </p>
         <button type="button" onClick={() => onBack()} className="h-10 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink cursor-pointer">
           Về kệ sách
         </button>
@@ -115,7 +138,7 @@ export function PersonalExamRunner({
     }
     const merged = parsed.map((v, i) => v ?? exam.answers[i] ?? null);
     const next = { ...exam, answers: merged };
-    await updatePersonalExam(next);
+    if (!load) await updatePersonalExam(next);
     setExam(next);
     setKeyText('');
     setKeyNotice(`Đã lưu đáp án ${count} câu.`);
@@ -202,7 +225,7 @@ export function PersonalExamRunner({
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm">
             <span className="truncate text-ink-muted">
               {exam.fileName}
-              {exam.fileType === 'application/pdf' && ` · trang ${exam.startPage}–${exam.endPage}`}
+              {exam.fileType === 'application/pdf' && !load && ` · trang ${exam.startPage}–${exam.endPage}`}
             </span>
             {fileUrl && (
               <a
@@ -318,6 +341,7 @@ export function PersonalExamRunner({
             </ol>
           </div>
 
+          {!readOnlyKey && (
           <details className="lg-solid rounded-2xl border border-border bg-surface p-4">
             <summary className="cursor-pointer text-sm font-semibold text-ink">
               {hasKey ? 'Sửa đáp án' : 'Thêm đáp án để chấm điểm'}
@@ -344,6 +368,7 @@ export function PersonalExamRunner({
               {keyNotice && <p role="status" className="text-xs text-ink">{keyNotice}</p>}
             </div>
           </details>
+          )}
         </div>
       </div>
     </div>
