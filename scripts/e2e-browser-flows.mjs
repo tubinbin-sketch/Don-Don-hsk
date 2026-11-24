@@ -526,14 +526,14 @@ async function runE2EFlows() {
     await page.getByTestId('close-worksheet-modal-btn').click();
     console.log(`   ✓ Bài học: 3 tab gọn 1 màn hình, FAB Trợ giảng 咚咚 (Ctrl+K), Phiếu in A4 8 ô 米字格 mờ dần hoạt động (${lessonWord}).`);
 
-    // HomeDashboard: Daily Streak & 3 Daily Quests Card + HskMasteryHeatmap (HSK 1 - HSK 6)
+    // Trang chủ tối giản: nút Học tiếp, 3 ô số liệu, bản đồ tiến độ gấp gọn.
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('home-daily-quests-card').waitFor({ state: 'visible', timeout: 10_000 });
-    await page.getByTestId('daily-quest-flashcard_10').waitFor({ state: 'visible' });
-    await page.getByTestId('daily-quest-writing_3').waitFor({ state: 'visible' });
-    await page.getByTestId('daily-quest-shadowing_2').waitFor({ state: 'visible' });
-    await page.getByTestId('home-daily-quests-xp').waitFor({ state: 'visible' });
-    console.log('   ✓ Trang chủ: Thẻ "Chuỗi ngày học 🔥" & 3 Nhiệm vụ hàng ngày (Daily Quests + XP) hiển thị đầy đủ.');
+    await page.getByTestId('home-continue-btn').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByTestId('home-stat-cards').waitFor({ state: 'visible' });
+    await page.getByTestId('home-review-tile').waitFor({ state: 'visible' });
+    await page.getByTestId('home-daily-goal-widget').waitFor({ state: 'visible' });
+    await page.getByTestId('home-progress-details').locator('summary').click();
+    console.log('   ✓ Trang chủ tối giản: Học tiếp, 3 ô số liệu và bản đồ tiến độ gấp gọn.');
 
     // HskMasteryHeatmap: 6-level Overview + Character Grid Heatmap + 1-Tap Liquid Glass Popover
     await page.getByTestId('hsk-mastery-heatmap').waitFor({ state: 'visible', timeout: 10_000 });

@@ -13,13 +13,7 @@ export const SAKURA_THEME_ID = 'sakura-pearl';
 export const SKY_THEME_ID = 'sky-pearl';
 
 /** Các chủ đề người học chọn được, theo thứ tự hiển thị trong Cài đặt. */
-export const SELECTABLE_THEME_IDS = [
-  LIGHT_THEME_ID,
-  SAKURA_THEME_ID,
-  JADE_THEME_ID,
-  SKY_THEME_ID,
-  DARK_THEME_ID,
-] as const;
+export const SELECTABLE_THEME_IDS = [LIGHT_THEME_ID, DARK_THEME_ID] as const;
 
 /** Chủ đề nền sáng. Mọi luật CSS dành cho nền sáng phải liệt kê đủ các mã này. */
 export const LIGHT_THEME_IDS = [LIGHT_THEME_ID, SAKURA_THEME_ID, JADE_THEME_ID, SKY_THEME_ID] as const;
@@ -29,9 +23,10 @@ export function isLightThemeId(id: string): boolean {
 }
 
 const LEGACY_TO_MODE: Record<string, string> = {
-  'jade-pearl': JADE_THEME_ID,
-  'sakura-pearl': SAKURA_THEME_ID,
-  'sky-pearl': SKY_THEME_ID,
+  // Bản tối giản chỉ còn Sáng/Tối: các chủ đề màu cũ quy về Sáng.
+  'jade-pearl': LIGHT_THEME_ID,
+  'sakura-pearl': LIGHT_THEME_ID,
+  'sky-pearl': LIGHT_THEME_ID,
   'daylight-pearl': LIGHT_THEME_ID,
   'halora-sage': LIGHT_THEME_ID,
   'minimal-ink': LIGHT_THEME_ID,

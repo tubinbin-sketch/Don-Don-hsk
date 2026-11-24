@@ -29,21 +29,10 @@ test('mã chủ đề cũ của người dùng được quy về Sáng hoặc T�
   }
 });
 
-test('chủ đề Ngọc bích được giữ nguyên, không bị quy về Sáng', () => {
-  assert.equal(resolveThemeId(JADE_THEME_ID, false), JADE_THEME_ID);
-  assert.equal(resolveThemeId(JADE_THEME_ID, true), JADE_THEME_ID);
-  assert.deepEqual([...SELECTABLE_THEME_IDS], [
-    LIGHT_THEME_ID,
-    SAKURA_THEME_ID,
-    JADE_THEME_ID,
-    SKY_THEME_ID,
-    DARK_THEME_ID,
-  ]);
-});
-
-test('Hồng dịu và Xanh trời được giữ nguyên và tính là nền sáng', () => {
-  for (const id of [SAKURA_THEME_ID, SKY_THEME_ID]) {
-    assert.equal(resolveThemeId(id, true), id);
+test('chỉ còn hai chế độ Sáng/Tối; chủ đề màu cũ quy về Sáng', () => {
+  assert.deepEqual([...SELECTABLE_THEME_IDS], [LIGHT_THEME_ID, DARK_THEME_ID]);
+  for (const id of [JADE_THEME_ID, SAKURA_THEME_ID, SKY_THEME_ID]) {
+    assert.equal(resolveThemeId(id, true), LIGHT_THEME_ID, id);
     assert.equal(isLightThemeId(id), true);
   }
   assert.equal(isLightThemeId(DARK_THEME_ID), false);
