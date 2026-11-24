@@ -2,6 +2,7 @@
 title: "ẢNH HƯỞNG CỦA CẢM NHẬN QUÁ TẢI NHẬN THỨC TRONG QUÁ TRÌNH HỌC CHỮ HÁN ĐẾN ĐỘNG LỰC HỌC TẬP TIẾNG TRUNG CỦA SINH VIÊN NĂM THỨ NHẤT NGÀNH NGÔN NGỮ TRUNG QUỐC"
 subtitle: "Tiểu luận"
 lang: vi
+toc-title: "MỤC LỤC"
 ---
 
 # MỞ ĐẦU
@@ -123,17 +124,13 @@ Tuy nhiên, các thành phần tải không tác động như nhau. Tải ngoạ
 
 **Mô hình nghiên cứu đề xuất:**
 
-```
-  Tải nội tại (ICL) ──┐
-                      │        ┌──────────────────────┐
-  Tải ngoại lai (ECL) ┼──────▶ │ Niềm tin năng lực     │ ──────▶  Động lực học tập
-                      │        │ học chữ Hán (SE)      │          tiếng Trung (MOT)
-  Tải hữu ích (GCL) ──┘        └──────────────────────┘
-        │                                                            ▲
-        └──────────────────── tác động trực tiếp ────────────────────┘
+| Biến độc lập | Biến trung gian | Biến phụ thuộc |
+|---|---|---|
+| Tải nội tại (ICL) (−) | Niềm tin vào năng lực học chữ Hán (SE) | Động lực học tập tiếng Trung (MOT): động lực nội tại (IM), nỗ lực học tập có chủ đích (EF) |
+| Tải ngoại lai (ECL) (−) | | |
+| Tải hữu ích (GCL) (+) | | |
 
-  Biến kiểm soát: giới tính, đã học tiếng Trung trước khi vào đại học
-```
+*Các thành phần tải nhận thức tác động đến động lực theo hai đường: trực tiếp, và gián tiếp thông qua niềm tin năng lực. Biến kiểm soát: giới tính; đã học tiếng Trung trước khi vào đại học.*
 
 **Các giả thuyết:**
 
