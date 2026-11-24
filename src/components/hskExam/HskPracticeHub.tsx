@@ -15,9 +15,9 @@ import { HskExamRunner } from './HskExamRunner';
 import { BOOK_COLORS, BookCover, LEVEL_HANZI, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 import { PersonalExamRunner } from './PersonalExamRunner';
 import { PersonalBookPage, PersonalExamsPage, PersonalShelfSection } from './PersonalExamsPage';
-import { ClassExamRunnerPage, ClassExamsSection, type ClassExamViewer } from './ClassExamsSection';
+import { SharedExamRunnerPage, SharedExamsForLevel, SharedUploadButton, useSharedExams } from './SharedExams';
 
-export type HskHubView = 'shelf' | 'book' | 'exam' | 'skill' | 'personal' | 'class';
+export type HskHubView = 'shelf' | 'book' | 'exam' | 'skill' | 'personal' | 'shared' | 'shared-upload';
 
 const SKILLS: { skill: HskSkill; icon: typeof Headphones; note: string }[] = [
   { skill: 'listening', icon: Headphones, note: 'Nghe từ, câu và hội thoại, chọn hình hoặc đáp án.' },
@@ -35,10 +35,9 @@ function skillSet(level: HskLevel, skill: HskSkill) {
 }
 
 /** /luyen-tap: kệ sách HSK 1–6. Bấm một cuốn để mở đề thi hỗn hợp và luyện kỹ năng của cấp đó. */
-export function HskPracticeHub({ view, viewer }: { view: HskHubView; viewer?: ClassExamViewer }) {
+export function HskPracticeHub({ view }: { view: HskHubView }) {
   const navigate = useNavigate();
-  const { examId, level: levelParam, skill: skillParam, personalId, collectionId, classId } = useParams<{
-    classId?: string;
+  const { examId, level: levelParam, skill: skillParam, personalId, collectionId } = useParams<{
     examId?: string;
     level?: string;
     skill?: string;
@@ -47,11 +46,16 @@ export function HskPracticeHub({ view, viewer }: { view: HskHubView; viewer?: Cl
   }>();
   const level = parseLevel(levelParam);
 
-  if (view === 'class' && classId && examId) {
+  if (view === 'shared' && examId) {
     return (
-      <ClassExamRunnerPage key={`${classId}/${examId}`} classId={classId} examId={examId} onBack={() => navigate('/luyen-tap')} />
+      <SharedExamRunnerPage
+        key={examId}
+        examId={examId}
+        onBack={(lv) => navigate(lv && lv >= 1 && lv <= 6 ? `/luyen-tap/sach/${lv}` : '/luyen-tap')}
+      />
     );
   }
+  if (view === 'shared-upload') return <PersonalExamsPage target="shared" />;
 
   if (view === 'personal') {
     if (collectionId) return <PersonalBookPage key={collectionId} collectionId={collectionId} />;
@@ -88,11 +92,12 @@ export function HskPracticeHub({ view, viewer }: { view: HskHubView; viewer?: Cl
     }
   }
   if ((view === 'book' || view === 'skill') && level) return <BookPage level={level} />;
-  return <Shelf viewer={viewer} />;
+  return <Shelf />;
 }
 
-function Shelf({ viewer }: { viewer?: ClassExamViewer }) {
+function Shelf() {
   const navigate = useNavigate();
+  const shared = useSharedExams();
   return (
     <div className="space-y-6 pb-16" data-testid="hsk-shelf">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -102,6 +107,8 @@ function Shelf({ viewer }: { viewer?: ClassExamViewer }) {
             Mỗi cuốn là một cấp, đề theo dạng HSK 2.0. Mở sách để làm đề thi hỗn hợp hoặc luyện riêng Nghe, Đọc, Viết.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <SharedUploadButton canUpload={shared.canUpload} />
         <button
           type="button"
           data-testid="personal-upload-open"
@@ -110,11 +117,12 @@ function Shelf({ viewer }: { viewer?: ClassExamViewer }) {
         >
           <Upload className="h-4 w-4" aria-hidden="true" /> Tải đề cá nhân lên
         </button>
+        </div>
       </div>
 
       <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Các cuốn sách HSK">
         {HSK_LEVELS.map((level) => {
-          const count = examsForLevel(level).length;
+          const count = examsForLevel(level).length + shared.exams.filter((e) => e.level === level).length;
           return (
             <ShelfSlot
               key={level}
@@ -128,8 +136,6 @@ function Shelf({ viewer }: { viewer?: ClassExamViewer }) {
         })}
       </ul>
 
-      <ClassExamsSection classId={viewer?.classId} role={viewer?.role} />
-
       <PersonalShelfSection />
     </div>
   );
@@ -140,6 +146,8 @@ function BookPage({ level }: { level: HskLevel }) {
   const [params] = useSearchParams();
   const tab: 'exam' | 'skill' = params.get('muc') === 'ky-nang' ? 'skill' : 'exam';
   const exams = examsForLevel(level);
+  const sharedCount = useSharedExams().exams.filter((e) => e.level === level).length;
+  const total = exams.length + sharedCount;
   const best = useMemo(() => loadBestScores(), []);
   const tabs = [
     ['exam', 'Đề thi hỗn hợp', `/luyen-tap/sach/${level}`],
@@ -158,7 +166,7 @@ function BookPage({ level }: { level: HskLevel }) {
 
       <div className="grid gap-6 md:grid-cols-[200px_1fr]">
         <div className="mx-auto w-40 md:w-full">
-          <BookCover level={level} version="2.0" ribbon={exams.length > 0} note={exams.length > 0 ? `${exams.length} đề` : 'Đang soạn'} className="w-full" />
+          <BookCover level={level} version="2.0" ribbon={total > 0} note={total > 0 ? `${total} đề` : 'Đang soạn'} className="w-full" />
           {exams[0] && (
             <p className="mt-3 text-center text-xs text-ink-muted md:text-left">
               Mỗi đề {exams[0].durationMin} phút, đạt từ {exams[0].passScore}/{exams[0].maxScore} điểm.
@@ -195,9 +203,14 @@ function BookPage({ level }: { level: HskLevel }) {
 
           {tab === 'exam' ? (
             exams.length === 0 ? (
-              <p className="mt-5 text-sm text-ink-muted">
-                Đề HSK {level} đang được soạn. Thầy cô hoặc bạn có thể tự tải đề lên ở mục Đề cá nhân.
-              </p>
+              <>
+                {sharedCount === 0 && (
+                  <p className="mt-5 text-sm text-ink-muted">
+                    Đề HSK {level} đang được soạn. Bạn có thể tự tải đề lên ở mục Đề cá nhân.
+                  </p>
+                )}
+                <SharedExamsForLevel level={level} />
+              </>
             ) : (
               <>
                 <p className="mt-4 text-sm text-ink-muted">Mục lục · mỗi đề có đủ các phần như đề thi thật.</p>
@@ -230,6 +243,7 @@ function BookPage({ level }: { level: HskLevel }) {
                     );
                   })}
                 </ol>
+                <SharedExamsForLevel level={level} />
               </>
             )
           ) : (
