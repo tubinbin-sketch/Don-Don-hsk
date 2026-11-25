@@ -1137,34 +1137,19 @@ export default function App() {
     testId: 'nav-teacher-exams',
   };
 
-  const showTeacherSection = !teacherLocked || userProfile.role === 'teacher';
-  const navSections: NavSection[] = [
-    {
-      id: 'learn',
-      label: 'Học',
-      items: [navHome, navLesson, navDictionary, navFlashcard],
-    },
-    {
-      id: 'practice-group',
-      label: 'Luyện',
-      items: [navPractice, navShadowing, navLiterature],
-    },
-    {
-      id: 'classroom-group',
-      label: 'Lớp của tôi',
-      // Bảng xếp hạng là một tab trong trang Bài tập nên không cần mục riêng.
-      items: [navHomework, navProfile],
-    },
-    ...(showTeacherSection
-      ? [
-          {
-            id: 'teach',
-            label: 'Giảng dạy',
-            items: [navBuilder, navClassroom, navTeacherExams, navAdmin],
-          },
-        ]
-      : []),
-  ];
+  // Mỗi vai trò có khu riêng: giáo viên thấy công cụ giảng dạy trước, học viên không thấy mục giáo viên.
+  const isTeacherRole = userProfile.role === 'teacher';
+  const navSections: NavSection[] = isTeacherRole
+    ? [
+        { id: 'teach', label: 'Giảng dạy', items: [navHome, navBuilder, navClassroom, navTeacherExams] },
+        { id: 'library', label: 'Tư liệu', items: [navLesson, navDictionary, navLiterature, navShadowing] },
+        { id: 'account', label: 'Tài khoản', items: [navProfile, navAdmin] },
+      ]
+    : [
+        { id: 'learn', label: 'Học', items: [navHome, navLesson, navDictionary, navFlashcard] },
+        { id: 'practice-group', label: 'Luyện', items: [navPractice, navShadowing, navLiterature] },
+        { id: 'classroom-group', label: 'Lớp của tôi', items: [navHomework, navProfile] },
+      ];
   const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
 
   const tabBarItems: NavItem[] =
@@ -1385,7 +1370,7 @@ export default function App() {
               hidden={location.pathname.startsWith('/tu-dien')}
               slides={slides}
               passages={READING_PASSAGES}
-              includeTeacher={showTeacherSection}
+              includeTeacher={isTeacherRole}
               onSelect={openSearchTarget}
             />
 
