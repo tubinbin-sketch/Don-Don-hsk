@@ -55,6 +55,7 @@ import {
   Trophy,
   User,
   Settings,
+  FileText,
 } from 'lucide-react';
 import {
   INITIAL_VOCAB_SLIDES,
@@ -74,7 +75,7 @@ import type { UserProfile, UserRole } from './components/AuthModal';
 import { LazyErrorBoundary } from './components/LazyErrorBoundary';
 import { HomeDashboard } from './components/HomeDashboard';
 import { PageSkeleton } from './components/ui/PageSkeleton';
-import { EmptyState } from './components/ui/EmptyState';
+import { Button } from './components/ui/Button';
 import { GlassIcon } from './components/ui/GlassIcon';
 import { ReturnToLessonBanner } from './components/ui/ReturnToLessonBanner';
 import { saveLearningReturnContext } from './utils/learningReturnContext';
@@ -1127,38 +1128,54 @@ export default function App() {
     testId: 'nav-admin',
   };
 
+  const navTeacherExams: NavItem = {
+    id: 'teacher-exams',
+    label: 'Kho đề thi HSK',
+    shortLabel: 'Đề thi',
+    icon: FileText,
+    onSelect: () => goStudent('/luyen-tap'),
+    testId: 'nav-teacher-exams',
+  };
+
   const showTeacherSection = !teacherLocked || userProfile.role === 'teacher';
   const navSections: NavSection[] = [
     {
       id: 'learn',
-      label: 'Học tập',
-      items: [navHome, navLesson, navDictionary, navFlashcard, navShadowing, navLiterature, navPractice],
+      label: 'Học',
+      items: [navHome, navLesson, navDictionary, navFlashcard],
+    },
+    {
+      id: 'practice-group',
+      label: 'Luyện',
+      items: [navPractice, navShadowing, navLiterature],
     },
     {
       id: 'classroom-group',
-      label: 'Lớp học & Cá nhân',
-      items: [navHomework, navLeaderboard, navProfile],
+      label: 'Lớp của tôi',
+      // Bảng xếp hạng là một tab trong trang Bài tập nên không cần mục riêng.
+      items: [navHomework, navProfile],
     },
     ...(showTeacherSection
       ? [
           {
             id: 'teach',
             label: 'Giảng dạy',
-            items: [navBuilder, navClassroom, navAdmin],
+            items: [navBuilder, navClassroom, navTeacherExams, navAdmin],
           },
         ]
       : []),
   ];
+  const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
 
   const tabBarItems: NavItem[] =
     userProfile.role === 'teacher'
-      ? [navHome, navBuilder, navClassroom, navLesson, navHomework]
+      ? [navHome, navBuilder, navClassroom, navLesson]
       : [navHome, navLesson, navFlashcard, navDictionary];
   // Thanh tab điện thoại giữ 5 ô: bốn trang chính và "Thêm" cho các trang còn lại.
   const tabBarMoreItems: NavItem[] =
     userProfile.role === 'teacher'
-      ? []
-      : [navShadowing, navPractice, navHomework, navLeaderboard];
+      ? [navTeacherExams, navDictionary, navFlashcard, navPractice, navHomework, navShadowing]
+      : [navPractice, navShadowing, navHomework, navLiterature];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1173,17 +1190,46 @@ export default function App() {
 
   const roleLabel = userProfile.role === 'teacher' ? 'Giáo viên' : 'Học viên';
 
+  const teacherFeatures = [
+    { icon: Presentation, title: 'Soạn bài giảng', text: 'Dựng slide từ vựng, ví dụ, hình minh hoạ và trình chiếu trên lớp.' },
+    { icon: GraduationCap, title: 'Quản lý lớp', text: 'Thêm học viên, theo dõi tiến độ và bảng điểm từng em.' },
+    { icon: PenTool, title: 'Giao & chấm bài', text: 'Giao bài tập theo bài học, chấm bài viết và nhận xét.' },
+    { icon: FileText, title: 'Kho đề thi HSK', text: 'Tải đề HSK 1–6 lên kho chung để cả lớp luyện thi.' },
+  ];
   const teacherGate = (
-    <EmptyState
-      testId="teacher-signin-gate"
-      icon={<Lock aria-hidden="true" />}
-      title="Đăng nhập giáo viên để tiếp tục"
-      description="Khu soạn bài và quản lý lớp chỉ dành cho giáo viên. Đăng nhập bằng tài khoản Google đã được cấp quyền giáo viên."
-      actionLabel="Đăng nhập giáo viên"
-      onAction={() => setAuthModalOpen(true)}
-      secondaryActionLabel="Về trang học"
-      onSecondaryAction={() => goStudent('/hoc')}
-    />
+    <section
+      data-testid="teacher-signin-gate"
+      aria-labelledby="teacher-gate-title"
+      className="mx-auto max-w-4xl rounded-3xl border border-border bg-surface p-6 sm:p-8"
+    >
+      <div className="flex items-start gap-4">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary" aria-hidden="true">
+          <Lock className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <p lang="zh-CN" className="text-xs font-semibold tracking-[0.2em] text-ink-subtle">教师专区</p>
+          <h2 id="teacher-gate-title" className="mt-1 text-xl font-bold text-ink">Khu giảng viên</h2>
+          <p className="mt-1.5 text-sm text-ink-muted">
+            Đăng nhập bằng tài khoản Google đã được cấp quyền giáo viên để mở các công cụ dưới đây.
+          </p>
+        </div>
+      </div>
+      <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+        {teacherFeatures.map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex gap-3 rounded-2xl bg-surface-2 p-4">
+            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-ink">{title}</span>
+              <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-muted">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => setAuthModalOpen(true)}>Đăng nhập giáo viên</Button>
+        <Button variant="secondary" onClick={() => goStudent('/hoc')}>Về trang học</Button>
+      </div>
+    </section>
   );
 
   const isStandalonePublicRoute =
@@ -1261,7 +1307,7 @@ export default function App() {
       </a>
       <AppSidebar
         sections={navSections}
-        activeId={activeNavId}
+        activeId={sidebarActiveId}
         onHome={navHome.onSelect}
         pinned={sidebarPinned}
         open={sidebarOpen}
@@ -1991,7 +2037,7 @@ export default function App() {
         </main>
       </div>
 
-      <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={activeNavId} />
+      <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} />
 
       {/* Trợ giảng 咚咚 — Mở từ nút trên thanh header cạnh Pomodoro hoặc phím tắt Ctrl+K (ẩn nút nổi FAB góc dưới để không che nút trên mobile) */}
       <LazyErrorBoundary compact>
