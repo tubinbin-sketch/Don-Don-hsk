@@ -155,7 +155,7 @@ export function AppSidebar({
         }`}
         aria-label="Điều hướng chính"
       >
-        <div className="px-4 pt-5 pb-4 shrink-0 flex items-start justify-between gap-2">
+        <div className="px-4 pt-4 pb-3 shrink-0 flex items-start justify-between gap-2">
           <BrandMark onClick={onHome} />
           {onTogglePinned && (
             <button
@@ -174,7 +174,7 @@ export function AppSidebar({
 
         <nav
           ref={navRef}
-          className="relative flex-1 overflow-y-auto px-3 pb-4 space-y-6"
+          className="relative flex-1 overflow-y-auto px-3 pb-4 space-y-4"
           aria-label="Mục chính"
         >
           {pillRect && (
@@ -192,7 +192,7 @@ export function AppSidebar({
           {sections.map((section) => (
             <div key={section.id} className="relative z-10">
               {section.label && (
-                <div className="px-3 pb-1.5 text-xs font-medium text-ink-subtle">{section.label}</div>
+                <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">{section.label}</div>
               )}
               <ul className="space-y-0.5">
                 {section.items.map((item) => {

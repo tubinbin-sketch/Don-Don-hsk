@@ -490,9 +490,9 @@ textarea:focus-visible,
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 46px;
-  padding: 0.5rem 0.875rem;
-  border-radius: var(--radius-2xl);
+  min-height: 40px;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-xl);
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--token-ink-muted);
@@ -511,8 +511,8 @@ textarea:focus-visible,
 }
 
 .app-nav-link svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.125rem;
+  height: 1.125rem;
   flex-shrink: 0;
 }
 
@@ -2738,4 +2738,26 @@ body::after {
     backdrop-filter: none !important;
     box-shadow: none !important;
   }
+}
+
+/* ===== Văn hoá Trung Hoa: đèn lồng, mây tường vân, hoa mai (banner) ===== */
+@keyframes cc-sway {
+  0%, 100% { rotate: -4deg; }
+  50% { rotate: 4deg; }
+}
+@keyframes cc-drift {
+  from { transform: translateX(-140px); }
+  to { transform: translateX(110vw); }
+}
+@keyframes cc-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.9; }
+  100% { transform: translate(60px, 260px) rotate(320deg); opacity: 0; }
+}
+.cc-lantern { transform-origin: 50% 0; animation: cc-sway 4.5s ease-in-out infinite; }
+.cc-cloud { left: 0; animation: cc-drift linear infinite; }
+.cc-petal { animation: cc-fall linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cc-lantern, .cc-cloud, .cc-petal { animation: none; }
+  .cc-petal { display: none; }
 }
