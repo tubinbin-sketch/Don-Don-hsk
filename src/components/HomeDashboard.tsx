@@ -34,6 +34,7 @@ import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
 import { MobileHomeQuick } from './home/MobileHomeQuick';
+import { DesktopHomeHub } from './home/DesktopHomeHub';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -397,6 +398,13 @@ export function HomeDashboard({
         onContinueLesson={onContinueLesson}
         onOpenShadowing={onOpenShadowing}
         onOpenHomework={onOpenHomework}
+        onOpenLeaderboard={onOpenLeaderboard}
+      />
+      <DesktopHomeHub
+        streakDays={streakDaysCount}
+        onSearch={(q) =>
+          onNavigatePath ? onNavigatePath(`/tu-dien?q=${encodeURIComponent(q)}`) : onOpenDictionary()
+        }
         onOpenLeaderboard={onOpenLeaderboard}
       />
       {/* =====================================================================
