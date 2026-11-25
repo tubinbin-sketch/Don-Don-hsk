@@ -775,7 +775,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                     data-testid={`heatmap-filter-${tab.id}`}
                     aria-pressed={active}
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`h-9 sm:h-7 rounded-md px-3 sm:px-2.5 text-xs font-medium transition-colors cursor-pointer ${
                       active ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -804,7 +804,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Xóa tìm kiếm"
-                  className="absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-ink-muted hover:text-ink cursor-pointer"
+                  className="absolute right-1.5 top-1/2 grid h-8 w-8 sm:h-6 sm:w-6 -translate-y-1/2 place-items-center rounded text-ink-muted hover:text-ink cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -962,7 +962,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                   disabled={safePage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   aria-label="Trang trước"
-                  className="grid h-7 w-7 place-items-center rounded-md text-ink hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+                  className="grid h-10 w-10 sm:h-7 sm:w-7 place-items-center rounded-md text-ink hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -975,7 +975,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                   disabled={safePage >= totalPages}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   aria-label="Trang tiếp"
-                  className="grid h-7 w-7 place-items-center rounded-md text-ink hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+                  className="grid h-10 w-10 sm:h-7 sm:w-7 place-items-center rounded-md text-ink hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
