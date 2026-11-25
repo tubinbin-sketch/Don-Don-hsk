@@ -7,12 +7,25 @@ import {
   setAnthropicCallOverrideForTesting,
   setGeminiCallOverrideForTesting,
 } from '../../server';
+import {
+  invalidateAiProviderPauseCacheForTest,
+  resetAiGatewayStateForTest,
+} from '../../server/services/aiGatewayService';
+import {
+  createInMemoryServerStoreAdapter,
+  setServerStoreAdapterForTest,
+} from '../../server/services/storeAndGradingService';
 
 describe('Gemini & Anthropic Claude (@anthropic-ai/sdk) Fallback and Parallel Execution', () => {
   const originalProviderMode = process.env.AI_PROVIDER_MODE;
   const originalAnthropicKey = process.env.ANTHROPIC_API_KEY;
 
   beforeEach(() => {
+    // Keep the gateway off real Firestore: without credentials its gRPC client
+    // rejects in the background and fails whichever test is running.
+    setServerStoreAdapterForTest(createInMemoryServerStoreAdapter());
+    invalidateAiProviderPauseCacheForTest();
+    resetAiGatewayStateForTest();
     delete process.env.AI_PROVIDER_MODE;
     delete process.env.ANTHROPIC_API_KEY;
     setGeminiCallOverrideForTesting(null);
@@ -32,6 +45,7 @@ describe('Gemini & Anthropic Claude (@anthropic-ai/sdk) Fallback and Parallel Ex
     }
     setGeminiCallOverrideForTesting(null);
     setAnthropicCallOverrideForTesting(null);
+    setServerStoreAdapterForTest(null);
   });
 
   it('converts Gemini contents (string and multi-turn chat history) into valid Anthropic messages', () => {

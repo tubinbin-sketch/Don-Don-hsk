@@ -216,7 +216,15 @@ export async function probeFirestoreDeepHealth(timeoutMs = 4_000): Promise<boole
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const readPromise = adminDb.doc('healthcheck/ping').get().then(() => true);
+    // Settle to false on rejection: if the timeout wins the race, a later
+    // rejection would otherwise surface as an unhandled promise rejection.
+    const readPromise = adminDb
+      .doc('healthcheck/ping')
+      .get()
+      .then(
+        () => true,
+        () => false
+      );
     const timeoutPromise = new Promise<boolean>((resolve) => {
       timer = setTimeout(() => resolve(false), timeoutMs);
     });
