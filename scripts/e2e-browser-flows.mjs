@@ -495,8 +495,8 @@ async function runE2EFlows() {
     await page.getByTestId('lesson-single-viewport-tabs').waitFor({ state: 'visible' });
     await page.getByTestId('viewport-tab-cau-vi-du').click();
     await page.getByTestId('scene-example-card').waitFor({ state: 'visible' });
-    await page.getByTestId('viewport-tab-luyen-viet').click();
-    await page.getByTestId('viewport-panel-luyen-viet').waitFor({ state: 'visible' });
+    // Trên máy tính khung luyện viết đã nằm ở cột phải, nên tab trùng lặp bị ẩn.
+    assert.equal(await page.getByTestId('viewport-tab-luyen-viet').isVisible(), false);
     await page.getByTestId('viewport-tab-chiet-tu').click();
 
     // Nút mở Trợ giảng 咚咚 trên thanh header + phím tắt Ctrl+K mở ngăn trượt (FAB góc dưới đã chủ động ẩn qua hideFloatingTrigger)
