@@ -875,7 +875,7 @@ export function HomeDashboard({
                       aria-label={`${goalOption} từ mỗi ngày`}
                       data-testid={`daily-goal-btn-${goalOption}`}
                       onClick={() => handleSelectDailyGoal(goalOption)}
-                      className={`h-6 min-w-7 rounded-md px-1.5 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                      className={`h-9 min-w-9 sm:h-6 sm:min-w-7 rounded-md px-2 sm:px-1.5 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
                         isSelected ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                       }`}
                     >
