@@ -33,6 +33,7 @@ import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
+import { MobileHomeQuick } from './home/MobileHomeQuick';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -387,12 +388,23 @@ export function HomeDashboard({
 
   return (
     <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
+      <MobileHomeQuick
+        name={userProfile.name || 'Bạn học'}
+        roleLabel={userProfile.role === 'teacher' ? 'Giáo viên' : isSelfStudy ? 'Tự học' : 'Học viên'}
+        dueReviewCount={effectiveDueReviewCount}
+        onOpenDictionary={onOpenDictionary}
+        onOpenFlashcard={onOpenFlashcard}
+        onContinueLesson={onContinueLesson}
+        onOpenShadowing={onOpenShadowing}
+        onOpenHomework={onOpenHomework}
+        onOpenLeaderboard={onOpenLeaderboard}
+      />
       {/* =====================================================================
           1. WELCOME BANNER (CẢNH NỀN ĐA LỚP, CTA & ĐÔN ĐÔN TƯƠNG TÁC)
           ===================================================================== */}
       <section
         data-testid="home-welcome-banner"
-        className="relative overflow-hidden rounded-[28px] border border-[#c99a2e]/25 shadow-(--ds-shadow-card) animate-rise-in"
+        className="relative hidden sm:block overflow-hidden rounded-[28px] border border-[#c99a2e]/25 shadow-(--ds-shadow-card) animate-rise-in"
       >
         <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
         <ChineseCultureLayer evening={isEveningBanner} />
@@ -560,7 +572,7 @@ export function HomeDashboard({
           2. STUDY OVERVIEW — 4 STAT CARDS
           ===================================================================== */}
       <section aria-label="Tổng quan chỉ số học tập" className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
+        <div className="hidden sm:grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
           {statCards.map(({ testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }, statIdx) => (
             <button
               key={testId}
