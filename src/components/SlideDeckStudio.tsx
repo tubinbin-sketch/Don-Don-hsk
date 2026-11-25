@@ -2125,7 +2125,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     role="tablist"
                     aria-label="Chế độ xem gọn 1 màn hình: Chiết tự · Luyện viết 米字格 · Câu ví dụ"
                     data-testid="lesson-single-viewport-tabs"
-                    className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2/90 border border-border p-1"
+                    className="grid grid-cols-3 lg:grid-cols-2 gap-1 rounded-2xl bg-surface-2/90 border border-border p-1"
                   >
                     <button
                       type="button"
@@ -2140,7 +2140,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       }`}
                     >
                       <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                      <span>1. Chiết tự</span>
+                      <span>Phân tích từ</span>
                     </button>
                     <button
                       type="button"
@@ -2151,14 +2151,14 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         setViewportModuleTab('luyen-viet');
                         window.setTimeout(() => writingStudioRef.current?.openAndPlay(), 20);
                       }}
-                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                      className={`lg:hidden inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                         viewportModuleTab === 'luyen-viet'
                           ? 'bg-primary text-on-primary shadow-sm'
                           : 'text-ink-muted hover:text-ink hover:bg-surface/60'
                       }`}
                     >
                       <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                      <span>2. Luyện viết 米字格</span>
+                      <span>Luyện viết 米字格</span>
                     </button>
                     <button
                       type="button"
@@ -2173,7 +2173,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       }`}
                     >
                       <FileText className="w-3.5 h-3.5 shrink-0" />
-                      <span>3. Câu ví dụ</span>
+                      <span>Câu ví dụ</span>
                     </button>
                   </div>
 
@@ -2199,7 +2199,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   {viewportModuleTab === 'luyen-viet' && (
                     <div
                       data-testid="viewport-panel-luyen-viet"
-                      className="rounded-2xl liquid-glass-bar p-3.5 space-y-2.5 animate-rise-in"
+                      className="lg:hidden rounded-2xl liquid-glass-bar p-3.5 space-y-2.5 animate-rise-in"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-xs font-semibold text-primary">
