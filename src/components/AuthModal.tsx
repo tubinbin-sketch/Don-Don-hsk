@@ -336,7 +336,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span lang="zh-CN">汉萌羊</span> HSK
             </div>
             <h2 id="auth-modal-title" className="text-lg font-semibold text-ink">
-              {signedInUser ? 'Tài khoản của bạn' : tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
+              {signedInUser ? 'Tài khoản của bạn' : tab === 'login' ? 'Chào mừng bạn quay lại' : 'Bắt đầu học tiếng Trung'}
             </h2>
           </div>
         </div>

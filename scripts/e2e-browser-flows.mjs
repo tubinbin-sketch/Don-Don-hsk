@@ -95,7 +95,7 @@ async function runE2EFlows() {
 
     const authHeading = page.locator('#auth-modal-title');
     await authHeading.waitFor({ state: 'visible', timeout: 10_000 });
-    assert.equal((await authHeading.textContent())?.trim(), 'Đăng nhập');
+    assert.equal((await authHeading.textContent())?.trim(), 'Chào mừng bạn quay lại');
 
     // Đăng nhập email: bỏ trống thì báo lỗi ngay, không gọi máy chủ.
     await page.getByTestId('auth-submit-btn').click();
@@ -103,7 +103,7 @@ async function runE2EFlows() {
     await emailAlert.waitFor({ state: 'visible', timeout: 5_000 });
     assert.match((await emailAlert.textContent()) || '', /email và mật khẩu/);
     await page.getByTestId('auth-tab-register').click();
-    assert.equal((await authHeading.textContent())?.trim(), 'Tạo tài khoản');
+    assert.equal((await authHeading.textContent())?.trim(), 'Bắt đầu học tiếng Trung');
     await page.getByTestId('auth-tab-login').click();
 
     // Vào lớp bằng mã: mở mục "Có mã lớp từ giáo viên?" rồi để trống mã học sinh.
