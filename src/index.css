@@ -2739,3 +2739,25 @@ body::after {
     box-shadow: none !important;
   }
 }
+
+/* ===== Văn hoá Trung Hoa: đèn lồng, mây tường vân, hoa mai (banner) ===== */
+@keyframes cc-sway {
+  0%, 100% { rotate: -4deg; }
+  50% { rotate: 4deg; }
+}
+@keyframes cc-drift {
+  from { transform: translateX(-140px); }
+  to { transform: translateX(110vw); }
+}
+@keyframes cc-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.9; }
+  100% { transform: translate(60px, 260px) rotate(320deg); opacity: 0; }
+}
+.cc-lantern { transform-origin: 50% 0; animation: cc-sway 4.5s ease-in-out infinite; }
+.cc-cloud { left: 0; animation: cc-drift linear infinite; }
+.cc-petal { animation: cc-fall linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cc-lantern, .cc-cloud, .cc-petal { animation: none; }
+  .cc-petal { display: none; }
+}

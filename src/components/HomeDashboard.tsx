@@ -28,6 +28,7 @@ import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
+import { ChineseCultureLayer } from './brand/ChineseCultureLayer';
 import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand/PandaMascot';
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
@@ -391,9 +392,10 @@ export function HomeDashboard({
           ===================================================================== */}
       <section
         data-testid="home-welcome-banner"
-        className="relative overflow-hidden rounded-3xl border border-primary/20 shadow-(--ds-shadow-card) animate-rise-in"
+        className="relative overflow-hidden rounded-[28px] border border-[#c99a2e]/25 shadow-(--ds-shadow-card) animate-rise-in"
       >
         <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
+        <ChineseCultureLayer evening={isEveningBanner} />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-8 sm:py-7">
           <div className={`min-w-0 flex-1 ${isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'}`}>
             {isSignedIn ? (
