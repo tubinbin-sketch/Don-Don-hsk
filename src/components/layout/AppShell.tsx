@@ -1,6 +1,6 @@
+import { SheepLogo } from '../brand/SheepLogo';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, CircleUserRound, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
-import { PandaMascot } from '../brand/PandaMascot';
 import { TeacherThemePreset } from '../../data/chineseData';
 
 export interface NavItem {
@@ -31,8 +31,8 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
       aria-label="汉萌羊 HSK — về trang tổng quan"
     >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-violet" aria-hidden="true">
-        <PandaMascot className="h-9 w-9" />
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-rose" aria-hidden="true">
+        <SheepLogo className="h-10 w-10" />
       </span>
       <span className="leading-tight text-left">
         <span lang="zh-CN" className="block text-[17px] font-extrabold text-ink">汉萌羊</span>
