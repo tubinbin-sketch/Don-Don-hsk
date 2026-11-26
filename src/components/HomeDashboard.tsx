@@ -367,6 +367,7 @@ export function HomeDashboard({
     },
     {
       testId: 'home-stat-streak',
+      desktopHidden: true,
       icon: Target,
       tint: 'bg-tint-violet text-tint-violet-fg',
       hoverShadow: 'stat-card-violet',
@@ -416,7 +417,7 @@ export function HomeDashboard({
       >
         <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
         <ChineseCultureLayer evening={isEveningBanner} />
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-8 sm:py-7">
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-8 sm:py-7 lg:py-4">
           <div className={`min-w-0 flex-1 ${isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'}`}>
             {isSignedIn ? (
               <p className="text-sm font-semibold opacity-85">
@@ -426,7 +427,7 @@ export function HomeDashboard({
               // Chưa đăng nhập: chào theo buổi bằng hai thứ tiếng, không gọi tên.
               <div data-testid="home-guest-greeting">
                 <h2
-                  className={`text-2xl font-extrabold sm:text-[30px] tracking-tight ${
+                  className={`text-2xl font-extrabold sm:text-[30px] lg:text-2xl tracking-tight ${
                     isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'
                   }`}
                 >
@@ -479,7 +480,7 @@ export function HomeDashboard({
               <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
                 <h2
                   data-testid="home-greeting-name"
-                  className={`truncate text-2xl font-extrabold sm:text-[30px] tracking-tight ${
+                  className={`truncate text-2xl font-extrabold sm:text-[30px] lg:text-2xl tracking-tight ${
                     isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'
                   }`}
                 >
@@ -580,8 +581,8 @@ export function HomeDashboard({
           2. STUDY OVERVIEW — 4 STAT CARDS
           ===================================================================== */}
       <section aria-label="Tổng quan chỉ số học tập" className="space-y-3">
-        <div className="hidden sm:grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4" data-testid="home-stat-cards">
-          {statCards.map(({ testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }, statIdx) => (
+        <div className="hidden sm:grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3" data-testid="home-stat-cards">
+          {statCards.map(({ desktopHidden, testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }, statIdx) => (
             <button
               key={testId}
               type="button"
@@ -589,7 +590,7 @@ export function HomeDashboard({
               title={hint}
               onClick={onClick}
               style={{ '--stagger': statIdx + 1 } as React.CSSProperties}
-              className={`animate-rise-in group stat-card-interactive ${hoverShadow} flex items-center gap-2.5 sm:gap-3.5 rounded-2xl bg-surface border border-border p-3.5 sm:p-4 text-left shadow-(--ds-shadow-card) cursor-pointer`}
+              className={`${desktopHidden ? 'lg:hidden ' : ''}animate-rise-in group stat-card-interactive ${hoverShadow} flex items-center gap-2.5 sm:gap-3.5 rounded-2xl bg-surface border border-border p-3.5 sm:p-4 text-left shadow-(--ds-shadow-card) cursor-pointer`}
             >
               <span
                 className={`grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl sm:rounded-2xl ${tint} shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}
@@ -947,7 +948,7 @@ export function HomeDashboard({
                 type="button"
                 data-testid="home-leaderboard-btn"
                 onClick={onOpenLeaderboard}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-2/70 hover:bg-surface-2 px-3 text-xs font-semibold text-ink transition-colors cursor-pointer"
+                className="inline-flex lg:hidden min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-2/70 hover:bg-surface-2 px-3 text-xs font-semibold text-ink transition-colors cursor-pointer"
               >
                 <Trophy className="w-3.5 h-3.5 text-gold" aria-hidden="true" />
                 Bảng xếp hạng

@@ -46,14 +46,15 @@ interface DesktopHomeHubProps {
   onOpenLeaderboard: () => void;
 }
 
-function Panel({ title, icon, children, action }: {
+function Panel({ title, icon, children, action, className = '' }: {
+  className?: string;
   title: string;
   icon: React.ReactNode;
   children: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
-    <section className="cn-panel rounded-2xl bg-surface p-5">
+    <section className={`cn-panel rounded-2xl bg-surface p-5 ${className}`}>
       <header className="mb-4 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
           <span className="text-cinnabar" aria-hidden="true">{icon}</span>
@@ -104,7 +105,7 @@ export function DesktopHomeHub({ streakDays, onSearch, onOpenLeaderboard }: Desk
   return (
     <section className="hidden lg:block space-y-6" data-testid="desktop-home-hub" aria-label="Tra cứu nhanh">
       {/* Search hero */}
-      <div className="cn-hero relative overflow-hidden rounded-[28px] px-10 py-9">
+      <div className="cn-hero relative overflow-hidden rounded-[28px] px-10 py-7">
         <div className="relative mx-auto max-w-3xl">
           <p className="mb-4 text-center text-sm font-medium tracking-[0.3em] text-gold-line">查 词 典 · TRA TỪ ĐIỂN</p>
           <form
@@ -113,7 +114,7 @@ export function DesktopHomeHub({ streakDays, onSearch, onOpenLeaderboard }: Desk
               e.preventDefault();
               runSearch(query);
             }}
-            className="flex h-16 items-center gap-3 rounded-full border-2 border-gold-line/60 bg-surface pl-6 pr-2 shadow-(--ds-shadow-card) focus-within:border-cinnabar"
+            className="flex h-14 items-center gap-3 rounded-full border-2 border-gold-line/60 bg-surface pl-6 pr-2 shadow-(--ds-shadow-card) focus-within:border-cinnabar"
           >
             <Search className="h-6 w-6 shrink-0 text-ink-muted" aria-hidden="true" />
             <input
@@ -154,9 +155,9 @@ export function DesktopHomeHub({ streakDays, onSearch, onOpenLeaderboard }: Desk
       </div>
 
       {/* 3-column grid */}
-      <div className="grid grid-cols-3 gap-6 items-start">
-        <div className="space-y-6">
-          <Panel title="Từ khóa hot" icon={<Flame className="h-5 w-5" />}>
+      <div className="grid grid-cols-3 gap-6 items-stretch">
+        <div className="flex flex-col gap-6">
+          <Panel title="Từ khóa hot" icon={<Flame className="h-5 w-5" />} className="flex-1">
             <div className="flex flex-wrap gap-2">
               {HOT_KEYWORDS.map((w) => (
                 <button
@@ -170,8 +171,47 @@ export function DesktopHomeHub({ streakDays, onSearch, onOpenLeaderboard }: Desk
               ))}
             </div>
           </Panel>
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <Panel
+            title={`Mẹo bộ thủ (${tipIdx + 1}/${RADICAL_TIPS.length})`}
+            icon={<Lightbulb className="h-5 w-5" />}
+            action={
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  aria-label="Mẹo trước"
+                  onClick={() => setTipIdx((i) => (i - 1 + RADICAL_TIPS.length) % RADICAL_TIPS.length)}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-border hover:bg-surface-2 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Mẹo tiếp theo"
+                  onClick={() => setTipIdx((i) => (i + 1) % RADICAL_TIPS.length)}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-border hover:bg-surface-2 cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            }
+          >
+            <div className="flex items-center gap-5">
+              <span className="cn-seal grid h-24 w-24 shrink-0 place-items-center rounded-xl font-hanzi text-5xl text-white">
+                {tip.radical}
+              </span>
+              <div className="min-w-0">
+                <p className="text-lg font-semibold text-ink">{tip.name}</p>
+                <p className="mt-1 text-sm text-ink-muted">{tip.note}</p>
+                <p className="mt-3 font-hanzi text-xl text-cinnabar">{tip.examples}</p>
+              </div>
+            </div>
+          </Panel>
           <Panel
             title="Lịch sử"
+            className="flex-1"
             icon={<Clock className="h-5 w-5" />}
             action={
               history.length > 0 ? (
@@ -206,43 +246,7 @@ export function DesktopHomeHub({ streakDays, onSearch, onOpenLeaderboard }: Desk
           </Panel>
         </div>
 
-        <Panel
-          title={`Mẹo bộ thủ (${tipIdx + 1}/${RADICAL_TIPS.length})`}
-          icon={<Lightbulb className="h-5 w-5" />}
-          action={
-            <div className="flex gap-1">
-              <button
-                type="button"
-                aria-label="Mẹo trước"
-                onClick={() => setTipIdx((i) => (i - 1 + RADICAL_TIPS.length) % RADICAL_TIPS.length)}
-                className="grid h-10 w-10 place-items-center rounded-full border border-border hover:bg-surface-2 cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label="Mẹo tiếp theo"
-                onClick={() => setTipIdx((i) => (i + 1) % RADICAL_TIPS.length)}
-                className="grid h-10 w-10 place-items-center rounded-full border border-border hover:bg-surface-2 cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          }
-        >
-          <div className="flex items-center gap-5">
-            <span className="cn-seal grid h-24 w-24 shrink-0 place-items-center rounded-xl font-hanzi text-5xl text-white">
-              {tip.radical}
-            </span>
-            <div className="min-w-0">
-              <p className="text-lg font-semibold text-ink">{tip.name}</p>
-              <p className="mt-1 text-sm text-ink-muted">{tip.note}</p>
-              <p className="mt-3 font-hanzi text-xl text-cinnabar">{tip.examples}</p>
-            </div>
-          </div>
-        </Panel>
-
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <Panel title="Mỗi ngày một bước" icon={<Flame className="h-5 w-5" />}>
             <p className="mb-4 text-sm text-ink-muted">
               {streakDays > 0 ? `Chuỗi ${streakDays} ngày học liên tiếp` : 'Học hôm nay để bắt đầu chuỗi ngày'}
@@ -263,7 +267,7 @@ export function DesktopHomeHub({ streakDays, onSearch, onOpenLeaderboard }: Desk
               ))}
             </ol>
           </Panel>
-          <Panel title="Bảng xếp hạng" icon={<Trophy className="h-5 w-5" />}>
+          <Panel title="Bảng xếp hạng" icon={<Trophy className="h-5 w-5" />} className="flex-1">
             <p className="mb-4 text-sm text-ink-muted">Xem bạn đang đứng thứ mấy trong lớp tuần này.</p>
             <button
               type="button"
