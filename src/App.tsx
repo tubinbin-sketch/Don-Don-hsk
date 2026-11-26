@@ -1116,6 +1116,14 @@ export default function App() {
     onSelect: () => goStudent('/ho-so'),
     testId: 'nav-profile',
   };
+  // Trên điện thoại header không còn nút cài đặt: mở bảng cài đặt từ tab "Tôi".
+  const navSettings: NavItem = {
+    id: 'settings',
+    label: 'Cài đặt & tài khoản',
+    icon: Settings,
+    onSelect: () => setSettingsMenuOpen(true),
+    testId: 'nav-settings',
+  };
   const navAdmin: NavItem = {
     id: 'admin',
     label: 'Quản trị hệ thống',
@@ -1154,13 +1162,13 @@ export default function App() {
 
   const tabBarItems: NavItem[] =
     userProfile.role === 'teacher'
-      ? [navHome, navBuilder, navClassroom, navLesson]
-      : [navHome, navLesson, navFlashcard, navDictionary];
-  // Thanh tab điện thoại giữ 5 ô: bốn trang chính và "Thêm" cho các trang còn lại.
+      ? [navHome, navBuilder, navClassroom]
+      : [{ ...navHome, shortLabel: 'Trang chủ' }, { ...navLesson, shortLabel: 'Học' }, { ...navPractice, shortLabel: 'Luyện' }];
+  // Thanh tab điện thoại là điều hướng duy nhất: 3 trang chính + tab "Tôi" chứa hồ sơ và các trang phụ.
   const tabBarMoreItems: NavItem[] =
     userProfile.role === 'teacher'
-      ? [navTeacherExams, navDictionary, navFlashcard, navPractice, navHomework, navShadowing]
-      : [navPractice, navShadowing, navHomework, navLiterature];
+      ? [navProfile, navLesson, navTeacherExams, navDictionary, navFlashcard, navPractice, navHomework, navShadowing, navSettings]
+      : [navProfile, navFlashcard, navDictionary, navShadowing, navHomework, navLiterature, navSettings];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1349,7 +1357,7 @@ export default function App() {
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
-            <div className="lg:hidden shrink-0">
+            <div className="hidden shrink-0">
               <button
                 type="button"
                 onClick={navHome.onSelect}
@@ -1360,6 +1368,9 @@ export default function App() {
               </button>
             </div>
             {/* Trang Tổng quan đã có lời chào lớn trong banner nên bỏ tiêu đề lặp. */}
+            {location.pathname === '/' && (
+              <h1 className="lg:hidden min-w-0 shrink-0 text-base font-bold text-ink truncate">Trang chủ</h1>
+            )}
             {location.pathname !== '/' && (
               <h1 className="min-w-0 shrink-0 text-base sm:text-lg lg:text-xl font-bold text-ink truncate">
                 {pageTitle}
@@ -1378,13 +1389,15 @@ export default function App() {
                 thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
             <div className="ml-auto" />
 
-            <PomodoroTimer />
+            <div className="hidden lg:contents">
+              <PomodoroTimer />
+            </div>
 
             <button
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
-              className="interactive-spring-pill inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.96] text-sm font-medium text-ink transition cursor-pointer shrink-0"
+              className="interactive-spring-pill hidden lg:inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.96] text-sm font-medium text-ink transition cursor-pointer shrink-0"
               title="Hỏi trợ giảng 咚咚"
             >
               <GlassIcon icon={Drum} size="sm" tone="solid" className="companion-idle-breathe" />
@@ -1402,7 +1415,7 @@ export default function App() {
                 aria-label="Cài đặt, giao diện và tài khoản"
                 title="Cài đặt"
                 onClick={() => setSettingsMenuOpen((v) => !v)}
-                className="relative inline-flex items-center justify-center min-w-11 min-h-11 rounded-xl cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus transition-colors"
+                className="relative hidden lg:inline-flex items-center justify-center min-w-11 min-h-11 rounded-xl cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus transition-colors"
               >
                 <Settings className="h-5 w-5" aria-hidden="true" />
                 <span

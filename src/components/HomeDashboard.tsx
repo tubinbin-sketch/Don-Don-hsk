@@ -33,7 +33,6 @@ import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
-import { MobileHomeQuick } from './home/MobileHomeQuick';
 import { DesktopHomeHub } from './home/DesktopHomeHub';
 import {
   DAILY_QUESTS_EVENT,
@@ -390,17 +389,6 @@ export function HomeDashboard({
 
   return (
     <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
-      <MobileHomeQuick
-        name={userProfile.name || 'Bạn học'}
-        roleLabel={userProfile.role === 'teacher' ? 'Giáo viên' : isSelfStudy ? 'Tự học' : 'Học viên'}
-        dueReviewCount={effectiveDueReviewCount}
-        onOpenDictionary={onOpenDictionary}
-        onOpenFlashcard={onOpenFlashcard}
-        onContinueLesson={onContinueLesson}
-        onOpenShadowing={onOpenShadowing}
-        onOpenHomework={onOpenHomework}
-        onOpenLeaderboard={onOpenLeaderboard}
-      />
       <DesktopHomeHub
         streakDays={streakDaysCount}
         onSearch={(q) =>
@@ -408,6 +396,26 @@ export function HomeDashboard({
         }
         onOpenLeaderboard={onOpenLeaderboard}
       />
+      {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
+      <section className="sm:hidden space-y-3" data-testid="home-mobile-intro">
+        <h2 className="text-2xl font-extrabold tracking-tight text-ink">
+          Chào {userProfile.name || 'bạn'}!
+        </h2>
+        <button
+          type="button"
+          data-testid="home-mobile-review-card"
+          onClick={onOpenFlashcard}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-(--ds-shadow-card) cursor-pointer"
+        >
+          <span>
+            <span className="block text-xs font-semibold text-ink-muted">Cần ôn hôm nay</span>
+            <span className="block text-xl font-extrabold text-ink tabular-nums">
+              {effectiveDueReviewCount > 0 ? `${effectiveDueReviewCount} từ` : 'Đã ôn xong'}
+            </span>
+          </span>
+          <span className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">Ôn ngay</span>
+        </button>
+      </section>
       {/* =====================================================================
           1. WELCOME BANNER (CẢNH NỀN ĐA LỚP, CTA & ĐÔN ĐÔN TƯƠNG TÁC)
           ===================================================================== */}
@@ -1010,7 +1018,7 @@ export function HomeDashboard({
         </section>
         )}
 
-          <div className="animate-rise-in" style={{ '--stagger': 8 } as React.CSSProperties}>
+          <div className="hidden lg:block animate-rise-in" style={{ '--stagger': 8 } as React.CSSProperties}>
           <HskMasteryHeatmap
             slides={slides}
             studentId={userProfile.studentCode || userProfile.name}
@@ -1023,7 +1031,7 @@ export function HomeDashboard({
         </div>
 
         {/* ---------- Cột tiến độ ---------- */}
-        <aside className="min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
+        <aside className="hidden lg:block min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
           <section
             className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 6 } as React.CSSProperties}
