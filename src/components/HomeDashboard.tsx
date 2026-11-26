@@ -674,7 +674,7 @@ export function HomeDashboard({
         <div className="min-w-0 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start xl:col-span-12">
           {current && (
             <section
-              className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
+              className="hidden lg:block rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
               style={{ '--stagger': 5 } as React.CSSProperties}
               aria-labelledby="continue-heading"
             >
