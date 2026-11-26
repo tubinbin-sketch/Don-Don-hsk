@@ -34,6 +34,7 @@ import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
 import { DesktopHomeHub } from './home/DesktopHomeHub';
+import { MobileDictSearch } from './home/MobileDictSearch';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -399,6 +400,7 @@ export function HomeDashboard({
         <h2 className="text-2xl font-extrabold tracking-tight text-ink">
           Chào {userProfile.name || 'bạn'}!
         </h2>
+        <MobileDictSearch />
         <button
           type="button"
           data-testid="home-mobile-review-card"
