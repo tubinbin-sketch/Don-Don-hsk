@@ -33,7 +33,9 @@ import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
-import { DesktopHomeHub } from './home/DesktopHomeHub';
+import { WelcomeCenter } from './home/WelcomeCenter';
+import { LearningPathCard } from './home/LearningPathCard';
+import { buildLearningPath, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
 import {
   DAILY_QUESTS_EVENT,
@@ -281,6 +283,8 @@ export function HomeDashboard({
   const current = slides[activeSlideIndex] || slides[0];
 
   const learnedCount = slides.filter((s) => s.learned).length;
+  const learningPath = useMemo(() => buildLearningPath(slides), [slides]);
+  const nextLesson = useMemo(() => findNextUnlearned(slides, activeSlideIndex), [slides, activeSlideIndex]);
 
   const [dismissedDueBanner, setDismissedDueBanner] = useState(false);
   const effectiveDueReviewCount = useMemo(
@@ -390,17 +394,21 @@ export function HomeDashboard({
 
   return (
     <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
-      <DesktopHomeHub
-        onSearch={(q) =>
-          onNavigatePath ? onNavigatePath(`/tu-dien?q=${encodeURIComponent(q)}`) : onOpenDictionary()
-        }
+      <WelcomeCenter
+        greeting={greeting}
+        name={greetingName}
+        currentLevel={learningPath.currentLevel}
+        streakDays={streakDaysCount}
+        freezeCards={dailyProgress.freezeCards}
+        reviewedToday={dailyProgress.reviewedCountToday}
+        dailyGoal={dailyProgress.dailyGoal}
+        onSelectGoal={handleSelectDailyGoal}
       />
       {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
-      <section className="sm:hidden lg:flex lg:items-center lg:justify-between lg:gap-6 space-y-3 lg:space-y-0" data-testid="home-mobile-intro">
-        <h2 className="text-2xl font-extrabold tracking-tight text-ink">
-          Chào {userProfile.name || 'bạn'}!
-        </h2>
-        <MobileDictSearch />
+      <section className="sm:hidden lg:flex lg:justify-end space-y-3 lg:space-y-0" data-testid="home-mobile-intro">
+        <div className="lg:hidden">
+          <MobileDictSearch />
+        </div>
         <button
           type="button"
           data-testid="home-mobile-review-card"
@@ -1031,7 +1039,7 @@ export function HomeDashboard({
         </div>
 
         {/* ---------- Cột tiến độ ---------- */}
-        <aside className="hidden min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
+        <aside className="min-w-0 space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0 xl:col-span-12 xl:grid-cols-3" aria-label="Tiến độ học tập">
           <section
             className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 6 } as React.CSSProperties}
@@ -1087,6 +1095,12 @@ export function HomeDashboard({
               </div>
             </dl>
           </section>
+          <LearningPathCard
+            path={learningPath}
+            next={nextLesson}
+            onPickSlide={onPickSlide}
+            onOpenDictionary={onOpenDictionary}
+          />
           <StudyCalendar
             activeDates={dailyProgress.activeDates}
             frozenDates={dailyProgress.frozenDates}

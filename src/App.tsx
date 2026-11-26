@@ -1,3 +1,4 @@
+import { SheepLogo } from './components/brand/SheepLogo';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -180,7 +181,6 @@ import {
 } from './utils/assignmentParser';
 import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpers';
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
-import { PandaMascot } from './components/brand/PandaMascot';
 
 // Năm chủ đề chọn được trong Cài đặt; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
 const UI_MODE_LABELS: Record<string, { name: string; subtitle: string }> = {
@@ -1366,7 +1366,7 @@ export default function App() {
                 className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-2xl bg-tint-violet"
                 aria-label="汉萌羊 HSK — về trang tổng quan"
               >
-                <PandaMascot className="h-8 w-8" />
+                <SheepLogo className="h-9 w-9" />
               </button>
             </div>
             {/* Trang Tổng quan đã có lời chào lớn trong banner nên bỏ tiêu đề lặp. */}
