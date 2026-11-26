@@ -390,14 +390,12 @@ export function HomeDashboard({
   return (
     <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
       <DesktopHomeHub
-        streakDays={streakDaysCount}
         onSearch={(q) =>
           onNavigatePath ? onNavigatePath(`/tu-dien?q=${encodeURIComponent(q)}`) : onOpenDictionary()
         }
-        onOpenLeaderboard={onOpenLeaderboard}
       />
       {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
-      <section className="sm:hidden space-y-3" data-testid="home-mobile-intro">
+      <section className="sm:hidden lg:flex lg:items-center lg:justify-between lg:gap-6 space-y-3 lg:space-y-0" data-testid="home-mobile-intro">
         <h2 className="text-2xl font-extrabold tracking-tight text-ink">
           Chào {userProfile.name || 'bạn'}!
         </h2>
@@ -405,7 +403,7 @@ export function HomeDashboard({
           type="button"
           data-testid="home-mobile-review-card"
           onClick={onOpenFlashcard}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-(--ds-shadow-card) cursor-pointer"
+          className="flex w-full lg:w-auto lg:min-w-[340px] items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-(--ds-shadow-card) cursor-pointer"
         >
           <span>
             <span className="block text-xs font-semibold text-ink-muted">Cần ôn hôm nay</span>
@@ -421,7 +419,7 @@ export function HomeDashboard({
           ===================================================================== */}
       <section
         data-testid="home-welcome-banner"
-        className="relative hidden sm:block overflow-hidden rounded-[28px] border border-[#c99a2e]/25 shadow-(--ds-shadow-card) animate-rise-in"
+        className="relative hidden sm:block lg:hidden overflow-hidden rounded-[28px] border border-[#c99a2e]/25 shadow-(--ds-shadow-card) animate-rise-in"
       >
         <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
         <ChineseCultureLayer evening={isEveningBanner} />
@@ -589,7 +587,7 @@ export function HomeDashboard({
           2. STUDY OVERVIEW — 4 STAT CARDS
           ===================================================================== */}
       <section aria-label="Tổng quan chỉ số học tập" className="space-y-3">
-        <div className="hidden sm:grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3" data-testid="home-stat-cards">
+        <div className="hidden sm:grid lg:hidden grid-cols-2 gap-2.5 sm:gap-3" data-testid="home-stat-cards">
           {statCards.map(({ desktopHidden, testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }, statIdx) => (
             <button
               key={testId}
@@ -673,7 +671,7 @@ export function HomeDashboard({
           ===================================================================== */}
       <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
         {/* ---------- Cột hành động ---------- */}
-        <div className="min-w-0 space-y-4 xl:col-span-8">
+        <div className="min-w-0 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start xl:col-span-12">
           {current && (
             <section
               className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
@@ -933,7 +931,7 @@ export function HomeDashboard({
         <section
           aria-labelledby="assignment-overview-heading"
           data-testid="home-assignment-overview"
-          className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
+          className="lg:col-span-2 rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
           style={{ '--stagger': 7 } as React.CSSProperties}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1018,7 +1016,7 @@ export function HomeDashboard({
         </section>
         )}
 
-          <div className="hidden lg:block animate-rise-in" style={{ '--stagger': 8 } as React.CSSProperties}>
+          <div className="hidden animate-rise-in" style={{ '--stagger': 8 } as React.CSSProperties}>
           <HskMasteryHeatmap
             slides={slides}
             studentId={userProfile.studentCode || userProfile.name}
@@ -1031,7 +1029,7 @@ export function HomeDashboard({
         </div>
 
         {/* ---------- Cột tiến độ ---------- */}
-        <aside className="hidden lg:block min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
+        <aside className="hidden min-w-0 space-y-4 xl:col-span-4" aria-label="Tiến độ học tập">
           <section
             className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 6 } as React.CSSProperties}
