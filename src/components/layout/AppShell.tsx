@@ -328,7 +328,7 @@ export function AppTabBar({
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
-        className="lg:hidden fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom))] inset-x-2.5 z-(--ds-z-nav) rounded-[1.5rem] lg-pane"
+        className="lg:hidden relative mx-2.5 mt-2.5 z-(--ds-z-nav) rounded-[1.5rem] lg-pane"
       >
         <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {activeIndex >= 0 && (

@@ -1339,10 +1339,12 @@ export default function App() {
       />
 
       <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip">
+        {/* Điện thoại: thanh tab là thanh duy nhất, nằm đầu trang và cuộn theo nội dung. */}
+        <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} />
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"
-          className="sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
+          className="hidden lg:block sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
         >
           <div className="h-full max-w-[1320px] mx-auto rounded-[1.25rem] lg-pane px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
             {!sidebarPinned && (
@@ -1474,7 +1476,7 @@ export default function App() {
           ref={studioSectionRef}
           id="studio"
           tabIndex={-1}
-          className={`relative flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 page-bottom-safe lg:pb-16 focus:outline-none ${
+          className={`relative flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-8 lg:pb-16 focus:outline-none ${
             isBinBinDockedOpen ? 'lg:pr-[384px]' : ''
           }`}
         >
@@ -2035,7 +2037,6 @@ export default function App() {
         </main>
       </div>
 
-      <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} />
 
       {/* Trợ giảng 咚咚 — Mở từ nút trên thanh header cạnh Pomodoro hoặc phím tắt Ctrl+K (ẩn nút nổi FAB góc dưới để không che nút trên mobile) */}
       <LazyErrorBoundary compact>
