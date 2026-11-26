@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, Ellipsis, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
+import { Check, CircleUserRound, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
 import { PandaMascot } from '../brand/PandaMascot';
 import { TeacherThemePreset } from '../../data/chineseData';
 
@@ -249,7 +249,7 @@ export function AppTabBar({
 }: {
   items: NavItem[];
   activeId: string;
-  /** Các mục ít dùng hơn, gom vào nút "Thêm" để thanh tab chỉ còn 5 ô. */
+  /** Các mục ít dùng hơn, gom vào tab "Tôi" để thanh tab chỉ còn 4 ô. */
   moreItems?: NavItem[];
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -380,19 +380,19 @@ export function AppTabBar({
                 aria-expanded={moreOpen}
                 aria-controls={sheetId}
                 aria-current={activeInMore ? 'page' : undefined}
-                aria-label={moreBadge > 0 ? `Thêm (${moreBadge} mục mới)` : undefined}
+                aria-label={moreBadge > 0 ? `Tôi (${moreBadge} mục mới)` : undefined}
                 onClick={() => setMoreOpen((open) => !open)}
                 className="app-tabbar-link w-full cursor-pointer"
               >
                 <span className="relative inline-flex">
-                  <Ellipsis aria-hidden="true" />
+                  <CircleUserRound aria-hidden="true" />
                   {moreBadge > 0 && (
                     <span className="app-tabbar-badge" aria-hidden="true">
                       {moreBadge > 99 ? '99+' : moreBadge}
                     </span>
                   )}
                 </span>
-                <span className="max-w-full px-1 leading-tight text-center">Thêm</span>
+                <span className="max-w-full px-1 leading-tight text-center">Tôi</span>
               </button>
             </li>
           )}
