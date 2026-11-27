@@ -565,7 +565,7 @@ export function DictionaryStudio({
       {/* 2. Search Area: Ô tìm kiếm lớn, viết tay/OCR và lịch sử tra cứu nhanh */}
       <div
         data-testid="dictionary-search-area"
-        className="rounded-3xl bg-surface border border-border p-5 sm:p-6 space-y-4 shadow-(--ds-shadow-card)"
+        className="glass-surface-strong rounded-3xl p-5 sm:p-6 space-y-4"
       >
         <DictionarySearchBar
           value={query}
@@ -896,7 +896,7 @@ export function DictionaryStudio({
         </div>
 
         {/* Thẻ chi tiết */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
           {selected && slideForEntry ? (
             <>
               <button
