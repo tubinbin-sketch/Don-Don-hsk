@@ -375,7 +375,7 @@ export function WordDetailCard({
         </div>
 
         {/* 5. Word Learning Action System: 1 chạm Nghe, Luyện viết, Luyện nói, Lưu nhanh Flashcard, Kiểm tra SRS */}
-        <div data-testid="dictionary-quick-actions" className="space-y-3 pt-2">
+        <div data-testid="dictionary-quick-actions" className="space-y-3 pt-2 max-lg:sticky max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:p-3 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-(--ds-shadow-card)">
           <WordLearningActionBar
             hanzi={entry.hanzi}
             status={

@@ -830,7 +830,7 @@ export function FlashcardReviewStudio({
                 role="group"
                 aria-label="Bạn nhớ từ này thế nào?"
                 data-testid="srs-grade-row"
-                className="grid grid-cols-4 overflow-hidden rounded-xl border border-border bg-surface divide-x divide-border"
+                className="glass-surface-strong grid grid-cols-4 overflow-hidden divide-x divide-border max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:z-40 [&>button]:min-h-14"
               >
                 {GRADES.map((g) => (
                   <button
