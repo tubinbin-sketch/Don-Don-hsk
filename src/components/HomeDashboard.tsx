@@ -684,9 +684,10 @@ export function HomeDashboard({
           cột trái là việc cần làm hôm nay, cột phải là tiến độ để liếc qua.
           Dưới 1280px vẫn xếp chồng một cột như cũ.
           ===================================================================== */}
-      <div className="-order-1 grid gap-4 xl:grid-cols-12 xl:items-start" data-testid="home-today-zone">
+      <div className="-order-1 grid gap-4 lg:grid-cols-12 lg:grid-flow-dense lg:gap-5 lg:items-stretch" data-testid="home-today-zone" data-layout="bento">
         {/* ---------- Cột hành động ---------- */}
-        <div className="min-w-0 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start xl:col-span-12">
+        <div className="min-w-0 space-y-4 lg:space-y-0 lg:contents">
+          <div className="min-w-0 lg:col-span-7 [&>*]:h-full" data-bento="today-plan">
           <TodayPlanCard
             items={todayPlan}
             resume={
@@ -711,7 +712,8 @@ export function HomeDashboard({
               else onContinueLesson();
             }}
           />
-          <div className="min-w-0 space-y-4 lg:space-y-6">
+          </div>
+          <div className="min-w-0 space-y-4 lg:col-span-5" data-bento="review">
           <SmartReviewCard
             dueCount={effectiveDueReviewCount}
             mistakes={mistakeList}
@@ -891,7 +893,7 @@ export function HomeDashboard({
         </section>
         )}
 
-          <div className="animate-rise-in lg:col-span-2" style={{ '--stagger': 8 } as React.CSSProperties}>
+          <div className="animate-rise-in lg:col-span-12" data-bento="mastery" style={{ '--stagger': 8 } as React.CSSProperties}>
           <HskMasteryHeatmap
             slides={slides}
             studentId={userProfile.studentCode || userProfile.name}
@@ -904,10 +906,11 @@ export function HomeDashboard({
         </div>
 
         {/* ---------- Cột tiến độ ---------- */}
-        <aside className="min-w-0 space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0 xl:col-span-12" aria-label="Tiến độ học tập">
+        <aside className="min-w-0 space-y-4 lg:space-y-0 lg:contents" aria-label="Tiến độ học tập">
           <section
-            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
+            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in lg:col-span-4"
             style={{ '--stagger': 6 } as React.CSSProperties}
+            data-bento="progress"
             aria-labelledby="progress-heading"
             data-testid="home-progress-card"
           >
@@ -960,21 +963,23 @@ export function HomeDashboard({
               </div>
             </dl>
           </section>
+          <div className="min-w-0 lg:col-span-8 [&>*]:h-full" data-bento="path">
           <LearningPathCard
             path={learningPath}
             next={nextLesson}
             onPickSlide={onPickSlide}
             onOpenDictionary={onOpenDictionary}
           />
+          </div>
           <StudyCalendar
             activeDates={dailyProgress.activeDates}
             frozenDates={dailyProgress.frozenDates}
             todayKey={dailyProgress.todayDate}
-            className="animate-rise-in [--stagger:7]"
+            className="animate-rise-in [--stagger:7] lg:col-span-5"
           />
           <AchievementShelf
             stats={achievementStats}
-            className="animate-rise-in [--stagger:8]"
+            className="animate-rise-in [--stagger:8] lg:col-span-7"
           />
         </aside>
       </div>

@@ -75,7 +75,7 @@ import {
 import type { UserProfile, UserRole } from './components/AuthModal';
 import { LazyErrorBoundary } from './components/LazyErrorBoundary';
 import { HomeDashboard } from './components/HomeDashboard';
-import { PageSkeleton } from './components/ui/PageSkeleton';
+import { PageSkeleton, HomeSkeleton } from './components/ui/PageSkeleton';
 import { Button } from './components/ui/Button';
 import { GlassIcon } from './components/ui/GlassIcon';
 import { ReturnToLessonBanner } from './components/ui/ReturnToLessonBanner';
@@ -386,6 +386,18 @@ export default function App() {
   const hasTeacherAccess = () =>
     isTeacherSessionUnlocked() || loadActiveClassroomSession()?.role === 'teacher';
 
+  // A saved real session means the profile is about to be restored: show the home
+  // skeleton until Firebase answers (capped so a slow network never blocks the page).
+  const [isRestoringSession, setIsRestoringSession] = useState(() => {
+    const saved = loadActiveClassroomSession();
+    return Boolean(saved && !saved.isDemo);
+  });
+  useEffect(() => {
+    if (!isRestoringSession) return;
+    const t = window.setTimeout(() => setIsRestoringSession(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [isRestoringSession]);
+
   // Listen to Firebase Auth state changes and active classroom Firestore subscriptions
   useEffect(() => {
     let cancelled = false;
@@ -395,6 +407,7 @@ export default function App() {
         if (cancelled) return;
         unsubAuth = onAuthStateChanged(auth, (user) => {
       setFirebaseUid(user?.uid ?? null);
+      setIsRestoringSession(false);
       if (!user) return;
       const session = loadActiveClassroomSession();
       if (session && !session.isDemo) {
@@ -421,6 +434,7 @@ export default function App() {
       })
       .catch(() => {
         // Offline or blocked: the app keeps working with local data.
+        setIsRestoringSession(false);
       });
     return () => {
       cancelled = true;
@@ -1498,7 +1512,7 @@ export default function App() {
           <Route
             path="/"
             element={
-              <HomeDashboard
+              isRestoringSession ? <HomeSkeleton /> : <HomeDashboard
                 userProfile={userProfile}
                 slides={slides}
                 activeSlideIndex={activeSlideIndex}

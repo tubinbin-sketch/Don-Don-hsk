@@ -265,12 +265,13 @@ export function WordDetailCard({
   };
 
   return (
-    <article
-      className="rounded-3xl bg-surface border border-border p-5 sm:p-6 space-y-5 shadow-(--ds-shadow-card)"
-      data-testid="dictionary-word-detail"
-    >
+    <article className="space-y-4" data-testid="dictionary-word-detail" data-layout="three-blocks">
       {/* 3. Word Result: Chữ Hán lớn, Pinyin, Hán Việt, nghĩa tiếng Việt, cấp HSK, từ loại */}
-      <div className="flex flex-col gap-4 pb-4 border-b border-border">
+      <section
+        aria-label="Thông tin từ"
+        data-block="identity"
+        className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) flex flex-col gap-4"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 min-w-0">
             <div className="flex items-center gap-2" data-testid="dictionary-word-hanzi">
@@ -374,8 +375,15 @@ export function WordDetailCard({
           </div>
         </div>
 
-        {/* 5. Word Learning Action System: 1 chạm Nghe, Luyện viết, Luyện nói, Lưu nhanh Flashcard, Kiểm tra SRS */}
-        <div data-testid="dictionary-quick-actions" className="space-y-3 pt-2 max-lg:sticky max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:p-3 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-surface max-lg:shadow-(--ds-shadow-card)">
+      </section>
+
+      {/* 5. Word Learning Action System: 1 chạm Nghe, Luyện viết, Luyện nói, Lưu nhanh Flashcard, Kiểm tra SRS */}
+      <section
+        aria-label="Học từ này"
+        data-block="actions"
+        className="rounded-3xl bg-surface border border-border p-4 sm:p-5 shadow-(--ds-shadow-card) max-lg:sticky max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:p-3"
+      >
+        <div data-testid="dictionary-quick-actions" className="space-y-3">
           <WordLearningActionBar
             hanzi={entry.hanzi}
             status={
@@ -435,8 +443,9 @@ export function WordDetailCard({
             )}
           </div>
         </div>
-      </div>
+      </section>
 
+      <section aria-label="Chi tiết từ" data-block="details" className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-5">
       {/* 4. Word Details: Giải thích cách dùng, ví dụ có Pinyin, bản dịch tiếng Việt, phát âm */}
       <div
         role="tablist"
@@ -1266,6 +1275,7 @@ export function WordDetailCard({
           </div>
         </div>
       )}
+      </section>
     </article>
   );
 }
