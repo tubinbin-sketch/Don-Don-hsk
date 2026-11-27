@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Clock3,
+  Maximize2,
+  Minimize2,
   Ear,
   Lightbulb,
   Mic,
@@ -33,6 +35,7 @@ type Grade = FlashcardGrade;
 
 const SESSION_SIZE = 20;
 const AUTOPLAY_KEY = 'hanu_flashcard_autoplay_v1';
+const FOCUS_KEY = 'hanu_flashcard_focus_v1';
 const HINT_KEY = 'hanu_flashcard_hints_v1';
 
 const FILTERS: { id: ReviewFilter; label: string; short: string; icon: typeof Clock3 }[] = [
@@ -212,6 +215,14 @@ export function FlashcardReviewStudio({
   const [flipped, setFlipped] = useState(false);
 
   const [autoPlay, setAutoPlay] = useState(() => readBool(AUTOPLAY_KEY, true));
+  // Focus mode hides the deck picker and mistake notebook so only the card remains.
+  const [focusMode, setFocusMode] = useState(() => readBool(FOCUS_KEY, false));
+  const toggleFocusMode = useCallback(() => {
+    setFocusMode((v) => {
+      writeBool(FOCUS_KEY, !v);
+      return !v;
+    });
+  }, []);
   const [hints, setHints] = useState<{ pinyin: boolean; pos: boolean }>(() => {
     try {
       const raw = JSON.parse(localStorage.getItem(HINT_KEY) || '{}');
@@ -366,11 +377,16 @@ export function FlashcardReviewStudio({
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         speakWord();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFocusMode();
+      } else if (e.key === 'Escape' && focusMode) {
+        toggleFocusMode();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flip, gradeCard, speakWord, undoHistory.length, undoLastGrade]);
+  }, [flip, gradeCard, speakWord, undoHistory.length, undoLastGrade, toggleFocusMode, focusMode]);
 
   /* ------------------------------ summary ------------------------------ */
   const summary = useMemo(() => {
@@ -447,10 +463,15 @@ export function FlashcardReviewStudio({
   return (
     <div
       data-testid="student-srs-flashcard-workspace"
-      className="grid grid-cols-1 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_18rem] items-start"
+      data-focus-mode={focusMode ? 'true' : 'false'}
+      className={`grid grid-cols-1 gap-5 items-start ${
+        focusMode
+          ? 'mx-auto w-full max-w-2xl'
+          : 'lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_18rem]'
+      }`}
     >
       {/* ---------------- Bộ thẻ: chọn bộ, tiến độ, tùy chọn ---------------- */}
-      <aside aria-label="Bộ thẻ và tùy chọn" className="min-w-0 space-y-4 lg:sticky lg:top-4">
+      <aside aria-label="Bộ thẻ và tùy chọn" hidden={focusMode} className="min-w-0 space-y-4 lg:sticky lg:top-4">
         <div data-testid="flashcard-studio-header" className="hidden lg:block">
           <h2 className="text-[15px] font-semibold text-ink">Flashcard</h2>
           <p className="mt-0.5 text-xs text-ink-muted">Ôn theo lịch nhắc lại: từ sắp quên được hỏi trước.</p>
@@ -633,6 +654,18 @@ export function FlashcardReviewStudio({
                 <span data-testid="flashcard-hsk-badge">{current.hskLevel}</span>
                 {record && <span className="hidden sm:inline"> · {record.intervalLabel}</span>}
               </p>
+              <div className="flex items-center gap-1">
+              <button
+                type="button"
+                data-testid="flashcard-focus-toggle-btn"
+                aria-pressed={focusMode}
+                onClick={toggleFocusMode}
+                aria-label={focusMode ? 'Thoát chế độ tập trung (phím F)' : 'Chế độ tập trung (phím F)'}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
+              >
+                {focusMode ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span className="hidden sm:inline">{focusMode ? 'Thoát tập trung' : 'Tập trung'}</span>
+              </button>
               <button
                 type="button"
                 data-testid="flashcard-undo-btn"
@@ -645,6 +678,7 @@ export function FlashcardReviewStudio({
                 Hoàn tác
                 <kbd className="hidden rounded border border-border px-1 text-[10px] sm:inline">Z</kbd>
               </button>
+              </div>
             </div>
 
             {/* Thẻ: bấm vào thẻ để lật, chỉ là lối tắt cho chuột và màn hình chạm.
@@ -656,12 +690,13 @@ export function FlashcardReviewStudio({
                 if ((e.target as HTMLElement).closest('button')) return;
                 flip();
               }}
-              className={`relative flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-(--ds-shadow-card) transition-colors cursor-pointer ${
+              data-flipped={flipped ? 'true' : 'false'}
+              className={`flashcard-3d relative flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-(--ds-shadow-card) transition-colors cursor-pointer ${
                 flipped ? 'border-primary/40' : 'border-border hover:border-border-strong'
               } ${isSessionLocked ? 'min-h-0 flex-1 lg:min-h-[22rem] lg:flex-none' : 'min-h-[22rem]'}`}
             >
               {!flipped ? (
-                <div data-testid="flashcard-front" className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
+                <div key="front" data-testid="flashcard-front" className="flashcard-face flashcard-face-front flex flex-1 flex-col items-center justify-center gap-4 p-6">
                   <div className="relative grid place-items-center px-6 py-4">
                     <MiZiGeBackdrop className="text-primary/20" frame={false} lineWidth={0.7} />
                     <span
@@ -678,7 +713,7 @@ export function FlashcardReviewStudio({
                   </div>
                 </div>
               ) : (
-                <div data-testid="flashcard-back" className="flex flex-1 flex-col justify-center gap-4 overflow-y-auto p-5 sm:p-7">
+                <div key="back" data-testid="flashcard-back" className="flashcard-face flashcard-face-back flex flex-1 flex-col justify-center gap-4 overflow-y-auto p-5 sm:p-7">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <span lang="zh-CN" className="whitespace-nowrap font-hanzi text-4xl leading-none text-ink sm:text-6xl">
                       {current.hanzi}
@@ -856,6 +891,7 @@ export function FlashcardReviewStudio({
       {/* ---------------- Sổ từ hay quên ---------------- */}
       <aside
         data-testid="student-mistake-notebook-panel"
+        hidden={focusMode}
         className={`min-w-0 space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card) lg:col-span-2 xl:col-span-1 ${
           isSessionLocked ? 'hidden lg:block' : ''
         }`}
