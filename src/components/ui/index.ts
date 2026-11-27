@@ -27,3 +27,4 @@ export { Dropdown, type DropdownItem, type DropdownProps } from './Dropdown';
 export { Breadcrumbs, type BreadcrumbItem, type BreadcrumbsProps } from './Breadcrumbs';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { EmptyState } from './EmptyState';
+export { HanziText, type HanziTextProps } from './HanziText';
