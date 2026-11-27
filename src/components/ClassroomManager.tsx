@@ -673,7 +673,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       </div>
 
       {/* Real numbers only */}
-      <dl className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl bg-surface border border-border divide-x divide-border [&>div:nth-child(n+3)]:border-t [&>div:nth-child(n+3)]:border-border sm:[&>div:nth-child(n+3)]:border-t-0">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="teacher-kpi-cards">
         {[
           { label: 'Học viên', value: String(studentCount), note: studentCount === 0 ? 'Chưa có ai' : 'trong lớp' },
           {
@@ -690,7 +690,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
           },
           { label: 'Cần kèm thêm', value: String(needsSupportCount), note: 'dưới 90 điểm' },
         ].map((kpi) => (
-          <div key={kpi.label} className="px-4 py-3.5 sm:px-5 sm:py-4">
+          <div key={kpi.label} className="glass-surface px-4 py-3.5 sm:px-5 sm:py-4">
             <dt className="text-xs font-medium text-ink-muted">{kpi.label}</dt>
             <dd
               data-testid={kpi.testId}
