@@ -36,7 +36,8 @@ import { StudyCalendar } from './home/StudyCalendar';
 import { WelcomeCenter } from './home/WelcomeCenter';
 import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
-import { buildLearningPath, findNextUnlearned } from '../utils/dashboardSummary';
+import { TodayPlanCard } from './home/TodayPlanCard';
+import { buildLearningPath, buildTodayPlan, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
 import {
   DAILY_QUESTS_EVENT,
@@ -302,6 +303,16 @@ export function HomeDashboard({
     [dueReviewCount, slides, srsRecords]
   );
 
+  const todayPlan = useMemo(
+    () =>
+      buildTodayPlan({
+        reviewedToday: dailyProgress.reviewedCountToday,
+        dailyGoal: dailyProgress.dailyGoal,
+        dueCount: effectiveDueReviewCount,
+        completedActivityTypes: (dailyProgress.completedActivitiesToday ?? []).map((a) => a.type),
+      }),
+    [dailyProgress, effectiveDueReviewCount]
+  );
   const handleSelectDailyGoal = (goal: DailyGoalTarget) => {
     setDailyProgress(setDailyStudyGoal(goal, slides));
   };
@@ -673,6 +684,31 @@ export function HomeDashboard({
       <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
         {/* ---------- Cột hành động ---------- */}
         <div className="min-w-0 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start xl:col-span-12">
+          <TodayPlanCard
+            items={todayPlan}
+            resume={
+              current && slides.length > 0 && !(activeSlideIndex === 0 && learnedCount === 0 && dailyProgress.reviewedCountToday === 0)
+                ? {
+                    hanzi: current.hanzi,
+                    pinyin: current.pinyin,
+                    meaning: current.meaning,
+                    position: Math.min(activeSlideIndex, slides.length - 1) + 1,
+                    total: slides.length,
+                  }
+                : null
+            }
+            next={nextLesson}
+            activeDates={dailyProgress.activeDates}
+            onContinue={onContinueLesson}
+            onPickSlide={onPickSlide}
+            onOpen={(id) => {
+              if (id === 'srs') onOpenFlashcard();
+              else if (id === 'writing' && current) onPracticeWriting(current);
+              else if (id === 'shadowing') onOpenShadowing();
+              else onContinueLesson();
+            }}
+          />
+          <div className="min-w-0 space-y-4 lg:space-y-6">
           <SmartReviewCard
             dueCount={effectiveDueReviewCount}
             mistakes={mistakeList}
@@ -761,6 +797,7 @@ export function HomeDashboard({
 
 
         </section>
+          </div>
 
         {hasRealAssignment && (
         <section

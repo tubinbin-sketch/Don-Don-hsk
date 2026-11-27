@@ -116,3 +116,75 @@ export function formatVietnameseDate(date: Date = new Date()): string {
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   return `${weekdays[date.getDay()]}, ${dd}/${mm}/${date.getFullYear()}`;
 }
+
+export type PlanItemId = 'vocab' | 'srs' | 'writing' | 'shadowing';
+
+export interface PlanItem {
+  id: PlanItemId;
+  label: string;
+  detail: string;
+  done: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface TodayPlanInput {
+  reviewedToday: number;
+  dailyGoal: number;
+  dueCount: number;
+  /** Activity types completed today (from daily study progress). */
+  completedActivityTypes: string[];
+}
+
+/** Today's plan from persisted progress only; an item is complete only on evidence. */
+export function buildTodayPlan(i: TodayPlanInput): PlanItem[] {
+  const count = (t: string) => i.completedActivityTypes.filter((x) => x === t).length;
+  const items: PlanItem[] = [
+    {
+      id: 'vocab',
+      label: 'Học từ vựng',
+      detail: `${Math.min(i.reviewedToday, i.dailyGoal)}/${i.dailyGoal} từ mục tiêu`,
+      done: Math.min(i.reviewedToday, i.dailyGoal),
+      target: i.dailyGoal,
+      completed: i.reviewedToday >= i.dailyGoal,
+    },
+    {
+      id: 'srs',
+      label: 'Ôn tập SRS',
+      detail: i.dueCount > 0 ? `${i.dueCount} từ đến hạn` : 'Không có từ đến hạn',
+      done: i.dueCount > 0 ? 0 : 1,
+      target: 1,
+      completed: i.dueCount === 0,
+    },
+    {
+      id: 'writing',
+      label: 'Luyện viết chữ Hán',
+      detail: count('writing') ? `Đã viết ${count('writing')} lần` : 'Chưa luyện hôm nay',
+      done: Math.min(1, count('writing')),
+      target: 1,
+      completed: count('writing') > 0,
+    },
+    {
+      id: 'shadowing',
+      label: 'Nghe & nói (Shadowing)',
+      detail: count('shadowing') ? `Đã luyện ${count('shadowing')} câu` : 'Chưa luyện hôm nay',
+      done: Math.min(1, count('shadowing')),
+      target: 1,
+      completed: count('shadowing') > 0,
+    },
+  ];
+  return items;
+}
+
+/** Active/inactive flags for the 7 days ending today (oldest first). */
+export function lastSevenDays(activeDates: string[] | undefined, today: Date = new Date()) {
+  const set = new Set(activeDates ?? []);
+  const labels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const out: { key: string; label: string; active: boolean; isToday: boolean }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    out.push({ key, label: labels[d.getDay()], active: set.has(key), isToday: i === 0 });
+  }
+  return out;
+}
