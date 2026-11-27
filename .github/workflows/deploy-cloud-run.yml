@@ -75,11 +75,13 @@ jobs:
       - name: Build image (Cloud Build)
         env:
           RECAPTCHA_KEY: ${{ vars.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
         run: |
           IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${SERVICE}:${GITHUB_SHA::12}"
           echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
           gcloud builds submit --project "$PROJECT_ID" --config cloudbuild.yaml \
-            --substitutions="_IMAGE=${IMAGE},_RECAPTCHA_SITE_KEY=${RECAPTCHA_KEY}" .
+            --substitutions="^~^_IMAGE=${IMAGE}~_RECAPTCHA_SITE_KEY=${RECAPTCHA_KEY}~_SITE_URL=${VITE_SITE_URL}~_SENTRY_DSN=${VITE_SENTRY_DSN}" .
 
       - name: Deploy
         env:

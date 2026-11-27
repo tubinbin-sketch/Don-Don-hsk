@@ -27,6 +27,10 @@ RUN set -eu; \
       exit 1; \
     fi
 ENV VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=${VITE_RECAPTCHA_ENTERPRISE_SITE_KEY}
+# Public, build-time only values read via import.meta.env (canonical URL, Sentry DSN).
+ARG VITE_SITE_URL=""
+ARG VITE_SENTRY_DSN=""
+ENV VITE_SITE_URL=${VITE_SITE_URL} VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 RUN bun run build \
     && test -f /app/dist/index.html \
     && test -f /app/dist-server/server.js

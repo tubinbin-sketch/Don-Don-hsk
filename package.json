@@ -11,7 +11,7 @@
     "build": "vite build && npm run build:server",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.js",
     "preview": "vite preview",
-    "test": "npx --yes tsx --test src/utils/*.test.ts src/utils/__tests__/*.test.ts",
+    "test": "npx --yes tsx --test src/utils/*.test.ts src/utils/__tests__/*.test.ts src/components/**/*.test.ts",
     "test:rules": "npx --yes eslint firestore.rules && npx --yes tsx --test src/utils/firestore.rules.test.ts",
     "test:e2e": "node scripts/e2e-browser-flows.mjs",
     "deploy:rules": "npx --yes eslint firestore.rules && npx --yes firebase-tools deploy --only firestore:rules",
