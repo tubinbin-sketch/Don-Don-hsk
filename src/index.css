@@ -2797,3 +2797,75 @@ body::after {
   background: var(--color-cinnabar);
   box-shadow: inset 0 0 0 3px var(--color-cinnabar), inset 0 0 0 5px rgb(255 255 255 / 0.55);
 }
+
+/* ==========================================================================
+   Liquid Glass v2 — token + utility dùng chung (Giai đoạn 1 nâng cấp UI/UX)
+   Opt-in: chỉ áp dụng cho bề mặt nổi (header, thẻ hero, thanh hành động).
+   .liquid-glass-* cũ giữ nguyên (phẳng) để không đổi 103 chỗ đang dùng.
+   Quy tắc hiệu năng: tối đa 1 lớp blur trên mỗi nhánh DOM; mobile giảm blur.
+   ========================================================================== */
+:root {
+  --glass-bg: color-mix(in srgb, var(--token-surface) 72%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--token-surface) 86%, transparent);
+  --glass-border: color-mix(in srgb, #ffffff 55%, var(--token-border));
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --glass-blur: 18px;
+  --glass-elev-1: 0 1px 2px rgba(20, 16, 40, 0.06), 0 4px 12px rgba(20, 16, 40, 0.05);
+  --glass-elev-2: 0 2px 6px rgba(20, 16, 40, 0.07), 0 12px 28px rgba(20, 16, 40, 0.08);
+  --glass-elev-3: 0 8px 20px rgba(20, 16, 40, 0.10), 0 24px 56px rgba(20, 16, 40, 0.12);
+  --space-section: clamp(1rem, 2.2vw, 1.75rem);
+  --radius-card: 1.25rem;
+  --hanzi-display: clamp(3.5rem, 12vw, 6.5rem);
+  --hanzi-title: clamp(2.25rem, 6vw, 3.25rem);
+  --hanzi-body: 1.375rem;
+}
+html[data-theme-dark="true"] {
+  --glass-border: color-mix(in srgb, #ffffff 14%, var(--token-border));
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 767px) {
+  :root { --glass-blur: 10px; }
+}
+
+@layer components {
+  .glass-surface,
+  .glass-surface-strong {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--glass-highlight), var(--glass-elev-1);
+  }
+  .glass-surface-strong { background: var(--glass-bg-strong); box-shadow: var(--glass-highlight), var(--glass-elev-2); }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-surface,
+    .glass-surface-strong {
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+      backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+    }
+    /* Không lồng blur: con của bề mặt kính dùng nền mờ đặc. */
+    :is(.glass-surface, .glass-surface-strong) :is(.glass-surface, .glass-surface-strong) {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: var(--glass-bg-strong);
+    }
+  }
+  .elev-1 { box-shadow: var(--glass-elev-1); }
+  .elev-2 { box-shadow: var(--glass-elev-2); }
+  .elev-3 { box-shadow: var(--glass-elev-3); }
+
+  .hanzi-display { font-family: var(--font-hanzi); font-size: var(--hanzi-display); line-height: 1.1; font-weight: 600; }
+  .hanzi-title { font-family: var(--font-hanzi); font-size: var(--hanzi-title); line-height: 1.15; font-weight: 600; }
+  .hanzi-body { font-family: var(--font-hanzi); font-size: var(--hanzi-body); line-height: 1.5; }
+  .pinyin { font-feature-settings: 'kern'; letter-spacing: 0.01em; line-height: 1.35; color: var(--token-primary); font-weight: 500; }
+  .touch-target { min-height: 44px; min-width: 44px; }
+  .section-stack > * + * { margin-top: var(--space-section); }
+  .safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface, .glass-surface-strong {
+    background: var(--token-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

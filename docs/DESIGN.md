@@ -25,7 +25,7 @@
 - Thành phần khung nằm ở `src/components/layout/AppShell.tsx`; trang tổng quan ở `src/components/HomeDashboard.tsx`.
 
 ## Theme
-`halora-sage` (Cam trống, mặc định), `warm-crimson` (Xanh dùi trống), `minimal-ink` (Thủy mặc), `classic-amber` (Lá trà), `moon-night` (Tối). Lựa chọn được lưu ở `localStorage['hanu_ui_theme']`; lần đầu tự theo chế độ sáng/tối của hệ điều hành.
+Theo `src/index.css`: `daylight-pearl` (mặc định), `jade-pearl`, `sakura-pearl`, `sky-pearl`, `classic`; tối bật qua `data-theme-dark="true"`. Lựa chọn được lưu ở `localStorage['hanu_ui_theme']`; lần đầu tự theo chế độ sáng/tối của hệ điều hành.
 
 ## Script chuyển đổi
 `scripts/codemod-design-tokens.py` đã chuyển các mã màu cũ sang token. Chạy lại an toàn (idempotent) nếu có code mới còn dùng màu hex cũ:
@@ -39,3 +39,8 @@ python3 scripts/codemod-design-tokens.py src
 - Chuyển trang: nội dung `<main>` mờ dần lên bằng Web Animations API, không remount trang.
 - Đổi theme: thêm lớp `theme-transition` ~350ms để màu chuyển dịu.
 - Tất cả tự tắt khi người dùng bật "giảm chuyển động" (`prefers-reduced-motion`).
+
+## Liquid Glass v2 (opt-in)
+Token: `--glass-bg(-strong)`, `--glass-border`, `--glass-blur` (18px, mobile 10px), `--glass-elev-1..3`, `--hanzi-display|title|body`.
+Lớp: `.glass-surface`, `.glass-surface-strong` (blur lồng nhau tự tắt), `.elev-1..3`, `.hanzi-*`, `.pinyin`, `.touch-target`, `.safe-bottom`.
+Component: `HanziText` (Chữ Hán → Pinyin → Nghĩa). `.liquid-glass-*` cũ giữ phẳng.
