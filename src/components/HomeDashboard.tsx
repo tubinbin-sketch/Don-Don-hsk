@@ -411,7 +411,9 @@ export function HomeDashboard({
   ];
 
   return (
-    <div className="space-y-6 lg:pb-6" data-testid="home-dashboard">
+    <div className="flex flex-col gap-6 lg:pb-6" data-testid="home-dashboard">
+      {/* Thứ tự hiển thị: Lời chào → Học hôm nay (CTA + bản đồ HSK) → phần còn lại. */}
+      <div className="-order-2">
       <WelcomeCenter
         greeting={greeting}
         name={greetingName}
@@ -422,6 +424,7 @@ export function HomeDashboard({
         dailyGoal={dailyProgress.dailyGoal}
         onSelectGoal={handleSelectDailyGoal}
       />
+      </div>
       {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
       <section className="sm:hidden" data-testid="home-mobile-intro">
         <MobileDictSearch />
@@ -681,7 +684,7 @@ export function HomeDashboard({
           cột trái là việc cần làm hôm nay, cột phải là tiến độ để liếc qua.
           Dưới 1280px vẫn xếp chồng một cột như cũ.
           ===================================================================== */}
-      <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
+      <div className="-order-1 grid gap-4 xl:grid-cols-12 xl:items-start" data-testid="home-today-zone">
         {/* ---------- Cột hành động ---------- */}
         <div className="min-w-0 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start xl:col-span-12">
           <TodayPlanCard
@@ -888,7 +891,7 @@ export function HomeDashboard({
         </section>
         )}
 
-          <div className="hidden animate-rise-in" style={{ '--stagger': 8 } as React.CSSProperties}>
+          <div className="animate-rise-in lg:col-span-2" style={{ '--stagger': 8 } as React.CSSProperties}>
           <HskMasteryHeatmap
             slides={slides}
             studentId={userProfile.studentCode || userProfile.name}

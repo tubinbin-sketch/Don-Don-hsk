@@ -37,7 +37,7 @@ export function WelcomeCenter({
     <section
       data-testid="home-welcome-center"
       aria-labelledby="welcome-center-heading"
-      className="rounded-3xl border border-border bg-surface p-4 sm:p-6 shadow-(--ds-shadow-card)"
+      className="glass-surface-strong rounded-3xl p-4 sm:p-6"
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
