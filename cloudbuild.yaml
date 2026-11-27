@@ -25,12 +25,18 @@ steps:
       - build
       - --build-arg
       - VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=${_RECAPTCHA_SITE_KEY}
+      - --build-arg
+      - VITE_SITE_URL=${_SITE_URL}
+      - --build-arg
+      - VITE_SENTRY_DSN=${_SENTRY_DSN}
       - -t
       - ${_IMAGE}
       - .
 images:
   - ${_IMAGE}
 substitutions:
+  _SITE_URL: ''
+  _SENTRY_DSN: ''
   _IMAGE: ''
   _RECAPTCHA_SITE_KEY: ''
 options:

@@ -1,3 +1,4 @@
+import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -92,6 +93,17 @@ export function ProfileSettingsPage({
     setToastMsg('Đã cập nhật tên hiển thị.');
   };
 
+  // Only this learner's namespaced data; shared-browser safe.
+  const ownerId = userProfile.studentCode || userProfile.name;
+  const allLocalKeys = () => {
+    const out: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k) out.push(k);
+    }
+    return out;
+  };
+
   const handleExportLocalData = () => {
     try {
       const payload: Record<string, unknown> = {
@@ -106,9 +118,7 @@ export function ProfileSettingsPage({
         localKeys: {} as Record<string, unknown>,
       };
       const localKeys: Record<string, unknown> = {};
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const key = window.localStorage.key(i);
-        if (!key || (!key.startsWith('hanu_') && !key.startsWith('dondon_'))) continue;
+      for (const key of selectExportKeys(allLocalKeys(), ownerId)) {
         const val = window.localStorage.getItem(key);
         try {
           localKeys[key] = val ? JSON.parse(val) : val;
@@ -137,19 +147,7 @@ export function ProfileSettingsPage({
 
   const handleResetLocalProgress = () => {
     try {
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const key = window.localStorage.key(i);
-        if (
-          key &&
-          (key.startsWith('hanu_srs') ||
-            key.startsWith('hanu_daily') ||
-            key.startsWith('hanu_learned') ||
-            key.startsWith('dondon_learning_profile'))
-        ) {
-          keysToRemove.push(key);
-        }
-      }
+      const keysToRemove = selectResetKeys(allLocalKeys(), ownerId);
       keysToRemove.forEach((k) => window.localStorage.removeItem(k));
       setLearningProfile(loadUserLearningProfile());
       setConfirmResetOpen(false);
