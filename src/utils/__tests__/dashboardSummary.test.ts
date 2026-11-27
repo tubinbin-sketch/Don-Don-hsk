@@ -62,3 +62,28 @@ test('countActiveDaysLastWeek counts only the trailing 7 days', () => {
 test('formatVietnameseDate', () => {
   assert.equal(formatVietnameseDate(new Date(2026, 10, 26)), 'Thứ Năm, 26/11/2026');
 });
+
+import { buildTodayPlan, lastSevenDays } from '../dashboardSummary';
+
+test('new learner plan: nothing marked done except an empty SRS queue', () => {
+  const p = buildTodayPlan({ reviewedToday: 0, dailyGoal: 10, dueCount: 0, completedActivityTypes: [] });
+  assert.deepEqual(p.map((x) => x.completed), [false, true, false, false]);
+});
+
+test('plan items complete only from recorded activity', () => {
+  const p = buildTodayPlan({ reviewedToday: 12, dailyGoal: 10, dueCount: 3, completedActivityTypes: ['writing', 'video'] });
+  const by = Object.fromEntries(p.map((x) => [x.id, x.completed]));
+  assert.equal(by.vocab, true);
+  assert.equal(by.srs, false);
+  assert.equal(by.writing, true);
+  assert.equal(by.shadowing, false);
+});
+
+test('lastSevenDays ends today and flags active days', () => {
+  const d = lastSevenDays(['2026-11-27', '2026-11-25'], new Date(2026, 10, 27));
+  assert.equal(d.length, 7);
+  assert.equal(d[6].isToday, true);
+  assert.equal(d[6].active, true);
+  assert.equal(d[4].active, true);
+  assert.equal(d[5].active, false);
+});
