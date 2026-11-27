@@ -9,8 +9,11 @@ import {
   Dices,
   Download,
   Loader2,
-  Mic,
+  BarChart3,
+  ClipboardList,
   Plus,
+  Sparkles,
+  Users,
   Printer,
   Search,
   UploadCloud,
@@ -78,6 +81,22 @@ interface ClassroomManagerProps {
   onStudentCountChange?: (count: number) => void;
   slides?: VocabSlide[];
 }
+
+type TeacherSection = 'lop' | 'giao-bai' | 'cham-bai' | 'bao-cao';
+type SubmissionFilter = 'all' | 'unsubmitted' | 'pending' | 'graded';
+
+const TEACHER_SECTIONS: { id: TeacherSection; label: string; icon: typeof Users }[] = [
+  { id: 'lop', label: 'Quản lý lớp', icon: Users },
+  { id: 'giao-bai', label: 'Giao bài tập', icon: ClipboardList },
+  { id: 'cham-bai', label: 'Chấm bài AI', icon: Sparkles },
+  { id: 'bao-cao', label: 'Báo cáo', icon: BarChart3 },
+];
+
+const getSubmissionState = (status?: string): Exclude<SubmissionFilter, 'all'> => {
+  if (!status || status === 'Chưa nộp') return 'unsubmitted';
+  if (status === 'Đang nộp bài' || status === 'Đã chấm AI') return 'pending';
+  return 'graded';
+};
 
 export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   onSwitchToStudentView,
@@ -161,7 +180,8 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     onStudentCountChange?.(studentCount);
   }, [studentCount, onStudentCountChange]);
 
-  const [activeTab, setActiveTab] = useState<'grading' | 'analytics'>('grading');
+  const [activeTab, setActiveTab] = useState<TeacherSection>('lop');
+  const [submissionFilter, setSubmissionFilter] = useState<SubmissionFilter>('all');
   const [actionBanner, setActionBanner] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [isCreatingClass, setIsCreatingClass] = useState(false);
@@ -181,6 +201,21 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   const filteredStudents = useMemo(
     () => filterClassroomStudents(studentsList, studentSearchQuery, studentStatusFilter),
     [studentsList, studentSearchQuery, studentStatusFilter]
+  );
+  const submissionCounts = useMemo(() => {
+    const counts = { unsubmitted: 0, pending: 0, graded: 0 };
+    studentsList.forEach((st) => {
+      counts[getSubmissionState(st.status)] += 1;
+    });
+    return counts;
+  }, [studentsList]);
+  const pendingCount = submissionCounts.pending;
+  const gradingStudents = useMemo(
+    () =>
+      submissionFilter === 'all'
+        ? studentsList
+        : studentsList.filter((st) => getSubmissionState(st.status) === submissionFilter),
+    [studentsList, submissionFilter]
   );
   const completedStudentsCount = useMemo(
     () => filterClassroomStudents(studentsList, '', 'completed').length,
@@ -342,7 +377,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     if (isCreatingClass) return;
     setIsCreatingClass(true);
     setActionError(null);
-    setActiveTab('grading');
+    setActiveTab('lop');
     try {
       const created = await createNewTeacherClass('Lớp HSK 1–3 Thực Tế', 'HSK 1–3');
       persistRosterAndSync([]);
@@ -703,77 +738,69 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
         ))}
       </dl>
 
-      {/* Dedicated Teacher Control Overview (Class List, Assigned Homework, Unsubmitted Students) */}
-      <TeacherControlOverview
-        studentsList={studentsList}
-        activePackage={activePackage}
-        assignmentTitle={assignmentTitle}
-        onChangeAssignmentTitle={setAssignmentTitle}
-        assignmentDueDate={assignmentDueDate}
-        onChangeAssignmentDueDate={setAssignmentDueDate}
-        selectedFile={selectedFile}
-        onSelectFile={setSelectedFile}
-        customPastedText={customPastedText}
-        onChangeCustomPastedText={setCustomPastedText}
-        isExtracting={isExtracting}
-        onAssignUploadedFile={handleAssignUploadedFile}
-        onAssignPreset={handleAssignPreset}
-        onClearAssignment={handleClearAssignment}
-        successBanner={successBanner}
-        assignError={assignError}
-        onSwitchToStudentView={onSwitchToStudentView}
-        onFilterUnsubmitted={() => {
-          setStudentStatusFilter('needs_support');
-          setActiveTab('grading');
-        }}
-        onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
-      />
-
-      {/* Section tabs + utilities + search/filter bar */}
-      <div className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 border-b border-border">
-          <div
-            role="tablist"
-            aria-label="Các mục quản lý lớp"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
-          >
+      {/* Four teacher work areas */}
+      <nav
+        role="tablist"
+        aria-label="Khu vực làm việc của giáo viên"
+        data-testid="teacher-section-nav"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+      >
+        {TEACHER_SECTIONS.map((sec) => {
+          const Icon = sec.icon;
+          const selected = activeTab === sec.id;
+          return (
             <button
+              key={sec.id}
               type="button"
               role="tab"
-              aria-selected={activeTab === 'grading'}
-              data-testid="tab-student-grading"
-              onClick={() => setActiveTab('grading')}
-              className={`inline-flex items-center gap-2 min-h-10 px-3.5 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                activeTab === 'grading'
-                  ? 'bg-primary-soft text-primary font-semibold'
-                  : 'text-ink-muted hover:text-ink hover:bg-surface-2 font-medium'
+              aria-selected={selected}
+              data-testid={`teacher-section-${sec.id}`}
+              onClick={() => setActiveTab(sec.id)}
+              className={`inline-flex items-center justify-center gap-2 min-h-11 px-3 rounded-xl text-sm whitespace-nowrap border transition-colors cursor-pointer ${
+                selected
+                  ? 'bg-primary-soft text-primary border-primary/40 font-semibold'
+                  : 'bg-surface text-ink-muted border-border hover:text-ink hover:bg-surface-2 font-medium'
               }`}
             >
-              <Award className="w-4 h-4 shrink-0" />
-              <span>Học viên &amp; điểm</span>
-              <span className="text-xs tabular-nums opacity-80">({studentCount})</span>
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{sec.label}</span>
+              {sec.id === 'cham-bai' && pendingCount > 0 && (
+                <span className="rounded-full bg-warning-soft px-1.5 text-xs font-semibold text-warning tabular-nums">
+                  {pendingCount}
+                </span>
+              )}
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'analytics'}
-              data-testid="tab-reading-writing-analytics"
-              onClick={() => setActiveTab('analytics')}
-              className={`inline-flex items-center gap-2 min-h-10 px-3.5 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                activeTab === 'analytics'
-                  ? 'bg-primary-soft text-primary font-semibold'
-                  : 'text-ink-muted hover:text-ink hover:bg-surface-2 font-medium'
-              }`}
-            >
-              <Mic className="w-4 h-4 shrink-0" />
-              <span>Luyện đọc &amp; viết</span>
-              <span className="text-xs tabular-nums opacity-80">
-                ({readingHistory.length + handwritingHistory.length})
-              </span>
-            </button>
-          </div>
+          );
+        })}
+      </nav>
 
-          <div className="flex flex-wrap items-center gap-2">
+      {actionError && (
+        <div
+          role="alert"
+          data-testid="classroom-error-banner"
+          className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger animate-rise-in"
+        >
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+          <span className="leading-snug">{actionError}</span>
+        </div>
+      )}
+
+      {actionBanner && (
+        <div
+          role="status"
+          className="flex items-center gap-2 text-sm text-ink-muted animate-rise-in"
+          data-testid="classroom-status-banner"
+        >
+          <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+          <span className="leading-snug">{actionBanner}</span>
+        </div>
+      )}
+
+
+      {activeTab === 'lop' && (
+        <div className="space-y-4" role="tabpanel" aria-label="Quản lý lớp">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+  <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-testid="open-lucky-wheel-btn"
@@ -802,9 +829,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
               <span>Thêm học viên</span>
             </button>
           </div>
-        </div>
-
-        {/* Flat search & status filter bar */}
+          </div>
+          <div className="space-y-3.5">
+  {/* Flat search & status filter bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -815,7 +842,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
               value={studentSearchQuery}
               onChange={(e) => {
                 setStudentSearchQuery(e.target.value);
-                if (activeTab !== 'grading') setActiveTab('grading');
+                if (activeTab !== 'lop') setActiveTab('lop');
               }}
               placeholder="Tìm kiếm học viên theo tên, mã HV hoặc cấp độ HSK..."
               className="w-full min-h-10 pl-9 pr-8 py-2 rounded-xl bg-surface border border-border text-sm text-ink placeholder:text-ink-muted"
@@ -846,7 +873,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
                 data-testid={`student-filter-${f.id}`}
                 onClick={() => {
                   setStudentStatusFilter(f.id);
-                  if (activeTab !== 'grading') setActiveTab('grading');
+                  if (activeTab !== 'lop') setActiveTab('lop');
                 }}
                 className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   studentStatusFilter === f.id
@@ -859,47 +886,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
             ))}
           </div>
         </div>
-      </div>
-
-      {actionError && (
-        <div
-          role="alert"
-          data-testid="classroom-error-banner"
-          className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger animate-rise-in"
-        >
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-          <span className="leading-snug">{actionError}</span>
-        </div>
-      )}
-
-      {actionBanner && (
-        <div
-          role="status"
-          className="flex items-center gap-2 text-sm text-ink-muted animate-rise-in"
-          data-testid="classroom-status-banner"
-        >
-          <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
-          <span className="leading-snug">{actionBanner}</span>
-        </div>
-      )}
-
-      {activeTab === 'grading' ? (
-        <div className="space-y-6">
-          <StudentProgressTable
-            studentsList={studentsList}
-            filteredStudents={filteredStudents}
-            submissionsList={submissionsList}
-            onExportCsv={handleExportCsv}
-            onOpenReviewModal={(st, sub) => {
-              setReviewError(null);
-              setReviewTarget({ student: st, submission: sub });
-            }}
-            onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
-            onResetFilters={() => {
-              setStudentSearchQuery('');
-              setStudentStatusFilter('all');
-            }}
-          />
+          </div>
           <ClassroomGradingGrid
             studentsList={studentsList}
             filteredStudents={filteredStudents}
@@ -925,7 +912,89 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
             onConfirmDeleteStudent={handleConfirmDelete}
           />
         </div>
-      ) : (
+      )}
+
+      {activeTab === 'giao-bai' && (
+        <div role="tabpanel" aria-label="Giao bài tập">
+      <TeacherControlOverview
+        studentsList={studentsList}
+        activePackage={activePackage}
+        assignmentTitle={assignmentTitle}
+        onChangeAssignmentTitle={setAssignmentTitle}
+        assignmentDueDate={assignmentDueDate}
+        onChangeAssignmentDueDate={setAssignmentDueDate}
+        selectedFile={selectedFile}
+        onSelectFile={setSelectedFile}
+        customPastedText={customPastedText}
+        onChangeCustomPastedText={setCustomPastedText}
+        isExtracting={isExtracting}
+        onAssignUploadedFile={handleAssignUploadedFile}
+        onAssignPreset={handleAssignPreset}
+        onClearAssignment={handleClearAssignment}
+        successBanner={successBanner}
+        assignError={assignError}
+        onSwitchToStudentView={onSwitchToStudentView}
+        onFilterUnsubmitted={() => {
+          setSubmissionFilter('unsubmitted');
+          setActiveTab('cham-bai');
+        }}
+        onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
+      />
+        </div>
+      )}
+
+      {activeTab === 'cham-bai' && (
+        <div className="space-y-4" role="tabpanel" aria-label="Chấm bài AI">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Lọc theo trạng thái nộp bài"
+            data-testid="submission-status-filter"
+          >
+            {(
+              [
+                { id: 'all', label: 'Tất cả', count: studentCount },
+                { id: 'unsubmitted', label: 'Chưa nộp', count: submissionCounts.unsubmitted },
+                { id: 'pending', label: 'Chờ chấm', count: submissionCounts.pending },
+                { id: 'graded', label: 'Đã chấm', count: submissionCounts.graded },
+              ] as { id: SubmissionFilter; label: string; count: number }[]
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={submissionFilter === f.id}
+                data-testid={`submission-filter-${f.id}`}
+                onClick={() => setSubmissionFilter(f.id)}
+                className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  submissionFilter === f.id
+                    ? 'bg-primary-soft text-primary border border-primary/40'
+                    : 'bg-surface text-ink-muted border border-border hover:text-ink hover:bg-surface-2'
+                }`}
+              >
+                {f.label} <span className="tabular-nums opacity-80">({f.count})</span>
+              </button>
+            ))}
+          </div>
+          <StudentProgressTable
+            studentsList={studentsList}
+            filteredStudents={gradingStudents}
+            submissionsList={submissionsList}
+            onExportCsv={handleExportCsv}
+            onOpenReviewModal={(st, sub) => {
+              setReviewError(null);
+              setReviewTarget({ student: st, submission: sub });
+            }}
+            onOpenAddStudentModal={() => setIsAddStudentModalOpen(true)}
+            onResetFilters={() => {
+              setStudentSearchQuery('');
+              setStudentStatusFilter('all');
+              setSubmissionFilter('all');
+            }}
+          />
+        </div>
+      )}
+
+      {activeTab === 'bao-cao' && (
         <ClassroomAnalyticsPanel
           readingHistory={readingHistory}
           handwritingHistory={handwritingHistory}
@@ -955,7 +1024,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
         onAddStudent={(newStudent) => {
           const updated = [newStudent, ...studentsList];
           persistRosterAndSync(updated);
-          setActiveTab('grading');
+          setActiveTab('lop');
           setIsAddStudentModalOpen(false);
           setActionBanner(`Đã thêm học viên "${newStudent.name}" (${newStudent.studentCode})! Sĩ số mới: ${updated.length}.`);
           playGentleChime(783.99, 0.25);

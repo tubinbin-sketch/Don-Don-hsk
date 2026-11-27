@@ -78,7 +78,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={`Duyệt bài & Sửa điểm — ${student.name}`}
-      maxWidthClass="max-w-xl"
+      maxWidthClass={aiGrading?.status === 'graded' ? 'max-w-4xl' : 'max-w-xl'}
     >
       <form
         onSubmit={handleSubmit}
@@ -125,39 +125,59 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                 TB AI: {aiGrading.averageScore ?? 0}/100 ({aiGrading.correctCount}/{aiGrading.totalCount} câu đạt)
               </span>
             </div>
-            <div className="max-h-44 overflow-y-auto divide-y divide-border rounded-lg border border-border bg-surface/90 px-3 py-1">
+            <div
+              data-testid="review-modal-split"
+              className="max-h-[55vh] overflow-y-auto space-y-3"
+            >
+              <div className="hidden lg:grid grid-cols-2 gap-3 px-1 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
+                <span>Bài làm của học viên</span>
+                <span>Gợi ý của AI</span>
+              </div>
               {aiGrading.results.map((item, idx) => {
                 const matchedQ = (activeAssignment?.essayList || []).find(
                   (q) => q.id === item.questionId
                 );
                 const studentAns = String(submittedEssays[item.questionId] || '').trim();
                 return (
-                  <div key={item.questionId} className="py-2 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-ink">
-                        Câu {idx + 1}
-                        {matchedQ?.targetWord ? ` (${matchedQ.targetWord})` : ''}
-                      </span>
-                      <span className="font-semibold tabular-nums text-primary">
-                        {item.score}/100
-                      </span>
-                    </div>
-                    {studentAns && (
-                      <p className="text-ink-muted">
-                        Bài viết: <span lang="zh-CN" className="font-hanzi text-ink">{studentAns}</span>
-                      </p>
-                    )}
-                    {item.correctedSentence && (
-                      <p className="text-ink-muted">
-                        Gợi ý sửa:{' '}
-                        <span lang="zh-CN" className="font-hanzi font-medium text-success">
-                          {item.correctedSentence}
+                  <div
+                    key={item.questionId}
+                    data-testid={`review-split-row-${item.questionId}`}
+                    className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-3"
+                  >
+                    <div className="rounded-lg border border-border bg-surface/90 p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-ink">
+                          Câu {idx + 1}
+                          {matchedQ?.targetWord ? ` (${matchedQ.targetWord})` : ''}
                         </span>
+                        <span className="lg:hidden text-[11px] font-medium text-ink-subtle">Học viên</span>
+                      </div>
+                      <p lang="zh-CN" className="font-hanzi text-sm text-ink leading-relaxed">
+                        {studentAns || <span className="text-ink-subtle">(Chưa trả lời)</span>}
                       </p>
-                    )}
-                    {item.explanationVi && (
-                      <p className="text-ink-muted">Nhận xét AI: {item.explanationVi}</p>
-                    )}
+                    </div>
+                    <div className="rounded-lg border border-warning/30 bg-surface/90 p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 font-semibold text-warning">
+                          <Sparkles className="w-3 h-3" aria-hidden="true" />
+                          AI
+                        </span>
+                        <span className="font-semibold tabular-nums text-primary">
+                          {item.score}/100
+                        </span>
+                      </div>
+                      {item.correctedSentence && (
+                        <p className="text-ink-muted">
+                          Gợi ý sửa:{' '}
+                          <span lang="zh-CN" className="font-hanzi font-medium text-success">
+                            {item.correctedSentence}
+                          </span>
+                        </p>
+                      )}
+                      {item.explanationVi && (
+                        <p className="text-ink-muted">{item.explanationVi}</p>
+                      )}
+                    </div>
                   </div>
                 );
               })}
