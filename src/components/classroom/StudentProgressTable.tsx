@@ -121,7 +121,67 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <ul data-testid="student-progress-cards" className="md:hidden divide-y divide-border">
+          {filteredStudents.map((st, idx) => {
+            const latestSub = findLatestSubmissionForStudent(st, submissionsList);
+            const badge = resolveProgressBadge(st, latestSub);
+            const BadgeIcon = badge.icon;
+            const weakSkills = deriveStudentWeakSkills(st, latestSub);
+            const isUnsubmitted = !st.status || st.status === 'Chưa nộp';
+            const hasAiDraft =
+              latestSub?.aiGrading?.status === 'graded' && !latestSub.teacherReviewedAt;
+            const rowKey = st.id || String(idx);
+            return (
+              <li key={rowKey} data-testid={`progress-card-${rowKey}`} className="p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink truncate">{st.name}</div>
+                    <div className="text-xs text-ink-muted tabular-nums">
+                      {st.studentCode} · {st.hskLevel || 'HSK 1'}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <div className="text-base font-bold text-ink">
+                      {isUnsubmitted ? '—' : `${st.totalPoints}/100`}
+                    </div>
+                    {hasAiDraft && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warning">
+                        <Sparkles className="w-3 h-3" aria-hidden="true" />
+                        AI nháp {latestSub.aiGrading?.averageScore ?? 0}đ
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
+                  >
+                    <BadgeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {badge.label}
+                  </span>
+                  {weakSkills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium bg-surface-2 text-ink-muted"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenReviewModal(st, latestSub)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary-soft hover:bg-primary text-primary hover:text-on-primary text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Duyệt / Sửa điểm</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden md:block overflow-x-auto">
           <table
             data-testid="student-progress-table"
             className="w-full text-left border-collapse text-xs sm:text-sm"
@@ -236,6 +296,7 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </section>
   );
