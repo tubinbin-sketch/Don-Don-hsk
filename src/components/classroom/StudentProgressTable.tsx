@@ -27,37 +27,39 @@ interface StudentProgressTableProps {
   onResetFilters: () => void;
 }
 
+type BadgeTone = 'none' | 'done' | 'support' | 'pending';
+
 function resolveProgressBadge(
   student: ClassStudent,
   submission?: ClassSubmissionRecord
-): { label: string; cls: string; icon: typeof CheckCircle2 } {
+): { label: string; zh: string; tone: BadgeTone; icon: typeof CheckCircle2 } {
   if (!student.status || student.status === 'Chưa nộp') {
-    return {
-      label: 'Chưa nộp',
-      cls: 'bg-surface-2 text-ink-muted',
-      icon: Clock3,
-    };
+    return { label: 'Chưa nộp', zh: '未交', tone: 'none', icon: Clock3 };
   }
   if (submission?.teacherReviewedAt || student.status === 'Đã duyệt') {
-    return {
-      label: 'GV đã duyệt',
-      cls: 'bg-success-soft text-success',
-      icon: CheckCircle2,
-    };
+    return { label: 'GV đã duyệt', zh: '已批', tone: 'done', icon: CheckCircle2 };
   }
   if (isStudentNeedsSupport(student)) {
-    return {
-      label: 'Cần kèm thêm',
-      cls: 'bg-accent-soft text-accent',
-      icon: AlertCircle,
-    };
+    return { label: 'Cần kèm thêm', zh: '需辅导', tone: 'support', icon: AlertCircle };
   }
-  return {
-    label: 'Đã nộp',
-    cls: 'bg-primary-soft text-primary',
-    icon: CheckCircle2,
-  };
+  return { label: 'Chờ chấm', zh: '待批', tone: 'pending', icon: PenLine };
 }
+
+const ScoreSeal: React.FC<{ score: number | undefined; empty: boolean; testId?: string }> = ({ score, empty, testId }) =>
+  empty ? (
+    <span className="xz-seal xz-seal-empty" aria-label="Chưa có điểm">—</span>
+  ) : (
+    <span
+      data-testid={testId}
+      className={`xz-seal ${(score ?? 0) < 60 ? 'xz-seal-low' : ''}`}
+      aria-label={`${score ?? 0} trên 100 điểm`}
+    >
+      <span>
+        {score ?? 0}
+        <small>/100</small>
+      </span>
+    </span>
+  );
 
 export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
   studentsList,
@@ -68,22 +70,33 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
   onOpenAddStudentModal,
   onResetFilters,
 }) => {
+  const pendingTotal = filteredStudents.filter(
+    (st) => resolveProgressBadge(st, findLatestSubmissionForStudent(st, submissionsList)).tone === 'pending'
+  ).length;
+
   return (
     <section
       data-testid="student-progress-table-section"
       aria-labelledby="student-progress-table-heading"
-      className="rounded-2xl bg-surface border border-border overflow-hidden shadow-xs"
+      className="xz-ledger"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 border-b border-border">
+      <div className="xz-ledger-head">
         <div className="min-w-0">
-          <h3 id="student-progress-table-heading" className="text-sm font-semibold text-ink">
-            Bảng tiến độ học viên{' '}
-            <span className="font-normal text-ink-muted tabular-nums">
+          <h3 id="student-progress-table-heading" className="xz-ledger-title">
+            <span className="xz-zh" lang="zh-CN" aria-hidden="true">成绩册</span>
+            <span>Bảng điểm học viên</span>
+            <span className="text-xs font-normal text-ink-muted tabular-nums font-sans">
               ({filteredStudents.length}/{studentsList.length})
             </span>
           </h3>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Theo dõi trạng thái nộp bài, điểm số, kỹ năng yếu và duyệt điểm từng học viên.
+          <p className="text-xs text-ink-muted mt-1">
+            {pendingTotal > 0 ? (
+              <>
+                <strong className="text-primary">{pendingTotal} bài chờ chấm</strong> — dòng có lề son là bài cần duyệt trước.
+              </>
+            ) : (
+              'Theo dõi trạng thái nộp bài, điểm số, kỹ năng yếu và duyệt điểm từng học viên.'
+            )}
           </p>
         </div>
         <button
@@ -91,7 +104,7 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
           onClick={onExportCsv}
           disabled={studentsList.length === 0}
           data-testid="progress-table-export-csv-btn"
-          className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl border border-border bg-surface hover:bg-surface-2 text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="xz-ledger-btn"
         >
           <Download className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
           <span>Xuất CSV</span>
@@ -122,7 +135,7 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
         </div>
       ) : (
         <>
-        <ul data-testid="student-progress-cards" className="md:hidden divide-y divide-border">
+        <ul data-testid="student-progress-cards" className="md:hidden">
           {filteredStudents.map((st, idx) => {
             const latestSub = findLatestSubmissionForStudent(st, submissionsList);
             const badge = resolveProgressBadge(st, latestSub);
@@ -131,74 +144,75 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
             const isUnsubmitted = !st.status || st.status === 'Chưa nộp';
             const hasAiDraft =
               latestSub?.aiGrading?.status === 'graded' && !latestSub.teacherReviewedAt;
+            const isPending = badge.tone === 'pending';
             const rowKey = st.id || String(idx);
             return (
-              <li key={rowKey} data-testid={`progress-card-${rowKey}`} className="p-4 space-y-2.5">
+              <li
+                key={rowKey}
+                data-testid={`progress-card-${rowKey}`}
+                className={`xz-card space-y-3 ${isPending ? 'xz-row-pending' : ''}`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-semibold text-ink truncate">{st.name}</div>
+                    <div className="font-semibold text-ink truncate">
+                      <span className="xz-idx mr-1.5">{String(idx + 1).padStart(2, '0')}</span>
+                      {st.name}
+                    </div>
                     <div className="text-xs text-ink-muted tabular-nums">
                       {st.studentCode} · {st.hskLevel || 'HSK 1'}
                     </div>
+                    <span className={`xz-tag xz-tag-${badge.tone} mt-2`}>
+                      <BadgeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      {badge.label}
+                      <span className="xz-tag-zh" lang="zh-CN" aria-hidden="true">{badge.zh}</span>
+                    </span>
                   </div>
-                  <div className="text-right shrink-0 tabular-nums">
-                    <div className="text-base font-bold text-ink">
-                      {isUnsubmitted ? '—' : `${st.totalPoints}/100`}
-                    </div>
+                  <div className="shrink-0 text-center">
+                    <ScoreSeal score={st.totalPoints} empty={isUnsubmitted} />
                     {hasAiDraft && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warning">
+                      <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-medium text-warning">
                         <Sparkles className="w-3 h-3" aria-hidden="true" />
                         AI nháp {latestSub.aiGrading?.averageScore ?? 0}đ
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
-                  >
-                    <BadgeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    {badge.label}
-                  </span>
-                  {weakSkills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium bg-surface-2 text-ink-muted"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+                {weakSkills.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {weakSkills.map((skill) => (
+                      <span key={skill} className={`xz-chip ${isUnsubmitted ? '' : 'xz-chip-weak'}`}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => onOpenReviewModal(st, latestSub)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary-soft hover:bg-primary text-primary hover:text-on-primary text-xs font-semibold transition-colors cursor-pointer"
+                  className={`xz-brush-btn w-full ${isPending ? 'is-urgent' : ''}`}
                 >
                   <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Duyệt / Sửa điểm</span>
+                  <span>{isPending ? 'Chấm ngay' : 'Duyệt / Sửa điểm'}</span>
                 </button>
               </li>
             );
           })}
         </ul>
         <div className="hidden md:block overflow-x-auto">
-          <table
-            data-testid="student-progress-table"
-            className="w-full text-left border-collapse text-xs sm:text-sm"
-          >
+          <table data-testid="student-progress-table" className="xz-table">
             <thead>
-              <tr className="border-b border-border bg-surface-2/60 text-xs font-semibold text-ink-muted">
-                <th scope="col" className="py-3 pl-4 pr-3 sm:pl-5">Học viên</th>
-                <th scope="col" className="py-3 px-3 whitespace-nowrap">Trạng thái</th>
-                <th scope="col" className="py-3 px-3 whitespace-nowrap">Điểm</th>
-                <th scope="col" className="py-3 px-3">Kỹ năng yếu</th>
-                <th scope="col" className="py-3 px-3">Nhận xét GV</th>
-                <th scope="col" className="py-3 pl-3 pr-4 sm:pr-5 text-right whitespace-nowrap">
+              <tr>
+                <th scope="col">Học viên</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col" className="text-center">Điểm</th>
+                <th scope="col">Kỹ năng yếu</th>
+                <th scope="col">Nhận xét GV</th>
+                <th scope="col" className="text-right" style={{ paddingRight: '1.25rem' }}>
                   Thao tác
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {filteredStudents.map((st, idx) => {
                 const latestSub = findLatestSubmissionForStudent(st, submissionsList);
                 const badge = resolveProgressBadge(st, latestSub);
@@ -208,86 +222,76 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
                 const hasAiDraft =
                   latestSub?.aiGrading?.status === 'graded' && !latestSub.teacherReviewedAt;
                 const displayComment = latestSub?.teacherComment || st.teacherComment || st.feedback || '';
+                const isPending = badge.tone === 'pending';
                 const rowKey = st.id || String(idx);
 
                 return (
                   <tr
                     key={rowKey}
                     data-testid={`progress-row-${rowKey}`}
-                    className="hover:bg-surface-2/40 transition-colors align-top"
+                    className={isPending ? 'xz-row-pending' : undefined}
                   >
-                    <td className="py-3 pl-4 pr-3 sm:pl-5 whitespace-nowrap">
-                      <div className="font-semibold text-ink">{st.name}</div>
-                      <div className="text-xs text-ink-muted tabular-nums">
-                        {st.studentCode} · {st.hskLevel || 'HSK 1'}
+                    <td className="whitespace-nowrap">
+                      <div className="flex items-baseline gap-2">
+                        <span className="xz-idx">{String(idx + 1).padStart(2, '0')}</span>
+                        <div>
+                          <div className="font-semibold text-ink">{st.name}</div>
+                          <div className="text-xs text-ink-muted tabular-nums">
+                            {st.studentCode} · {st.hskLevel || 'HSK 1'}
+                          </div>
+                        </div>
                       </div>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       <span
                         data-testid={`progress-status-${rowKey}`}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
+                        className={`xz-tag xz-tag-${badge.tone}`}
                       >
                         <BadgeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         {badge.label}
+                        <span className="xz-tag-zh" lang="zh-CN" aria-hidden="true">{badge.zh}</span>
                       </span>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap tabular-nums">
-                      {isUnsubmitted ? (
-                        <span className="text-ink-subtle">—</span>
-                      ) : (
-                        <div className="space-y-0.5">
-                          <div
-                            data-testid={`progress-score-${rowKey}`}
-                            className="font-bold text-ink"
-                          >
-                            {st.totalPoints}/100
-                          </div>
-                          {hasAiDraft && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warning">
-                              <Sparkles className="w-3 h-3" aria-hidden="true" />
-                              AI nháp: {latestSub.aiGrading?.averageScore ?? 0}đ
-                            </span>
-                          )}
-                        </div>
+                    <td className="whitespace-nowrap text-center">
+                      <ScoreSeal
+                        score={st.totalPoints}
+                        empty={isUnsubmitted}
+                        testId={`progress-score-${rowKey}`}
+                      />
+                      {hasAiDraft && (
+                        <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-medium text-warning">
+                          <Sparkles className="w-3 h-3" aria-hidden="true" />
+                          AI nháp: {latestSub.aiGrading?.averageScore ?? 0}đ
+                        </span>
                       )}
                     </td>
-                    <td className="py-3 px-3 max-w-[16rem]">
+                    <td className="max-w-[16rem]">
                       {weakSkills.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {weakSkills.map((skill) => (
-                            <span
-                              key={skill}
-                              className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                                isUnsubmitted
-                                  ? 'bg-surface-2 text-ink-muted'
-                                  : 'bg-accent-soft text-accent'
-                              }`}
-                            >
+                            <span key={skill} className={`xz-chip ${isUnsubmitted ? '' : 'xz-chip-weak'}`}>
                               {skill}
                             </span>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-xs font-medium text-success">Ổn định</span>
+                        <span className="text-xs font-semibold text-success">Ổn định</span>
                       )}
                     </td>
-                    <td className="py-3 px-3 max-w-[15rem]">
-                      <p
-                        data-testid={`progress-comment-${rowKey}`}
-                        className="text-xs text-ink-muted line-clamp-2 leading-snug"
-                      >
+                    <td className="max-w-[15rem]">
+                      <p data-testid={`progress-comment-${rowKey}`} className="xz-comment line-clamp-2">
                         {displayComment || '—'}
                       </p>
                     </td>
-                    <td className="py-3 pl-3 pr-4 sm:pr-5 text-right whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap" style={{ paddingRight: '1.25rem' }}>
                       <button
                         type="button"
                         data-testid={`progress-review-btn-${rowKey}`}
                         onClick={() => onOpenReviewModal(st, latestSub)}
-                        className="inline-flex items-center gap-1 min-h-8 px-2.5 py-1 rounded-lg bg-primary-soft hover:bg-primary text-primary hover:text-on-primary text-xs font-semibold transition-colors cursor-pointer"
+                        className={`xz-brush-btn ${isPending ? 'is-urgent' : ''}`}
                       >
                         <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Duyệt / Sửa điểm</span>
+                        <span>{isPending ? 'Chấm ngay' : 'Duyệt / Sửa điểm'}</span>
                       </button>
                     </td>
                   </tr>

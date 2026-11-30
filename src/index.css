@@ -2976,3 +2976,141 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
     linear-gradient(45deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--token-primary) 18%, transparent) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
     linear-gradient(-45deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--token-primary) 18%, transparent) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
 }
+
+/* =====================================================================
+   宣纸 · 朱砂 ledger — bảng điểm & danh sách bài chờ chấm (Quản lý lớp)
+   Giấy gạo ấm, kẻ dòng mực nhạt, ô điểm như dấu triện đỏ son.
+   Chỉ dùng token theme nên tự theo các theme khác / dark mode.
+   ===================================================================== */
+.xz-ledger {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--token-border-strong);
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgb(217 161 43 / 0.07), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 2px, rgb(125 107 92 / 0.025) 2px 3px),
+    var(--token-surface);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 10px 28px -18px rgb(60 30 15 / 0.35);
+  overflow: hidden;
+}
+/* Đường son dọc bên trái như lề giấy kẻ */
+.xz-ledger::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--token-primary), color-mix(in srgb, var(--token-primary) 55%, transparent));
+}
+.xz-ledger-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: 1rem 1.25rem .9rem 1.5rem;
+  border-bottom: 1px solid var(--token-border-strong);
+  box-shadow: 0 3px 0 -2px var(--token-border); /* kẻ đôi */
+}
+.xz-ledger-title {
+  display: flex; align-items: baseline; gap: .55rem;
+  font-family: var(--font-hanzi);
+  font-size: 1.05rem; font-weight: 700; color: var(--token-ink); letter-spacing: .01em;
+}
+.xz-ledger-title .xz-zh {
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', var(--font-hanzi);
+  color: var(--token-primary-text); font-weight: 600; font-size: 1.15rem;
+}
+.xz-ledger-btn {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; padding: 0 .85rem;
+  border-radius: .6rem; border: 1px solid var(--token-border-strong);
+  background: var(--token-surface); color: var(--token-ink);
+  font-size: .75rem; font-weight: 600; transition: background .15s, border-color .15s; cursor: pointer;
+}
+.xz-ledger-btn:hover { background: var(--token-surface-2); border-color: var(--token-primary); }
+.xz-ledger-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.xz-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.xz-table thead th {
+  padding: .7rem .75rem; text-align: left; white-space: nowrap;
+  font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--token-ink-subtle);
+  background: color-mix(in srgb, var(--token-surface-2) 70%, transparent);
+  border-bottom: 1.5px solid var(--token-ink);
+}
+.xz-table thead th:first-child { padding-left: 1.5rem; }
+.xz-table tbody td { padding: .8rem .75rem; vertical-align: top; border-bottom: 1px dashed var(--token-border-strong); }
+.xz-table tbody td:first-child { padding-left: 1.5rem; }
+.xz-table tbody tr:last-child td { border-bottom: 0; }
+.xz-table tbody tr { transition: background .15s; }
+.xz-table tbody tr:hover { background: color-mix(in srgb, var(--token-primary-soft) 45%, transparent); }
+.xz-row-pending { background: color-mix(in srgb, var(--token-highlight) 9%, transparent); }
+.xz-row-pending td:first-child { box-shadow: inset 3px 0 0 var(--token-primary); }
+
+.xz-idx { font-family: var(--font-hanzi); color: var(--token-ink-subtle); font-size: .75rem; font-variant-numeric: tabular-nums; }
+
+/* Ô điểm: dấu triện vuông đỏ son */
+.xz-seal {
+  display: inline-grid; place-items: center; min-width: 3.1rem; height: 3.1rem; padding: 0 .3rem;
+  border: 2px solid var(--token-primary); border-radius: .35rem;
+  color: var(--token-primary-text); background: color-mix(in srgb, var(--token-primary-soft) 60%, transparent);
+  font-family: var(--font-hanzi); font-weight: 800; font-size: 1.15rem; line-height: 1;
+  box-shadow: inset 0 0 0 2px var(--token-surface), inset 0 0 0 3px color-mix(in srgb, var(--token-primary) 40%, transparent);
+  transform: rotate(-3deg); font-variant-numeric: tabular-nums;
+}
+.xz-seal small { display: block; font-size: .55rem; font-weight: 600; opacity: .75; margin-top: .1rem; }
+.xz-seal-low { border-style: dashed; }
+.xz-seal-empty {
+  border: 1.5px dashed var(--token-border-strong); color: var(--token-ink-subtle);
+  background: transparent; box-shadow: none; transform: none; font-weight: 500;
+}
+
+/* Nhãn trạng thái kiểu thẻ tre */
+.xz-tag {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem;
+  border-radius: .3rem; font-size: .72rem; font-weight: 700; border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.xz-tag-zh { font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', var(--font-hanzi); font-weight: 600; opacity: .85; }
+.xz-tag-pending  { color: var(--token-primary-text); }
+.xz-tag-done     { color: var(--token-success); }
+.xz-tag-support  { color: var(--token-accent); }
+.xz-tag-none     { color: var(--token-ink-subtle); border-style: dashed; }
+
+.xz-chip {
+  display: inline-flex; padding: .1rem .5rem; border-radius: .25rem; font-size: .7rem; font-weight: 600;
+  color: var(--token-ink-muted); background: var(--token-surface-2); border: 1px solid var(--token-border);
+}
+.xz-chip-weak { color: var(--token-accent); background: var(--token-accent-soft); border-color: transparent; }
+.xz-comment { font-family: var(--font-hanzi); font-style: italic; color: var(--token-ink-muted); font-size: .78rem; line-height: 1.45; }
+
+.xz-brush-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 2.25rem; padding: .3rem .8rem; border-radius: .5rem;
+  font-size: .75rem; font-weight: 700; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s;
+  color: var(--token-primary-text); background: transparent; border: 1.5px solid var(--token-primary);
+}
+.xz-brush-btn:hover, .xz-brush-btn.is-urgent { background: var(--token-primary); color: var(--token-on-primary); }
+.xz-brush-btn.is-urgent:hover { background: var(--token-primary-hover); }
+.xz-brush-btn:focus-visible { outline: 2px solid var(--token-focus); outline-offset: 2px; }
+
+.xz-card { position: relative; padding: 1rem 1rem 1rem 1.4rem; border-bottom: 1px dashed var(--token-border-strong); }
+.xz-card:last-child { border-bottom: 0; }
+.xz-card.xz-row-pending { box-shadow: inset 3px 0 0 var(--token-primary); }
+
+/* Bộ lọc chờ chấm: tab giấy */
+.xz-filter {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: .35rem .85rem;
+  border-radius: .55rem; border: 1px solid var(--token-border-strong);
+  background: var(--token-surface); color: var(--token-ink-muted);
+  font-size: .78rem; font-weight: 600; cursor: pointer; transition: all .15s;
+}
+.xz-filter:hover { color: var(--token-ink); border-color: var(--token-ink-subtle); }
+.xz-filter[aria-pressed="true"] {
+  color: var(--token-on-primary); background: var(--token-primary); border-color: var(--token-primary);
+  box-shadow: 0 6px 14px -8px var(--token-primary);
+}
+.xz-filter-count {
+  min-width: 1.4rem; padding: 0 .35rem; border-radius: 999px; text-align: center;
+  font-size: .68rem; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.xz-filter-pending:not([aria-pressed="true"]) .xz-filter-count {
+  background: var(--token-primary); color: var(--token-on-primary);
+}
+@media (prefers-reduced-motion: reduce) { .xz-seal { transform: none; } }
