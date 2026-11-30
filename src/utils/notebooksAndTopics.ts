@@ -340,3 +340,30 @@ export function toggleUpvoteMnemonic(hanzi: string, mnemonicId: string): Mnemoni
   saveMnemonicStore(store);
   return [...updated].sort((a, b) => b.upvotes - a.upvotes);
 }
+
+/** Tách danh sách từ dán vào (mỗi dòng, dấu phẩy, chấm phẩy, khoảng trắng) thành các từ chữ Hán, bỏ trùng. */
+export function parsePastedWordList(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/[\n,，、;；\t ]+/)) {
+    const word = (raw.match(/\p{Script=Han}+/u) ?? [''])[0];
+    if (word && !seen.has(word)) {
+      seen.add(word);
+      out.push(word);
+    }
+  }
+  return out.slice(0, 200);
+}
+
+/** Tạo sổ tay mới đã có sẵn các từ. */
+export function createPersonalNotebookWithWords(
+  name: string,
+  words: PersonalNotebookItem[]
+): PersonalNotebook[] {
+  const created = createPersonalNotebook(name);
+  const [first, ...rest] = created;
+  if (!first || first.name !== name.trim().slice(0, 60)) return created;
+  const updated = [{ ...first, words }, ...rest];
+  savePersonalNotebooks(updated);
+  return updated;
+}

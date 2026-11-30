@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NotebookMatchGame } from './NotebookMatchGame';
 import {
   ArrowLeft,
   BookMarked,
@@ -40,6 +41,8 @@ import { initLexiconIndexedDb } from '../../services/lexiconDb';
 import {
   convertNotebookWordsToSlides,
   createPersonalNotebook,
+  createPersonalNotebookWithWords,
+  parsePastedWordList,
   loadPersonalNotebooks,
   PREBUILT_TOPIC_DECKS,
   type PersonalNotebook,
@@ -194,6 +197,9 @@ export function DictionaryStudio({
   const [notice, setNotice] = useState<string | null>(null);
   const [notebooks, setNotebooks] = useState<PersonalNotebook[]>(() => loadPersonalNotebooks());
   const [newNotebookName, setNewNotebookName] = useState('');
+  const [pastedWords, setPastedWords] = useState('');
+  const [buildingDeck, setBuildingDeck] = useState(false);
+  const [matchNotebook, setMatchNotebook] = useState<PersonalNotebook | null>(null);
   const [showNotebookCreator, setShowNotebookCreator] = useState(false);
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides)
@@ -422,11 +428,46 @@ export function DictionaryStudio({
     onGoFlashcards();
   };
 
-  const handleCreateNotebook = (e: React.FormEvent) => {
+  const handleCreateNotebook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNotebookName.trim()) return;
-    setNotebooks(createPersonalNotebook(newNotebookName.trim()));
+    const list = parsePastedWordList(pastedWords);
+    if (list.length === 0) {
+      setNotebooks(createPersonalNotebook(newNotebookName.trim()));
+    } else {
+      setBuildingDeck(true);
+      const found: PersonalNotebook['words'] = [];
+      const missing: string[] = [];
+      for (const word of list) {
+        try {
+          const hits = await lookupSearch(word, { limit: 5 });
+          const hit = hits.find((h) => h.entry.hanzi === word);
+          if (!hit) {
+            missing.push(word);
+            continue;
+          }
+          const e = hit.entry;
+          found.push({
+            hanzi: e.hanzi,
+            pinyin: e.pinyin,
+            hanViet: e.hanViet,
+            meaning: e.meaning.split(';')[0],
+            hskLevel: e.level >= 1 && e.level <= 6 ? `HSK ${e.level}` : 'Mở rộng',
+            addedAt: new Date().toISOString(),
+          });
+        } catch {
+          missing.push(word);
+        }
+      }
+      setNotebooks(createPersonalNotebookWithWords(newNotebookName.trim(), found));
+      setBuildingDeck(false);
+      setNotice(
+        `Đã tạo sổ "${newNotebookName.trim()}" với ${found.length} từ` +
+          (missing.length ? `. Không tìm thấy: ${missing.slice(0, 8).join('、')}${missing.length > 8 ? '…' : ''}` : '.')
+      );
+    }
     setNewNotebookName('');
+    setPastedWords('');
     setShowNotebookCreator(false);
   };
 
@@ -830,7 +871,7 @@ export function DictionaryStudio({
                 </div>
 
                 {showNotebookCreator && (
-                  <form onSubmit={handleCreateNotebook} className="flex gap-1.5">
+                  <form onSubmit={handleCreateNotebook} className="flex flex-wrap gap-1.5">
                     <input
                       type="text"
                       data-testid="dict-new-notebook-input"
@@ -844,8 +885,17 @@ export function DictionaryStudio({
                       data-testid="dict-new-notebook-submit"
                       className="h-9 px-3 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer"
                     >
-                      Lưu
+                      {buildingDeck ? 'Đang tạo…' : 'Lưu'}
                     </button>
+                    <textarea
+                      data-testid="dict-new-notebook-paste"
+                      value={pastedWords}
+                      onChange={(e) => setPastedWords(e.target.value)}
+                      rows={3}
+                      lang="zh-CN"
+                      placeholder="(Tuỳ chọn) Dán danh sách từ, mỗi dòng một từ hoặc cách nhau bằng dấu phẩy — sổ sẽ được tạo sẵn các từ này."
+                      className="w-full basis-full rounded-xl bg-surface-2 border border-border p-2.5 text-xs text-ink"
+                    />
                   </form>
                 )}
 
@@ -874,6 +924,16 @@ export function DictionaryStudio({
                           <Layers className="w-3 h-3" />
                           Ôn tập bộ này ({nb.words.length})
                         </button>
+                        {nb.words.length >= 2 && (
+                          <button
+                            type="button"
+                            data-testid={`notebook-match-btn-${nb.id}`}
+                            onClick={() => setMatchNotebook(nb)}
+                            className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[11px] font-semibold text-ink cursor-pointer"
+                          >
+                            Ghép từ
+                          </button>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {nb.words.slice(0, 6).map((w) => (
@@ -1057,6 +1117,9 @@ export function DictionaryStudio({
         </a>
         .
       </p>
+      {matchNotebook && (
+        <NotebookMatchGame title={matchNotebook.name} words={matchNotebook.words} onClose={() => setMatchNotebook(null)} />
+      )}
     </section>
   );
 }
