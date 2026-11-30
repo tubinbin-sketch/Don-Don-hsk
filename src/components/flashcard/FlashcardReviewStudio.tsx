@@ -702,7 +702,7 @@ export function FlashcardReviewStudio({
                     <span
                       lang="zh-CN"
                       data-testid="flashcard-front-hanzi"
-                      className={`relative whitespace-nowrap font-hanzi leading-none text-ink ${hanziSize(current.hanzi)}`}
+                      className={`relative whitespace-nowrap font-hanzi-calligraphy leading-none text-ink ${hanziSize(current.hanzi)}`}
                     >
                       {current.hanzi}
                     </span>

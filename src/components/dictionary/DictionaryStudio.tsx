@@ -491,6 +491,11 @@ export function DictionaryStudio({
         <div className="flex items-start gap-3.5 min-w-0">
           <GlassIcon icon={BookOpenCheck} size="md" />
           <div className="min-w-0">
+            <p className="cn-eyebrow mb-1">
+              <span lang="zh-CN">汉语词典</span>
+              <span aria-hidden="true">·</span>
+              <span>Chữ Hán · Pinyin · Hán Việt</span>
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="dictionary-heading" className="text-xl font-bold text-ink">
                 Từ điển Hán ngữ &amp; HSK 2.0 / 3.0
