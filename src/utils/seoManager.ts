@@ -178,6 +178,11 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
       'Luyện nghe đọc theo câu tiếng Trung HSK, video hội thoại và tác phẩm văn học Trung Hoa chọn lọc.',
     ],
     [
+      '/chinh-ta',
+      `Luyện chính tả nghe tiếng Trung — ${SITE_NAME}`,
+      'Nghe câu tiếng Trung theo cấp độ, gõ lại bằng chữ Hán và được chấm từng ký tự.',
+    ],
+    [
       '/doc',
       `Đọc tiếng Trung theo cấp độ HSK — ${SITE_NAME}`,
       'Bài đọc ngắn HSK 1–6 theo cấp độ và chủ đề, có pinyin, dịch nghĩa và chạm chữ để tra từ.',

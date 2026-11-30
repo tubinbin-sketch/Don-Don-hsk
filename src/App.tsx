@@ -141,6 +141,7 @@ const ProfileSettingsPage = React.lazy(() =>
 const SuperAdminConsole = React.lazy(() =>
   import('./components/admin/SuperAdminConsole').then((m) => ({ default: m.SuperAdminConsole }))
 );
+const DictationStudio = React.lazy(() => import('./components/shadowing/DictationStudio'));
 const ReadingStudio = React.lazy(() => import('./components/reading/ReadingStudio'));
 const LiteratureAndGrammarBrowser = React.lazy(() =>
   import('./components/content/LiteratureAndGrammarBrowser').then((m) => ({
@@ -951,6 +952,8 @@ export default function App() {
       ? 'practice'
       : path === '/shadowing'
       ? 'shadowing'
+      : path === '/chinh-ta'
+      ? 'dictation'
       : path === '/doc'
       ? 'reading'
       : path === '/van-hoc'
@@ -1117,6 +1120,14 @@ export default function App() {
     badge: classroomStudentCount,
   };
 
+  const navDictation: NavItem = {
+    id: 'dictation',
+    label: 'Chính tả nghe',
+    shortLabel: 'Chính tả',
+    icon: AudioLines,
+    onSelect: () => goStudent('/chinh-ta'),
+    testId: 'nav-dictation',
+  };
   const navReading: NavItem = {
     id: 'reading',
     label: 'Đọc theo cấp độ',
@@ -1180,7 +1191,7 @@ export default function App() {
       ]
     : [
         { id: 'learn', label: 'Học', items: [navHome, navLesson, navDictionary, navFlashcard] },
-        { id: 'practice-group', label: 'Luyện', items: [navPractice, navShadowing, navReading, navLiterature] },
+        { id: 'practice-group', label: 'Luyện', items: [navPractice, navShadowing, navDictation, navReading, navLiterature] },
         { id: 'classroom-group', label: 'Lớp của tôi', items: [navHomework, navProfile] },
       ];
   const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
@@ -1961,6 +1972,16 @@ export default function App() {
           />
 
           {/* /van-hoc: Structured Grammar & Public-Domain Chinese Literature Library */}
+          <Route
+            path="/chinh-ta"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được trang Chính tả.">
+                <Suspense fallback={<PageSkeleton label="Đang tải chính tả…" />}>
+                  <DictationStudio />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
           <Route
             path="/doc"
             element={

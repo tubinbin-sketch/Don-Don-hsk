@@ -21,7 +21,8 @@ export type ReadingGenre =
   | 'tho-duong'
   | 'tong-tu'
   | 'thanh-ngu'
-  | 'van-xuoi';
+  | 'van-xuoi'
+  | 'truyen-ngan';
 
 export interface ReadingLine {
   hanzi: string;
@@ -57,9 +58,45 @@ export const GENRE_LABELS: Record<ReadingGenre, string> = {
   'tong-tu': 'Tống từ',
   'thanh-ngu': 'Thành ngữ',
   'van-xuoi': 'Văn xuôi',
+  'truyen-ngan': 'Truyện ngắn',
 };
 
 export const READING_PASSAGES: ReadingPassage[] = [
+  /* ------------------------------------------------------- Truyện ngắn */
+  {
+    id: 'truyen-xiao-mao-mai-yu',
+    title: '小猫买鱼',
+    titleVi: 'Mèo con đi mua cá',
+    tier: 'so-cap',
+    genre: 'truyen-ngan',
+    levels: [1, 2],
+    note: 'Truyện ngắn HSK 1–2. Chú ý cấu trúc 想 + động từ (muốn làm gì) và 太…了 (quá…).',
+    lines: [
+      { hanzi: '小猫很饿，它想吃鱼。', pinyin: 'Xiǎo māo hěn è, tā xiǎng chī yú.', meaning: 'Mèo con rất đói, nó muốn ăn cá.' },
+      { hanzi: '它去商店买鱼。', pinyin: 'Tā qù shāngdiàn mǎi yú.', meaning: 'Nó đến cửa hàng mua cá.' },
+      { hanzi: '“一条鱼多少钱？”', pinyin: '“Yì tiáo yú duōshao qián?”', meaning: '“Một con cá bao nhiêu tiền?”' },
+      { hanzi: '“十块钱。”', pinyin: '“Shí kuài qián.”', meaning: '“Mười tệ.”' },
+      { hanzi: '小猫只有五块钱。', pinyin: 'Xiǎo māo zhǐ yǒu wǔ kuài qián.', meaning: 'Mèo con chỉ có năm tệ.' },
+      { hanzi: '老板笑了：“没关系，今天你买一条，我送你一条小的！”', pinyin: 'Lǎobǎn xiào le: “Méi guānxi, jīntiān nǐ mǎi yì tiáo, wǒ sòng nǐ yì tiáo xiǎo de!”', meaning: 'Ông chủ cười: “Không sao, hôm nay con mua một con, ta tặng thêm một con nhỏ!”' },
+      { hanzi: '小猫太高兴了。', pinyin: 'Xiǎo māo tài gāoxìng le.', meaning: 'Mèo con vui quá.' },
+    ],
+  },
+  {
+    id: 'truyen-mi-lu',
+    title: '迷路',
+    titleVi: 'Lạc đường',
+    tier: 'trung-cap',
+    genre: 'truyen-ngan',
+    levels: [3, 4],
+    note: 'Truyện ngắn HSK 3–4. Ôn cách hỏi đường: 怎么走, 往…拐, 一直走.',
+    lines: [
+      { hanzi: '第一次来北京的时候，我在胡同里迷路了。', pinyin: 'Dì-yī cì lái Běijīng de shíhou, wǒ zài hútòng lǐ mílù le.', meaning: 'Lần đầu đến Bắc Kinh, tôi bị lạc trong ngõ.' },
+      { hanzi: '手机没电了，我只好问路。', pinyin: 'Shǒujī méi diàn le, wǒ zhǐhǎo wèn lù.', meaning: 'Điện thoại hết pin, tôi đành phải hỏi đường.' },
+      { hanzi: '一位老奶奶告诉我：“一直往前走，到红绿灯往左拐。”', pinyin: 'Yí wèi lǎo nǎinai gàosu wǒ: “Yìzhí wǎng qián zǒu, dào hónglǜdēng wǎng zuǒ guǎi.”', meaning: 'Một bà cụ bảo tôi: “Cứ đi thẳng, đến đèn giao thông thì rẽ trái.”' },
+      { hanzi: '她怕我听不懂，干脆陪我走了一段路。', pinyin: 'Tā pà wǒ tīng bu dǒng, gāncuì péi wǒ zǒu le yí duàn lù.', meaning: 'Bà sợ tôi nghe không hiểu nên dứt khoát đi cùng tôi một đoạn.' },
+      { hanzi: '虽然迷路了，但是我认识了一位热情的北京人。', pinyin: 'Suīrán mílù le, dànshì wǒ rènshi le yí wèi rèqíng de Běijīng rén.', meaning: 'Tuy bị lạc, nhưng tôi quen được một người Bắc Kinh nhiệt tình.' },
+    ],
+  },
   /* ---------------------------------------------------------------- Sơ cấp */
   {
     id: 'hoi-thoai-lam-quen',
