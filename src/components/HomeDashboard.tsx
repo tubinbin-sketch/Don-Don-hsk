@@ -70,6 +70,7 @@ import {
   SrsWordRecord,
 } from '../utils/hskStudyHelpers';
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
+import { DailyHanziCard } from './home/DailyHanziCard';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
 
 interface HomeDashboardProps {
@@ -722,6 +723,8 @@ export function HomeDashboard({
             reviewedRecords={reviewedRecordCount}
             onReview={onOpenFlashcard}
           />
+
+          <DailyHanziCard />
 
           <DailyTipCard />
 

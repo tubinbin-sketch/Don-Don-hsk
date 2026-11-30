@@ -610,6 +610,11 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       {/* Class header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-border">
         <div className="min-w-0 space-y-1.5">
+          <p className="cn-eyebrow">
+            <span lang="zh-CN">班级管理</span>
+            <span aria-hidden="true">·</span>
+            <span>Quản lý lớp</span>
+          </p>
           <h2 className="text-xl sm:text-2xl font-semibold text-ink leading-snug text-balance">
             {hasClass ? resolvedClassMeta.className : 'Chưa có lớp học'}
           </h2>

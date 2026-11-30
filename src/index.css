@@ -2958,3 +2958,21 @@ html[data-theme-dark="true"] {
   letter-spacing: 0.05em;
 }
 .app-nav-link[aria-current="page"] .cn-nav-hanzi { color: var(--token-primary-text, var(--token-primary)); }
+
+/* Pinyin tô màu theo thanh điệu: 1 đỏ · 2 cam · 3 xanh lục · 4 xanh lam · 5 nhẹ */
+.tone-1 { color: #C0392B; }
+.tone-2 { color: #B9770E; }
+.tone-3 { color: #1E8449; }
+.tone-4 { color: #1F5FA8; }
+.tone-5 { color: var(--token-ink-subtle); }
+html[data-theme="classic"] .tone-1 { color: #F28A80; }
+html[data-theme="classic"] .tone-2 { color: #F0C36B; }
+html[data-theme="classic"] .tone-3 { color: #7FD99A; }
+html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
+.mizige-box {
+  background-image:
+    linear-gradient(transparent calc(50% - 0.5px), color-mix(in oklab, var(--token-primary) 30%, transparent) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--token-primary) 30%, transparent) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(45deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--token-primary) 18%, transparent) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--token-primary) 18%, transparent) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
