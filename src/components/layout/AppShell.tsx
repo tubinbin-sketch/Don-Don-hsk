@@ -384,6 +384,9 @@ export function AppTabBar({
                     )}
                   </span>
                   <span className="max-w-full px-1 leading-tight text-center">{item.shortLabel || item.label}</span>
+                  {item.hanzi && (
+                    <span lang="zh-CN" aria-hidden="true" className="font-hanzi text-[9px] leading-none opacity-70">{item.hanzi}</span>
+                  )}
                 </button>
               </li>
             );
