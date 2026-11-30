@@ -10,6 +10,8 @@ export interface NavItem {
   icon: LucideIcon;
   onSelect: () => void;
   testId?: string;
+  /** Chữ Hán tương ứng, hiện cạnh nhãn tiếng Việt (vd. 词典). */
+  hanzi?: string;
   locked?: boolean;
   badge?: number | string;
 }
@@ -17,6 +19,7 @@ export interface NavItem {
 export interface NavSection {
   id: string;
   label: string;
+  hanzi?: string;
   items: NavItem[];
 }
 
@@ -31,12 +34,13 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
       aria-label="汉萌羊 HSK — về trang tổng quan"
     >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-rose" aria-hidden="true">
+      <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-amber ring-1 ring-border" aria-hidden="true">
         <SheepLogo className="h-10 w-10" />
+        <span lang="zh-CN" className="cn-seal absolute -right-1.5 -bottom-1.5 h-5 w-5 text-[11px] !rounded-md">学</span>
       </span>
       <span className="leading-tight text-left">
-        <span lang="zh-CN" className="block text-[17px] font-extrabold text-ink">汉萌羊</span>
-        <span className="block text-[17px] font-extrabold leading-tight text-ink">HSK</span>
+        <span lang="zh-CN" className="block font-hanzi text-[18px] font-bold tracking-[0.08em] text-ink">汉萌羊</span>
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-text">HSK · 中文</span>
       </span>
     </button>
   );
@@ -192,7 +196,14 @@ export function AppSidebar({
           {sections.map((section) => (
             <div key={section.id} className="relative z-10">
               {section.label && (
-                <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">{section.label}</div>
+                <div className="flex items-baseline gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
+                  {section.hanzi && (
+                    <span lang="zh-CN" className="font-hanzi text-[13px] font-bold normal-case tracking-[0.15em] text-primary-text">
+                      {section.hanzi}
+                    </span>
+                  )}
+                  <span>{section.label}</span>
+                </div>
               )}
               <ul className="space-y-0.5">
                 {section.items.map((item) => {
@@ -216,6 +227,11 @@ export function AppSidebar({
                       >
                         <Icon aria-hidden="true" />
                         <span className="flex-1 text-left leading-snug">{item.label}</span>
+                        {item.hanzi && (
+                          <span lang="zh-CN" aria-hidden="true" className="cn-nav-hanzi">
+                            {item.hanzi}
+                          </span>
+                        )}
                         {item.locked && (
                           <Lock className="!w-3.5 !h-3.5 text-ink-subtle" aria-label="Cần đăng nhập giáo viên" />
                         )}
@@ -233,7 +249,8 @@ export function AppSidebar({
           ))}
         </nav>
 
-        <div className="shrink-0 border-t border-border p-3">{footer}</div>
+        <div aria-hidden="true" className="cn-fret mx-4 shrink-0" />
+        <div className="shrink-0 p-3">{footer}</div>
       </aside>
     </>
   );
