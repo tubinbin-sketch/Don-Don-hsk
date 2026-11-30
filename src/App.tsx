@@ -141,6 +141,8 @@ const ProfileSettingsPage = React.lazy(() =>
 const SuperAdminConsole = React.lazy(() =>
   import('./components/admin/SuperAdminConsole').then((m) => ({ default: m.SuperAdminConsole }))
 );
+const DictationStudio = React.lazy(() => import('./components/shadowing/DictationStudio'));
+const ReadingStudio = React.lazy(() => import('./components/reading/ReadingStudio'));
 const LiteratureAndGrammarBrowser = React.lazy(() =>
   import('./components/content/LiteratureAndGrammarBrowser').then((m) => ({
     default: m.LiteratureAndGrammarBrowser,
@@ -950,6 +952,10 @@ export default function App() {
       ? 'practice'
       : path === '/shadowing'
       ? 'shadowing'
+      : path === '/chinh-ta'
+      ? 'dictation'
+      : path === '/doc'
+      ? 'reading'
       : path === '/van-hoc'
       ? 'literature'
       : path === '/ho-so'
@@ -1114,6 +1120,22 @@ export default function App() {
     badge: classroomStudentCount,
   };
 
+  const navDictation: NavItem = {
+    id: 'dictation',
+    label: 'Chính tả nghe',
+    shortLabel: 'Chính tả',
+    icon: AudioLines,
+    onSelect: () => goStudent('/chinh-ta'),
+    testId: 'nav-dictation',
+  };
+  const navReading: NavItem = {
+    id: 'reading',
+    label: 'Đọc theo cấp độ',
+    shortLabel: 'Đọc',
+    icon: BookOpenCheck,
+    onSelect: () => goStudent('/doc'),
+    testId: 'nav-reading',
+  };
   const navLiterature: NavItem = {
     id: 'literature',
     label: 'Ngữ pháp & Văn học',
@@ -1164,12 +1186,12 @@ export default function App() {
   const navSections: NavSection[] = isTeacherRole
     ? [
         { id: 'teach', label: 'Giảng dạy', items: [navHome, navBuilder, navClassroom, navTeacherExams] },
-        { id: 'library', label: 'Tư liệu', items: [navLesson, navDictionary, navLiterature, navShadowing] },
+        { id: 'library', label: 'Tư liệu', items: [navLesson, navDictionary, navReading, navLiterature, navShadowing] },
         { id: 'account', label: 'Tài khoản', items: [navProfile, navAdmin] },
       ]
     : [
         { id: 'learn', label: 'Học', items: [navHome, navLesson, navDictionary, navFlashcard] },
-        { id: 'practice-group', label: 'Luyện', items: [navPractice, navShadowing, navLiterature] },
+        { id: 'practice-group', label: 'Luyện', items: [navPractice, navShadowing, navDictation, navReading, navLiterature] },
         { id: 'classroom-group', label: 'Lớp của tôi', items: [navHomework, navProfile] },
       ];
   const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
@@ -1950,6 +1972,26 @@ export default function App() {
           />
 
           {/* /van-hoc: Structured Grammar & Public-Domain Chinese Literature Library */}
+          <Route
+            path="/chinh-ta"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được trang Chính tả.">
+                <Suspense fallback={<PageSkeleton label="Đang tải chính tả…" />}>
+                  <DictationStudio />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
+          <Route
+            path="/doc"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được trang Đọc.">
+                <Suspense fallback={<PageSkeleton label="Đang tải bài đọc…" />}>
+                  <ReadingStudio onLookupWord={(hanzi) => goStudent(`/tu-dien?q=${encodeURIComponent(hanzi)}`)} />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
           <Route
             path="/van-hoc"
             element={

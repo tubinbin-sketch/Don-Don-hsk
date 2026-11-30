@@ -37,6 +37,7 @@ import { WelcomeCenter } from './home/WelcomeCenter';
 import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
 import { TodayPlanCard } from './home/TodayPlanCard';
+import { DailyTipCard } from './home/DailyTipCard';
 import { buildLearningPath, buildTodayPlan, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
 import {
@@ -720,6 +721,8 @@ export function HomeDashboard({
             reviewedRecords={reviewedRecordCount}
             onReview={onOpenFlashcard}
           />
+
+          <DailyTipCard />
 
         <section
           aria-labelledby="daily-quests-heading"

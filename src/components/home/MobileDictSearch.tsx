@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Mic, Search, X } from 'lucide-react';
 import { lookupSearch } from '../../utils/dictionaryClient';
 import type { DictSearchHit } from '../../utils/dictionarySearch';
 
@@ -8,6 +8,29 @@ export function MobileDictSearch() {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<DictSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const SpeechRecognitionCtor =
+    typeof window !== 'undefined'
+      ? ((window as unknown as Record<string, unknown>).SpeechRecognition ??
+          (window as unknown as Record<string, unknown>).webkitSpeechRecognition)
+      : undefined;
+
+  const startVoice = () => {
+    if (!SpeechRecognitionCtor || listening) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rec = new (SpeechRecognitionCtor as any)();
+    rec.lang = 'zh-CN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => {
+      const text = e.results[0]?.[0]?.transcript ?? '';
+      if (text) setQuery(text.replace(/[。，！？\s]/g, ''));
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    setListening(true);
+    rec.start();
+  };
 
   useEffect(() => {
     const q = query.trim();
@@ -51,6 +74,20 @@ export function MobileDictSearch() {
           data-testid="home-mobile-dict-input"
           className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-subtle"
         />
+        {Boolean(SpeechRecognitionCtor) && (
+          <button
+            type="button"
+            onClick={startVoice}
+            aria-label={listening ? 'Đang nghe…' : 'Tra bằng giọng nói'}
+            aria-pressed={listening}
+            data-testid="home-mobile-dict-mic"
+            className={`grid h-9 w-9 place-items-center rounded-full cursor-pointer ${
+              listening ? 'bg-primary text-on-primary animate-pulse' : 'text-ink-muted hover:bg-surface-2'
+            }`}
+          >
+            <Mic className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         {query && (
           <button
             type="button"
