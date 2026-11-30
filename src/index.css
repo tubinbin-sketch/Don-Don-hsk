@@ -3114,3 +3114,8 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
   background: var(--token-primary); color: var(--token-on-primary);
 }
 @media (prefers-reduced-motion: reduce) { .xz-seal { transform: none; } }
+
+/* Thẻ học viên tab "Học viên" dùng chung giấy 宣纸 */
+.xz-student-card { transition: transform .2s, box-shadow .2s; }
+.xz-student-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgb(120 40 20 / 0.45); }
+@media (prefers-reduced-motion: reduce) { .xz-student-card:hover { transform: none; } }

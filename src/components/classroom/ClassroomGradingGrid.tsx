@@ -16,6 +16,15 @@ import { isStudentNeedsSupport } from '../../utils/chineseEngine';
 import type { UploadedAssignmentPackage } from '../../utils/assignmentParser';
 import { Dialog } from '../ui/Dialog';
 import { EmptyState } from '../ui/EmptyState';
+import { PandaMascot } from '../brand/PandaMascot';
+import type { PandaMood } from '../brand/pandaMood';
+
+const MOOD_BY_STATUS: Record<StatusId, PandaMood> = {
+  done: 'cheering',
+  support: 'thinking',
+  submitting: 'studying',
+  'not-submitted': 'resting',
+};
 import {
   ClassStudent,
   ClassSubmissionRecord,
@@ -164,13 +173,13 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                   key={st.id || `${st.name}-${stIdx}`}
                   data-testid={`grading-card-${cardKey}`}
                   data-status={status.id}
-                  className="rounded-2xl liquid-glass-card p-4 space-y-3"
+                  className="xz-ledger xz-student-card p-4 pl-5 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <span
                         aria-hidden="true"
-                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary"
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-md border-2 border-primary bg-primary-soft font-hanzi text-sm font-bold text-primary-text"
                       >
                         {initials(st.name)}
                       </span>
@@ -183,13 +192,16 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                         </div>
                       </div>
                     </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <PandaMascot mood={MOOD_BY_STATUS[status.id]} className="h-11 w-11" title={`Đôn Đôn: ${status.label}`} />
                     <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${status.cls}`}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-md border border-current/30 px-2 py-0.5 text-xs font-semibold ${status.cls}`}
                       data-testid={`grading-status-${cardKey}`}
                     >
                       <status.icon className="h-3.5 w-3.5" aria-hidden="true" />
                       {status.label}
                     </span>
+                    </div>
                   </div>
 
                   <dl className="space-y-2.5 text-xs">

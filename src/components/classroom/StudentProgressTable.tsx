@@ -11,6 +11,7 @@ import {
 import { isStudentNeedsSupport } from '../../utils/chineseEngine';
 import { deriveStudentWeakSkills } from '../../utils/presetClassAssignments';
 import { EmptyState } from '../ui/EmptyState';
+import { PandaMascot } from '../brand/PandaMascot';
 import {
   type ClassStudent,
   type ClassSubmissionRecord,
@@ -81,6 +82,13 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
       className="xz-ledger"
     >
       <div className="xz-ledger-head">
+        <div className="flex min-w-0 items-center gap-3">
+        <PandaMascot
+          mood={pendingTotal > 0 ? 'studying' : 'cheering'}
+          animated
+          className="h-14 w-14 shrink-0"
+          title={pendingTotal > 0 ? 'Đôn Đôn đang chờ cô thầy chấm bài' : 'Đôn Đôn: đã chấm hết bài'}
+        />
         <div className="min-w-0">
           <h3 id="student-progress-table-heading" className="xz-ledger-title">
             <span className="xz-zh" lang="zh-CN" aria-hidden="true">成绩册</span>
@@ -95,9 +103,10 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
                 <strong className="text-primary">{pendingTotal} bài chờ chấm</strong> — dòng có lề son là bài cần duyệt trước.
               </>
             ) : (
-              'Theo dõi trạng thái nộp bài, điểm số, kỹ năng yếu và duyệt điểm từng học viên.'
+              'Đôn Đôn báo: không còn bài nào chờ chấm — cả lớp đã được duyệt!'
             )}
           </p>
+        </div>
         </div>
         <button
           type="button"
