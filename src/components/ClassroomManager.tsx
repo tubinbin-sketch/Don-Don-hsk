@@ -970,13 +970,9 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
                 aria-pressed={submissionFilter === f.id}
                 data-testid={`submission-filter-${f.id}`}
                 onClick={() => setSubmissionFilter(f.id)}
-                className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  submissionFilter === f.id
-                    ? 'bg-primary-soft text-primary border border-primary/40'
-                    : 'bg-surface text-ink-muted border border-border hover:text-ink hover:bg-surface-2'
-                }`}
+                className={`xz-filter ${f.id === 'pending' && f.count > 0 ? 'xz-filter-pending' : ''}`}
               >
-                {f.label} <span className="tabular-nums opacity-80">({f.count})</span>
+                {f.label} <span className="xz-filter-count">{f.count}</span>
               </button>
             ))}
           </div>
