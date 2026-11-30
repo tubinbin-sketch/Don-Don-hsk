@@ -34,6 +34,7 @@ const TESTIMONIALS_ENABLED = false;
 const LEARNING_EXPERIENCE_ITEMS = [
   {
     code: '01',
+    hanzi: '记',
     title: 'Từ vựng & Flashcard SRS',
     description:
       'Ghi nhớ từ vựng HSK 1–6 theo thuật toán lặp lại ngắt quãng SM-2, tự động gom từ hay nhầm vào sổ lỗi để ôn đúng thời điểm.',
@@ -44,6 +45,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '02',
+    hanzi: '写',
     title: 'Luyện viết chữ Hán 米字格',
     description:
       'Tập viết đúng thứ tự nét trên lưới ô chữ 米字格 tương tác, xem phân tách bộ thủ và cấu trúc Hán tự.',
@@ -54,6 +56,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '03',
+    hanzi: '听',
     title: 'Nghe, Nói & Shadowing',
     description:
       'Luyện nghe hiểu và đọc đuổi từng câu theo cấp độ HSK, điều chỉnh tốc độ giọng đọc và tra từ ngay trong ngữ cảnh.',
@@ -64,6 +67,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '04',
+    hanzi: '读',
     title: 'Đọc hiểu, Video & Văn học Trung Hoa',
     description:
       'Học qua bài đọc phân cấp, video tiếng Trung có phụ đề song ngữ, thơ Đường và thành ngữ kinh điển kèm giải thích văn hóa.',
@@ -74,6 +78,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '05',
+    hanzi: '典',
     title: 'Từ điển HSK & Ngữ pháp thực hành',
     description:
       'Tra cứu nhanh theo chữ Hán, Pinyin hoặc tiếng Việt, luyện ghép câu ngữ pháp và bộ đề mô phỏng HSK 1–6.',
@@ -84,6 +89,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '06',
+    hanzi: '考',
     title: 'Luyện đề HSK 1–6 có hệ thống',
     description:
       'Tách riêng từng kỹ năng Nghe – Đọc – Viết và hỗ trợ lưu bộ đề cá nhân để ôn tập sát kỳ thi thực tế.',
@@ -97,31 +103,37 @@ const LEARNING_EXPERIENCE_ITEMS = [
 const HSK_PATH_LEVELS = [
   {
     level: 'HSK 1',
+    hanzi: '入门',
     band: 'Sơ cấp nền tảng',
     focus: 'Phát âm Pinyin, 4 thanh điệu, từ vựng giao tiếp cơ bản và quy tắc bút thuận.',
   },
   {
     level: 'HSK 2',
+    hanzi: '基础',
     band: 'Giao tiếp hằng ngày',
     focus: 'Cấu trúc câu thường nhật, hội thoại mua sắm – học tập – đi lại và luyện nghe ngắn.',
   },
   {
     level: 'HSK 3',
+    hanzi: '初级',
     band: 'Sơ trung cấp',
     focus: 'Câu chữ 把/被, bổ ngữ kết quả, đọc hiểu đoạn văn ngắn và luyện Shadowing trôi chảy.',
   },
   {
     level: 'HSK 4',
+    hanzi: '中级',
     band: 'Trung cấp thực dụng',
     focus: 'Liên từ phức hợp, viết đoạn văn ngắn, phân biệt từ đồng nghĩa và đọc báo đơn giản.',
   },
   {
     level: 'HSK 5',
+    hanzi: '中高级',
     band: 'Trung cao cấp',
     focus: 'Đọc văn bản dài, thành ngữ (成语), trình bày quan điểm và làm đề thi chuẩn áp lực thời gian.',
   },
   {
     level: 'HSK 6',
+    hanzi: '高级',
     band: 'Nâng cao & Học thuật',
     focus: 'Tổng hợp văn bản, sắc thái ngữ nghĩa tinh tế, văn học Trung Hoa và chuẩn bị lộ trình HSK 3.0.',
   },
@@ -165,19 +177,32 @@ export function PublicLandingPage({
     >
       {/* 1. HERO SECTION */}
       <section className="relative overflow-hidden border-b border-border bg-surface">
+        <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-10 -top-6 text-[22rem] hidden lg:block">学</span>
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
-          <div className="space-y-6 lg:col-span-7">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary-text">
-              Nền tảng EdTech học tiếng Trung HSK 1–6 · Tự học &amp; Lớp học trực tuyến
+          <div className="relative space-y-6 lg:col-span-7">
+            <p className="cn-eyebrow">
+              <span lang="zh-CN">汉语水平考试</span>
+              <span aria-hidden="true">·</span>
+              <span>HSK 1–6 cho học sinh &amp; giáo viên</span>
             </p>
 
+            <div className="space-y-2">
+              <p lang="zh-CN" className="font-hanzi text-2xl font-bold tracking-[0.2em] text-primary-text sm:text-3xl">
+                学而时习之，不亦说乎
+              </p>
+              <p className="text-xs italic text-ink-subtle">
+                Xué ér shí xí zhī, bù yì yuè hū — Học rồi thường xuyên ôn luyện, chẳng phải vui sao? (《论语》)
+              </p>
+            </div>
+
             <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-5xl leading-[1.12]">
-              Học tiếng Trung HSK có lộ trình rõ ràng, nhớ lâu và thực hành mỗi ngày.
+              Học tiếng Trung mỗi ngày —{' '}
+              <span className="text-primary-text">từ chữ Hán đầu tiên</span> đến chứng chỉ HSK.
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
-              DonDon HSK kết hợp Flashcard SRS, bảng luyện viết chữ Hán 米字格, nghe nói Shadowing,
-              trợ giảng AI 咚咚 và không gian quản lý lớp học cho giáo viên trong một nền tảng gọn gàng.
+              Một nơi cho cả lớp: học sinh luyện 词汇 · 听说 · 读写 · 考试 với Flashcard SRS, ô 米字格,
+              Shadowing và trợ giảng AI 咚咚; giáo viên soạn bài, giao bài và chấm điểm ngay trên cùng nền tảng.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -187,7 +212,7 @@ export function PublicLandingPage({
                 onClick={onStartLearning}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-base font-bold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>Bắt đầu học miễn phí</span>
+                <span>开始学习 · Bắt đầu học miễn phí</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
 
@@ -197,12 +222,21 @@ export function PublicLandingPage({
               >
                 Khám phá tính năng
               </a>
+
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-base font-semibold text-primary-text hover:bg-primary-soft transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                <span>Tôi là giáo viên</span>
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-ink-muted">
               <span>Lộ trình HSK 1–6 sẵn sàng mở rộng HSK 3.0</span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span>Hỗ trợ chế độ Sáng &amp; Tối</span>
+              <span>Chữ Hán · Pinyin · Nghĩa Việt song song</span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
               <span>Cài đặt PWA dùng mượt trên điện thoại</span>
             </div>
@@ -217,7 +251,9 @@ export function PublicLandingPage({
                     <PandaMascot className="h-8 w-8" />
                   </span>
                   <div>
-                    <p className="text-sm font-bold text-ink">Kế hoạch học hôm nay</p>
+                    <p className="text-sm font-bold text-ink">
+                      <span lang="zh-CN" className="font-hanzi text-primary-text">今日计划</span> · Kế hoạch hôm nay
+                    </p>
                     <p className="text-xs text-ink-muted">Mục tiêu HSK 2 · 20 phút/ngày</p>
                   </div>
                 </div>
@@ -272,8 +308,10 @@ export function PublicLandingPage({
       {/* 2. LEARNING EXPERIENCE — Asymmetric Bento Grid */}
       <section id="tinh-nang" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary-text">
-            Trải nghiệm học tập toàn diện
+          <p className="cn-eyebrow">
+            <span lang="zh-CN">四项技能</span>
+            <span aria-hidden="true">·</span>
+            <span>Nghe – Nói – Đọc – Viết</span>
           </p>
           <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Mọi kỹ năng tiếng Trung được kết nối thành một mạch học liền mạch
@@ -290,15 +328,14 @@ export function PublicLandingPage({
             return (
               <article
                 key={item.code}
-                className={`flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 ${
+                className={`relative overflow-hidden flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 ${
                   item.spanTwo ? 'md:col-span-2' : 'md:col-span-1'
                 }`}
               >
-                <div>
+                <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-3 -bottom-6 text-[9rem]">{item.hanzi}</span>
+                <div className="relative">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold tabular-nums text-ink-subtle">
-                      {item.code}.
-                    </span>
+                    <span lang="zh-CN" className="cn-seal h-10 w-10 text-xl">{item.hanzi}</span>
                     <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
                   </div>
                   <h3 className="mt-3 text-lg font-bold text-ink">{item.title}</h3>
@@ -307,7 +344,7 @@ export function PublicLandingPage({
                   </p>
                 </div>
 
-                <div className="mt-5">
+                <div className="relative mt-5">
                   <Link
                     to={item.route}
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-text hover:underline"
@@ -326,8 +363,10 @@ export function PublicLandingPage({
       <section className="border-y border-border bg-surface">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-primary-text">
-              DonDon AI · Thực dụng và minh bạch
+            <p className="cn-eyebrow">
+              <span lang="zh-CN">咚咚老师</span>
+              <span aria-hidden="true">·</span>
+              <span>AI thực dụng, minh bạch</span>
             </p>
             <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               Trợ giảng AI 咚咚 hỗ trợ đúng việc học, không hứa hẹn quá khả năng
@@ -379,9 +418,11 @@ export function PublicLandingPage({
         <div className="rounded-3xl border border-border bg-surface p-6 sm:p-10">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="space-y-4 lg:col-span-7">
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary-text">
+              <div className="cn-eyebrow">
                 <GraduationCap className="h-4 w-4" aria-hidden="true" />
-                <span>Không gian Giáo viên &amp; Trung tâm</span>
+                <span lang="zh-CN">老师空间</span>
+                <span aria-hidden="true">·</span>
+                <span>Giáo viên &amp; Trung tâm</span>
               </div>
               <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
                 Soạn giảng, giao bài tập và chấm duyệt học viên trên một bảng điều khiển
@@ -469,7 +510,9 @@ export function PublicLandingPage({
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="text-base font-extrabold text-ink">{step.level}</h3>
-                  <span className="text-xs font-semibold text-primary-text">{step.band}</span>
+                  <span className="text-xs font-semibold text-primary-text">
+                    <span lang="zh-CN" className="font-hanzi">{step.hanzi}</span> · {step.band}
+                  </span>
                 </div>
                 <p className="text-sm leading-relaxed text-ink-muted">{step.focus}</p>
               </div>
@@ -484,8 +527,10 @@ export function PublicLandingPage({
       {/* 7. FAQ SECTION */}
       <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
         <div className="text-center space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary-text">
-            Câu hỏi thường gặp
+          <p className="cn-eyebrow justify-center">
+            <span lang="zh-CN">常见问题</span>
+            <span aria-hidden="true">·</span>
+            <span>Câu hỏi thường gặp</span>
           </p>
           <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Giải đáp nhanh trước khi bắt đầu

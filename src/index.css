@@ -142,45 +142,45 @@ html[data-theme="classic"] {
    chip icon pastel. Chỉ khác tông màu chính.
    ============================================================================ */
 
-/* ---------- 1. "classic": Tối — tím đêm ---------- */
+/* ---------- 1. "classic": 墨夜 — đêm mực tàu, đỏ son & vàng kim ---------- */
 html[data-theme="classic"] {
   color-scheme: dark;
-  --token-canvas: #12121C;
-  --token-surface: #1B1B29;
-  --token-surface-2: #242437;
-  --token-ink: #F5F5FA;
-  --token-ink-muted: #BDBDD4;
-  --token-ink-subtle: #8C8CAB;
-  --token-border: #2C2C42;
-  --token-border-strong: #3D3D5C;
+  --token-canvas: #14110F;
+  --token-surface: #1E1916;
+  --token-surface-2: #2A231E;
+  --token-ink: #F6EFE3;
+  --token-ink-muted: #CDBFAC;
+  --token-ink-subtle: #A08F7B;
+  --token-border: #352C25;
+  --token-border-strong: #4A3E34;
 
-  --token-primary: #8B6CF0;
-  --token-primary-hover: #9D82F5;
-  --token-primary-soft: rgba(139, 108, 240, 0.20);
+  --token-primary: #E2574C;
+  --token-primary-hover: #EC6E63;
+  --token-primary-text: #F28A80;
+  --token-primary-soft: rgba(226, 87, 76, 0.18);
   --token-on-primary: #FFFFFF;
 
-  --token-inverse: #242437;
-  --token-inverse-hover: #30304A;
+  --token-inverse: #2A231E;
+  --token-inverse-hover: #382E27;
 
-  --token-accent: #F472B6;
-  --token-accent-soft: rgba(244, 114, 182, 0.18);
-  --token-gold: #F5C45E;
-  --token-highlight: #FBBF24;
+  --token-accent: #4FC2A5;
+  --token-accent-soft: rgba(79, 194, 165, 0.16);
+  --token-gold: #E8BE62;
+  --token-highlight: #E8BE62;
   --token-on-highlight: #1B1405;
 
-  --token-success: #4ADE80;
-  --token-success-soft: rgba(74, 222, 128, 0.16);
-  --token-warning: #FBBF24;
-  --token-danger: #F87171;
-  --token-focus: #A78BFA;
+  --token-success: #6FCF7F;
+  --token-success-soft: rgba(111, 207, 127, 0.16);
+  --token-warning: #E8BE62;
+  --token-danger: #F2766B;
+  --token-focus: #E8BE62;
 
-  /* Chip pastel cho thẻ thống kê và ô công cụ — bản nền sẫm. */
-  --tint-blue-bg: rgba(59, 130, 246, 0.16);   --tint-blue-fg: #93C5FD;
-  --tint-green-bg: rgba(34, 197, 94, 0.16);   --tint-green-fg: #86EFAC;
-  --tint-violet-bg: rgba(139, 108, 240, 0.18); --tint-violet-fg: #C4B5FD;
-  --tint-amber-bg: rgba(245, 158, 11, 0.16);  --tint-amber-fg: #FCD34D;
-  --tint-rose-bg: rgba(236, 72, 153, 0.16);   --tint-rose-fg: #F9A8D4;
-  --tint-teal-bg: rgba(20, 184, 166, 0.16);   --tint-teal-fg: #5EEAD4;
+  --tint-blue-bg: rgba(96, 150, 220, 0.16);   --tint-blue-fg: #A9C8F0;
+  --tint-green-bg: rgba(111, 207, 127, 0.16); --tint-green-fg: #A8E3B1;
+  --tint-violet-bg: rgba(170, 120, 210, 0.18); --tint-violet-fg: #D5B7EC;
+  --tint-amber-bg: rgba(232, 190, 98, 0.16);  --tint-amber-fg: #F0D38F;
+  --tint-rose-bg: rgba(226, 87, 76, 0.18);    --tint-rose-fg: #F5A79F;
+  --tint-teal-bg: rgba(79, 194, 165, 0.16);   --tint-teal-fg: #8FE0CB;
 
   --theme-canvas: var(--token-canvas);
   --theme-surface: var(--token-surface);
@@ -193,46 +193,46 @@ html[data-theme="classic"] {
   --theme-glass-border: var(--token-border);
 }
 
-/* ---------- 2. "daylight-pearl": Sáng — tím violet (mặc định) ---------- */
+/* ---------- 2. "daylight-pearl": 宣纸 · 朱砂 — giấy gạo ấm, đỏ son (mặc định) ---------- */
 :root,
 html[data-theme="daylight-pearl"] {
   color-scheme: light;
-  --token-canvas: #F6F6FB;
-  --token-surface: #FFFFFF;
-  --token-surface-2: #F1F0FA;
-  --token-ink: #1A1A2E;
-  --token-ink-muted: #4A4A68;
-  --token-ink-subtle: #76769A;
-  --token-border: #EAEAF4;
-  --token-border-strong: #D6D6E6;
+  --token-canvas: #F8F3E8;
+  --token-surface: #FFFDF8;
+  --token-surface-2: #F3EBDA;
+  --token-ink: #231A14;
+  --token-ink-muted: #54453A;
+  --token-ink-subtle: #7D6B5C;
+  --token-border: #EADFC9;
+  --token-border-strong: #D9C8A8;
 
-  --token-primary: #6D4DE6;
-  --token-primary-hover: #5B3AD4;
-  --token-primary-text: #5B3AD4;
-  --token-primary-soft: #EDE9FE;
+  --token-primary: #B8322A;
+  --token-primary-hover: #9A251E;
+  --token-primary-text: #9A251E;
+  --token-primary-soft: #F8E2DA;
   --token-on-primary: #FFFFFF;
 
-  --token-inverse: #241F3D;
-  --token-inverse-hover: #332B55;
+  --token-inverse: #2A1F1A;
+  --token-inverse-hover: #3B2C24;
 
-  --token-accent: #DB2777;
-  --token-accent-soft: #FCE7F3;
-  --token-gold: #B45309;
-  --token-highlight: #F59E0B;
-  --token-on-highlight: #1A1A2E;
+  --token-accent: #0F6E5A;
+  --token-accent-soft: #DDF1EA;
+  --token-gold: #8C5E0A;
+  --token-highlight: #D9A12B;
+  --token-on-highlight: #231A14;
 
-  --token-success: #15803D;
-  --token-success-soft: #DCFCE7;
-  --token-warning: #B45309;
-  --token-danger: #DC2626;
-  --token-focus: #6D4DE6;
+  --token-success: #2F7D3A;
+  --token-success-soft: #E2F3E1;
+  --token-warning: #A2570B;
+  --token-danger: #B42318;
+  --token-focus: #B8322A;
 
-  --tint-blue-bg: #E8F0FE;   --tint-blue-fg: #1D4ED8;
-  --tint-green-bg: #E3F8EC;  --tint-green-fg: #15803D;
-  --tint-violet-bg: #EDE9FE; --tint-violet-fg: #5B3AD4;
-  --tint-amber-bg: #FEF3E2;  --tint-amber-fg: #B45309;
-  --tint-rose-bg: #FCE7F3;   --tint-rose-fg: #BE185D;
-  --tint-teal-bg: #E0F5F3;   --tint-teal-fg: #0F766E;
+  --tint-blue-bg: #E5EDF7;   --tint-blue-fg: #1F4F8F;
+  --tint-green-bg: #E1F1E6;  --tint-green-fg: #2F7D3A;
+  --tint-violet-bg: #EEE7F3; --tint-violet-fg: #6A3F86;
+  --tint-amber-bg: #FAEED6;  --tint-amber-fg: #8C5E0A;
+  --tint-rose-bg: #F8E2DA;   --tint-rose-fg: #9A251E;
+  --tint-teal-bg: #DDF1EA;   --tint-teal-fg: #0F6E5A;
 }
 
 /* ---------- 3. "jade-pearl": Ngọc bích — cùng ngôn ngữ, tông xanh lục ---------- */
@@ -2404,7 +2404,7 @@ html[data-theme="daylight-pearl"] {
   --lg-tint-chrome: rgb(255 255 255 / 0.60);
   --lg-tint-card: rgb(255 255 255 / 0.74);
   --lg-tint-nested: rgb(255 255 255 / 0.52);
-  --lg-tint-sunken: rgb(241 240 250 / 0.62);
+  --lg-tint-sunken: rgb(243 235 218 / 0.62);
 
   --lg-blur-chrome: 28px;
   --lg-blur-card: 14px;
@@ -2412,19 +2412,19 @@ html[data-theme="daylight-pearl"] {
 
   /* Viền sáng trên mép: thứ làm mắt đọc ra "tấm kính" chứ không phải "ô màu". */
   --lg-specular: rgb(255 255 255 / 0.85);
-  --lg-edge: rgb(109 77 230 / 0.12);
-  --lg-edge-strong: rgb(109 77 230 / 0.20);
+  --lg-edge: rgb(184 50 42 / 0.12);
+  --lg-edge-strong: rgb(184 50 42 / 0.22);
 
   /* Quầng màu của lớp nền.
      Phải đủ đậm để kính trắng nổi lên trên nó — nền gần trắng thì tấm kính
      trắng biến mất. Màu chọn đều là pastel sáng (độ sáng ~75–85%) nên nền có
      màu rõ mà chữ vẫn giữ tương phản trên 9:1. */
-  --lg-orb-1: rgb(185 168 252 / 0.82);
-  --lg-orb-2: rgb(176 210 255 / 0.78);
-  --lg-orb-3: rgb(252 198 228 / 0.70);
-  --lg-orb-4: rgb(164 240 214 / 0.58);
-  --lg-orb-5: rgb(214 203 255 / 0.62);
-  --lg-orb-6: rgb(255 225 196 / 0.52);
+  --lg-orb-1: rgb(246 196 176 / 0.70);
+  --lg-orb-2: rgb(248 222 168 / 0.72);
+  --lg-orb-3: rgb(240 186 170 / 0.56);
+  --lg-orb-4: rgb(190 226 208 / 0.50);
+  --lg-orb-5: rgb(250 230 196 / 0.66);
+  --lg-orb-6: rgb(236 210 182 / 0.52);
 }
 
 html[data-theme="jade-pearl"] {
@@ -2495,10 +2495,10 @@ html[data-theme="sky-pearl"] {
 
 html[data-theme="classic"] {
   /* Nền tối: kính là lớp khói sáng mỏng, không phải lớp trắng mờ. */
-  --lg-tint-chrome: rgb(27 27 41 / 0.62);
-  --lg-tint-card: rgb(29 29 45 / 0.78);
-  --lg-tint-nested: rgb(36 36 55 / 0.58);
-  --lg-tint-sunken: rgb(18 18 28 / 0.55);
+  --lg-tint-chrome: rgb(30 25 22 / 0.64);
+  --lg-tint-card: rgb(32 27 23 / 0.80);
+  --lg-tint-nested: rgb(42 35 30 / 0.60);
+  --lg-tint-sunken: rgb(20 17 15 / 0.55);
 
   --lg-blur-chrome: 30px;
   --lg-blur-card: 16px;
@@ -2508,23 +2508,23 @@ html[data-theme="classic"] {
   --lg-edge: rgb(255 255 255 / 0.10);
   --lg-edge-strong: rgb(255 255 255 / 0.18);
 
-  --lg-orb-1: rgb(109 77 230 / 0.52);
-  --lg-orb-2: rgb(37 99 235 / 0.40);
-  --lg-orb-3: rgb(219 39 119 / 0.30);
-  --lg-orb-4: rgb(13 148 136 / 0.26);
-  --lg-orb-5: rgb(79 70 229 / 0.34);
-  --lg-orb-6: rgb(147 51 234 / 0.24);
+  --lg-orb-1: rgb(184 50 42 / 0.40);
+  --lg-orb-2: rgb(200 150 50 / 0.26);
+  --lg-orb-3: rgb(140 30 30 / 0.32);
+  --lg-orb-4: rgb(15 110 90 / 0.24);
+  --lg-orb-5: rgb(120 60 30 / 0.28);
+  --lg-orb-6: rgb(200 120 40 / 0.18);
 }
 
 /* Nền gốc riêng cho chế độ kính: tối hơn `--token-canvas` một bậc để tấm kính
    trắng có chỗ mà nổi lên. Không sửa `--token-canvas` vì tiện ích `bg-canvas`
    còn đang dùng làm nền ô bên trong hộp thoại — đổi ở đó sẽ hỏng hộp thoại. */
 :root,
-html[data-theme="daylight-pearl"] { --lg-canvas: #E4E0F3; }
+html[data-theme="daylight-pearl"] { --lg-canvas: #EFE5D2; }
 html[data-theme="jade-pearl"]     { --lg-canvas: #DCEFE7; }
 html[data-theme="sakura-pearl"]   { --lg-canvas: #F5E2EA; }
 html[data-theme="sky-pearl"]      { --lg-canvas: #DCE8F5; }
-html[data-theme="classic"]        { --lg-canvas: #0B0B13; }
+html[data-theme="classic"]        { --lg-canvas: #0E0B09; }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   body { background-color: var(--lg-canvas); }
@@ -2903,3 +2903,58 @@ html[data-theme-dark="true"] {
     animation: none;
   }
 }
+
+
+/* ============================================================================
+   中国风 — lớp trang trí Hán ngữ dùng chung (con dấu, hoa văn 回纹, tiêu đề song ngữ)
+   ============================================================================ */
+.cn-seal {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: var(--token-primary);
+  color: var(--token-on-primary);
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', var(--font-hanzi);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--token-on-primary) 35%, transparent), 0 6px 14px -8px color-mix(in oklab, var(--token-primary) 70%, transparent);
+}
+.cn-fret {
+  height: 8px;
+  background-image:
+    linear-gradient(90deg, var(--token-primary) 0 2px, transparent 2px 6px, var(--token-primary) 6px 8px, transparent 8px),
+    linear-gradient(var(--token-primary) 0 2px, transparent 2px 6px, var(--token-primary) 6px 8px);
+  background-size: 8px 8px;
+  opacity: 0.28;
+}
+.cn-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--token-primary-text, var(--token-primary));
+}
+.cn-eyebrow [lang="zh-CN"] {
+  font-family: var(--font-hanzi);
+  letter-spacing: 0.2em;
+  text-transform: none;
+}
+.cn-watermark {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', var(--font-hanzi);
+  color: var(--token-primary);
+  opacity: 0.07;
+  line-height: 1;
+}
+.cn-nav-hanzi {
+  font-family: var(--font-hanzi);
+  font-size: 0.75rem;
+  color: var(--token-ink-subtle);
+  letter-spacing: 0.05em;
+}
+.app-nav-link[aria-current="page"] .cn-nav-hanzi { color: var(--token-primary-text, var(--token-primary)); }

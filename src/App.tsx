@@ -186,11 +186,11 @@ import { currentFirebaseUid, loadFirebase } from './firebaseClient';
 
 // Năm chủ đề chọn được trong Cài đặt; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
 const UI_MODE_LABELS: Record<string, { name: string; subtitle: string }> = {
-  [LIGHT_THEME_ID]: { name: 'Sáng', subtitle: 'tím nhạt' },
-  [SAKURA_THEME_ID]: { name: 'Hồng dịu', subtitle: 'hồng đào' },
-  [JADE_THEME_ID]: { name: 'Ngọc bích', subtitle: 'xanh lục' },
-  [SKY_THEME_ID]: { name: 'Xanh trời', subtitle: 'xanh dương' },
-  [DARK_THEME_ID]: { name: 'Tối', subtitle: 'dịu mắt ban đêm' },
+  [LIGHT_THEME_ID]: { name: '宣纸 Giấy son', subtitle: 'giấy gạo · đỏ son' },
+  [SAKURA_THEME_ID]: { name: '桃花 Hoa đào', subtitle: 'hồng đào' },
+  [JADE_THEME_ID]: { name: '青瓷 Ngọc bích', subtitle: 'xanh men ngọc' },
+  [SKY_THEME_ID]: { name: '青花 Sứ lam', subtitle: 'xanh sứ Cảnh Đức' },
+  [DARK_THEME_ID]: { name: '墨夜 Đêm mực', subtitle: 'mực tàu · vàng kim' },
 };
 const UI_MODE_THEMES = SELECTABLE_THEME_IDS.map((id) => TEACHER_THEME_PRESETS.find((t) => t.id === id))
   .filter((t): t is TeacherThemePreset => Boolean(t))
@@ -1044,6 +1044,7 @@ export default function App() {
       scrollToStudio();
     },
     testId: 'nav-home',
+    hanzi: '总览',
   };
   const navLesson: NavItem = {
     id: 'lesson',
@@ -1052,6 +1053,7 @@ export default function App() {
     icon: BookOpen,
     onSelect: () => goStudent('/hoc'),
     testId: 'student-tab-lesson',
+    hanzi: '课程',
   };
   const navFlashcard: NavItem = {
     id: 'flashcard',
@@ -1059,6 +1061,7 @@ export default function App() {
     icon: Layers,
     onSelect: () => goStudent('/flashcard'),
     testId: 'student-tab-flashcard',
+    hanzi: '卡片',
     badge: dueReviewCount > 0 ? dueReviewCount : undefined,
   };
   const navDictionary: NavItem = {
@@ -1067,6 +1070,7 @@ export default function App() {
     icon: BookOpenCheck,
     onSelect: () => goStudent('/tu-dien'),
     testId: 'nav-dictionary',
+    hanzi: '词典',
   };
   const navShadowing: NavItem = {
     id: 'shadowing',
@@ -1074,6 +1078,7 @@ export default function App() {
     icon: AudioLines,
     onSelect: () => goStudent('/shadowing'),
     testId: 'nav-shadowing',
+    hanzi: '跟读',
   };
   const navPractice: NavItem = {
     id: 'practice',
@@ -1082,6 +1087,7 @@ export default function App() {
     icon: Puzzle,
     onSelect: () => goStudent('/luyen-tap'),
     testId: 'nav-practice',
+    hanzi: '练习',
   };
   const navHomework: NavItem = {
     id: 'homework',
@@ -1090,6 +1096,7 @@ export default function App() {
     icon: PenTool,
     onSelect: () => goStudent('/bai-tap'),
     testId: 'student-tab-quiz',
+    hanzi: '作业',
     badge: newHomeworkCount > 0 ? newHomeworkCount : undefined,
   };
   const navLeaderboard: NavItem = {
@@ -1099,6 +1106,7 @@ export default function App() {
     icon: Trophy,
     onSelect: () => goStudent('/bai-tap/leaderboard'),
     testId: 'nav-leaderboard',
+    hanzi: '排行',
   };
   const navBuilder: NavItem = {
     id: 'builder',
@@ -1107,6 +1115,7 @@ export default function App() {
     icon: Presentation,
     onSelect: () => handleQuickSwitchRole('teacher', 'lesson-builder'),
     testId: 'teacher-tab-lesson',
+    hanzi: '备课',
     locked: teacherLocked,
   };
   const navClassroom: NavItem = {
@@ -1116,6 +1125,7 @@ export default function App() {
     icon: GraduationCap,
     onSelect: () => handleQuickSwitchRole('teacher', 'class-manager'),
     testId: 'teacher-tab-classroom',
+    hanzi: '班级',
     locked: teacherLocked,
     badge: classroomStudentCount,
   };
@@ -1127,6 +1137,7 @@ export default function App() {
     icon: AudioLines,
     onSelect: () => goStudent('/chinh-ta'),
     testId: 'nav-dictation',
+    hanzi: '听写',
   };
   const navReading: NavItem = {
     id: 'reading',
@@ -1135,6 +1146,7 @@ export default function App() {
     icon: BookOpenCheck,
     onSelect: () => goStudent('/doc'),
     testId: 'nav-reading',
+    hanzi: '阅读',
   };
   const navLiterature: NavItem = {
     id: 'literature',
@@ -1143,6 +1155,7 @@ export default function App() {
     icon: Sparkles,
     onSelect: () => goStudent('/van-hoc'),
     testId: 'nav-literature',
+    hanzi: '语法',
   };
   const navProfile: NavItem = {
     id: 'profile',
@@ -1151,6 +1164,7 @@ export default function App() {
     icon: User,
     onSelect: () => goStudent('/ho-so'),
     testId: 'nav-profile',
+    hanzi: '我的',
   };
   // Trên điện thoại header không còn nút cài đặt: mở bảng cài đặt từ tab "Tôi".
   const navSettings: NavItem = {
@@ -1159,6 +1173,7 @@ export default function App() {
     icon: Settings,
     onSelect: () => setSettingsMenuOpen(true),
     testId: 'nav-settings',
+    hanzi: '设置',
   };
   const navAdmin: NavItem = {
     id: 'admin',
@@ -1170,6 +1185,7 @@ export default function App() {
       scrollToStudio();
     },
     testId: 'nav-admin',
+    hanzi: '管理',
   };
 
   const navTeacherExams: NavItem = {
@@ -1179,24 +1195,25 @@ export default function App() {
     icon: FileText,
     onSelect: () => goStudent('/luyen-tap'),
     testId: 'nav-teacher-exams',
+    hanzi: '题库',
   };
 
   // Mỗi vai trò có khu riêng: giáo viên thấy công cụ giảng dạy trước, học viên không thấy mục giáo viên.
   const isTeacherRole = userProfile.role === 'teacher';
   const navSections: NavSection[] = isTeacherRole
     ? [
-        { id: 'teach', label: 'Giảng dạy', items: [navHome, navBuilder, navClassroom, navTeacherExams] },
-        { id: 'library', label: 'Tư liệu', items: [navLesson, navDictionary, navReading, navLiterature, navShadowing] },
-        { id: 'account', label: 'Tài khoản', items: [navProfile, navAdmin] },
+        { id: 'teach', label: 'Giảng dạy', hanzi: '教学', items: [navHome, navBuilder, navClassroom, navTeacherExams] },
+        { id: 'library', label: 'Tư liệu', hanzi: '资料', items: [navLesson, navDictionary, navReading, navLiterature, navShadowing] },
+        { id: 'account', label: 'Tài khoản', hanzi: '账户', items: [navProfile, navAdmin] },
       ]
     : [
         // Điều hướng theo kỹ năng: Từ vựng · Nghe–Nói · Đọc · Thi HSK.
-        { id: 'learn', label: 'Học', items: [navHome, navLesson] },
-        { id: 'skill-vocab', label: 'Từ vựng', items: [navDictionary, navFlashcard] },
-        { id: 'skill-listen-speak', label: 'Nghe · Nói', items: [navShadowing, navDictation] },
-        { id: 'skill-read', label: 'Đọc · Ngữ pháp', items: [navReading, navLiterature] },
-        { id: 'skill-exam', label: 'Thi HSK', items: [{ ...navPractice, label: 'Luyện đề & kỹ năng' }] },
-        { id: 'classroom-group', label: 'Lớp của tôi', items: [navHomework, navProfile] },
+        { id: 'learn', label: 'Học', hanzi: '学习', items: [navHome, navLesson] },
+        { id: 'skill-vocab', label: 'Từ vựng', hanzi: '词汇', items: [navDictionary, navFlashcard] },
+        { id: 'skill-listen-speak', label: 'Nghe · Nói', hanzi: '听说', items: [navShadowing, navDictation] },
+        { id: 'skill-read', label: 'Đọc · Ngữ pháp', hanzi: '读写', items: [navReading, navLiterature] },
+        { id: 'skill-exam', label: 'Thi HSK', hanzi: '考试', items: [{ ...navPractice, label: 'Luyện đề & kỹ năng' }] },
+        { id: 'classroom-group', label: 'Lớp của tôi', hanzi: '班级', items: [navHomework, navProfile] },
       ];
   const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
 
