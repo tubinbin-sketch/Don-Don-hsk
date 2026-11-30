@@ -1190,8 +1190,12 @@ export default function App() {
         { id: 'account', label: 'Tài khoản', items: [navProfile, navAdmin] },
       ]
     : [
-        { id: 'learn', label: 'Học', items: [navHome, navLesson, navDictionary, navFlashcard] },
-        { id: 'practice-group', label: 'Luyện', items: [navPractice, navShadowing, navDictation, navReading, navLiterature] },
+        // Điều hướng theo kỹ năng: Từ vựng · Nghe–Nói · Đọc · Thi HSK.
+        { id: 'learn', label: 'Học', items: [navHome, navLesson] },
+        { id: 'skill-vocab', label: 'Từ vựng', items: [navDictionary, navFlashcard] },
+        { id: 'skill-listen-speak', label: 'Nghe · Nói', items: [navShadowing, navDictation] },
+        { id: 'skill-read', label: 'Đọc · Ngữ pháp', items: [navReading, navLiterature] },
+        { id: 'skill-exam', label: 'Thi HSK', items: [{ ...navPractice, label: 'Luyện đề & kỹ năng' }] },
         { id: 'classroom-group', label: 'Lớp của tôi', items: [navHomework, navProfile] },
       ];
   const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
@@ -1204,7 +1208,7 @@ export default function App() {
   const tabBarMoreItems: NavItem[] =
     userProfile.role === 'teacher'
       ? [navProfile, navLesson, navTeacherExams, navDictionary, navFlashcard, navPractice, navHomework, navShadowing, navSettings]
-      : [navProfile, navFlashcard, navDictionary, navShadowing, navHomework, navLiterature, navSettings];
+      : [navProfile, navFlashcard, navDictionary, navShadowing, navDictation, navReading, navHomework, navLiterature, navSettings];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'

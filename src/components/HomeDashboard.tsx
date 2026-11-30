@@ -38,6 +38,7 @@ import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
 import { TodayPlanCard } from './home/TodayPlanCard';
 import { DailyTipCard } from './home/DailyTipCard';
+import { StreakMilestoneCard } from './home/StreakMilestoneCard';
 import { buildLearningPath, buildTodayPlan, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
 import {
@@ -723,6 +724,8 @@ export function HomeDashboard({
           />
 
           <DailyTipCard />
+
+          <StreakMilestoneCard streakDays={streakDaysCount} />
 
         <section
           aria-labelledby="daily-quests-heading"
