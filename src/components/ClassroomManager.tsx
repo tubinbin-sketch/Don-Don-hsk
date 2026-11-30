@@ -622,10 +622,10 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
             {hasClass ? (
               <span className="inline-flex items-center gap-2">
                 <span>
-                  Mã lớp:{' '}
+                  <span lang="zh-CN" className="font-hanzi text-primary-text">班级码</span> Mã lớp:{' '}
                   <strong
                     data-testid="active-class-join-code-badge"
-                    className="font-semibold text-primary tabular-nums tracking-wide"
+                    className="cn-seal ml-1 px-2.5 py-1 text-sm font-semibold tabular-nums tracking-[0.2em] font-sans"
                   >
                     {resolvedClassMeta.joinCode || '—'}
                   </strong>
