@@ -10,6 +10,7 @@ import {
   History,
   Layers,
   Lightbulb,
+  Link2,
   PenTool,
   Sparkles,
   ThumbsUp,
@@ -58,7 +59,7 @@ export interface WordExample {
 
 export type DictExample = WordExample;
 
-export type WordDetailTabId = 'vocab' | 'hanzi' | 'examples' | 'mnemonics';
+export type WordDetailTabId = 'vocab' | 'hanzi' | 'collocations' | 'examples' | 'mnemonics';
 
 interface WordDetailCardProps {
   entry: DictEntry;
@@ -116,6 +117,17 @@ export function WordDetailCard({
     () => getLexiconEntrySync(entry.hanzi, entry),
     [entry]
   );
+
+  const collocationPhrases = useMemo(() => {
+    const word = entry.hanzi;
+    const fromLexicon = lexicon?.collocations ?? [];
+    const seen = new Set(fromLexicon.map((c) => c.pattern));
+    const fromCompounds = [
+      ...(lexicon?.compounds ?? []).map((c) => ({ word: c.word, pinyin: c.pinyin, meaning: c.meaning })),
+      ...related.map((r) => ({ word: r.hanzi, pinyin: r.pinyin, meaning: r.meaning.split(';')[0] })),
+    ].filter((c) => c.word !== word && c.word.includes(word) && !seen.has(c.word) && (seen.add(c.word), true));
+    return { fromLexicon, fromCompounds: fromCompounds.slice(0, 12) };
+  }, [entry.hanzi, lexicon, related]);
 
   const polyphonicInfo = useMemo(
     () => analyzePolyphonicWord(entry.hanzi),
@@ -456,6 +468,11 @@ export function WordDetailCard({
         {[
           { id: 'vocab' as const, label: 'Giải nghĩa & Ví dụ', icon: BookOpen },
           { id: 'hanzi' as const, label: `Hán tự & Lục thư (${chars.length})`, icon: Compass },
+          {
+            id: 'collocations' as const,
+            label: `Kết hợp từ (${collocationPhrases.fromLexicon.length + collocationPhrases.fromCompounds.length})`,
+            icon: Link2,
+          },
           { id: 'examples' as const, label: `Tất cả câu ví dụ (${mergedExamples.length})`, icon: Layers },
           { id: 'mnemonics' as const, label: `Ngữ pháp & Mẹo nhớ (${matchedGrammar.length + mnemonics.length})`, icon: Lightbulb },
         ].map((tab) => {
@@ -1060,6 +1077,73 @@ export function WordDetailCard({
       )}
 
       {/* TAB 3: VÍ DỤ SONG NGỮ KÈM PINYIN TỪNG CHỮ */}
+      {/* TAB: KẾT HỢP TỪ (COLLOCATIONS) */}
+      {activeTab === 'collocations' && (
+        <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-collocations">
+          {collocationPhrases.fromLexicon.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Cụm kết hợp thường gặp
+              </h3>
+              {collocationPhrases.fromLexicon.map((c) => (
+                <div
+                  key={c.pattern}
+                  data-testid={`collocation-${c.pattern}`}
+                  className="rounded-2xl bg-surface-2/80 border border-border p-4 flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <p lang="zh-CN" className="font-hanzi text-lg font-semibold text-ink">{c.pattern}</p>
+                    <p className="text-sm text-ink-muted">{c.meaning}</p>
+                    {c.example && (
+                      <p lang="zh-CN" className="font-hanzi text-sm text-ink">
+                        {c.example}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => speakChinese(c.example || c.pattern)}
+                    aria-label={`Nghe cụm ${c.pattern}`}
+                    className="w-9 h-9 rounded-full bg-primary-soft text-primary hover:bg-primary hover:text-on-primary grid place-items-center shrink-0 cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {collocationPhrases.fromCompounds.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
+                Từ, cụm từ chứa “{entry.hanzi}”
+              </h3>
+              <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
+                {collocationPhrases.fromCompounds.map((c) => (
+                  <button
+                    key={c.word}
+                    type="button"
+                    onClick={() => onSelectWord(c.word)}
+                    className="text-left rounded-xl bg-surface-2 hover:bg-primary-soft/50 border border-border p-2.5 transition cursor-pointer"
+                  >
+                    <span lang="zh-CN" className="font-hanzi text-lg font-semibold text-ink">{c.word}</span>
+                    <p className="text-xs text-primary truncate">{c.pinyin}</p>
+                    <p className="text-xs text-ink-muted line-clamp-1">{c.meaning}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {collocationPhrases.fromLexicon.length + collocationPhrases.fromCompounds.length === 0 && (
+            <p
+              data-testid="dict-collocations-empty"
+              className="rounded-2xl border border-dashed border-border bg-surface-2/50 p-3.5 text-xs text-ink-muted leading-relaxed"
+            >
+              Chưa có dữ liệu kết hợp từ cho “{entry.hanzi}”. Xem tab câu ví dụ để thấy từ này đứng cạnh những từ nào.
+            </p>
+          )}
+        </div>
+      )}
+
       {activeTab === 'examples' && (
         <div className="space-y-3 animate-rise-in" data-testid="dict-tabpanel-examples">
           {mergedExamples.map((ex, i) => (
