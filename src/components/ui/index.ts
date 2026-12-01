@@ -28,3 +28,4 @@ export { Breadcrumbs, type BreadcrumbItem, type BreadcrumbsProps } from './Bread
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { EmptyState } from './EmptyState';
 export { HanziText, type HanziTextProps } from './HanziText';
+export { RoomHeader } from './RoomHeader';
