@@ -2936,9 +2936,12 @@ html[data-theme-dark="true"] {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--token-primary-text, var(--token-primary));
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
 }
 .cn-eyebrow [lang="zh-CN"] {
   font-family: var(--font-hanzi);
+  white-space: nowrap;
   letter-spacing: 0.2em;
   text-transform: none;
 }

@@ -122,8 +122,10 @@ export function PricingPage({
     >
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary-text">
-            Gói học &amp; Thương mại hóa minh bạch
+          <p className="cn-eyebrow">
+            <span lang="zh-CN">学习套餐</span>
+            <span aria-hidden="true">·</span>
+            <span>Gói học minh bạch</span>
           </p>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
             Chọn gói phù hợp cho tự học, giáo viên hoặc trung tâm
@@ -225,7 +227,7 @@ export function TermsOfServicePage({
     >
       <article className="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8">
         <header className="space-y-2 border-b border-border pb-6">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary-text">Pháp lý</p>
+          <p className="cn-eyebrow"><span lang="zh-CN">服务条款</span><span aria-hidden="true">·</span><span>Pháp lý</span></p>
           <h1 className="text-3xl font-extrabold text-ink">Điều khoản sử dụng &amp; Chính sách dịch vụ</h1>
           <p className="text-sm text-ink-muted">Cập nhật lần cuối: 2026 · Áp dụng cho nền tảng DonDon HSK.</p>
         </header>
@@ -291,7 +293,7 @@ export function UserGuidePage({
     >
       <article className="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-8">
         <header className="space-y-2 border-b border-border pb-6">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary-text">Hướng dẫn</p>
+          <p className="cn-eyebrow"><span lang="zh-CN">使用指南</span><span aria-hidden="true">·</span><span>Hướng dẫn</span></p>
           <h1 className="text-3xl font-extrabold text-ink">Bắt đầu hiệu quả với DonDon HSK</h1>
           <p className="text-sm sm:text-base text-ink-muted">
             Quy trình 4 bước giúp học viên tự học duy trì nhịp học đều đặn và giáo viên vận hành lớp học nhanh gọn.
@@ -300,14 +302,14 @@ export function UserGuidePage({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-border bg-surface p-5 space-y-2">
-            <h2 className="text-base font-bold text-ink">Bước 1 · Chọn mục tiêu HSK</h2>
+            <h2 className="flex items-center gap-2.5 text-base font-bold text-ink"><span lang="zh-CN" aria-hidden="true" className="cn-seal h-8 w-8 shrink-0 text-base">一</span>Bước 1 · Chọn mục tiêu HSK</h2>
             <p className="text-sm text-ink-muted">
               Vào trang <Link to="/ho-so" className="font-semibold text-primary hover:underline">Hồ sơ</Link> để chọn
               cấp độ HSK 1–6 mục tiêu và thời lượng học mỗi ngày (10–60 phút). Trang Tổng quan sẽ tự lập kế hoạch phù hợp.
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-5 space-y-2">
-            <h2 className="text-base font-bold text-ink">Bước 2 · Học từ &amp; Ôn Flashcard SRS</h2>
+            <h2 className="flex items-center gap-2.5 text-base font-bold text-ink"><span lang="zh-CN" aria-hidden="true" className="cn-seal h-8 w-8 shrink-0 text-base">二</span>Bước 2 · Học từ &amp; Ôn Flashcard SRS</h2>
             <p className="text-sm text-ink-muted">
               Học slide trong <Link to="/hoc" className="font-semibold text-primary hover:underline">Bài học</Link> hoặc
               tra từ tại <Link to="/tu-dien" className="font-semibold text-primary hover:underline">Từ điển</Link>,
@@ -315,19 +317,33 @@ export function UserGuidePage({
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-5 space-y-2">
-            <h2 className="text-base font-bold text-ink">Bước 3 · Rèn viết &amp; Shadowing</h2>
+            <h2 className="flex items-center gap-2.5 text-base font-bold text-ink"><span lang="zh-CN" aria-hidden="true" className="cn-seal h-8 w-8 shrink-0 text-base">三</span>Bước 3 · Rèn viết &amp; Shadowing</h2>
             <p className="text-sm text-ink-muted">
               Mở <Link to="/viet-chu" className="font-semibold text-primary hover:underline">Luyện viết</Link> để rèn bút thuận trên ô 米字格
               và <Link to="/shadowing" className="font-semibold text-primary hover:underline">Shadowing</Link> để luyện nghe nói, bài đọc và văn học Trung Hoa.
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-5 space-y-2">
-            <h2 className="text-base font-bold text-ink">Bước 4 · Tham gia lớp học &amp; Nộp bài</h2>
+            <h2 className="flex items-center gap-2.5 text-base font-bold text-ink"><span lang="zh-CN" aria-hidden="true" className="cn-seal h-8 w-8 shrink-0 text-base">四</span>Bước 4 · Tham gia lớp học &amp; Nộp bài</h2>
             <p className="text-sm text-ink-muted">
               Nếu học theo lớp, nhập mã lớp tại <Link to="/dang-nhap" className="font-semibold text-primary hover:underline">Đăng nhập</Link> để
               nhận bài giảng, làm bài tập ở <Link to="/bai-tap" className="font-semibold text-primary hover:underline">Bài tập được giao</Link> và xem nhận xét của giáo viên.
             </p>
           </div>
+        </div>
+
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-muted">
+            Sẵn sàng rồi? Bắt đầu với Bước 1 — chỉ mất chưa đến một phút.
+          </p>
+          <button
+            type="button"
+            onClick={onStartLearning}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer whitespace-nowrap"
+          >
+            <span>Bắt đầu học miễn phí</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </article>
     </PublicLayout>

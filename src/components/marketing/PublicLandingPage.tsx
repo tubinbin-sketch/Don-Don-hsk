@@ -378,34 +378,38 @@ export function PublicLandingPage({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-            <div className="rounded-2xl border border-border bg-canvas p-5">
-              <Brain className="h-5 w-5 text-primary" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-bold text-ink">Gia sư Hán ngữ theo trình độ</h3>
-              <p className="mt-1.5 text-sm text-ink-muted">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+              <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">师</span>
+              <Brain className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <h3 className="relative mt-3 text-base font-bold text-ink">Gia sư Hán ngữ theo trình độ</h3>
+              <p className="relative mt-1.5 text-sm text-ink-muted">
                 Giải thích bản chất từ vựng, cụm collocation bản xứ, phân biệt từ dễ nhầm và trả lời ngắn gọn bằng tiếng Việt.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-canvas p-5">
-              <PenTool className="h-5 w-5 text-primary" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-bold text-ink">Chấm bài viết &amp; Câu tự luận</h3>
-              <p className="mt-1.5 text-sm text-ink-muted">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+              <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">改</span>
+              <PenTool className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <h3 className="relative mt-3 text-base font-bold text-ink">Chấm bài viết &amp; Câu tự luận</h3>
+              <p className="relative mt-1.5 text-sm text-ink-muted">
                 Phân tích lỗi ngữ pháp, gợi ý câu sửa tự nhiên và niêm phong kết quả chấm bài phía máy chủ chống chỉnh sửa điểm.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-canvas p-5">
-              <AudioLines className="h-5 w-5 text-primary" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-bold text-ink">Hỗ trợ luyện nói có ghi chú rõ ràng</h3>
-              <p className="mt-1.5 text-sm text-ink-muted">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+              <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">说</span>
+              <AudioLines className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <h3 className="relative mt-3 text-base font-bold text-ink">Hỗ trợ luyện nói có ghi chú rõ ràng</h3>
+              <p className="relative mt-1.5 text-sm text-ink-muted">
                 Nhận xét cấu trúc câu và độ khớp nội dung từ bản ghi lời nói; minh bạch giới hạn chưa chấm thanh điệu âm học chuyên sâu.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-canvas p-5">
-              <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-bold text-ink">Đề xuất học tập dựa trên dữ liệu thật</h3>
-              <p className="mt-1.5 text-sm text-ink-muted">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+              <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">据</span>
+              <ShieldCheck className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <h3 className="relative mt-3 text-base font-bold text-ink">Đề xuất học tập dựa trên dữ liệu thật</h3>
+              <p className="relative mt-1.5 text-sm text-ink-muted">
                 Bộ máy xác định tự tính lịch ôn SRS và phân tích từ hay sai trực tiếp từ tiến độ thực của bạn trước khi gọi AI.
               </p>
             </div>
@@ -494,30 +498,37 @@ export function PublicLandingPage({
       <section className="border-y border-border bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-primary-text">
-              Lộ trình chuẩn hóa
+            <p className="cn-eyebrow">
+              <span lang="zh-CN">学习路线</span>
+              <span aria-hidden="true">·</span>
+              <span>Lộ trình chuẩn hóa</span>
             </p>
             <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               Từ nền tảng HSK 1 đến nâng cao HSK 6, sẵn sàng mở rộng HSK 3.0
             </h2>
           </div>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {HSK_PATH_LEVELS.map((step) => (
-              <div
+          <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {HSK_PATH_LEVELS.map((step, idx) => (
+              <li
                 key={step.level}
-                className="rounded-2xl border border-border bg-canvas p-5 space-y-2"
+                className="cn-panel relative rounded-2xl bg-canvas p-5 space-y-2"
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-base font-extrabold text-ink">{step.level}</h3>
-                  <span className="text-xs font-semibold text-primary-text">
-                    <span lang="zh-CN" className="font-hanzi">{step.hanzi}</span> · {step.band}
+                <div className="flex items-center gap-3">
+                  <span lang="zh-CN" aria-hidden="true" className="cn-seal h-10 w-10 shrink-0 text-lg">
+                    {'一二三四五六'[idx]}
                   </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-extrabold text-ink">{step.level}</h3>
+                    <p className="text-xs font-semibold text-primary-text">
+                      <span lang="zh-CN" className="font-hanzi">{step.hanzi}</span> · {step.band}
+                    </p>
+                  </div>
                 </div>
                 <p className="text-sm leading-relaxed text-ink-muted">{step.focus}</p>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
@@ -567,7 +578,14 @@ export function PublicLandingPage({
         </div>
 
         {/* Final Conversion Banner */}
-        <div className="mt-12 rounded-3xl border border-border bg-surface p-8 text-center">
+        <div className="cn-hero relative mt-12 overflow-hidden rounded-3xl p-8 text-center">
+          <PandaMascot className="mx-auto mb-3 h-16 w-16" />
+          <p lang="zh-CN" className="font-hanzi text-lg font-bold tracking-[0.2em] text-primary-text">
+            千里之行，始于足下
+          </p>
+          <p className="mb-3 text-xs italic text-ink-subtle">
+            Hành trình ngàn dặm bắt đầu từ một bước chân (《道德经》)
+          </p>
           <h2 className="text-xl sm:text-2xl font-extrabold text-ink">
             Sẵn sàng bắt đầu buổi học tiếng Trung đầu tiên hôm nay?
           </h2>
