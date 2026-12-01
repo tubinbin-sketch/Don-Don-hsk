@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Search, Volume2, X } from 'lucide-react';
+import { useReveal } from '../../hooks/useReveal';
 import {
   GENRE_LABELS,
   READING_PASSAGES,
@@ -20,6 +21,7 @@ interface Props {
 
 /** Trang Đọc: bài ngắn theo cấp độ và thể loại; chạm chữ Hán để tra nhanh. */
 export function ReadingStudio({ onLookupWord }: Props) {
+  useReveal();
   const [tier, setTier] = useState<ReadingTier | 'all'>('all');
   const [genre, setGenre] = useState<ReadingGenre | 'all'>('all');
   const [open, setOpen] = useState<ReadingPassage | null>(null);
@@ -137,6 +139,17 @@ export function ReadingStudio({ onLookupWord }: Props) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4" data-testid="reading-studio">
+      <header data-skill="read" data-testid="reading-studio-header" className="reveal flex items-center gap-3">
+        <span className="skill-chip h-10 w-10 shrink-0" aria-hidden="true">
+          <BookOpen className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-ink">
+            Phòng đọc <span lang="zh-CN" className="skill-text font-hanzi text-sm font-medium">阅读</span>
+          </h2>
+          <p className="text-xs text-ink-muted">Chọn bài theo cấp và chủ đề; chạm vào từ để tra nhanh.</p>
+        </div>
+      </header>
       <div className="space-y-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Cấp độ">
           <button type="button" className={chip(tier === 'all')} onClick={() => setTier('all')}>Mọi cấp độ</button>

@@ -11,6 +11,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { useReveal } from '../hooks/useReveal';
 import type { StrokeData, VocabSlide } from '../data/chineseData';
 import { fetchHanziWriterCharacter } from '../utils/chineseEngine';
 import {
@@ -27,7 +28,6 @@ import {
 } from '../utils/storageService';
 import { StrokeWritingStudio, type StrokeWritingStudioHandle } from './lesson/StrokeWritingStudio';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
-import { GlassIcon } from './ui/GlassIcon';
 import { LazyErrorBoundary } from './LazyErrorBoundary';
 
 const WorksheetPreviewModal = React.lazy(() =>
@@ -51,6 +51,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   onToggleLearned,
   onOpenFlashcard,
 }) => {
+  useReveal();
   const [activeCharIdx, setActiveCharIdx] = useState(0);
   const [hydratedCharMap, setHydratedCharMap] = useState<Record<string, StrokeData>>({});
   const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
@@ -176,15 +177,17 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
       aria-labelledby="writing-studio-heading"
     >
       {/* Studio Header */}
-      <header className="rounded-3xl bg-surface border border-border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-(--ds-shadow-card)">
+      <header data-skill="write" className="skill-card reveal overflow-hidden rounded-3xl bg-surface border border-border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-(--ds-shadow-card)">
         <div className="flex items-start gap-3.5 min-w-0">
-          <GlassIcon icon={PenLine} size="md" />
+          <span className="skill-chip skill-card-icon h-10 w-10 shrink-0" aria-hidden="true">
+            <PenLine className="h-5 w-5" />
+          </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="writing-studio-heading" className="text-lg sm:text-xl font-bold text-ink">
                 Phòng luyện viết chữ Hán (<span lang="zh-CN" className="font-hanzi">米字格</span>)
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary text-xs font-semibold tabular-nums">
+              <span className="px-2.5 py-0.5 rounded-full bg-(--skill-bg) text-(--skill-fg) text-xs font-semibold tabular-nums">
                 Đã luyện {practicedCount}/{slides.length} từ
               </span>
             </div>

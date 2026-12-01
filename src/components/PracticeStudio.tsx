@@ -20,7 +20,9 @@ import {
   Sparkles,
   Volume2,
   XCircle,
+  ClipboardCheck,
 } from 'lucide-react';
+import { useReveal } from '../hooks/useReveal';
 import type { VocabSlide } from '../data/chineseData';
 import { appStore } from '../context/AppStoreContext';
 import {
@@ -358,6 +360,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
   slides,
   studentName,
 }) => {
+  useReveal();
   const navigate = useNavigate();
   const { tab } = useParams<{ tab?: string }>();
   const activeTab: PracticeTab = TABS.some((t) => t.id === tab) ? (tab as PracticeTab) : 'ghep-cau';
@@ -736,11 +739,15 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       <section
         data-testid="practice-center-hub"
         aria-label="Trung tâm luyện tập HSK"
-        className="rounded-[20px] bg-surface border border-border p-4 sm:p-5 shadow-xs space-y-4"
+        data-skill="exam"
+        className="skill-card reveal overflow-hidden rounded-[20px] bg-surface border border-border p-4 sm:p-5 shadow-xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            <p className="skill-text inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
+              <span className="skill-chip skill-card-icon h-6 w-6 !rounded-md" aria-hidden="true">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+              </span>
               Trung tâm luyện tập HSK
             </p>
             <h2 className="text-lg sm:text-xl font-bold text-ink mt-0.5">

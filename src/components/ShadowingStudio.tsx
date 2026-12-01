@@ -25,6 +25,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { useReveal } from '../hooks/useReveal';
 import type { VocabSlide } from '../data/chineseData';
 import {
   GENRE_LABELS,
@@ -285,6 +286,7 @@ export const ShadowingStudio: React.FC<{
   initialVideoId,
   initialVideoTimestamp,
 }) => {
+  useReveal();
   const initialPassage = initialPassageId
     ? READING_PASSAGES.find((item) => item.id === initialPassageId) || null
     : null;
@@ -1111,6 +1113,17 @@ export const ShadowingStudio: React.FC<{
 
   return (
     <div className="space-y-4" data-testid="shadowing-studio">
+      <header data-skill="listen" data-testid="shadowing-studio-header" className="reveal flex items-center gap-3">
+        <span className="skill-chip h-10 w-10 shrink-0" aria-hidden="true">
+          <Mic className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-ink">
+            Shadowing <span lang="zh-CN" className="skill-text font-hanzi text-sm font-medium">跟读</span>
+          </h2>
+          <p className="text-xs text-ink-muted">Nghe câu mẫu, nói theo và so ngữ điệu.</p>
+        </div>
+      </header>
       {/* Top Content Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div

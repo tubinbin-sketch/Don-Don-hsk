@@ -293,7 +293,7 @@ export function IntelligentLearningPanel({
       </div>
 
       {/* Hàng 3: Lộ trình HSK 1-6 (sẵn sàng mở rộng HSK 3.0) */}
-      <Card>
+      <Card data-skill="read" className="skill-card overflow-hidden">
         <CardHeader
           title="Lộ trình HSK 1–6 (tương thích HSK 3.0)"
           description="Chọn cấp độ mục tiêu nhanh để điều chỉnh gợi ý hằng ngày."
