@@ -18,6 +18,13 @@ export interface PublicLayoutProps {
  * Hướng dẫn (/huong-dan), Điều khoản (/dieu-khoan), Quyền riêng tư (/chinh-sach-rieng-tu).
  * Tuân thủ 3-zone Top Bar Contract: Thương hiệu trái · Điều hướng giữa · 1 CTA chính phải.
  */
+const PUBLIC_NAV_LINKS = [
+  { to: '/gioi-thieu', label: 'Giới thiệu' },
+  { to: '/tu-dien', label: 'Từ điển HSK' },
+  { to: '/bang-gia', label: 'Gói học' },
+  { to: '/huong-dan', label: 'Hướng dẫn' },
+];
+
 export function PublicLayout({
   children,
   onStartLearning,
@@ -43,18 +50,11 @@ export function PublicLayout({
           </Link>
 
           <nav aria-label="Điều hướng công khai" className="hidden md:flex items-center gap-6 text-sm font-medium text-ink-muted">
-            <Link to="/gioi-thieu" className="hover:text-ink transition-colors whitespace-nowrap">
-              Giới thiệu
-            </Link>
-            <Link to="/tu-dien" className="hover:text-ink transition-colors whitespace-nowrap">
-              Từ điển HSK
-            </Link>
-            <Link to="/bang-gia" className="hover:text-ink transition-colors whitespace-nowrap">
-              Gói học
-            </Link>
-            <Link to="/huong-dan" className="hover:text-ink transition-colors whitespace-nowrap">
-              Hướng dẫn
-            </Link>
+            {PUBLIC_NAV_LINKS.map((link) => (
+              <Link key={link.to} to={link.to} className="hover:text-ink transition-colors whitespace-nowrap">
+                {link.label}
+              </Link>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -95,6 +95,31 @@ export function PublicLayout({
             )}
           </div>
         </div>
+        <nav
+          aria-label="Điều hướng công khai (di động)"
+          className="md:hidden border-t border-border"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 text-sm font-medium text-ink-muted [scrollbar-width:none]">
+            {PUBLIC_NAV_LINKS.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 hover:text-ink"
+              >
+                {link.label}
+              </Link>
+            ))}
+            {onOpenLogin && (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="sm:hidden inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 font-semibold text-primary-text cursor-pointer"
+              >
+                {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập'}
+              </button>
+            )}
+          </div>
+        </nav>
       </header>
 
       <div className="flex-1">{children}</div>
