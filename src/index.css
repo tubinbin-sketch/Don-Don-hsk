@@ -3122,3 +3122,86 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
 .xz-student-card { transition: transform .2s, box-shadow .2s; }
 .xz-student-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgb(120 40 20 / 0.45); }
 @media (prefers-reduced-motion: reduce) { .xz-student-card:hover { transform: none; } }
+
+/* ============================================================================
+   MÀU NHẤN THEO KỸ NĂNG — [data-skill] đặt --skill-bg / --skill-fg từ các cặp
+   tint sẵn có, nên tự theo chủ đề sáng/tối. Dùng chung cho trang công khai lẫn app.
+   词汇 tím · 写 son · 听说 ngọc · 读 lam · 语法 hổ phách · 考试 lục · 班级 lam.
+   ============================================================================ */
+[data-skill="vocab"]   { --skill-bg: var(--tint-violet-bg); --skill-fg: var(--tint-violet-fg); }
+[data-skill="write"]   { --skill-bg: var(--tint-rose-bg);   --skill-fg: var(--tint-rose-fg); }
+[data-skill="listen"]  { --skill-bg: var(--tint-teal-bg);   --skill-fg: var(--tint-teal-fg); }
+[data-skill="read"]    { --skill-bg: var(--tint-blue-bg);   --skill-fg: var(--tint-blue-fg); }
+[data-skill="grammar"] { --skill-bg: var(--tint-amber-bg);  --skill-fg: var(--tint-amber-fg); }
+[data-skill="exam"]    { --skill-bg: var(--tint-green-bg);  --skill-fg: var(--tint-green-fg); }
+[data-skill="class"]   { --skill-bg: var(--tint-blue-bg);   --skill-fg: var(--tint-blue-fg); }
+
+.skill-chip {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-2xl);
+  background: var(--skill-bg, var(--token-primary-soft));
+  color: var(--skill-fg, var(--token-primary));
+}
+.skill-text { color: var(--skill-fg, var(--token-primary-text, var(--token-primary))); }
+
+/* Thẻ kỹ năng: viền trên màu kỹ năng, nhấc nhẹ + quầng màu khi rê chuột. */
+.skill-card {
+  position: relative;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease, border-color 200ms ease;
+}
+.skill-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--skill-fg, var(--token-primary)), color-mix(in oklab, var(--skill-fg, var(--token-primary)) 30%, transparent));
+}
+.skill-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklab, var(--skill-fg, var(--token-primary)) 45%, var(--token-border));
+  box-shadow: 0 18px 32px -16px color-mix(in oklab, var(--skill-fg, var(--token-primary)) 55%, transparent);
+}
+.skill-card:hover .skill-card-icon { transform: rotate(-8deg) scale(1.08); }
+.skill-card-icon { transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.skill-card .cn-watermark { color: var(--skill-fg); opacity: 0.09; }
+
+/* Thanh tiến độ minh hoạ chạy đầy khi khối được nhìn thấy. */
+.skill-meter { height: 6px; border-radius: 999px; background: var(--token-surface-2); overflow: hidden; }
+.skill-meter > span {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: var(--skill-fg, var(--token-primary));
+  transition: width 1100ms cubic-bezier(0.22, 1, 0.36, 1) 250ms;
+}
+.is-visible .skill-meter > span, .skill-meter.is-visible > span { width: var(--meter, 60%); }
+
+/* Điều hướng trong app: icon của mục mang màu kỹ năng, mục đang chọn vẫn theo màu chính. */
+.app-nav-link[data-skill] svg { color: var(--skill-fg); }
+.app-nav-link[data-skill]:not([aria-current="page"]) .cn-nav-hanzi { color: color-mix(in oklab, var(--skill-fg) 70%, var(--token-ink-subtle)); }
+.app-nav-link[data-skill][aria-current="page"] { box-shadow: inset 3px 0 0 var(--skill-fg); }
+.nav-skill-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--skill-fg, var(--token-primary)); flex-shrink: 0; align-self: center; }
+.app-tabbar-link[data-skill]:not([aria-current="page"]) svg { color: var(--skill-fg); }
+
+/* Hiện dần khi cuộn tới. Không JS/giảm chuyển động → hiện ngay. */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity 600ms ease, transform 700ms cubic-bezier(0.22, 1, 0.36, 1); transition-delay: var(--reveal-delay, 0ms); }
+.reveal.is-visible { opacity: 1; transform: none; }
+
+/* Minh hoạ nổi trôi ở hero. */
+@keyframes skillFloat { 0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); } 50% { transform: translateY(-10px) rotate(calc(var(--tilt, 0deg) * -1)); } }
+.skill-float { animation: skillFloat var(--float-dur, 6s) ease-in-out infinite; animation-delay: var(--float-delay, 0s); }
+@keyframes skillOrbit { to { transform: rotate(360deg); } }
+.skill-orbit { animation: skillOrbit 40s linear infinite; }
+@keyframes gradientShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.skill-gradient-text {
+  background: linear-gradient(100deg, var(--tint-rose-fg), var(--tint-amber-fg), var(--tint-teal-fg), var(--tint-violet-fg), var(--tint-rose-fg));
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: gradientShift 10s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .skill-float, .skill-orbit, .skill-gradient-text { animation: none; }
+  .skill-card, .skill-card:hover, .skill-card-icon { transition: none; transform: none; }
+  .skill-meter > span { transition: none; width: var(--meter, 60%); }
+}

@@ -2,6 +2,7 @@ import { SheepLogo } from '../brand/SheepLogo';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, CircleUserRound, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
 import { TeacherThemePreset } from '../../data/chineseData';
+import { SKILL_BY_SECTION_ID, skillOfNav } from '../brand/skillAccent';
 
 export interface NavItem {
   id: string;
@@ -196,9 +197,13 @@ export function AppSidebar({
           {sections.map((section) => (
             <div key={section.id} className="relative z-10">
               {section.label && (
-                <div className="flex items-baseline gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
+                <div
+                  data-skill={SKILL_BY_SECTION_ID[section.id]}
+                  className="flex items-baseline gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle"
+                >
+                  {SKILL_BY_SECTION_ID[section.id] && <span aria-hidden="true" className="nav-skill-dot" />}
                   {section.hanzi && (
-                    <span lang="zh-CN" className="font-hanzi text-[13px] font-bold normal-case tracking-[0.15em] text-primary-text">
+                    <span lang="zh-CN" className={`font-hanzi text-[13px] font-bold normal-case tracking-[0.15em] ${SKILL_BY_SECTION_ID[section.id] ? 'skill-text' : 'text-primary-text'}`}>
                       {section.hanzi}
                     </span>
                   )}
@@ -223,6 +228,7 @@ export function AppSidebar({
                           item.onSelect();
                           if (!pinned) onOpenChange?.(false);
                         }}
+                        data-skill={skillOfNav(item.id)}
                         className={`app-nav-link cursor-pointer ${isActive ? '!bg-transparent' : ''}`}
                       >
                         <Icon aria-hidden="true" />
@@ -324,11 +330,14 @@ export function AppTabBar({
                       setMoreOpen(false);
                       item.onSelect();
                     }}
+                    data-skill={skillOfNav(item.id)}
                     className={`flex w-full min-h-14 items-center gap-3 rounded-2xl px-3.5 text-left text-sm font-medium cursor-pointer ${
                       isActive ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-ink'
                     }`}
                   >
-                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="skill-chip h-8 w-8 shrink-0 !rounded-xl" aria-hidden="true">
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
                     <span className="min-w-0 flex-1">{item.label}</span>
                     {badge && (
                       <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-white tabular-nums">
@@ -373,6 +382,7 @@ export function AppTabBar({
                     setMoreOpen(false);
                     item.onSelect();
                   }}
+                  data-skill={skillOfNav(item.id)}
                   className="app-tabbar-link w-full cursor-pointer"
                 >
                   <span className="relative inline-flex">

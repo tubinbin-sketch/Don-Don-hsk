@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../layout/Layouts';
 import { PandaMascot } from '../brand/PandaMascot';
+import type { SkillKey } from '../brand/skillAccent';
+import { useReveal } from '../../hooks/useReveal';
 
 export interface PublicLandingPageProps {
   onStartLearning: () => void;
@@ -34,6 +36,7 @@ const TESTIMONIALS_ENABLED = false;
 const LEARNING_EXPERIENCE_ITEMS = [
   {
     code: '01',
+    skill: 'vocab' as SkillKey,
     hanzi: '记',
     title: 'Từ vựng & Flashcard SRS',
     description:
@@ -45,6 +48,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '02',
+    skill: 'write' as SkillKey,
     hanzi: '写',
     title: 'Luyện viết chữ Hán 米字格',
     description:
@@ -56,6 +60,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '03',
+    skill: 'listen' as SkillKey,
     hanzi: '听',
     title: 'Nghe, Nói & Shadowing',
     description:
@@ -67,6 +72,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '04',
+    skill: 'read' as SkillKey,
     hanzi: '读',
     title: 'Đọc hiểu, Video & Văn học Trung Hoa',
     description:
@@ -78,6 +84,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '05',
+    skill: 'grammar' as SkillKey,
     hanzi: '典',
     title: 'Từ điển HSK & Ngữ pháp thực hành',
     description:
@@ -89,6 +96,7 @@ const LEARNING_EXPERIENCE_ITEMS = [
   },
   {
     code: '06',
+    skill: 'exam' as SkillKey,
     hanzi: '考',
     title: 'Luyện đề HSK 1–6 có hệ thống',
     description:
@@ -139,6 +147,21 @@ const HSK_PATH_LEVELS = [
   },
 ];
 
+const HERO_FLOATERS: { hanzi: string; skill: SkillKey; pos: string; tilt: string; dur: string; delay: string }[] = [
+  { hanzi: '听', skill: 'listen', pos: '-left-4 top-10', tilt: '-6deg', dur: '6s', delay: '0s' },
+  { hanzi: '说', skill: 'grammar', pos: '-right-3 top-24', tilt: '5deg', dur: '7s', delay: '-2s' },
+  { hanzi: '读', skill: 'read', pos: '-left-6 bottom-16', tilt: '4deg', dur: '6.5s', delay: '-1s' },
+  { hanzi: '写', skill: 'write', pos: '-right-5 -bottom-3', tilt: '-5deg', dur: '7.5s', delay: '-3s' },
+];
+
+const HERO_PLAN = [
+  { title: 'Ôn Flashcard SRS', sub: 'Lặp lại ngắt quãng từ sắp quên', mins: '8 phút', skill: 'vocab' as SkillKey, icon: Layers, meter: '72%' },
+  { title: 'Luyện viết chữ 学 · 习', sub: 'Kiểm tra đúng thứ tự nét trên ô 米字格', mins: '5 phút', skill: 'write' as SkillKey, icon: PenTool, meter: '45%' },
+  { title: 'Nghe & Shadowing hội thoại', sub: 'Tăng phản xạ nghe hiểu câu bản xứ', mins: '7 phút', skill: 'listen' as SkillKey, icon: AudioLines, meter: '30%' },
+];
+
+const LEVEL_SKILLS: SkillKey[] = ['vocab', 'listen', 'read', 'write', 'grammar', 'exam'];
+
 const FAQ_ITEMS = [
   {
     q: 'Tôi có thể bắt đầu học miễn phí trên DonDon HSK mà chưa cần đăng ký lớp học không?',
@@ -168,6 +191,7 @@ export function PublicLandingPage({
   isSignedIn = false,
 }: PublicLandingPageProps) {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  useReveal();
 
   return (
     <PublicLayout
@@ -197,7 +221,7 @@ export function PublicLandingPage({
 
             <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-5xl leading-[1.12]">
               Học tiếng Trung mỗi ngày —{' '}
-              <span className="text-primary-text">từ chữ Hán đầu tiên</span> đến chứng chỉ HSK.
+              <span className="skill-gradient-text">từ chữ Hán đầu tiên</span> đến chứng chỉ HSK.
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
@@ -243,8 +267,20 @@ export function PublicLandingPage({
           </div>
 
           {/* Product Preview Card — grounded in real DonDon HSK UI */}
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl border border-border bg-canvas p-5 sm:p-6 shadow-(--ds-shadow-card)">
+          <div className="relative lg:col-span-5">
+            {HERO_FLOATERS.map((f) => (
+              <span
+                key={f.hanzi}
+                aria-hidden="true"
+                lang="zh-CN"
+                data-skill={f.skill}
+                className={`skill-chip skill-float absolute z-10 hidden h-12 w-12 font-hanzi text-2xl font-bold shadow-(--ds-shadow-card) ring-2 ring-surface sm:grid ${f.pos}`}
+                style={{ '--tilt': f.tilt, '--float-dur': f.dur, '--float-delay': f.delay } as React.CSSProperties}
+              >
+                {f.hanzi}
+              </span>
+            ))}
+            <div className="relative rounded-3xl border border-border bg-canvas p-5 sm:p-6 shadow-(--ds-shadow-card)">
               <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
                 <div className="flex items-center gap-2.5">
                   <span className="grid h-10 w-10 place-items-center rounded-2xl bg-tint-violet" aria-hidden="true">
@@ -263,37 +299,30 @@ export function PublicLandingPage({
               </div>
 
               <div className="mt-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">Ôn Flashcard SRS</p>
-                    <p className="text-xs text-ink-muted">Lặp lại ngắt quãng từ sắp quên</p>
-                  </div>
-                  <span className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap">
-                    8 phút
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">
-                      Luyện viết chữ <span lang="zh-CN" className="font-serif">学 · 习</span>
-                    </p>
-                    <p className="text-xs text-ink-muted">Kiểm tra đúng thứ tự nét trên ô 米字格</p>
-                  </div>
-                  <span className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap">
-                    5 phút
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">Nghe &amp; Shadowing hội thoại</p>
-                    <p className="text-xs text-ink-muted">Tăng phản xạ nghe hiểu câu bản xứ</p>
-                  </div>
-                  <span className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap">
-                    7 phút
-                  </span>
-                </div>
+                {HERO_PLAN.map((row) => {
+                  const RowIcon = row.icon;
+                  return (
+                    <div
+                      key={row.title}
+                      data-skill={row.skill}
+                      className="reveal rounded-2xl border border-border bg-surface p-3.5"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="skill-chip h-9 w-9 shrink-0 !rounded-xl" aria-hidden="true">
+                          <RowIcon className="h-[18px] w-[18px]" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-ink">{row.title}</p>
+                          <p className="text-xs text-ink-muted">{row.sub}</p>
+                        </div>
+                        <span className="skill-text text-xs font-semibold tabular-nums whitespace-nowrap">{row.mins}</span>
+                      </div>
+                      <div className="skill-meter mt-2.5" aria-hidden="true">
+                        <span style={{ '--meter': row.meter } as React.CSSProperties} />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="mt-4 flex items-center justify-between rounded-2xl bg-primary-soft/70 px-4 py-3 text-xs font-semibold text-primary-text">
@@ -323,20 +352,24 @@ export function PublicLandingPage({
         </div>
 
         <div className="mt-8 grid gap-4 md:grid-cols-3">
-          {LEARNING_EXPERIENCE_ITEMS.map((item) => {
+          {LEARNING_EXPERIENCE_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             return (
               <article
                 key={item.code}
-                className={`relative overflow-hidden flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 ${
+                data-skill={item.skill}
+                style={{ '--reveal-delay': `${idx * 70}ms` } as React.CSSProperties}
+                className={`skill-card reveal overflow-hidden flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 ${
                   item.spanTwo ? 'md:col-span-2' : 'md:col-span-1'
                 }`}
               >
                 <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-3 -bottom-6 text-[9rem]">{item.hanzi}</span>
                 <div className="relative">
                   <div className="flex items-center justify-between gap-2">
-                    <span lang="zh-CN" className="cn-seal h-10 w-10 text-xl">{item.hanzi}</span>
-                    <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+                    <span lang="zh-CN" className="skill-chip skill-card-icon h-11 w-11 font-hanzi text-xl font-bold">{item.hanzi}</span>
+                    <span className="skill-chip h-9 w-9 !rounded-full" aria-hidden="true">
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
                   </div>
                   <h3 className="mt-3 text-lg font-bold text-ink">{item.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-ink-muted">
@@ -347,10 +380,10 @@ export function PublicLandingPage({
                 <div className="relative mt-5">
                   <Link
                     to={item.route}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-text hover:underline"
+                    className="skill-text group inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
                   >
                     <span>{item.cta}</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
                   </Link>
                 </div>
               </article>
@@ -378,36 +411,36 @@ export function PublicLandingPage({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+            <div data-skill="vocab" className="skill-card reveal overflow-hidden rounded-2xl border border-border bg-canvas p-5">
               <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">师</span>
-              <Brain className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <span className="skill-chip skill-card-icon relative h-10 w-10" aria-hidden="true"><Brain className="h-5 w-5" /></span>
               <h3 className="relative mt-3 text-base font-bold text-ink">Gia sư Hán ngữ theo trình độ</h3>
               <p className="relative mt-1.5 text-sm text-ink-muted">
                 Giải thích bản chất từ vựng, cụm collocation bản xứ, phân biệt từ dễ nhầm và trả lời ngắn gọn bằng tiếng Việt.
               </p>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+            <div data-skill="write" className="skill-card reveal overflow-hidden rounded-2xl border border-border bg-canvas p-5">
               <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">改</span>
-              <PenTool className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <span className="skill-chip skill-card-icon relative h-10 w-10" aria-hidden="true"><PenTool className="h-5 w-5" /></span>
               <h3 className="relative mt-3 text-base font-bold text-ink">Chấm bài viết &amp; Câu tự luận</h3>
               <p className="relative mt-1.5 text-sm text-ink-muted">
                 Phân tích lỗi ngữ pháp, gợi ý câu sửa tự nhiên và niêm phong kết quả chấm bài phía máy chủ chống chỉnh sửa điểm.
               </p>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+            <div data-skill="listen" className="skill-card reveal overflow-hidden rounded-2xl border border-border bg-canvas p-5">
               <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">说</span>
-              <AudioLines className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <span className="skill-chip skill-card-icon relative h-10 w-10" aria-hidden="true"><AudioLines className="h-5 w-5" /></span>
               <h3 className="relative mt-3 text-base font-bold text-ink">Hỗ trợ luyện nói có ghi chú rõ ràng</h3>
               <p className="relative mt-1.5 text-sm text-ink-muted">
                 Nhận xét cấu trúc câu và độ khớp nội dung từ bản ghi lời nói; minh bạch giới hạn chưa chấm thanh điệu âm học chuyên sâu.
               </p>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-canvas p-5">
+            <div data-skill="exam" className="skill-card reveal overflow-hidden rounded-2xl border border-border bg-canvas p-5">
               <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-2 -bottom-4 text-[6rem]">据</span>
-              <ShieldCheck className="relative h-5 w-5 text-primary" aria-hidden="true" />
+              <span className="skill-chip skill-card-icon relative h-10 w-10" aria-hidden="true"><ShieldCheck className="h-5 w-5" /></span>
               <h3 className="relative mt-3 text-base font-bold text-ink">Đề xuất học tập dựa trên dữ liệu thật</h3>
               <p className="relative mt-1.5 text-sm text-ink-muted">
                 Bộ máy xác định tự tính lịch ôn SRS và phân tích từ hay sai trực tiếp từ tiến độ thực của bạn trước khi gọi AI.
@@ -512,20 +545,25 @@ export function PublicLandingPage({
             {HSK_PATH_LEVELS.map((step, idx) => (
               <li
                 key={step.level}
-                className="cn-panel relative rounded-2xl bg-canvas p-5 space-y-2"
+                data-skill={LEVEL_SKILLS[idx]}
+                style={{ '--reveal-delay': `${idx * 80}ms` } as React.CSSProperties}
+                className="skill-card reveal cn-panel overflow-hidden rounded-2xl bg-canvas p-5 space-y-2"
               >
                 <div className="flex items-center gap-3">
-                  <span lang="zh-CN" aria-hidden="true" className="cn-seal h-10 w-10 shrink-0 text-lg">
+                  <span lang="zh-CN" aria-hidden="true" className="skill-chip skill-card-icon h-10 w-10 shrink-0 font-hanzi text-lg font-bold">
                     {'一二三四五六'[idx]}
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-base font-extrabold text-ink">{step.level}</h3>
-                    <p className="text-xs font-semibold text-primary-text">
+                    <p className="skill-text text-xs font-semibold">
                       <span lang="zh-CN" className="font-hanzi">{step.hanzi}</span> · {step.band}
                     </p>
                   </div>
                 </div>
                 <p className="text-sm leading-relaxed text-ink-muted">{step.focus}</p>
+                <div className="skill-meter" aria-hidden="true">
+                  <span style={{ '--meter': `${Math.round(((idx + 1) / HSK_PATH_LEVELS.length) * 100)}%` } as React.CSSProperties} />
+                </div>
               </li>
             ))}
           </ol>
@@ -579,7 +617,7 @@ export function PublicLandingPage({
 
         {/* Final Conversion Banner */}
         <div className="cn-hero relative mt-12 overflow-hidden rounded-3xl p-8 text-center">
-          <PandaMascot className="mx-auto mb-3 h-16 w-16" />
+          <PandaMascot className="skill-float mx-auto mb-3 h-16 w-16" />
           <p lang="zh-CN" className="font-hanzi text-lg font-bold tracking-[0.2em] text-primary-text">
             千里之行，始于足下
           </p>
