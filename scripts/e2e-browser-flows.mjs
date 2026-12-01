@@ -253,7 +253,7 @@ async function runE2EFlows() {
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });
-    await page.locator('header').click({ position: { x: 8, y: 8 } });
+    await page.getByTestId('floating-glass-dock').click({ position: { x: 8, y: 8 } });
     await page.keyboard.press('/');
     await page.waitForFunction(
       () => document.activeElement?.getAttribute('data-testid') === 'header-quick-search',
