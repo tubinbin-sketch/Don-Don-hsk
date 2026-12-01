@@ -1101,13 +1101,13 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     setAssistantMood('cheering');
     setQuickFeedback({
       type: 'success',
-      text: `Trợ giảng Don Don · 咚咚 đã phân tích & tạo bài giảng "${createdList
+      text: `Trợ giảng Đôn Đôn · 墩墩 đã phân tích & tạo bài giảng "${createdList
         .map((c) => `${c.hanzi} (${c.pinyin} · Hán Việt: ${c.hanViet} · ${c.meaning})`)
         .join(', ')}" kèm nét bút chuẩn HanziWriter và tranh minh họa!`,
     });
     speakChinese(createdList[0].hanzi);
 
-    // Enrich with Don Don & HanziWriter CDN if any created slide wasn't in our curated preset dictionary
+    // Enrich with Đôn Đôn & HanziWriter CDN if any created slide wasn't in our curated preset dictionary
     createdList.forEach((createdSlide) => {
       const isCurated = Boolean(SMART_HANZI_DICTIONARY[createdSlide.hanzi]);
       if (!isCurated && onUpdateSlide) {
@@ -2286,7 +2286,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         [['Space'], 'Phát âm'],
                         [['W'], 'Luyện viết'],
                         [['M'], 'Đánh dấu thuộc'],
-                        [['Ctrl+K'], 'Trợ giảng 咚咚'],
+                        [['Ctrl+K'], 'Trợ giảng 墩墩'],
                       ] as [string[], string][]
                     ).map(([keys, label]) => (
                       <span key={label} className="inline-flex items-center gap-1">

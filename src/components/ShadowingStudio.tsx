@@ -1153,7 +1153,7 @@ export const ShadowingStudio: React.FC<{
           className="inline-flex shrink-0 items-center gap-1.5 min-h-10 rounded-xl px-3.5 text-sm font-semibold bg-primary-soft text-primary hover:opacity-90 transition-opacity cursor-pointer"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
-          <span lang="zh-CN">咚咚</span> soạn bài
+          <span lang="zh-CN">墩墩</span> soạn bài
         </button>
       </div>
 

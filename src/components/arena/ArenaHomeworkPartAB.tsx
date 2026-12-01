@@ -263,7 +263,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
                         >
                           <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Hỏi 咚咚 câu này</span>
+                          <span>Hỏi 墩墩 câu này</span>
                         </button>
                       </div>
 
@@ -467,7 +467,7 @@ export const ArenaHomeworkPartAB: React.FC<ArenaHomeworkPartABProps> = ({
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold border border-transparent cursor-pointer"
                         >
                           <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Hỏi 咚咚 câu này</span>
+                          <span>Hỏi 墩墩 câu này</span>
                         </button>
                       </div>
 

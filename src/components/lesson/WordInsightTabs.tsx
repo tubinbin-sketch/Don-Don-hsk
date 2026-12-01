@@ -372,7 +372,7 @@ function CollocationsPanel({
     <div className="space-y-3 pt-3 text-left" data-testid="col1-collocations-panel">
       {groups.length === 0 ? (
         <p className="rounded-2xl bg-surface-2/70 px-3 py-3 text-sm text-ink-muted">
-          Chưa có cụm từ đi kèm cho “{slide.hanzi}”. Hỏi 咚咚 ở góc trên để được gợi ý thêm.
+          Chưa có cụm từ đi kèm cho “{slide.hanzi}”. Hỏi 墩墩 ở góc trên để được gợi ý thêm.
         </p>
       ) : (
         groups.map(([type, items]) => (

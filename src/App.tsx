@@ -1457,10 +1457,10 @@ export default function App() {
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
               className="interactive-spring-pill hidden lg:inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.96] text-sm font-medium text-ink transition cursor-pointer shrink-0"
-              title="Hỏi trợ giảng 咚咚"
+              title="Hỏi trợ giảng 墩墩"
             >
               <GlassIcon icon={Drum} size="sm" tone="solid" className="companion-idle-breathe" />
-              <span className="hidden sm:inline">Hỏi 咚咚</span>
+              <span className="hidden sm:inline">Hỏi 墩墩</span>
               <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
             </button>
 
@@ -2115,7 +2115,7 @@ export default function App() {
       </div>
 
 
-      {/* Trợ giảng 咚咚 — Mở từ nút trên thanh header cạnh Pomodoro hoặc phím tắt Ctrl+K (ẩn nút nổi FAB góc dưới để không che nút trên mobile) */}
+      {/* Trợ giảng 墩墩 — Mở từ nút trên thanh header cạnh Pomodoro hoặc phím tắt Ctrl+K (ẩn nút nổi FAB góc dưới để không che nút trên mobile) */}
       <LazyErrorBoundary compact>
         <Suspense fallback={null}>
           <DonDonAssistant

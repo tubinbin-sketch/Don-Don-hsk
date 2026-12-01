@@ -1301,7 +1301,7 @@ export function WordDetailCard({
                   className="rounded-2xl border border-dashed border-border bg-surface-2/50 p-3.5 text-xs text-ink-muted leading-relaxed"
                   data-testid="dict-mnemonics-empty"
                 >
-                  Chưa có mẹo nhớ nào cho chữ này. Bạn có thể nhờ <span lang="zh-CN">咚咚</span> gợi
+                  Chưa có mẹo nhớ nào cho chữ này. Bạn có thể nhờ <span lang="zh-CN">墩墩</span> gợi
                   ý một mẹo, hoặc tự viết mẹo của mình để nhớ lâu hơn.
                 </p>
               )}

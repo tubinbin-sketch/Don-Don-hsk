@@ -1,6 +1,6 @@
 /**
  * Advanced Shadowing, Tone Sandhi, Prosody, Adaptive Pinyin & Graded Content Engine
- * Inspired by Todaii Chinese & Hanzii Dict, engineered for Don Don HSK.
+ * Inspired by Todaii Chinese & Hanzii Dict, engineered for Đôn Đôn HSK.
  */
 import type { VocabSlide } from '../data/chineseData';
 import { CHAR_META_DICTIONARY, SMART_HANZI_DICTIONARY } from './chineseEngine';

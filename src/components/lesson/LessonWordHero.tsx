@@ -509,7 +509,7 @@ export function LessonAudioControls({
         data-testid="lesson-pronounce-practice-btn"
         aria-pressed={isRecording}
         onClick={onTogglePractice}
-        title="Đọc to từ này, Don Don sẽ chấm điểm phát âm"
+        title="Đọc to từ này, Đôn Đôn sẽ chấm điểm phát âm"
         className={`${base} ${
           isRecording ? 'bg-accent-soft text-accent ring-1 ring-accent/40' : 'liquid-glass-bar text-ink'
         }`}

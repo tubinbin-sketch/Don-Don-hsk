@@ -394,7 +394,7 @@ export const ArenaResultCard: React.FC<{
           className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold transition-colors cursor-pointer"
         >
           <MessageCircle className="w-4 h-4" aria-hidden="true" />
-          Hỏi 咚咚 về bài này
+          Hỏi 墩墩 về bài này
         </button>
       </div>
     </div>

@@ -45,6 +45,7 @@ import {
 import { contextSuggestionsFor, splitReplyIntoSegments } from '../utils/binbinContext';
 import { GlassIcon } from './ui/GlassIcon';
 import { PandaMascot } from './brand/PandaMascot';
+import type { PandaMood } from './brand/pandaMood';
 import { pickAssistantMood } from './brand/pandaMood';
 
 /** Unique message ids: two actions in the same millisecond must not share a React key. */
@@ -55,6 +56,15 @@ function nextMessageId(prefix: string): string {
 }
 
 export type AssistantMood = 'idle' | 'happy' | 'thinking' | 'speaking' | 'cheering';
+
+/** Trợ giảng dùng chung linh vật gấu trúc Đôn Đôn với toàn app. */
+const ASSISTANT_TO_PANDA_MOOD: Record<AssistantMood, PandaMood> = {
+  idle: 'studying',
+  happy: 'happy',
+  thinking: 'thinking',
+  speaking: 'happy',
+  cheering: 'cheering',
+};
 
 export interface DonDonAssistantProps {
   /** 'floating' renders the bottom-right copilot widget; 'inline' embeds a trigger + copilot workspace */
@@ -102,7 +112,7 @@ interface ChatMessage {
 }
 
 /**
- * Don Don (咚咚) — a little drum with a face. Same mood API as the old mascot:
+ * Biểu tượng trống cũ (không còn dùng trong khung trợ giảng — đã thay bằng gấu trúc Đôn Đôn).
  * idle · happy · cheering (sticks up) · thinking (looks up, "?") · speaking.
  */
 export const DonDonMascotSVG: React.FC<{
@@ -122,7 +132,7 @@ export const DonDonMascotSVG: React.FC<{
       viewBox="0 0 120 120"
       className={`${className} select-none companion-idle-breathe`}
       role="img"
-      aria-label="Don Don (咚咚)"
+      aria-label="Đôn Đôn (墩墩)"
     >
       <defs>
         <linearGradient id={shellId} x1="0%" y1="0%" x2="100%" y2="0%">
@@ -504,7 +514,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                     fallbackNotice: enriched.fallbackNotice,
                     aiError:
                       enriched.fallbackNotice ||
-                      'Kết nối AI Trợ giảng 咚咚 bị gián đoạn hoặc quá thời gian chờ.',
+                      'Kết nối AI Trợ giảng 墩墩 bị gián đoạn hoặc quá thời gian chờ.',
                     retryPayload: { actionType, queryText },
                   }
                 : m
@@ -547,7 +557,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                 aiError:
                   err instanceof Error
                     ? err.message
-                    : 'Không thể kết nối AI Trợ giảng 咚咚 lúc này.',
+                    : 'Không thể kết nối AI Trợ giảng 墩墩 lúc này.',
                 retryPayload: { actionType, queryText },
               }
             : m
@@ -727,7 +737,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     triggerAction(chip.id, chip.prompt);
   };
 
-  // Listen for contextual "Hỏi 咚咚 câu này" actions from AppStoreContext
+  // Listen for contextual "Hỏi 墩墩 câu này" actions from AppStoreContext
   useEffect(() => {
     if (!binbinAskPayload) return;
     const promptText = (binbinAskPayload.questionPrompt || '').trim();
@@ -753,7 +763,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold border border-highlight/60 shadow-sm transition-all duration-200 active:scale-95 cursor-pointer"
           >
             <Drum className="w-4 h-4" aria-hidden="true" />
-            <span>Trợ giảng Don Don · 咚咚</span>
+            <span>Trợ giảng Đôn Đôn · 墩墩</span>
           </button>
         </div>
       );
@@ -774,8 +784,8 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             setIsOpen(true);
             window.setTimeout(() => chatInputRef.current?.focus(), 80);
           }}
-          title="Hỏi Trợ giảng Don Don · 咚咚 (Ctrl+K / Cmd+K)"
-          aria-label="Mở Trợ giảng Don Don · 咚咚 (Ctrl+K)"
+          title="Hỏi Trợ giảng Đôn Đôn · 墩墩 (Ctrl+K / Cmd+K)"
+          aria-label="Mở Trợ giảng Đôn Đôn · 墩墩 (Ctrl+K)"
           data-testid="binbin-floating-toggle"
           className="group relative inline-flex items-center gap-2.5 pl-2.5 pr-3.5 py-2 rounded-2xl liquid-glass-card border border-primary/35 bg-surface/90 text-ink shadow-xl hover:shadow-2xl hover:-translate-y-0.5 active:scale-95 transition-all duration-200 cursor-pointer"
         >
@@ -784,7 +794,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-surface" />
           </span>
           <span className="hidden sm:flex flex-col items-start leading-tight">
-            <span className="text-xs font-bold text-ink">Trợ giảng 咚咚</span>
+            <span className="text-xs font-bold text-ink">Trợ giảng 墩墩</span>
             <span className="text-[10px] text-ink-muted font-medium">
               {activeSlide?.hanzi ? `Từ: ${activeSlide.hanzi}` : 'Hỏi nhanh AI'}
             </span>
@@ -828,12 +838,12 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
       <div className="px-3 py-2.5 bg-surface/90 backdrop-blur-md text-ink flex items-center justify-between gap-2 shrink-0 border-b border-border">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-primary-soft p-0.5 shrink-0">
-            <DonDonMascotSVG mood={mood} className="w-full h-full" />
+            <PandaMascot mood={ASSISTANT_TO_PANDA_MOOD[mood]} animated className="w-full h-full" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-semibold text-ink whitespace-nowrap">
-                {title || 'Trợ giảng 咚咚'}
+                {title || 'Trợ giảng 墩墩'}
               </span>
               <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-2 border border-border text-[10px] font-mono text-ink-muted">
                 Ctrl+K
@@ -1281,7 +1291,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
               <span />
               <span />
             </span>
-            <span>咚咚 đang soạn câu trả lời</span>
+            <span>墩墩 đang soạn câu trả lời</span>
           </div>
         )}
       </div>
@@ -1339,7 +1349,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
           <input
             ref={chatInputRef}
             type="text"
-            aria-label="Nhập câu hỏi hoặc từ vựng cho trợ giảng 咚咚"
+            aria-label="Nhập câu hỏi hoặc từ vựng cho trợ giảng 墩墩"
             data-testid="binbin-chat-input"
             value={userInput}
             onChange={(e) => setUserInput(e.target.value)}
@@ -1353,7 +1363,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             aria-label={
               isListeningMic
                 ? 'Dừng thu âm giọng nói tiếng Trung'
-                : 'Thu âm giọng nói tiếng Trung để 咚咚 dịch và chữa câu'
+                : 'Thu âm giọng nói tiếng Trung để 墩墩 dịch và chữa câu'
             }
             className={`inline-flex items-center justify-center w-8 h-8 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer ${
               isListeningMic
@@ -1379,7 +1389,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         </form>
 
         <p data-testid="binbin-footer-label" className="text-[11px] text-ink-subtle text-center">
-          咚咚 dùng AI và có thể nhầm — hãy kiểm tra lại với giáo viên khi cần.
+          墩墩 dùng AI và có thể nhầm — hãy kiểm tra lại với giáo viên khi cần.
         </p>
       </div>
     </div>

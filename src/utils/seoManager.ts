@@ -56,7 +56,7 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
     return {
       title: `${SITE_NAME} — Nền tảng học tiếng Trung HSK 1–6 thông minh & quản lý lớp học`,
       description:
-        'Học tiếng Trung HSK bài bản với Flashcard SRS, luyện viết chữ Hán 米字格, Shadowing, luyện đề, trợ giảng AI 咚咚 và nền tảng quản lý lớp học cho giáo viên.',
+        'Học tiếng Trung HSK bài bản với Flashcard SRS, luyện viết chữ Hán 米字格, Shadowing, luyện đề, trợ giảng AI 墩墩 và nền tảng quản lý lớp học cho giáo viên.',
       canonicalPath: '/gioi-thieu',
       robots: 'index, follow',
       ogType: 'website',
