@@ -14,6 +14,8 @@ interface TodayPlanCardProps {
   onOpen: (id: PlanItemId) => void;
 }
 
+const SKILL: Record<PlanItemId, string> = { vocab: 'vocab', srs: 'vocab', writing: 'write', shadowing: 'listen' };
+
 const ICONS: Record<PlanItemId, React.ComponentType<{ className?: string }>> = {
   vocab: BookOpen,
   srs: RotateCcw,
@@ -84,11 +86,12 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
                 onClick={() => onOpen(it.id)}
                 data-testid={`today-plan-item-${it.id}`}
                 data-completed={it.completed}
-                className="flex min-h-12 w-full items-center gap-3 py-2 text-left cursor-pointer hover:bg-surface-2 rounded-lg px-1"
+                data-skill={SKILL[it.id]}
+                className="skill-row flex min-h-12 w-full items-center gap-3 py-2 text-left cursor-pointer hover:bg-surface-2 rounded-lg px-1"
               >
                 <span
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${
-                    it.completed ? 'bg-success text-white' : 'bg-surface-2 text-ink-muted'
+                    it.completed ? 'bg-success text-white' : 'skill-chip'
                   }`}
                 >
                   {it.completed ? <Check className="h-4 w-4" aria-hidden="true" /> : <Icon className="h-3.5 w-3.5" />}

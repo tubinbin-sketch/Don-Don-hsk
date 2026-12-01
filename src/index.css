@@ -3205,3 +3205,8 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
   .skill-card, .skill-card:hover, .skill-card-icon { transition: none; transform: none; }
   .skill-meter > span { transition: none; width: var(--meter, 60%); }
 }
+
+/* Dòng kế hoạch trong app: vạch màu kỹ năng bên trái, trượt nhẹ khi rê chuột. */
+.skill-row { box-shadow: inset 3px 0 0 var(--skill-fg, transparent); transition: transform 200ms ease, background-color 150ms ease; }
+.skill-row:hover { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .skill-row:hover { transform: none; } }
