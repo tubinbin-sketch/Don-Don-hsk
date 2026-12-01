@@ -1,6 +1,8 @@
+import { RoomHeader } from '../ui/RoomHeader';
+import { useReveal } from '../../hooks/useReveal';
 import React, { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpenText, ChevronRight, Headphones, PenLine, Upload } from 'lucide-react';
+import { ArrowLeft, BookOpenText, ChevronRight, GraduationCap, Headphones, PenLine, Upload } from 'lucide-react';
 import {
   HSK_LEVELS,
   SKILL_LABELS,
@@ -96,17 +98,20 @@ export function HskPracticeHub({ view }: { view: HskHubView }) {
 }
 
 function Shelf() {
+  useReveal();
   const navigate = useNavigate();
   const shared = useSharedExams();
   return (
     <div className="space-y-6 pb-16" data-testid="hsk-shelf">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-ink">Kệ sách luyện thi HSK</h1>
-          <p className="mt-1 max-w-xl text-sm text-ink-muted">
-            Mỗi cuốn là một cấp, đề theo dạng HSK 2.0. Mở sách để làm đề thi hỗn hợp hoặc luyện riêng Nghe, Đọc, Viết.
-          </p>
-        </div>
+        <RoomHeader
+          skill="exam"
+          icon={GraduationCap}
+          title="Kệ sách luyện thi HSK"
+          hanzi="考试"
+          description="Mỗi cuốn là một cấp, đề theo dạng HSK 2.0. Mở sách để làm đề hỗn hợp hoặc luyện riêng Nghe, Đọc, Viết."
+          testId="hsk-shelf-room-header"
+        />
         <div className="flex flex-wrap gap-2">
         <SharedUploadButton canUpload={shared.canUpload} />
         <button
