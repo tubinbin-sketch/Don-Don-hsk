@@ -28,7 +28,10 @@ import {
   Award,
   Info,
   Eye,
+  Presentation,
 } from 'lucide-react';
+import { RoomHeader } from './ui/RoomHeader';
+import { useReveal } from '../hooks/useReveal';
 import { Toast } from './Toast';
 import { StrokeData, VocabSlide } from '../data/chineseData';
 import { SlideIllustration, VOCAB_PHOTO_MAP } from './SlideIllustration';
@@ -162,6 +165,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Ở chế độ Flashcard, ẩn thanh tìm từ và dải từ vựng của trang Bài học:
   // Flashcard tự chọn thẻ theo lịch ôn, nên hai thanh này không có tác dụng ở đây.
   const isPhoneFlashcardSession = roleMode === 'student' && studentStudyMode === 'flashcard';
+  useReveal([roleMode]);
   const [showPinyin, setShowPinyin] = useState(true);
   const [showMeaning, setShowMeaning] = useState(true);
   const [showVietnamese, setShowVietnamese] = useState(true);
@@ -1380,6 +1384,27 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
       return (
         <div className="w-full max-w-full box-border space-y-3 min-w-0">
+          {!isPhoneFlashcardSession && (
+            roleMode === 'teacher' ? (
+              <RoomHeader
+                skill="write"
+                icon={Presentation}
+                title="Soạn bài giảng"
+                hanzi="备课"
+                description="Soạn thẻ từ, trình chiếu và giao bài cho lớp"
+                testId="lesson-builder-room-header"
+              />
+            ) : (
+              <RoomHeader
+                skill="read"
+                icon={BookOpen}
+                title="Bài học hôm nay"
+                hanzi="课文"
+                description="Học từ mới, nghe phát âm và luyện viết từng chữ"
+                testId="lesson-room-header"
+              />
+            )
+          )}
           {/* =================================================================
               TIER 2: UNIFIED SEARCH, FILTER POPOVER & CLASSROOM TOOLS BAR
               ================================================================= */}

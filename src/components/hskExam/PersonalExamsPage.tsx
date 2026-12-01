@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Headphones, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { RoomHeader } from '../ui/RoomHeader';
+import { useReveal } from '../../hooks/useReveal';
+import { ArrowLeft, ChevronRight, FileUp, Headphones, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import {
   HSK_VERSIONS,
   PERSONAL_LEVELS,
@@ -311,6 +313,7 @@ function sharedAudioType(file: File): string {
  */
 export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal' | 'shared' }) {
   const shared = target === 'shared';
+  useReveal([shared]);
   const sharedAccess = useSharedExams();
   const navigate = useNavigate();
   const [examFile, setExamFile] = useState<File | null>(null);
@@ -555,9 +558,16 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kệ sách
       </button>
 
-      <div>
-        <h1 className="text-2xl font-extrabold text-ink">{shared ? 'Tải đề HSK lên' : 'Tải đề cá nhân lên'}</h1>
-        <p className="mt-1 text-sm text-ink-muted">
+      <div className="space-y-2">
+        <RoomHeader
+          skill="exam"
+          icon={FileUp}
+          title={shared ? 'Tải đề HSK lên' : 'Tải đề cá nhân lên'}
+          hanzi={shared ? '题库' : '我的试卷'}
+          description={shared ? 'Kho đề thi HSK chung' : 'Đề riêng trên máy này'}
+          testId="exam-upload-room-header"
+        />
+        <p className="text-sm text-ink-muted">
           {shared
             ? 'Đề đăng lên kho đề HSK chung: mọi người dùng thấy trong cuốn sách đúng cấp. Tải file đề (PDF hoặc ảnh, có thể cả cuốn sách) và file nghe (MP3 hoặc ZIP). AI tách đề, đọc đáp án và ghép file nghe; mỗi đề được lưu thành một file riêng. Chỉ đăng tài liệu bạn có quyền chia sẻ.'
             : 'Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; AI chỉ đọc file đề để tách đề và lấy đáp án.'}
