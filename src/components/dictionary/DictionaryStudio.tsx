@@ -48,6 +48,8 @@ import {
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
 import { GlassIcon } from '../ui/GlassIcon';
+import { RoomHeader } from '../ui/RoomHeader';
+import { useReveal } from '../../hooks/useReveal';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { DictionarySearchBar } from './DictionarySearchBar';
 import { HandwritingAndOcrBar } from './HandwritingAndOcrBar';
@@ -183,6 +185,7 @@ export function DictionaryStudio({
   initialQuery?: string;
   toneColors?: boolean;
 }) {
+  useReveal();
   const [activeMode, setActiveMode] = useState<DictionaryMode>('search');
   const [query, setQuery] = useState(initialQuery);
   const [hits, setHits] = useState<DictSearchHit[]>([]);
@@ -487,31 +490,19 @@ export function DictionaryStudio({
   return (
     <section className="space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
       {/* 1. Header: Tiêu đề, mô tả ngắn, hành động phụ */}
-      <header className="rounded-3xl bg-surface border border-border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-(--ds-shadow-card)">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <GlassIcon icon={BookOpenCheck} size="md" />
-          <div className="min-w-0">
-            <p className="cn-eyebrow mb-1">
-              <span lang="zh-CN">汉语词典</span>
-              <span aria-hidden="true">·</span>
-              <span>Chữ Hán · Pinyin · Hán Việt</span>
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="dictionary-heading" className="text-xl font-bold text-ink">
-                Từ điển Hán ngữ &amp; HSK 2.0 / 3.0
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary text-xs font-semibold">
-                120.000+ mục từ
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs sm:text-sm text-ink-muted">
-              Tra cứu tức thì bằng chữ Hán (giản/phồn thể), Pinyin, âm Hán Việt, tra ngược Việt → Trung hoặc tiếng Anh — tải lười siêu nhẹ, lưu cache ngoại tuyến.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
+      <div className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card)">
+        <RoomHeader
+          skill="vocab"
+          icon={BookOpenCheck}
+          title="Từ điển Hán ngữ"
+          hanzi="汉语词典"
+          headingId="dictionary-heading"
+          badge="120.000+ mục từ"
+          description="Tra bằng chữ Hán (giản/phồn), Pinyin, âm Hán Việt, tra ngược Việt → Trung hoặc tiếng Anh."
+          testId="dictionary-room-header"
+          actions={
+            <>
+              <button
             type="button"
             data-testid="dict-header-notebook-btn"
             onClick={() => setShowNotebookCreator((v) => !v)}
@@ -528,8 +519,10 @@ export function DictionaryStudio({
             <Layers className="h-4 w-4" aria-hidden="true" />
             <span>Ôn Flashcard</span>
           </button>
-        </div>
-      </header>
+            </>
+          }
+        />
+      </div>
 
       {/* Thanh chuyển chế độ học thuật trong Từ điển */}
       <nav

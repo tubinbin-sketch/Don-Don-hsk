@@ -15,11 +15,12 @@ export function SmartReviewCard({ dueCount, mistakes, reviewedRecords, onReview 
   return (
     <section
       data-testid="home-smart-review"
+      data-skill="vocab"
       aria-labelledby="smart-review-heading"
-      className="rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
+      className="skill-card overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
     >
       <h3 id="smart-review-heading" className="inline-flex items-center gap-2 text-sm font-bold text-ink">
-        <Brain className="h-4 w-4 text-primary" aria-hidden="true" /> Ôn tập thông minh
+        <Brain className="h-4 w-4 skill-text" aria-hidden="true" /> Ôn tập thông minh
       </h3>
 
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
