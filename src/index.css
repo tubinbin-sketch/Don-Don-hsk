@@ -3210,3 +3210,11 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
 .skill-row { box-shadow: inset 3px 0 0 var(--skill-fg, transparent); transition: transform 200ms ease, background-color 150ms ease; }
 .skill-row:hover { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .skill-row:hover { transform: none; } }
+
+/* Dừng animation trang trí khi khuất màn hình — gắn bởi src/utils/pauseOffscreenAnimations.ts */
+[data-anim-off],
+[data-anim-off] *,
+[data-anim-off]::before,
+[data-anim-off]::after {
+  animation-play-state: paused !important;
+}

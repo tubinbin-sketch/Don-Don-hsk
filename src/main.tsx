@@ -6,6 +6,7 @@ import { AppErrorBoundary } from './components/LazyErrorBoundary';
 import { initClientErrorReporting } from './utils/clientErrorReporter';
 import './index.css';
 import { purgeLegacyDemoData } from './utils/storageService';
+import { initPauseOffscreenAnimations } from './utils/pauseOffscreenAnimations';
 
 import { registerSW } from 'virtual:pwa-register';
 
@@ -24,6 +25,7 @@ if (typeof window !== 'undefined') {
   });
 
   initClientErrorReporting();
+  initPauseOffscreenAnimations();
 }
 
 createRoot(document.getElementById('root')!).render(
