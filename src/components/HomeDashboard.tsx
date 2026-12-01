@@ -24,6 +24,10 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import type { SkillKey } from './brand/skillAccent';
+
+/** Nhiệm vụ → màu kỹ năng (mục không có trong bảng dùng màu nghe-nói). */
+const QUEST_SKILL: Record<string, SkillKey> = { flashcard_10: 'vocab', writing_3: 'write' };
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
 import { speakChinese, subscribeSpeakingState } from '../utils/speech';
@@ -733,11 +737,15 @@ export function HomeDashboard({
         <section
           aria-labelledby="daily-quests-heading"
           data-testid="home-daily-quests-card"
-          className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
+          data-skill="exam"
+          className="skill-card overflow-hidden rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
           style={{ '--stagger': 6 } as React.CSSProperties}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <h3 id="daily-quests-heading" className="text-[15px] font-semibold text-ink">
+            <h3 id="daily-quests-heading" className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
+              <span className="skill-chip skill-card-icon h-7 w-7 !rounded-lg" aria-hidden="true">
+                <Target className="h-4 w-4" />
+              </span>
               Nhiệm vụ hôm nay
             </h3>
             <p data-testid="home-daily-quests-xp" className="text-xs text-ink-muted tabular-nums">
@@ -758,7 +766,7 @@ export function HomeDashboard({
                 }
               };
               return (
-                <li key={quest.id}>
+                <li key={quest.id} data-skill={QUEST_SKILL[quest.id] ?? 'listen'}>
                   <button
                     type="button"
                     data-testid={`daily-quest-${quest.id}`}
@@ -770,7 +778,7 @@ export function HomeDashboard({
                       className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors ${
                         quest.completed
                           ? 'border-success bg-success text-surface'
-                          : 'border-border-strong text-transparent group-hover:border-primary'
+                          : 'border-border-strong text-transparent group-hover:border-(--skill-fg)'
                       }`}
                     >
                       <Check className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />
@@ -788,7 +796,7 @@ export function HomeDashboard({
                     <span className="hidden w-20 shrink-0 sm:block" aria-hidden="true">
                       <span className="block h-1 overflow-hidden rounded-full bg-surface-2">
                         <span
-                          className={`block h-full rounded-full ${quest.completed ? 'bg-success' : 'bg-primary'}`}
+                          className={`block h-full rounded-full ${quest.completed ? 'bg-success' : 'bg-(--skill-fg)'}`}
                           style={{ width: `${pct}%` }}
                         />
                       </span>

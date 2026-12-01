@@ -1,4 +1,5 @@
 import React from 'react';
+import { useReveal } from '../../hooks/useReveal';
 import { Check, ChevronRight, Clock, Route } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import {
@@ -19,15 +20,20 @@ const STATUS_LABEL = { done: 'Hoàn thành', current: 'Đang học', upcoming: '
 /** HSK 1–6 path built only from the learner's current word set and its `learned` flags. */
 export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: LearningPathCardProps) {
   const remaining = path.totalWords - path.learnedWords;
+  useReveal([path.totalWords]);
   return (
     <section
       data-testid="home-learning-path"
       aria-labelledby="learning-path-heading"
-      className="rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
+      data-skill="read"
+      className="skill-card reveal overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id="learning-path-heading" className="inline-flex items-center gap-2 text-sm font-bold text-ink">
-          <Route className="h-4 w-4 text-primary" aria-hidden="true" /> Lộ trình HSK
+          <span className="skill-chip skill-card-icon h-7 w-7 !rounded-lg" aria-hidden="true">
+            <Route className="h-4 w-4" />
+          </span>
+          Lộ trình HSK
         </h3>
         <span className="text-xs text-ink-muted tabular-nums">
           {path.learnedWords}/{path.totalWords} từ

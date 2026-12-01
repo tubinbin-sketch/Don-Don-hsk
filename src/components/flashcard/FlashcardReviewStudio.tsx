@@ -12,7 +12,9 @@ import {
   Target,
   Undo2,
   Volume2,
+  Layers,
 } from 'lucide-react';
+import { useReveal } from '../../hooks/useReveal';
 import type { VocabSlide } from '../../data/chineseData';
 import { buildFlashcardMemoryTip, FlashcardGrade } from '../../utils/flashcardPhysics';
 import {
@@ -178,6 +180,7 @@ export function FlashcardReviewStudio({
   onSwitchToHomework?: () => void;
   onSwitchToWriting?: () => void;
 }) {
+  useReveal();
   const slideById = useMemo(() => new Map(slides.map((s) => [s.id, s])), [slides]);
   const now = Date.now();
   const counts = useMemo(
@@ -472,9 +475,16 @@ export function FlashcardReviewStudio({
     >
       {/* ---------------- Bộ thẻ: chọn bộ, tiến độ, tùy chọn ---------------- */}
       <aside aria-label="Bộ thẻ và tùy chọn" hidden={focusMode} className="min-w-0 space-y-4 lg:sticky lg:top-4">
-        <div data-testid="flashcard-studio-header" className="hidden lg:block">
-          <h2 className="text-[15px] font-semibold text-ink">Flashcard</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">Ôn theo lịch nhắc lại: từ sắp quên được hỏi trước.</p>
+        <div data-testid="flashcard-studio-header" data-skill="vocab" className="reveal hidden lg:flex items-start gap-2.5">
+          <span className="skill-chip h-9 w-9 shrink-0 !rounded-xl" aria-hidden="true">
+            <Layers className="h-4.5 w-4.5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-ink">
+              Flashcard <span lang="zh-CN" className="skill-text font-hanzi text-xs font-medium">卡片</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-muted">Ôn theo lịch nhắc lại: từ sắp quên được hỏi trước.</p>
+          </div>
         </div>
 
         <div
