@@ -12,11 +12,12 @@ export function DailyTipCard() {
     <section
       aria-labelledby="daily-tip-heading"
       data-testid="home-daily-tip-card"
-      className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
+      data-skill="grammar"
+      className="skill-card overflow-hidden rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="daily-tip-heading" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-          <Lightbulb className="w-4 h-4 text-primary" aria-hidden="true" />
+          <Lightbulb className="w-4 h-4 skill-text" aria-hidden="true" />
           Mẹo hằng ngày
         </h2>
         <div className="flex items-center gap-1 text-xs text-ink-subtle">
@@ -29,15 +30,15 @@ export function DailyTipCard() {
           </button>
         </div>
       </div>
-      <p className="mt-2 text-sm font-semibold text-primary">{tip.title}</p>
+      <p className="mt-2 text-sm font-semibold skill-text">{tip.title}</p>
       <p className="mt-1 text-sm text-ink-muted leading-relaxed">{tip.body}</p>
       {tip.zh && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-2/80 p-3">
           <div>
             <p lang="zh-CN" className="font-hanzi text-lg text-ink">{tip.zh}</p>
-            {tip.pinyin && <p className="text-xs text-primary">{tip.pinyin}</p>}
+            {tip.pinyin && <p className="text-xs skill-text">{tip.pinyin}</p>}
           </div>
-          <button type="button" onClick={() => speakChinese(tip.zh!)} aria-label={`Nghe ${tip.zh}`} className="w-9 h-9 rounded-full bg-primary-soft text-primary hover:bg-primary hover:text-on-primary grid place-items-center cursor-pointer">
+          <button type="button" onClick={() => speakChinese(tip.zh!)} aria-label={`Nghe ${tip.zh}`} className="w-9 h-9 rounded-full skill-chip hover:opacity-80 grid place-items-center cursor-pointer">
             <Volume2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
