@@ -1,5 +1,19 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## RoomHeader khu giáo viên, màu kỹ năng Bài học, lưới hai cột Bài tập (2026-12-01)
+
+### Đã làm
+- **Khu giáo viên** dùng `RoomHeader` + `data-skill` như trang học viên:
+  - `/giao-vien/soan-bai` (`SlideDeckStudio`, vai giáo viên): "Soạn bài giảng 备课", màu `write`.
+  - Kho đề thi (`/luyen-tap/tai-de-hsk`, `PersonalExamsPage`): "Tải đề HSK lên 题库", màu `exam` (đề cá nhân: "我的试卷").
+  - Tab Chấm bài AI (`ClassroomManager`): "Chấm bài AI 批改作业", màu `write`, nhãn số bài chờ chấm. `useReveal` giờ chạy lại khi đổi tab (trước đây phần tử `.reveal` của tab mới không bao giờ hiện).
+- **/hoc trước đó chưa có màu kỹ năng** — đã thêm `RoomHeader` "Bài học hôm nay 课文", màu `read` (ẩn trong phiên Flashcard trên điện thoại như thanh tìm từ).
+- **Lưới hai cột**: `/hoc`, `/flashcard`, `/tu-dien`, `/shadowing` vốn đã có lưới hai (ba) cột từ 1024px nên giữ nguyên. Chỉ `/bai-tap` còn một cột: từ 1280px cột trái là thông tin bài + câu hỏi, cột phải (22rem, dính khi cuộn) là trạng thái nộp + tiến trình. Dưới 1280px xếp chồng như cũ.
+
+### Kết quả kiểm tra
+- `tsc --noEmit` sạch, unit test 393/393, `vite build` OK, E2E 4/4 PASS (Chromium cục bộ).
+- Ảnh chụp 1280px và 390px: `docs/screenshots/ui-2026-12-01/`.
+
 ## Dừng animation trang trí khi khuất màn hình (2026-12-01)
 
 ### Đã làm
