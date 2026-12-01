@@ -84,6 +84,13 @@ async function runE2EFlows() {
 
     const pageErrors = [];
     page.on('pageerror', (err) => {
+      // Lỗi nội bộ của script nhúng YouTube (www-widgetapi tải từ youtube.com/ytimg.com) không phải lỗi app.
+      const stack = String(err.stack || '');
+      if (/youtube\.com|ytimg\.com|www-widgetapi/.test(stack) && !stack.includes(BASE_URL)) {
+        console.warn(`   ⚠ Bỏ qua lỗi script YouTube bên thứ ba: ${err.message}`);
+        return;
+      }
+      console.error('   ✗ Lỗi trang:', stack || err.message);
       pageErrors.push(err.message || String(err));
     });
 
