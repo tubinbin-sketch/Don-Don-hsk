@@ -1,5 +1,20 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Dừng animation trang trí khi khuất màn hình (2026-12-01)
+
+### Đã làm
+- Xử lý mục dang dở của đợt "Kính lỏng": animation vô hạn (sao, cánh hoa, mây, tre, lửa, gấu trúc, shimmer…) trước đây vẫn chạy khi đã cuộn khỏi màn hình.
+- `src/utils/pauseOffscreenAnimations.ts`: một `IntersectionObserver` (lề 200px) gắn `data-anim-off` cho 26 lớp trang trí khi khuất; `MutationObserver` tự bắt phần tử React gắn/tháo sau này. Gọi một lần trong `src/main.tsx`, không sửa component nào.
+- `src/index.css`: `[data-anim-off]` và con cháu → `animation-play-state: paused`.
+- Không đụng animation chức năng (sóng âm khi ghi, chấm đang gõ, skeleton tải) và nền `body::before` (luôn nằm trong khung nhìn).
+
+### Kết quả kiểm tra thật
+- Chromium headless: phần tử đầu trang `running` → cuộn xuống `paused`; phần tử gắn động cuối trang `paused` → khi cuộn tới `running`.
+
+### Còn dang dở
+- Vẫn chưa chạy được `npm run lint`/`build`/unit test tại chỗ (container không có `node_modules`).
+- Lưới nội dung các trang `/hoc`, `/flashcard`, `/tu-dien`, `/bai-tap`, `/shadowing`, khu giáo viên vẫn là lưới cũ.
+
 ## Kính lỏng: nền động, vật liệu kính, chrome nổi và lưới hai cột (2026-11-16)
 
 ### Vì sao phải có lớp nền trước
