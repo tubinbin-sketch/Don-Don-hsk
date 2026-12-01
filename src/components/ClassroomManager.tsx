@@ -19,6 +19,8 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
+import { RoomHeader } from './ui/RoomHeader';
+import { useReveal } from '../hooks/useReveal';
 import { INITIAL_VOCAB_SLIDES, VocabSlide } from '../data/chineseData';
 import {
   awardStudentBonusPoints,
@@ -103,6 +105,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   onStudentCountChange,
   slides,
 }) => {
+  useReveal();
   const { classId: routeClassId } = useParams<{ classId?: string }>();
   const [studentsList, setStudentsList] = useState<ClassStudent[]>(() => getStoredStudentRoster());
   const [submissionsList, setSubmissionsList] = useState<ClassSubmissionRecord[]>(() =>
@@ -610,14 +613,14 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       {/* Class header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-border">
         <div className="min-w-0 space-y-1.5">
-          <p className="cn-eyebrow">
-            <span lang="zh-CN">班级管理</span>
-            <span aria-hidden="true">·</span>
-            <span>Quản lý lớp</span>
-          </p>
-          <h2 className="text-xl sm:text-2xl font-semibold text-ink leading-snug text-balance">
-            {hasClass ? resolvedClassMeta.className : 'Chưa có lớp học'}
-          </h2>
+          <RoomHeader
+            skill="class"
+            icon={Users}
+            title={hasClass ? resolvedClassMeta.className : 'Chưa có lớp học'}
+            hanzi="班级管理"
+            description="Quản lý lớp"
+            testId="classroom-room-header"
+          />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
             {hasClass ? (
               <span className="inline-flex items-center gap-2">

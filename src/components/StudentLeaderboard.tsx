@@ -7,6 +7,8 @@ import {
   Flame,
   Trophy,
 } from 'lucide-react';
+import { RoomHeader } from './ui/RoomHeader';
+import { useReveal } from '../hooks/useReveal';
 import { LeaderboardEntry } from '../data/chineseData';
 import { getStoredStudentRoster, ClassStudent } from './ClassroomManager';
 import { EmptyState } from './ui/EmptyState';
@@ -70,6 +72,7 @@ export const StudentLeaderboard: React.FC<StudentLeaderboardProps> = ({
   currentStudentStreak,
   hasSubmitted = false,
 }) => {
+  useReveal();
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'all'>('today');
   const [privacyMaskEnabled, setPrivacyMaskEnabled] = useState<boolean>(() => {
     try {
@@ -229,24 +232,15 @@ export const StudentLeaderboard: React.FC<StudentLeaderboardProps> = ({
     >
       {/* Leaderboard Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-inverse text-white flex items-center justify-center shrink-0 shadow-sm">
-            <Trophy className="w-5 h-5 text-highlight" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-bold text-ink">
-                Bảng Xếp Hạng Thi Đua Lớp Học
-              </h2>
-              <span className="px-2 py-0.5 rounded-full bg-primary-soft text-ink text-xs font-bold uppercase">
-                {allEntries.length} học viên
-              </span>
-            </div>
-            <p className="text-xs text-ink-muted mt-1 max-w-[60ch]">
-              Điểm, thời gian hoàn thành (giây) và chuỗi Streak của cả lớp
-            </p>
-          </div>
-        </div>
+        <RoomHeader
+          skill="class"
+          icon={Trophy}
+          title="Bảng xếp hạng lớp"
+          hanzi="排行榜"
+          badge={`${allEntries.length} học viên`}
+          description="Điểm, thời gian hoàn thành (giây) và chuỗi Streak của cả lớp"
+          testId="leaderboard-room-header"
+        />
 
         {/* Period Filter Pills & Privacy Mask Toggle */}
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">

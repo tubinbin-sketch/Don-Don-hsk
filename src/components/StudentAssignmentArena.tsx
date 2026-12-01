@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ClipboardList } from 'lucide-react';
+import { ArrowRight, ClipboardList, PenLine } from 'lucide-react';
+import { RoomHeader } from './ui/RoomHeader';
+import { useReveal } from '../hooks/useReveal';
 import { VocabSlide } from '../data/chineseData';
 import { playGentleChime, speakChinese } from '../utils/speech';
 import { StudentLeaderboard } from './StudentLeaderboard';
@@ -94,6 +96,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
   studentName = 'Học viên',
   initialSection,
 }) => {
+  useReveal();
   const navigate = useNavigate();
   const latestAssignment = useAppStoreSelector((s) => s.latestAssignment);
   const submissionsVersion = useAppStoreSelector((s) => s.submissionsVersion);
@@ -546,34 +549,44 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
 
   if (!hasAssignmentQuestions(assignmentPackage)) {
     return (
-      <section
-        data-testid="empty-teacher-assignment-state"
-        className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 sm:p-8 text-center space-y-5 shadow-xs"
-      >
-        <div className="flex justify-center">
-          <GlassIcon icon={ClipboardList} size="lg" />
-        </div>
-        <div className="space-y-2">
-          <h2 className="text-lg sm:text-xl font-bold text-ink">
-            Chưa có bài tập nào được giao
-          </h2>
-          <p className="text-sm text-ink-muted leading-relaxed">
-            Khi giáo viên giao bài mới cho lớp, bài tập sẽ hiển thị tại đây. Trong lúc chờ, bạn có
-            thể sang trang Luyện tập để tự ôn HSK.
-          </p>
-        </div>
-        <div className="flex justify-center pt-1">
-          <button
-            type="button"
-            data-testid="empty-assignment-practice-btn"
-            onClick={() => navigate('/luyen-tap')}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover cursor-pointer"
-          >
-            <span>Sang trang Luyện tập</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      <div className="space-y-6">
+        <RoomHeader
+          skill="write"
+          icon={PenLine}
+          title="Bài tập"
+          hanzi="作业"
+          description="Làm bài giáo viên giao; câu trả lời tự lưu trên máy trong lúc làm."
+          testId="assignment-room-header"
+        />
+        <section
+          data-testid="empty-teacher-assignment-state"
+          className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 sm:p-8 text-center space-y-5 shadow-xs"
+        >
+          <div className="flex justify-center">
+            <GlassIcon icon={ClipboardList} size="lg" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-lg sm:text-xl font-bold text-ink">
+              Chưa có bài tập nào được giao
+            </h2>
+            <p className="text-sm text-ink-muted leading-relaxed">
+              Khi giáo viên giao bài mới cho lớp, bài tập sẽ hiển thị tại đây. Trong lúc chờ, bạn có
+              thể sang trang Luyện tập để tự ôn HSK.
+            </p>
+          </div>
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              data-testid="empty-assignment-practice-btn"
+              onClick={() => navigate('/luyen-tap')}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover cursor-pointer"
+            >
+              <span>Sang trang Luyện tập</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      </div>
     );
   }
 
@@ -627,6 +640,14 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
 
   return (
     <div className="space-y-6 pb-8">
+      <RoomHeader
+        skill="write"
+        icon={PenLine}
+        title="Bài tập"
+        hanzi="作业"
+        description="Làm bài giáo viên giao; câu trả lời tự lưu trên máy trong lúc làm."
+        testId="assignment-room-header"
+      />
       {/* Assignment Center Status Bar */}
       <div
         data-testid="assignment-center-status-bar"

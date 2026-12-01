@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Eye, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
+import { Check, Ear, Eye, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
+import { RoomHeader } from '../ui/RoomHeader';
+import { useReveal } from '../../hooks/useReveal';
 import { READING_PASSAGES, TIER_LABELS, type ReadingTier } from '../../data/readingLibrary';
 import { gradeDictation, type DictationGrade } from '../../utils/dictationGrading';
 import { speakChinese } from '../../utils/speech';
 
 /** Chính tả: nghe một câu, gõ lại bằng chữ Hán, chấm từng ký tự. */
 export function DictationStudio() {
+  useReveal();
   const [tier, setTier] = useState<ReadingTier>('so-cap');
   const sentences = useMemo(
     () =>
@@ -35,6 +38,14 @@ export function DictationStudio() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4" data-testid="dictation-studio">
+      <RoomHeader
+        skill="listen"
+        icon={Ear}
+        title="Chính tả"
+        hanzi="听写"
+        description="Nghe một câu, gõ lại bằng chữ Hán, chấm từng ký tự."
+        testId="dictation-room-header"
+      />
       <div className="flex flex-wrap items-center gap-2">
         {(Object.keys(TIER_LABELS) as ReadingTier[]).map((t) => (
           <button

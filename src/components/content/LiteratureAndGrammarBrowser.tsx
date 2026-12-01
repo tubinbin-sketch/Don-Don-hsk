@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Library,
   PenLine,
   RotateCcw,
   Volume2,
@@ -14,7 +15,9 @@ import {
 import { PUBLIC_DOMAIN_LITERATURE, type LiteratureWorkEntry } from '../../utils/hskContentEngine';
 import { buildGrammarLessons, type GrammarExercise, type GrammarLesson } from '../../data/grammarPractice';
 import { speakChinese } from '../../utils/speech';
-import { Badge, Button, Card, IconButton, PageHeader, ProgressBar, SearchBar, Tabs } from '../ui';
+import { RoomHeader } from '../ui/RoomHeader';
+import { useReveal } from '../../hooks/useReveal';
+import { Badge, Button, Card, IconButton, ProgressBar, SearchBar, Tabs } from '../ui';
 import { StudentLayout } from '../layout/Layouts';
 
 export interface LiteratureAndGrammarBrowserProps {
@@ -80,6 +83,7 @@ function matchesQuery(fields: string[], query: string) {
 
 /** Thư viện Ngữ pháp HSK và Văn học Trung Hoa (tác phẩm thuộc phạm vi công cộng). */
 export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGrammarBrowserProps) {
+  useReveal();
   const [tab, setTab] = useState<LibraryTab>(initialTab);
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState<number | null>(null);
@@ -166,9 +170,13 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
         { label: 'Ngữ pháp & Văn học' },
       ]}
     >
-      <PageHeader
+      <RoomHeader
+        skill="grammar"
+        icon={Library}
         title="Ngữ pháp & Văn học"
+        hanzi="语法 · 文学"
         description="Học từng điểm ngữ pháp HSK 1–6 kèm bài tập, đọc thơ Đường, thành ngữ và văn cổ có pinyin, bản dịch và câu hỏi."
+        testId="literature-room-header"
       />
 
       <Tabs
