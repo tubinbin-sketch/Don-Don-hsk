@@ -1,5 +1,5 @@
 /**
- * Don Don HSK — YouTube & OpenQuiz Video Learning Engine (Full-Stack TypeScript Module)
+ * Đôn Đôn HSK — YouTube & OpenQuiz Video Learning Engine (Full-Stack TypeScript Module)
  *
  * Được chuyển thể (port) trực tiếp từ bộ mã nguồn YTXTube-main.zip:
  * - PlayerFallback.kt & CaptionTracks.kt -> Trích xuất danh sách phụ đề (captionTracks) qua YouTube InnerTube API & Piped API fallback.

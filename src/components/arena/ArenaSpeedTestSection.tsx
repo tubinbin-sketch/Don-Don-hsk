@@ -323,7 +323,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer shrink-0"
                     >
                       <Drum className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Hỏi 咚咚 câu này</span>
+                        <span>Hỏi 墩墩 câu này</span>
                     </button>
                   </div>
                   {isAnsweredWrong && (

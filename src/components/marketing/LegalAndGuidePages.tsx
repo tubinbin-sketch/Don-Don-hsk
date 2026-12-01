@@ -41,7 +41,7 @@ const FALLBACK_PUBLIC_PLANS: ServerPlanInfo[] = [
     maxClasses: 0,
     maxStudentsPerClass: 0,
     highlights: [
-      'Hạn mức trợ giảng AI 咚咚 và chữa bài viết mở rộng',
+      'Hạn mức trợ giảng AI 墩墩 và chữa bài viết mở rộng',
       'Lưu trữ không giới hạn bộ đề cá nhân & phân tích điểm yếu',
       'Ưu tiên tốc độ xử lý đề tải lên và đồng bộ đám mây',
     ],

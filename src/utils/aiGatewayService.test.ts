@@ -25,7 +25,7 @@ import {
 import { setGeminiCallOverrideForTesting } from '../../server/services/geminiAiService';
 import { processVerifiedPaymentWebhook } from '../../server/services/saasBillingService';
 
-describe('Don Don AI Gateway Service (Firestore Pause + 30s Cache + Shared Plan Quota)', () => {
+describe('Đôn Đôn AI Gateway Service (Firestore Pause + 30s Cache + Shared Plan Quota)', () => {
   let store: ReturnType<typeof createInMemoryServerStoreAdapter>;
 
   beforeEach(() => {

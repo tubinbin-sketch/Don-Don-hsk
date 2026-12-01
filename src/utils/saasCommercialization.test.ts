@@ -25,7 +25,7 @@ import {
   setFirebaseTokenVerifierForTest,
 } from '../../server/middleware/authAndRateLimitMiddleware';
 
-describe('Don Don SaaS & Commercialization Engine (Firestore + Raw HMAC Webhook)', () => {
+describe('Đôn Đôn SaaS & Commercialization Engine (Firestore + Raw HMAC Webhook)', () => {
   let store: ReturnType<typeof createInMemoryServerStoreAdapter>;
   const prevSecret = process.env.PAYMENT_WEBHOOK_SECRET;
   const prevSuperAdmin = process.env.SUPER_ADMIN_EMAIL_ALLOWLIST;

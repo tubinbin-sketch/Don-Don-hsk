@@ -235,7 +235,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             2. Sử dụng Trí tuệ nhân tạo (Google Gemini AI) & Tự động ẩn PII
           </div>
           <p className="text-ink-muted">
-            Khi bạn tra cứu từ vựng chuyên sâu hoặc trò chuyện với Trợ giảng Don Don (咚咚),
+            Khi bạn tra cứu từ vựng chuyên sâu hoặc trò chuyện với Trợ giảng Đôn Đôn (墩墩),
             nội dung câu hỏi tiếng Trung/tiếng Việt sẽ được gửi qua máy chủ proxy tới dịch vụ{' '}
             <strong>Google Gemini API</strong> để tạo câu trả lời sư phạm.
           </p>

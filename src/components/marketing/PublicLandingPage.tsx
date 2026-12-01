@@ -145,8 +145,8 @@ const FAQ_ITEMS = [
     a: 'Có. Bạn có thể tự học ngay lập tức với từ điển HSK 1–6, Flashcard SRS, luyện viết chữ Hán 米字格, Shadowing và luyện đề. Khi muốn đồng bộ đa thiết bị hoặc vào lớp học của giáo viên, bạn chỉ cần đăng nhập.',
   },
   {
-    q: 'Trợ giảng AI 咚咚 hỗ trợ những gì và có thay thế giáo viên không?',
-    a: 'Trợ giảng AI 咚咚 giúp giải thích từ vựng theo ngữ cảnh, gợi ý collocation bản xứ, chữa bài viết và chấm nháp câu tự luận trong bài tập. Với lớp học, giáo viên luôn là người kiểm duyệt và quyết định điểm số cuối cùng.',
+    q: 'Trợ giảng AI 墩墩 hỗ trợ những gì và có thay thế giáo viên không?',
+    a: 'Trợ giảng AI 墩墩 giúp giải thích từ vựng theo ngữ cảnh, gợi ý collocation bản xứ, chữa bài viết và chấm nháp câu tự luận trong bài tập. Với lớp học, giáo viên luôn là người kiểm duyệt và quyết định điểm số cuối cùng.',
   },
   {
     q: 'Tính năng luyện nói AI hiện tại hoạt động như thế nào?',
@@ -202,7 +202,7 @@ export function PublicLandingPage({
 
             <p className="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
               Một nơi cho cả lớp: học sinh luyện 词汇 · 听说 · 读写 · 考试 với Flashcard SRS, ô 米字格,
-              Shadowing và trợ giảng AI 咚咚; giáo viên soạn bài, giao bài và chấm điểm ngay trên cùng nền tảng.
+              Shadowing và trợ giảng AI 墩墩; giáo viên soạn bài, giao bài và chấm điểm ngay trên cùng nền tảng.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -297,7 +297,7 @@ export function PublicLandingPage({
               </div>
 
               <div className="mt-4 flex items-center justify-between rounded-2xl bg-primary-soft/70 px-4 py-3 text-xs font-semibold text-primary-text">
-                <span>Trợ giảng AI 咚咚 sẵn sàng giải đáp ngữ pháp</span>
+                <span>Trợ giảng AI 墩墩 sẵn sàng giải đáp ngữ pháp</span>
                 <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
               </div>
             </div>
@@ -364,12 +364,12 @@ export function PublicLandingPage({
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-5">
             <p className="cn-eyebrow">
-              <span lang="zh-CN">咚咚老师</span>
+              <span lang="zh-CN">墩墩老师</span>
               <span aria-hidden="true">·</span>
               <span>AI thực dụng, minh bạch</span>
             </p>
             <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-              Trợ giảng AI 咚咚 hỗ trợ đúng việc học, không hứa hẹn quá khả năng
+              Trợ giảng AI 墩墩 hỗ trợ đúng việc học, không hứa hẹn quá khả năng
             </h2>
             <p className="text-sm sm:text-base leading-relaxed text-ink-muted">
               Toàn bộ yêu cầu AI đều chạy qua máy chủ bảo vệ hạn mức, lọc dữ liệu an toàn và ưu tiên

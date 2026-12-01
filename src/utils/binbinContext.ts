@@ -1,5 +1,5 @@
 /**
- * Helpers for the 咚咚 assistant: one-tap questions about the word on screen,
+ * Helpers for the 墩墩 assistant: one-tap questions about the word on screen,
  * and splitting a plain-text answer into prose and Chinese example sentences
  * (so each example gets its own listen button).
  */

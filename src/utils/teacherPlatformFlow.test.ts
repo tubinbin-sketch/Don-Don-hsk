@@ -32,7 +32,7 @@ async function requestJson(
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-describe('Don Don Teacher & Classroom Full Flow (Prompt 07)', () => {
+describe('Đôn Đôn Teacher & Classroom Full Flow (Prompt 07)', () => {
   let store: ReturnType<typeof createInMemoryServerStoreAdapter>;
 
   beforeEach(() => {
