@@ -68,12 +68,12 @@ export const ArenaAssignmentHeader: React.FC<{
   const progressPercent = total > 0 ? Math.min(100, Math.round((answeredCount / total) * 100)) : 0;
 
   const statusMeta = isGraded
-    ? { label: 'Đã chấm', badgeClass: 'bg-[var(--tint-green)] text-[var(--tint-green-ink)]' }
+    ? { label: 'Đã chấm', badgeClass: 'bg-tint-green text-tint-green-fg' }
     : isSubmitted
-    ? { label: 'Đã nộp', badgeClass: 'bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]' }
+    ? { label: 'Đã nộp', badgeClass: 'bg-tint-blue text-tint-blue-fg' }
     : answeredCount > 0
-    ? { label: 'Đang làm', badgeClass: 'bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]' }
-    : { label: 'Chưa làm', badgeClass: 'bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]' };
+    ? { label: 'Đang làm', badgeClass: 'bg-tint-amber text-tint-amber-fg' }
+    : { label: 'Chưa làm', badgeClass: 'bg-tint-violet text-tint-violet-fg' };
 
   return (
     <section
@@ -81,7 +81,7 @@ export const ArenaAssignmentHeader: React.FC<{
       className="rounded-[20px] bg-surface border border-border p-5 space-y-4 shadow-xs"
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3.5">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
           <GlassIcon icon={ClipboardCheck} size="md" />
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
