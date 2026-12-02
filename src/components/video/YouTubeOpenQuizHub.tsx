@@ -1040,6 +1040,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             durationSec: targetDuration,
             hskLevel: updatedLesson.estimatedHskLevel || defaultHskLevel,
             requiresSourceTrackTranslation: hasNonChineseLines,
+            // Lời người dùng tự nhập: giữ đúng các câu này, không thay bằng lời bài hát tra từ LRCLIB.
+            exactUserLines: true,
             cues: newCues,
           }),
         });

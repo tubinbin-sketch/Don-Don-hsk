@@ -1250,7 +1250,7 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
 
         // Video tiếng Trung có Vietsub: lấy lời gốc tiếng Trung (có mốc thời gian) thay vì dịch ngược từ tiếng Việt.
         const originalLyrics =
-          hasNonChineseSource && /[\u4e00-\u9fff]/.test(title)
+          hasNonChineseSource && body.exactUserLines !== true && /[\u4e00-\u9fff]/.test(title)
             ? await fetchRealSongLyricsFromLrclib({ title, channelName, durationSec, canUseAi })
             : null;
 
