@@ -170,6 +170,7 @@ export function ProfileSettingsPage({
       ]}
     >
       <PageHeader
+        skill={isProfile ? 'exam' : undefined}
         title={isProfile ? 'Hồ sơ & Lộ trình cá nhân' : 'Cài đặt giao diện & Dữ liệu'}
         description={
           isProfile
