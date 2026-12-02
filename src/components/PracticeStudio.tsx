@@ -673,7 +673,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Ghép câu',
       subtitle: 'Sắp xếp cụm từ thành câu chuẩn ngữ pháp HSK',
       badge: `${HSK3_SENTENCE_BUILDER_CHALLENGES.length} câu`,
-      tintClass: 'bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]',
+      tintClass: 'bg-tint-violet text-tint-violet-fg',
       icon: Puzzle,
     },
     {
@@ -681,7 +681,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Trắc nghiệm nhanh',
       subtitle: 'Đề 10 câu có đồng hồ đếm ngược 15 phút',
       badge: '10 câu',
-      tintClass: 'bg-[var(--tint-blue)] text-[var(--tint-blue-ink)]',
+      tintClass: 'bg-tint-blue text-tint-blue-fg',
       icon: ListChecks,
     },
     {
@@ -689,7 +689,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Điền từ',
       subtitle: 'Chọn từ và lượng từ phù hợp vào chỗ trống',
       badge: `${CLOZE_QUESTIONS.length} câu`,
-      tintClass: 'bg-[var(--tint-green)] text-[var(--tint-green-ink)]',
+      tintClass: 'bg-tint-green text-tint-green-fg',
       icon: HelpCircle,
     },
     {
@@ -697,7 +697,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Phản xạ thanh điệu',
       subtitle: 'Nhận diện tổ hợp thanh 1–4 và thanh nhẹ',
       badge: `${TONE_DRILL_ITEMS.length} từ`,
-      tintClass: 'bg-[var(--tint-amber)] text-[var(--tint-amber-ink)]',
+      tintClass: 'bg-tint-amber text-tint-amber-fg',
       icon: Music2,
     },
     {
@@ -705,7 +705,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Viết chữ mù',
       subtitle: 'Nhớ nét chữ Hán không nhìn gợi ý & dịch 2 chiều',
       badge: `${slides.length} từ`,
-      tintClass: 'bg-[var(--tint-rose)] text-[var(--tint-rose-ink)]',
+      tintClass: 'bg-tint-rose text-tint-rose-fg',
       icon: EyeOff,
     },
     {
@@ -713,7 +713,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Chấm viết AI',
       subtitle: 'Đặt câu với từ khóa HSK và nhận góp ý ngữ pháp',
       badge: 'Tự luận',
-      tintClass: 'bg-[var(--tint-teal)] text-[var(--tint-teal-ink)]',
+      tintClass: 'bg-tint-teal text-tint-teal-fg',
       icon: FileCheck2,
     },
     {
@@ -721,7 +721,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       title: 'Luyện thi HSKK',
       subtitle: 'Nghe nhắc lại, mô tả tranh & trả lời mở 45 giây',
       badge: '3 phần thi',
-      tintClass: 'bg-[var(--tint-violet)] text-[var(--tint-violet-ink)]',
+      tintClass: 'bg-tint-violet text-tint-violet-fg',
       icon: Mic,
     },
   ];

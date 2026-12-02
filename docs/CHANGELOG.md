@@ -11,7 +11,7 @@
 
 ### Kết quả kiểm tra
 - tsc sạch, unit 393/393, vite build OK, E2E 4/4 PASS cục bộ và trên CI.
-- Ảnh: `docs/screenshots/ui-2026-12-02/` (đuôi `-dark` cho chế độ tối).
+- Ảnh: `docs/screenshots/ui-2026-12-02/` (WebP 1x; đuôi `-dark` cho chế độ tối).
 
 ## RoomHeader khu giáo viên, màu kỹ năng Bài học, lưới hai cột Bài tập (2026-12-01)
 
