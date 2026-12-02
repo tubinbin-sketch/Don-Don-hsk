@@ -648,6 +648,9 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         description="Làm bài giáo viên giao; câu trả lời tự lưu trên máy trong lúc làm."
         testId="assignment-room-header"
       />
+      {/* Từ 1280px: cột trái là câu hỏi, cột phải là trạng thái + kết quả (như lưới Tổng quan). */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start" data-layout="two-col" data-testid="assignment-two-col">
+      <aside className="min-w-0 space-y-6 xl:col-start-2 xl:row-start-1 xl:sticky xl:top-24" aria-label="Trạng thái bài tập">
       {/* Assignment Center Status Bar */}
       <div
         data-testid="assignment-center-status-bar"
@@ -696,6 +699,9 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         startedAt={startedAt}
         stopped={isSubmitted}
       />
+      </aside>
+
+      <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
       <ArenaAssignmentHeader
         assignmentPackage={assignmentPackage}
         isListeningExamMode={isListeningExamMode}
@@ -834,6 +840,8 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         }}
         vocabSlides={slides}
       />
+      </div>
+      </div>
     </div>
   );
 };

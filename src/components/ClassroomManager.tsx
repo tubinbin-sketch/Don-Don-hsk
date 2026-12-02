@@ -11,6 +11,7 @@ import {
   Loader2,
   BarChart3,
   ClipboardList,
+  ClipboardCheck,
   Plus,
   Sparkles,
   Users,
@@ -105,7 +106,6 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   onStudentCountChange,
   slides,
 }) => {
-  useReveal();
   const { classId: routeClassId } = useParams<{ classId?: string }>();
   const [studentsList, setStudentsList] = useState<ClassStudent[]>(() => getStoredStudentRoster());
   const [submissionsList, setSubmissionsList] = useState<ClassSubmissionRecord[]>(() =>
@@ -184,6 +184,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   }, [studentCount, onStudentCountChange]);
 
   const [activeTab, setActiveTab] = useState<TeacherSection>('lop');
+  useReveal([activeTab]);
   const [submissionFilter, setSubmissionFilter] = useState<SubmissionFilter>('all');
   const [actionBanner, setActionBanner] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -953,6 +954,15 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
 
       {activeTab === 'cham-bai' && (
         <div className="space-y-4" role="tabpanel" aria-label="Chấm bài AI">
+          <RoomHeader
+            skill="write"
+            icon={ClipboardCheck}
+            title="Chấm bài AI"
+            hanzi="批改作业"
+            description="Xem bài nộp, chấm bằng AI và gửi nhận xét"
+            badge={submissionCounts.pending > 0 ? `${submissionCounts.pending} chờ chấm` : undefined}
+            testId="grading-room-header"
+          />
           <div
             className="flex flex-wrap items-center gap-1.5"
             role="group"
