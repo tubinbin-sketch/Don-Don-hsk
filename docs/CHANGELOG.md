@@ -1,5 +1,18 @@
 # NHẬT KÝ THAY ĐỔI HỆ THỐNG (CHANGELOG)
 
+## Hoàn thiện khu giáo viên, E2E và chế độ tối (2026-12-02)
+
+### Đã làm
+- Tab **Giao bài tập** (`write`, 布置作业) và **Báo cáo** (`class`, 学习报告) trong Quản lý lớp dùng `RoomHeader`.
+- `/bai-tap`: nhãn "Giáo viên giao / Ngày giao / Quy mô" không còn vỡ từng chữ trong cột hẹp (`whitespace-nowrap`).
+- `scripts/e2e-browser-flows.mjs`: tìm Playwright ở `node_modules`, `PLAYWRIGHT_PATH`, thư mục toàn cục của Bun/Node thay vì một đường dẫn cứng.
+- E2E mới: `/hoc` có tiêu đề màu `read`; Soạn bài, Giao bài, Chấm bài, Báo cáo có tiêu đề đúng màu kỹ năng.
+- Chụp chế độ tối (chủ đề `classic`) 5 trang: tiêu đề, chữ Hán, ô biểu tượng đọc rõ.
+
+### Kết quả kiểm tra
+- tsc sạch, unit 393/393, vite build OK, E2E 4/4 PASS cục bộ và trên CI.
+- Ảnh: `docs/screenshots/ui-2026-12-02/` (đuôi `-dark` cho chế độ tối).
+
 ## RoomHeader khu giáo viên, màu kỹ năng Bài học, lưới hai cột Bài tập (2026-12-01)
 
 ### Đã làm
