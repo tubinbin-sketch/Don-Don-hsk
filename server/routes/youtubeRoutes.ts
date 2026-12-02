@@ -506,6 +506,8 @@ async function fetchRealSongLyricsFromLrclib(params: {
   durationSec?: number;
   canUseAi: boolean;
 }): Promise<ParsedSubtitleCue[] | null> {
+  // E2E/CI: không gọi trang lời bài hát bên ngoài để kết quả kiểm thử ổn định.
+  if (process.env.DISABLE_EXTERNAL_LOOKUPS === '1') return null;
   const rawTitle = (params.title || '').trim();
   if (!rawTitle || rawTitle.length < 2) return null;
 

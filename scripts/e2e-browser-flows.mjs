@@ -56,7 +56,7 @@ async function ensureServerRunning() {
   const child = spawn('npx', ['tsx', 'server.ts'], {
     stdio: 'ignore',
     detached: true,
-    env: { ...process.env, PORT: '3000' },
+    env: { ...process.env, PORT: '3000', DISABLE_EXTERNAL_LOOKUPS: '1' },
   });
   const stopTree = () => {
     try {
