@@ -99,14 +99,14 @@ export const ArenaAssignmentHeader: React.FC<{
               {assignmentPackage.sessionTitle || 'Bài tập HSK'}
             </h2>
             <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-ink-muted">
-              <div className="inline-flex items-center gap-1">
+              <div className="inline-flex items-center gap-1 whitespace-nowrap">
                 <dt className="text-ink-subtle">Giáo viên giao:</dt>
                 <dd className="font-medium text-ink">
                   {assignmentPackage.teacherName || 'Giáo viên lớp HSK'}
                 </dd>
               </div>
               {assignedDate && (
-                <div className="inline-flex items-center gap-1">
+                <div className="inline-flex items-center gap-1 whitespace-nowrap">
                   <dt className="text-ink-subtle">Ngày giao:</dt>
                   <dd className="font-medium text-ink">{assignedDate}</dd>
                 </div>
@@ -118,7 +118,7 @@ export const ArenaAssignmentHeader: React.FC<{
                   <dd className="font-medium text-ink">{due}</dd>
                 </div>
               )}
-              <div className="inline-flex items-center gap-1">
+              <div className="inline-flex items-center gap-1 whitespace-nowrap">
                 <dt className="text-ink-subtle">Quy mô:</dt>
                 <dd className="font-semibold text-ink tabular-nums">{total} câu</dd>
               </div>

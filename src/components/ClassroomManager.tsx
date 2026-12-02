@@ -924,7 +924,15 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       )}
 
       {activeTab === 'giao-bai' && (
-        <div role="tabpanel" aria-label="Giao bài tập">
+        <div role="tabpanel" aria-label="Giao bài tập" className="space-y-4">
+          <RoomHeader
+            skill="write"
+            icon={ClipboardList}
+            title="Giao bài tập"
+            hanzi="布置作业"
+            description="Tạo bài từ bài học và gửi cho cả lớp"
+            testId="assign-room-header"
+          />
       <TeacherControlOverview
         studentsList={studentsList}
         activePackage={activePackage}
@@ -1009,11 +1017,21 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       )}
 
       {activeTab === 'bao-cao' && (
+        <div role="tabpanel" aria-label="Báo cáo" className="space-y-4">
+          <RoomHeader
+            skill="class"
+            icon={BarChart3}
+            title="Báo cáo lớp"
+            hanzi="学习报告"
+            description="Lịch sử đọc và luyện viết của học viên"
+            testId="report-room-header"
+          />
         <ClassroomAnalyticsPanel
           readingHistory={readingHistory}
           handwritingHistory={handwritingHistory}
           onOpenWorksheetModal={() => setIsWorksheetModalOpen(true)}
         />
+        </div>
       )}
 
       <SubmissionReviewModal
