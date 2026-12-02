@@ -228,7 +228,7 @@ html[data-theme="daylight-pearl"] {
   --token-focus: #B8322A;
 
   --tint-blue-bg: #E5EDF7;   --tint-blue-fg: #1F4F8F;
-  --tint-green-bg: #E1F1E6;  --tint-green-fg: #2F7D3A;
+  --tint-green-bg: #E1F1E6;  --tint-green-fg: #2A7034;
   --tint-violet-bg: #EEE7F3; --tint-violet-fg: #6A3F86;
   --tint-amber-bg: #FAEED6;  --tint-amber-fg: #8C5E0A;
   --tint-rose-bg: #F8E2DA;   --tint-rose-fg: #9A251E;
@@ -269,7 +269,7 @@ html[data-theme="jade-pearl"] {
   --token-focus: #0E7A66;
 
   --tint-blue-bg: #E4F0FA;   --tint-blue-fg: #1D4ED8;
-  --tint-green-bg: #DEF4E8;  --tint-green-fg: #15803D;
+  --tint-green-bg: #DEF4E8;  --tint-green-fg: #166534;
   --tint-violet-bg: #EBE9F8; --tint-violet-fg: #5B3AD4;
   --tint-amber-bg: #FBF1E0;  --tint-amber-fg: #A44A06;
   --tint-rose-bg: #FAE6EF;   --tint-rose-fg: #BE185D;
@@ -310,7 +310,7 @@ html[data-theme="sakura-pearl"] {
   --token-focus: #C2416F;
 
   --tint-blue-bg: #E8F0FB;   --tint-blue-fg: #1D4ED8;
-  --tint-green-bg: #E3F5EA;  --tint-green-fg: #15803D;
+  --tint-green-bg: #E3F5EA;  --tint-green-fg: #166534;
   --tint-violet-bg: #EFEAFB; --tint-violet-fg: #5B3AD4;
   --tint-amber-bg: #FCF0E0;  --tint-amber-fg: #A44A06;
   --tint-rose-bg: #FCE4EC;   --tint-rose-fg: #A8325C;
@@ -351,7 +351,7 @@ html[data-theme="sky-pearl"] {
   --token-focus: #1F63B5;
 
   --tint-blue-bg: #DCEAFB;   --tint-blue-fg: #1D4ED8;
-  --tint-green-bg: #DEF4E8;  --tint-green-fg: #15803D;
+  --tint-green-bg: #DEF4E8;  --tint-green-fg: #166534;
   --tint-violet-bg: #EBE9F8; --tint-violet-fg: #5B3AD4;
   --tint-amber-bg: #FBF1E0;  --tint-amber-fg: #A44A06;
   --tint-rose-bg: #FAE6EF;   --tint-rose-fg: #BE185D;

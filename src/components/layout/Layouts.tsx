@@ -239,18 +239,19 @@ export function AdminLayout({
 }) {
   return (
     <div className="space-y-6" data-layout="admin">
-      <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6" data-skill="class" data-testid="admin-header">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <Breadcrumbs items={breadcrumbs} className="mb-3" />
         )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+            <span className="skill-chip inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
-                {title}
+                {title}{' '}
+                <span lang="zh-CN" className="skill-text font-hanzi text-sm font-medium">管理</span>
               </h1>
               {description && (
                 <p className="mt-1 text-sm text-ink-muted">{description}</p>
