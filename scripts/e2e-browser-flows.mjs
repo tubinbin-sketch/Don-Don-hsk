@@ -454,7 +454,15 @@ async function runE2EFlows() {
     await page.getByTestId('openquiz-custom-transcript-textarea').fill(
       '这段视频的主题是华语音乐，音乐让我觉得很快乐。\nCó ai hẹn hò cùng em chưa?'
     );
+    // Nghĩa tiếng Việt chỉ có sau khi /api/ai/generate-video-script trả về (chạy nền sau khi bấm).
+    // Trên CI không có khóa AI, server thử lần lượt các nhà cung cấp rồi mới dùng bản dự phòng nên có thể quá 30s.
+    const videoScriptResponse = page.waitForResponse(
+      (res) => res.url().includes('/api/ai/generate-video-script') && res.request().method() === 'POST',
+      { timeout: 120_000 }
+    );
     await page.getByTestId('openquiz-apply-custom-transcript-btn').click();
+    const videoScriptRes = await videoScriptResponse;
+    assert.ok(videoScriptRes.ok(), `Expected generate-video-script to succeed, got HTTP ${videoScriptRes.status()}`);
 
     // Kiểm tra Pinyin đầy đủ 100% theo ngữ cảnh (音乐 -> yīn yuè, 快乐 -> kuài lè) & dịch lời bài hát tiếng Việt ("Có ai hẹn hò cùng em chưa?" -> "有人和你约会了吗？")
     const allRightPinyin = (
@@ -471,7 +479,10 @@ async function runE2EFlows() {
       .trim();
     assert.match(allRightHanzi, /有人和你约会了吗/, `Expected translated Chinese lyric 有人和你约会了吗？, got: ${allRightHanzi}`);
     const mainViet = ((await page.getByTestId('openquiz-active-cue-viet').textContent()) || '').trim();
-    const rightViet = ((await page.getByTestId('openquiz-cue-viet-0').textContent()) || '').trim();
+    // Không có khóa AI (CI), câu tiếng Trung chỉ có bản dịch ghép từng từ nên UI cố ý để trống; chỉ cần ít nhất một câu có nghĩa thật.
+    const firstVietCue = page.locator('[data-testid^="openquiz-cue-viet-"]').first();
+    await firstVietCue.waitFor({ state: 'attached', timeout: 10_000 });
+    const rightViet = ((await firstVietCue.textContent()) || '').trim();
     assert.ok(mainViet.length > 5, `Expected main Vietnamese translation to be non-empty, got: ${mainViet}`);
     assert.ok(rightViet.length > 5, `Expected right panel Vietnamese translation to be non-empty, got: ${rightViet}`);
 
