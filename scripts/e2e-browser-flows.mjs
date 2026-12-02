@@ -20,7 +20,20 @@ async function loadPlaywright() {
   try {
     return await import('playwright');
   } catch {
-    return require('/usr/local/share/bun-global/node_modules/playwright');
+    // Không có trong node_modules: thử các thư mục cài toàn cục quen thuộc (Bun, Node, PLAYWRIGHT_PATH).
+    const candidates = [
+      process.env.PLAYWRIGHT_PATH,
+      '/usr/local/share/bun-global/node_modules/playwright',
+      '/opt/node-tools/node_modules/playwright',
+    ].filter(Boolean);
+    try {
+      const { execSync } = require('node:child_process');
+      candidates.push(`${execSync('npm root -g').toString().trim()}/playwright`);
+    } catch {}
+    for (const c of candidates) {
+      try { return require(c); } catch {}
+    }
+    throw new Error('Không tìm thấy playwright. Cài bằng `bun add -d playwright` hoặc đặt PLAYWRIGHT_PATH.');
   }
 }
 
@@ -472,6 +485,10 @@ async function runE2EFlows() {
 
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
     await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });
+    // Tiêu đề phòng học mang màu kỹ năng "đọc".
+    const lessonHeader = page.getByTestId('lesson-room-header');
+    await lessonHeader.waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await lessonHeader.getAttribute('data-skill'), 'read');
     await page.getByTestId('hero-char-tile-0').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByTestId('hero-char-tile-0').click();
     await page.getByTestId('char-info-popover').waitFor({ state: 'visible' });
@@ -532,6 +549,30 @@ async function runE2EFlows() {
     await page.getByTestId('worksheet-scope-all').click();
     await page.getByTestId('close-worksheet-modal-btn').click();
     console.log(`   ✓ Bài học: 3 tab gọn 1 màn hình, FAB Trợ giảng 咚咚 (Ctrl+K), Phiếu in A4 8 ô 米字格 mờ dần hoạt động (${lessonWord}).`);
+
+    // Khu giáo viên: mỗi phòng có RoomHeader đúng màu kỹ năng.
+    await page.evaluate(() => {
+      localStorage.setItem('hanu_active_classroom_session_v1', JSON.stringify({
+        classId: 'lop-e2e', className: 'Lớp E2E', joinCode: 'E2E123', role: 'teacher', uid: 'e2e-teacher',
+      }));
+    });
+    await page.goto(`${BASE_URL}/giao-vien/soan-bai`, { waitUntil: 'domcontentloaded' });
+    const builderHeader = page.getByTestId('lesson-builder-room-header');
+    await builderHeader.waitFor({ state: 'visible', timeout: 15_000 });
+    assert.equal(await builderHeader.getAttribute('data-skill'), 'write');
+    await page.goto(`${BASE_URL}/giao-vien/lop/lop-e2e`, { waitUntil: 'domcontentloaded' });
+    for (const [tab, testId, skill] of [
+      ['Giao bài tập', 'assign-room-header', 'write'],
+      ['Chấm bài AI', 'grading-room-header', 'write'],
+      ['Báo cáo', 'report-room-header', 'class'],
+    ]) {
+      await page.getByText(tab, { exact: true }).last().click({ timeout: 15_000 });
+      const header = page.getByTestId(testId);
+      await header.waitFor({ state: 'visible', timeout: 10_000 });
+      assert.equal(await header.getAttribute('data-skill'), skill);
+    }
+    await page.evaluate(() => localStorage.removeItem('hanu_active_classroom_session_v1'));
+    console.log('   ✓ Khu giáo viên: Soạn bài, Giao bài, Chấm bài, Báo cáo có tiêu đề màu kỹ năng.');
 
     // HomeDashboard: Daily Streak & 3 Daily Quests Card + HskMasteryHeatmap (HSK 1 - HSK 6)
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
