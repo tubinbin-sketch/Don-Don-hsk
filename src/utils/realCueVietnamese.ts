@@ -35,16 +35,38 @@ export function realCueVietnamese(cue: ParsedSubtitleCue): string {
   return src && src === vi && looksLikeVietnamese(src) ? vi : '';
 }
 
-/** Ghép kết quả server: câu đã có nghĩa thật thì giữ, chỉ thay câu chưa có nghĩa thật. */
+/** Khóa so khớp theo nội dung chữ Hán: bỏ khoảng trắng và dấu câu. */
+export function cueHanziKey(cue: ParsedSubtitleCue): string {
+  return (cue.text || '').replace(/[\s\p{P}\p{S}]/gu, '');
+}
+
+/**
+ * Ghép kết quả server: câu đã có nghĩa thật thì giữ, chỉ thay câu chưa có nghĩa thật.
+ * Ghép theo nội dung chữ Hán (không theo thứ tự) để server thêm/bớt/đổi thứ tự câu
+ * không làm nghĩa bị lệch sang câu khác. Câu trùng nhau được ghép lần lượt.
+ */
 export function mergeServerCuesKeepingRealVietnamese(
   prevCues: ParsedSubtitleCue[],
   serverCues: ParsedSubtitleCue[]
 ): ParsedSubtitleCue[] {
-  return serverCues.map((serverCue, i) => {
-    const prevCue = prevCues[i];
-    if (!prevCue) return serverCue;
-    const prevVi = realCueVietnamese(prevCue);
-    if (!prevVi || realCueVietnamese(serverCue)) return serverCue;
+  const prevVisByHanzi = new Map<string, string[]>();
+  for (const prevCue of prevCues) {
+    const key = cueHanziKey(prevCue);
+    const vi = realCueVietnamese(prevCue);
+    if (!key || !vi) continue;
+    const list = prevVisByHanzi.get(key);
+    if (list) list.push(vi);
+    else prevVisByHanzi.set(key, [vi]);
+  }
+  return serverCues.map((serverCue) => {
+    const key = cueHanziKey(serverCue);
+    const queue = key ? prevVisByHanzi.get(key) : undefined;
+    if (!queue || queue.length === 0) return serverCue;
+    if (realCueVietnamese(serverCue)) {
+      queue.shift();
+      return serverCue;
+    }
+    const prevVi = queue.shift() as string;
     return { ...serverCue, translationVi: prevVi, isAutoTranslatedLocally: false };
   });
 }
