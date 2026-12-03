@@ -400,10 +400,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   // Chỉ hiện nghĩa tiếng Việt thật (AI hoặc phụ đề gốc). Bản ghép từng từ cục bộ như "Tôi bạn."
   // gây hiểu sai, nên khi chưa có bản dịch thật thì để trống.
-  const realCueVietnamese = (cue: ParsedSubtitleCue): string =>
-    !cue.isAutoTranslatedLocally && !isPlaceholderOrMissingTranslationVi(cue.translationVi)
-      ? (cue.translationVi || '').trim()
-      : '';
+  // Câu người dùng tự gõ bằng tiếng Việt (sourceText) chính là nghĩa thật của câu, dù chữ Hán được dịch cục bộ.
+  const realCueVietnamese = (cue: ParsedSubtitleCue): string => {
+    const vi = (cue.translationVi || '').trim();
+    if (isPlaceholderOrMissingTranslationVi(vi)) return '';
+    if (!cue.isAutoTranslatedLocally) return vi;
+    const src = (cue.sourceText || '').trim();
+    const isUserVietnameseLine =
+      Boolean(src) && src === vi && /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i.test(src);
+    return isUserVietnameseLine ? vi : '';
+  };
   const missingVietnameseCount = activeLesson.cues.filter((c) => !realCueVietnamese(c)).length;
 
   // "Từ vựng đáng chú ý": từ HSK khó nhất trong video, kèm câu xuất hiện đầu tiên để tua tới.
@@ -1054,7 +1060,15 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     ...prev,
                     requiresManualTranscript: false,
                     requiresSourceTrackTranslation: false,
-                    cues: enrichSubtitleCuesLocally(data.cues!),
+                    // Bản dịch ghép từng từ (isAutoTranslatedLocally) không được ghi đè nghĩa thật đã có;
+                    // chỉ thay những câu chưa có nghĩa tiếng Việt thật.
+                    cues: enrichSubtitleCuesLocally(data.cues!).map((serverCue, i) => {
+                      const prevCue = prev.cues[i];
+                      if (!prevCue) return serverCue;
+                      const prevVi = realCueVietnamese(prevCue);
+                      if (!prevVi || realCueVietnamese(serverCue)) return serverCue;
+                      return { ...serverCue, translationVi: prevVi, isAutoTranslatedLocally: false };
+                    }),
                   }
                 : prev
             );
