@@ -21,6 +21,7 @@ import {
   verifyRequestAppCheck,
 } from '../middleware/authAndRateLimitMiddleware';
 import { callHybridAiModel } from './hanziAndAiRoutes';
+import { isProviderConfigured } from '../services/aiGatewayService';
 import {
   MAX_TRANSCRIBE_DURATION_SEC,
   transcribeYouTubeVideoWithGemini,
@@ -827,6 +828,11 @@ Trả về duy nhất một đối tượng JSON hợp lệ theo cấu trúc:
  * who pass multi-instance Firestore AI quota (`aiUsage` + `ai_minute`).
  * Unauthenticated callers fall back to zero-cost local subtitle enrichment.
  */
+/** Có ít nhất một khóa AI thật được cấu hình trên server. */
+export function hasAnyAiProviderKey(): boolean {
+  return (['gemini', 'anthropic', 'groq'] as const).some((p) => isProviderConfigured(p));
+}
+
 async function checkOptionalAiPermission(req: Request): Promise<boolean> {
   const bearerToken = extractBearerToken(
     typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
@@ -1185,18 +1191,23 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
       const hskLevel = Math.min(6, Math.max(1, Number(body.hskLevel) || 3));
       const topicTag = sanitizeAiUserInput(String(body.topicTag || 'Education').trim(), 40);
 
+      const hasClientCues = Array.isArray(body.cues) && body.cues.length > 0;
+      // Không có khóa AI: trả bản dự phòng cục bộ ngay, bỏ qua xác thực quota/LRCLIB/AI.
+      const aiKeyConfigured = hasAnyAiProviderKey();
+
       // Nếu chưa có tiêu đề hoặc mô tả và có đường dẫn thực tế, tự động thu thập metadata từ trang gốc
-      if ((!title || !description) && parsed?.normalizedUrl) {
+      // (không cần khi client đã gửi phụ đề và server không có khóa AI).
+      if ((!title || !description) && parsed?.normalizedUrl && (aiKeyConfigured || !hasClientCues)) {
         const scraped = await fetchSocialPageMetadata(parsed.normalizedUrl);
         if (!title && scraped.title) title = scraped.title;
         if (!description && scraped.description) description = scraped.description;
         if (!channelName && scraped.author) channelName = scraped.author;
       }
 
-      const canUseAi = await checkOptionalAiPermission(req);
+      const canUseAi = aiKeyConfigured ? await checkOptionalAiPermission(req) : false;
 
       // Trường hợp 1: Nếu client truyền sẵn danh sách câu phụ đề (từ YouTube CC hoặc người dùng tự nhập/dán)
-      if (Array.isArray(body.cues) && body.cues.length > 0) {
+      if (hasClientCues) {
         const rawInputCues: ParsedSubtitleCue[] = body.cues
           .filter(
             (c: any) =>
@@ -1252,12 +1263,17 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
 
         // Video tiếng Trung có Vietsub: lấy lời gốc tiếng Trung (có mốc thời gian) thay vì dịch ngược từ tiếng Việt.
         const originalLyrics =
-          hasNonChineseSource && body.exactUserLines !== true && /[\u4e00-\u9fff]/.test(title)
+          aiKeyConfigured &&
+          hasNonChineseSource &&
+          body.exactUserLines !== true &&
+          /[\u4e00-\u9fff]/.test(title)
             ? await fetchRealSongLyricsFromLrclib({ title, channelName, durationSec, canUseAi })
             : null;
 
         const enriched = originalLyrics && originalLyrics.length > 0
           ? originalLyrics
+          : !aiKeyConfigured
+          ? enrichSubtitleCuesLocally(rawInputCues)
           : hasNonChineseSource
           ? await translateNonChineseCuesToChineseWithGemini(
               rawInputCues,
