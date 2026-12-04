@@ -1954,6 +1954,17 @@ export const TEACHER_THEME_PRESETS: TeacherThemePreset[] = [
     bannerTone: '#18508F',
   },
   {
+    id: 'burgundy-pearl',
+    name: '酒红 Đỏ rượu',
+    subtitle: 'Nền trắng kem · Đỏ burgundy',
+    bgCanvas: '#FAF5EC',
+    bgSurface: '#FFFCF6',
+    inkPrimary: '#2A1418',
+    inkSecondary: '#5A3E42',
+    accentColor: '#800020',
+    bannerTone: '#66001A',
+  },
+  {
     id: 'classic',
     name: '墨夜 Đêm mực',
     subtitle: 'Nền mực tàu · Son & vàng kim',

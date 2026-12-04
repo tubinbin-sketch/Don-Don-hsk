@@ -10,6 +10,7 @@ import {
   SAKURA_THEME_ID,
   SELECTABLE_THEME_IDS,
   SKY_THEME_ID,
+  BURGUNDY_THEME_ID,
   isLightThemeId,
   resolveThemeId,
 } from './themePreference';
@@ -37,12 +38,13 @@ test('chủ đề Ngọc bích được giữ nguyên, không bị quy về Sán
     SAKURA_THEME_ID,
     JADE_THEME_ID,
     SKY_THEME_ID,
+    BURGUNDY_THEME_ID,
     DARK_THEME_ID,
   ]);
 });
 
 test('Hồng dịu và Xanh trời được giữ nguyên và tính là nền sáng', () => {
-  for (const id of [SAKURA_THEME_ID, SKY_THEME_ID]) {
+  for (const id of [SAKURA_THEME_ID, SKY_THEME_ID, BURGUNDY_THEME_ID]) {
     assert.equal(resolveThemeId(id, true), id);
     assert.equal(isLightThemeId(id), true);
   }
