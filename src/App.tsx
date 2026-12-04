@@ -16,6 +16,7 @@ import {
   SAKURA_THEME_ID,
   SELECTABLE_THEME_IDS,
   SKY_THEME_ID,
+  BURGUNDY_THEME_ID,
   isLightThemeId,
   resolveThemeId,
   systemPrefersDark,
@@ -190,6 +191,7 @@ const UI_MODE_LABELS: Record<string, { name: string; subtitle: string }> = {
   [SAKURA_THEME_ID]: { name: '桃花 Hoa đào', subtitle: 'hồng đào' },
   [JADE_THEME_ID]: { name: '青瓷 Ngọc bích', subtitle: 'xanh men ngọc' },
   [SKY_THEME_ID]: { name: '青花 Sứ lam', subtitle: 'xanh sứ Cảnh Đức' },
+  [BURGUNDY_THEME_ID]: { name: '酒红 Đỏ rượu', subtitle: 'đỏ burgundy · trắng kem' },
   [DARK_THEME_ID]: { name: '墨夜 Đêm mực', subtitle: 'mực tàu · vàng kim' },
 };
 const UI_MODE_THEMES = SELECTABLE_THEME_IDS.map((id) => TEACHER_THEME_PRESETS.find((t) => t.id === id))
