@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeAchievements,
+  actionLabel,
   nextAchievement,
   remainingLabel,
   hskLevelNumber,
@@ -96,4 +97,12 @@ test('nextAchievement hoà tỉ lệ thì chọn cái còn thiếu ít nhất', 
 test('nextAchievement trả null khi đã đạt hết', () => {
   const all = computeAchievements({ streakDays: 30, learnedWords: 500, reviewedToday: 10, dailyGoal: 10, questsDone: 3, questsTotal: 3 });
   assert.equal(nextAchievement(all), null);
+});
+
+test('actionLabel theo loại huy hiệu', () => {
+  const list = computeAchievements(baseStats);
+  const byId = (id: string) => list.find((a) => a.id === id)!;
+  assert.equal(actionLabel(byId('daily-goal')), 'Ôn ngay');
+  assert.equal(actionLabel(byId('streak-3')), 'Học hôm nay');
+  assert.equal(actionLabel(byId('words-50')), 'Học từ mới');
 });

@@ -182,6 +182,13 @@ export function nextAchievement(list: Achievement[]): Achievement | null {
   })[0];
 }
 
+/** Nhãn nút hành động cho huy hiệu chưa đạt: ôn khi là mục tiêu ôn, còn lại là học. */
+export function actionLabel(a: Achievement): string {
+  if (a.id === 'daily-goal') return 'Ôn ngay';
+  if (a.id.startsWith('streak')) return 'Học hôm nay';
+  return 'Học từ mới';
+}
+
 /** Câu ngắn như "Còn 3 ngày" cho huy hiệu chưa đạt. */
 export function remainingLabel(a: Achievement): string {
   const action = REMAINING_ACTION[a.id];
