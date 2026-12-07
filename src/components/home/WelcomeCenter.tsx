@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Snowflake, Target } from 'lucide-react';
+import { Clock, Flame, Snowflake, Target } from 'lucide-react';
 import { SheepLogo } from '../brand/SheepLogo';
 import { formatVietnameseDate } from '../../utils/dashboardSummary';
 import type { DailyGoalTarget } from '../../utils/hskStudyHelpers';
@@ -14,6 +14,10 @@ export interface WelcomeCenterProps {
   reviewedToday: number;
   dailyGoal: DailyGoalTarget;
   onSelectGoal: (goal: DailyGoalTarget) => void;
+  /** Phút học thật hôm nay (đo khi đang ở màn học, không ước lượng). */
+  minutesToday?: number;
+  /** Mục tiêu phút mỗi ngày chọn trong Cài đặt. */
+  goalMinutes?: number;
   avatarUrl?: string;
 }
 
@@ -29,8 +33,11 @@ export function WelcomeCenter({
   reviewedToday,
   dailyGoal,
   onSelectGoal,
+  minutesToday,
+  goalMinutes,
   avatarUrl,
 }: WelcomeCenterProps) {
+  const showMinutes = typeof minutesToday === 'number' && typeof goalMinutes === 'number' && goalMinutes > 0;
   const pct = Math.min(100, Math.round((reviewedToday / Math.max(1, dailyGoal)) * 100));
   const done = reviewedToday >= dailyGoal;
   return (
@@ -61,7 +68,7 @@ export function WelcomeCenter({
           </div>
         </div>
 
-        <dl className="grid grid-cols-3 gap-2 sm:gap-3 lg:w-auto">
+        <dl className={`grid gap-2 sm:gap-3 lg:w-auto ${showMinutes ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
           <div className="rounded-2xl bg-surface-2 px-3 py-2.5">
             <dt className="text-[11px] text-ink-muted">Cấp độ</dt>
             <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-level">
@@ -89,6 +96,16 @@ export function WelcomeCenter({
               {reviewedToday}/{dailyGoal} từ
             </dd>
           </div>
+          {showMinutes && (
+            <div className="rounded-2xl bg-surface-2 px-3 py-2.5" title="Chỉ tính lúc đang ở màn học và có thao tác">
+              <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
+                <Clock className="h-3 w-3 text-primary" aria-hidden="true" /> Thời gian học
+              </dt>
+              <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-minutes">
+                {minutesToday}/{goalMinutes} phút
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
 
