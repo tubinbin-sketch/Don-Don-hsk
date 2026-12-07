@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Flame,
+  MessageCircle,
+  Users,
+  Video,
   AudioLines,
   BookOpen,
   BookOpenCheck,
@@ -200,7 +204,7 @@ export function PublicLandingPage({
       isSignedIn={isSignedIn}
     >
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden border-b border-border bg-surface">
+      <section className="landing-hero relative overflow-hidden border-b border-border bg-surface">
         <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-10 -top-6 text-[22rem] hidden lg:block">学</span>
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
           <div className="relative space-y-6 lg:col-span-7">
@@ -567,6 +571,32 @@ export function PublicLandingPage({
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* 5b. STUDY TOGETHER */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" data-testid="landing-studyroom">
+        <div className="grid items-center gap-8 overflow-hidden rounded-[2rem] border border-border bg-gradient-to-br from-primary-soft via-surface to-surface p-6 sm:p-10 lg:grid-cols-2">
+          <div className="space-y-4">
+            <p className="cn-eyebrow"><span lang="zh-CN" className="font-hanzi">一起学</span> · Học cùng bạn bè</p>
+            <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Rủ bạn vào phòng học, giữ chuỗi mỗi ngày</h2>
+            <p className="text-sm sm:text-base text-ink-muted">Tạo phòng bằng mã 6 ký tự, cùng xem video tiếng Trung, nhắn tin và điểm danh để chuỗi học không bị đứt.</p>
+            <button type="button" onClick={onStartLearning} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 font-bold text-on-primary hover:bg-primary-hover transition-colors">Tạo phòng học <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+          </div>
+          <ul className="grid grid-cols-2 gap-3">
+            {[
+              { Icon: Video, t: 'Xem chung', d: 'Chiếu video YouTube cho cả phòng' },
+              { Icon: MessageCircle, t: 'Trò chuyện', d: 'Chat realtime khi học' },
+              { Icon: Flame, t: 'Chuỗi ngày', d: 'Điểm danh giữ lửa cả nhóm' },
+              { Icon: Users, t: 'Mời bạn', d: 'Chỉ cần gửi mã phòng' },
+            ].map(({ Icon, t, d }) => (
+              <li key={t} className="rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card)">
+                <Icon className="h-6 w-6 text-primary-text" aria-hidden="true" />
+                <p className="mt-2 font-bold text-ink">{t}</p>
+                <p className="text-xs text-ink-muted">{d}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
