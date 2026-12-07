@@ -45,6 +45,7 @@ import { DailyTipCard } from './home/DailyTipCard';
 import { StreakMilestoneCard } from './home/StreakMilestoneCard';
 import { buildLearningPath, buildTodayPlan, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
+import { loadUserLearningProfile } from '../utils/learningRecommendationEngine';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -247,6 +248,20 @@ export function HomeDashboard({
       window.removeEventListener('hanu_daily_progress_updated', syncDaily);
     };
   }, [slides, userProfile.studentCode, userProfile.name]);
+
+  // Giờ nhắc giữ chuỗi do người học chọn trong Cài đặt; đổi ở tab khác cũng cập nhật.
+  const [streakReminderHour, setStreakReminderHour] = useState(
+    () => loadUserLearningProfile().streakReminderHour
+  );
+  useEffect(() => {
+    const sync = () => setStreakReminderHour(loadUserLearningProfile().streakReminderHour);
+    window.addEventListener('dondon_learning_profile_updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('dondon_learning_profile_updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const [dailyQuests, setDailyQuests] = useState<DailyQuestState>(() => loadDailyQuests());
   const questItems = useMemo(() => getDailyQuestItems(dailyQuests), [dailyQuests]);
@@ -994,6 +1009,7 @@ export function HomeDashboard({
           <AchievementShelf
             stats={achievementStats}
             studiedToday={(dailyProgress.activeDates ?? []).includes(dailyProgress.todayDate)}
+            reminderHour={streakReminderHour}
             onAction={(a) => (a.id === 'daily-goal' ? onOpenFlashcard() : onContinueLesson())}
             className="animate-rise-in [--stagger:8] lg:col-span-6"
           />

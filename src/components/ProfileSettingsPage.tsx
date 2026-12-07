@@ -2,6 +2,7 @@ import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BellRing,
   CheckCircle2,
   Download,
   Palette,
@@ -30,6 +31,12 @@ import {
   type LearningSkillKey,
   type UserLearningProfile,
 } from '../utils/learningRecommendationEngine';
+import { STREAK_REMINDER_HOUR_OPTIONS } from '../utils/achievements';
+import {
+  notificationSupport,
+  requestNotificationPermission,
+  type NotificationSupport,
+} from '../utils/streakReminder';
 
 export interface ProfileSettingsPageProps {
   mode: 'profile' | 'settings';
@@ -69,6 +76,28 @@ export function ProfileSettingsPage({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const isProfile = mode === 'profile';
+  const [notifyPermission, setNotifyPermission] = useState<NotificationSupport>(() =>
+    notificationSupport()
+  );
+
+  /** Bật/tắt nhắc bằng thông báo. Chỉ xin quyền khi người học bấm bật. */
+  const toggleStreakNotify = async () => {
+    if (learningProfile.streakReminderNotify) {
+      updateProfile({ streakReminderNotify: false });
+      return;
+    }
+    const permission = await requestNotificationPermission();
+    setNotifyPermission(permission);
+    if (permission === 'granted') {
+      updateProfile({ streakReminderNotify: true });
+      setToastMsg(`Sẽ nhắc giữ chuỗi từ ${learningProfile.streakReminderHour}:00 nếu hôm nay chưa học.`);
+    } else if (permission === 'unsupported') {
+      setToastMsg('Trình duyệt này không hỗ trợ thông báo.');
+    } else {
+      setToastMsg('Thông báo đang bị chặn — hãy cho phép trong cài đặt trình duyệt rồi bật lại.');
+    }
+  };
+  const notifyOn = learningProfile.streakReminderNotify && notifyPermission === 'granted';
 
   const updateProfile = (patch: Partial<UserLearningProfile>) => {
     const saved = saveUserLearningProfile(patch);
@@ -300,6 +329,79 @@ export function ProfileSettingsPage({
                   })}
                 </div>
               </div>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={BellRing}
+              title="Nhắc giữ chuỗi ngày học"
+              description="Từ giờ này trở đi, nếu hôm nay bạn chưa học và đang có chuỗi thì ứng dụng sẽ nhắc giữ chuỗi."
+            />
+            <div className="mt-4">
+              <p id="streak-reminder-hour-label" className="text-xs font-semibold text-ink-muted mb-2">
+                Giờ bắt đầu nhắc
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="streak-reminder-hour-label"
+                data-testid="settings-streak-reminder-hour"
+                className="flex flex-wrap gap-2"
+              >
+                {STREAK_REMINDER_HOUR_OPTIONS.map((hour) => {
+                  const active = learningProfile.streakReminderHour === hour;
+                  return (
+                    <button
+                      key={hour}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => updateProfile({ streakReminderHour: hour })}
+                      className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold tabular-nums cursor-pointer transition-colors ${
+                        active
+                          ? 'border-primary bg-primary-soft text-primary-text'
+                          : 'border-border bg-surface-2/60 text-ink hover:bg-surface-2'
+                      }`}
+                    >
+                      {hour}:00
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p id="streak-notify-label" className="text-sm font-semibold text-ink">
+                  Gửi thông báo trên trình duyệt
+                </p>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  {notifyPermission === 'unsupported'
+                    ? 'Trình duyệt này không hỗ trợ thông báo.'
+                    : notifyPermission === 'denied'
+                      ? 'Thông báo đang bị chặn trong cài đặt trình duyệt.'
+                      : 'Mỗi ngày tối đa một lần, khi ứng dụng đang mở (kể cả bản đã cài). Không gửi nếu hôm nay đã học.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={notifyOn}
+                aria-labelledby="streak-notify-label"
+                data-testid="settings-streak-notify"
+                disabled={notifyPermission === 'unsupported'}
+                onClick={() => void toggleStreakNotify()}
+                className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  notifyOn ? 'border-primary bg-primary' : 'border-border-strong bg-surface-2'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-5 w-5 rounded-full bg-surface shadow-sm transition-transform ${
+                    notifyOn ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
           </Card>
         </div>

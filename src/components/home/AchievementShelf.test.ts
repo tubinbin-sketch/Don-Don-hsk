@@ -9,9 +9,15 @@ import {
   streakWarning,
   timeLeftLabel,
   msUntilNextStreakCheck,
+  normalizeReminderHour,
+  STREAK_REMINDER_HOUR_OPTIONS,
   type Achievement,
   type AchievementStats,
 } from '../../utils/achievements';
+import {
+  DEFAULT_LEARNING_PROFILE,
+  normalizeLearningProfile,
+} from '../../utils/learningRecommendationEngine';
 
 const NOON = new Date(2026, 11, 7, 12, 0);
 const EVENING = new Date(2026, 11, 7, 19, 30);
@@ -114,4 +120,51 @@ test('msUntilNextStreakCheck: trước 18h hẹn đúng 18:00, sau đó hẹn đ
   assert.equal(msUntilNextStreakCheck(EVENING), 30 * 60_000);
   // 23:30 → 00:00 hôm sau, để qua ngày mới thì tính lại.
   assert.equal(msUntilNextStreakCheck(new Date(2026, 11, 7, 23, 30)), 30 * 60_000);
+});
+
+test('streakWarning: giờ nhắc tự chọn thay cho 18h', () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 7, h, m);
+  assert.equal(streakWarning(5, false, at(20, 59), 21), null);
+  assert.equal(streakWarning(5, false, at(21), 21), 'Học hôm nay để giữ chuỗi 5 ngày');
+  assert.equal(streakWarning(5, false, at(16), 16), 'Học hôm nay để giữ chuỗi 5 ngày');
+  // Đã học / chuỗi 0 thì giờ nào cũng không nhắc.
+  assert.equal(streakWarning(5, true, at(22), 16), null);
+  assert.equal(streakWarning(0, false, at(22), 16), null);
+});
+
+test('msUntilNextStreakCheck: hẹn đúng giờ nhắc tự chọn', () => {
+  assert.equal(msUntilNextStreakCheck(NOON, 20), 8 * 3_600_000);
+  assert.equal(msUntilNextStreakCheck(EVENING, 20), 30 * 60_000);
+  // Đã qua giờ nhắc → đầu giờ kế tiếp như trước.
+  assert.equal(msUntilNextStreakCheck(new Date(2026, 11, 7, 21, 15), 20), 45 * 60_000);
+});
+
+test('normalizeReminderHour: giá trị hỏng quay về 18h', () => {
+  assert.equal(normalizeReminderHour(21), 21);
+  assert.equal(normalizeReminderHour(0), 0);
+  for (const bad of [undefined, null, '20', 24, -1, 19.5, NaN]) {
+    assert.equal(normalizeReminderHour(bad), 18, String(bad));
+  }
+  assert.ok((STREAK_REMINDER_HOUR_OPTIONS as readonly number[]).includes(18));
+});
+
+test('hồ sơ học: lưu giờ nhắc, mặc định 18h cho hồ sơ cũ', () => {
+  assert.equal(DEFAULT_LEARNING_PROFILE.streakReminderHour, 18);
+  assert.equal(normalizeLearningProfile({}).streakReminderHour, 18);
+  assert.equal(normalizeLearningProfile({ streakReminderHour: 20 }).streakReminderHour, 20);
+  assert.equal(
+    normalizeLearningProfile({ streakReminderHour: 99 as number }).streakReminderHour,
+    18
+  );
+});
+
+test('kệ thành tích theo giờ nhắc: 19:30 với giờ nhắc 21h chưa cảnh báo, 20h thì có', () => {
+  assert.doesNotMatch(
+    render({ stats: SOME, studiedToday: false, now: EVENING, reminderHour: 21 }),
+    /giữ chuỗi/
+  );
+  assert.match(
+    render({ stats: SOME, studiedToday: false, now: new Date(2026, 11, 7, 20, 5), reminderHour: 20 }),
+    /Học hôm nay để giữ chuỗi 4 ngày/
+  );
 });

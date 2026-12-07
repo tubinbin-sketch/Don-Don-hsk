@@ -36,12 +36,15 @@ export function AchievementShelf({
   onAction,
   studiedToday,
   now,
+  reminderHour,
 }: {
   stats: AchievementStats;
   /** Hôm nay đã học chưa. Không truyền thì suy từ số từ đã ôn hôm nay. */
   studiedToday?: boolean;
   /** Thời điểm hiện tại — để test cố định giờ. */
   now?: Date;
+  /** Giờ bắt đầu nhắc giữ chuỗi (người học chọn trong Cài đặt). Mặc định 18h. */
+  reminderHour?: number;
   /** Bấm nút trên thẻ "huy hiệu gần nhất" — mở đúng màn để tiến tới huy hiệu đó. */
   onAction?: (a: Achievement) => void;
   className?: string;
@@ -64,16 +67,16 @@ export function AchievementShelf({
   // Luôn chỉ ra đích gần nhất; chưa có huy hiệu nào thì thẻ nổi bật hơn.
   const next = nextAchievement(achievements);
   const prominent = unlockedCount === 0;
-  // Không truyền `now` thì tự đếm giờ: cảnh báo hiện đúng lúc 18:00 dù trang đang mở,
+  // Không truyền `now` thì tự đếm giờ: cảnh báo hiện đúng giờ nhắc dù trang đang mở,
   // và "còn X giờ" cập nhật mỗi đầu giờ.
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     if (now) return;
-    const timer = window.setTimeout(() => setClock(new Date()), msUntilNextStreakCheck(clock));
+    const timer = window.setTimeout(() => setClock(new Date()), msUntilNextStreakCheck(clock, reminderHour));
     return () => window.clearTimeout(timer);
-  }, [now, clock]);
+  }, [now, clock, reminderHour]);
   const current = now ?? clock;
-  const warning = streakWarning(stats.streakDays, studiedToday ?? stats.reviewedToday > 0, current);
+  const warning = streakWarning(stats.streakDays, studiedToday ?? stats.reviewedToday > 0, current, reminderHour);
 
   return (
     <section

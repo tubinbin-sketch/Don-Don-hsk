@@ -79,6 +79,7 @@ import {
 import type { UserProfile, UserRole } from './components/AuthModal';
 import { LazyErrorBoundary } from './components/LazyErrorBoundary';
 import { HomeDashboard } from './components/HomeDashboard';
+import { StreakReminderScheduler } from './components/StreakReminderScheduler';
 import { PageSkeleton, HomeSkeleton } from './components/ui/PageSkeleton';
 import { Button } from './components/ui/Button';
 import { GlassIcon } from './components/ui/GlassIcon';
@@ -1577,6 +1578,7 @@ export default function App() {
           }`}
         >
         <div ref={pageEnterRef}>
+        <StreakReminderScheduler />
         <ReturnToLessonBanner
           currentPathWithSearch={`${location.pathname}${location.search}`}
           onReturn={(targetPath, ctx) => {

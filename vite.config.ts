@@ -61,6 +61,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // Bấm thông báo nhắc giữ chuỗi thì mở lại ứng dụng (src/utils/streakReminder.ts).
+          importScripts: ['/streak-reminder-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
           // Kho từ điển (~1,2 MB) và dictionaryWorker (~1,2 MB): không nạp sẵn lúc cài,
           // chỉ lưu lại sau lần tra từ đầu tiên (xem runtimeCaching bên dưới).

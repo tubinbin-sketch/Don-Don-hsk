@@ -261,21 +261,32 @@ export function hskLevelNumber(label: string | undefined | null): number {
   return Number.isFinite(n) && n >= 1 && n <= 6 ? n : 1;
 }
 
-/** Từ giờ này trở đi (giờ máy người học) mà chưa học thì cảnh báo giữ chuỗi. */
+/** Giờ nhắc giữ chuỗi mặc định (giờ máy người học) khi người học chưa tự chọn. */
 export const STREAK_WARNING_HOUR = 18;
 
+/** Các giờ nhắc người học chọn được trong Cài đặt. */
+export const STREAK_REMINDER_HOUR_OPTIONS = [16, 17, 18, 19, 20, 21, 22] as const;
+
+/** Giờ nhắc hợp lệ là số nguyên 0–23; giá trị hỏng thì quay về 18h. */
+export function normalizeReminderHour(hour: unknown): number {
+  return typeof hour === 'number' && Number.isInteger(hour) && hour >= 0 && hour <= 23
+    ? hour
+    : STREAK_WARNING_HOUR;
+}
+
 /**
- * Câu cảnh báo giữ chuỗi khi trời đã tối mà hôm nay chưa học, ví dụ
+ * Câu cảnh báo giữ chuỗi khi đã tới giờ nhắc mà hôm nay chưa học, ví dụ
  * "Học hôm nay để giữ chuỗi 5 ngày". Trả về `null` khi không cần cảnh báo:
- * đã học hôm nay, chưa đến tối, hoặc chưa có chuỗi nào để mất.
+ * đã học hôm nay, chưa tới giờ nhắc, hoặc chưa có chuỗi nào để mất.
  */
 export function streakWarning(
   streakDays: number,
   studiedToday: boolean,
-  now: Date = new Date()
+  now: Date = new Date(),
+  reminderHour: number = STREAK_WARNING_HOUR
 ): string | null {
   if (studiedToday || streakDays <= 0) return null;
-  if (now.getHours() < STREAK_WARNING_HOUR) return null;
+  if (now.getHours() < normalizeReminderHour(reminderHour)) return null;
   return `Học hôm nay để giữ chuỗi ${streakDays} ngày`;
 }
 
@@ -287,16 +298,19 @@ export function timeLeftLabel(now: Date = new Date()): string {
 }
 
 /**
- * Số mili-giây tới lần cần tính lại cảnh báo: trước 18h là đúng 18:00 hôm nay,
- * từ 18h trở đi là đầu giờ kế tiếp (để cập nhật "còn X giờ" và qua nửa đêm).
+ * Số mili-giây tới lần cần tính lại cảnh báo: trước giờ nhắc là đúng giờ nhắc
+ * hôm nay, từ giờ nhắc trở đi là đầu giờ kế tiếp (để cập nhật "còn X giờ" và qua
+ * nửa đêm).
  */
-export function msUntilNextStreakCheck(now: Date = new Date()): number {
+export function msUntilNextStreakCheck(
+  now: Date = new Date(),
+  reminderHour: number = STREAK_WARNING_HOUR
+): number {
+  const hour = normalizeReminderHour(reminderHour);
   const y = now.getFullYear();
   const m = now.getMonth();
   const d = now.getDate();
   const next =
-    now.getHours() < STREAK_WARNING_HOUR
-      ? new Date(y, m, d, STREAK_WARNING_HOUR)
-      : new Date(y, m, d, now.getHours() + 1);
+    now.getHours() < hour ? new Date(y, m, d, hour) : new Date(y, m, d, now.getHours() + 1);
   return Math.max(1000, next.getTime() - now.getTime());
 }
