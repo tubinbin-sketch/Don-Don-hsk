@@ -215,7 +215,7 @@ export default defineConfig(() => {
               ) {
                 return 'vendor-react';
               }
-              return 'vendor-misc';
+              return undefined; // let Vite split remaining libs per importer (avoids one 700 kB catch-all)
             }
             if (moduleId.includes('/src/data/dictionary/')) {
               return 'hsk-dictionary';
