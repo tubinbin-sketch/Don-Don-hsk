@@ -109,3 +109,10 @@ test('WelcomeCenter: hiện phút học thật so với mục tiêu phút', () =
 test('WelcomeCenter: không truyền số phút thì không hiện ô thời gian', () => {
   assert.doesNotMatch(welcome({}), /home-welcome-minutes/);
 });
+
+test('WelcomeCenter: thanh tiến độ ghi rõ là mục tiêu từ ôn, khác mục tiêu phút', () => {
+  const html = welcome({ minutesToday: 12, goalMinutes: 20 });
+  assert.match(html, /Mục tiêu từ ôn hôm nay · 4\/10/);
+  assert.match(html, /aria-label="Tiến độ mục tiêu từ ôn hôm nay"/);
+  assert.match(welcome({ reviewedToday: 10 }), /Đã đạt mục tiêu từ hôm nay/);
+});

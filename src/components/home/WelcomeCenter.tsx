@@ -111,7 +111,7 @@ export function WelcomeCenter({
 
       <div className="mt-4">
         <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-          <span>{done ? 'Đã đạt mục tiêu hôm nay 🎉' : 'Tiến độ mục tiêu hằng ngày'}</span>
+          <span>{done ? 'Đã đạt mục tiêu từ hôm nay 🎉' : `Mục tiêu từ ôn hôm nay · ${reviewedToday}/${dailyGoal}`}</span>
           <span role="group" aria-label="Chọn mục tiêu từ mỗi ngày" className="inline-flex gap-1">
             {GOALS.map((g) => (
               <button
@@ -132,7 +132,7 @@ export function WelcomeCenter({
         <div
           className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"
           role="progressbar"
-          aria-label="Tiến độ mục tiêu hôm nay"
+          aria-label="Tiến độ mục tiêu từ ôn hôm nay"
           aria-valuemin={0}
           aria-valuemax={dailyGoal}
           aria-valuenow={Math.min(reviewedToday, dailyGoal)}
