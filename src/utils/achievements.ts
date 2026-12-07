@@ -278,3 +278,25 @@ export function streakWarning(
   if (now.getHours() < STREAK_WARNING_HOUR) return null;
   return `Học hôm nay để giữ chuỗi ${streakDays} ngày`;
 }
+
+/** "còn 3 giờ" / "còn dưới 1 giờ" — thời gian còn lại tới nửa đêm để giữ chuỗi. */
+export function timeLeftLabel(now: Date = new Date()): string {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const hours = Math.floor((midnight.getTime() - now.getTime()) / 3_600_000);
+  return hours < 1 ? 'còn dưới 1 giờ' : `còn ${hours} giờ`;
+}
+
+/**
+ * Số mili-giây tới lần cần tính lại cảnh báo: trước 18h là đúng 18:00 hôm nay,
+ * từ 18h trở đi là đầu giờ kế tiếp (để cập nhật "còn X giờ" và qua nửa đêm).
+ */
+export function msUntilNextStreakCheck(now: Date = new Date()): number {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  const next =
+    now.getHours() < STREAK_WARNING_HOUR
+      ? new Date(y, m, d, STREAK_WARNING_HOUR)
+      : new Date(y, m, d, now.getHours() + 1);
+  return Math.max(1000, next.getTime() - now.getTime());
+}

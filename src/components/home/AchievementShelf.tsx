@@ -9,6 +9,8 @@ import {
   remainingLabel,
   saveSeenAchievements,
   streakWarning,
+  msUntilNextStreakCheck,
+  timeLeftLabel,
   type Achievement,
   type AchievementStats,
 } from '../../utils/achievements';
@@ -62,7 +64,16 @@ export function AchievementShelf({
   // Luôn chỉ ra đích gần nhất; chưa có huy hiệu nào thì thẻ nổi bật hơn.
   const next = nextAchievement(achievements);
   const prominent = unlockedCount === 0;
-  const warning = streakWarning(stats.streakDays, studiedToday ?? stats.reviewedToday > 0, now);
+  // Không truyền `now` thì tự đếm giờ: cảnh báo hiện đúng lúc 18:00 dù trang đang mở,
+  // và "còn X giờ" cập nhật mỗi đầu giờ.
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    if (now) return;
+    const timer = window.setTimeout(() => setClock(new Date()), msUntilNextStreakCheck(clock));
+    return () => window.clearTimeout(timer);
+  }, [now, clock]);
+  const current = now ?? clock;
+  const warning = streakWarning(stats.streakDays, studiedToday ?? stats.reviewedToday > 0, current);
 
   return (
     <section
@@ -84,7 +95,7 @@ export function AchievementShelf({
       </div>
 
       {warning ? (
-        <StreakWarningCard message={warning} onAction={onAction && next ? () => onAction(next) : undefined} />
+        <StreakWarningCard message={warning} timeLeft={timeLeftLabel(current)} onAction={onAction && next ? () => onAction(next) : undefined} />
       ) : (
         next && <NextAchievementCard next={next} prominent={prominent} onAction={onAction} />
       )}
@@ -212,9 +223,12 @@ export function NextAchievementCard({
 /** Thay thẻ huy hiệu khi đã tối mà hôm nay chưa học: nhắc giữ chuỗi. */
 export function StreakWarningCard({
   message,
+  timeLeft,
   onAction,
 }: {
   message: string;
+  /** Ví dụ "còn 3 giờ" — hạn chót cụ thể để giữ chuỗi. */
+  timeLeft?: string;
   onAction?: () => void;
 }) {
   return (
@@ -226,7 +240,14 @@ export function StreakWarningCard({
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface/70">
         <Flame className="h-5 w-5" aria-hidden="true" />
       </span>
-      <p className="min-w-0 flex-1 text-sm font-bold">{message}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold">{message}</p>
+        {timeLeft && (
+          <p data-testid="achievement-streak-time-left" className="text-xs font-semibold opacity-80">
+            Hôm nay {timeLeft}
+          </p>
+        )}
+      </div>
       {onAction && (
         <button
           type="button"
