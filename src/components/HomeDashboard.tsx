@@ -691,10 +691,10 @@ export function HomeDashboard({
           cột trái là việc cần làm hôm nay, cột phải là tiến độ để liếc qua.
           Dưới 1280px vẫn xếp chồng một cột như cũ.
           ===================================================================== */}
-      <div className="-order-1 grid gap-4 lg:grid-cols-12 lg:grid-flow-dense lg:gap-5 lg:items-stretch" data-testid="home-today-zone" data-layout="bento">
-        {/* ---------- Cột hành động ---------- */}
-        <div className="min-w-0 space-y-4 lg:space-y-0 lg:contents">
-          <div className="min-w-0 lg:col-span-7 [&>*]:h-full" data-bento="today-plan">
+      <div className="-order-1 grid gap-4 lg:grid-cols-12 lg:gap-5 lg:items-stretch" data-testid="home-today-zone" data-layout="bento">
+        {/* Hàng 1 — Học hôm nay + nhiệm vụ (trái) · Ôn tập, kho từ & chuỗi ngày (phải) */}
+          <div className="min-w-0 flex flex-col gap-4 lg:col-span-8" data-bento="today-col">
+          <div className="min-w-0 [&>*]:h-full" data-bento="today-plan">
           <TodayPlanCard
             items={todayPlan}
             resume={
@@ -720,20 +720,6 @@ export function HomeDashboard({
             }}
           />
           </div>
-          <div className="min-w-0 space-y-4 lg:col-span-5" data-bento="review">
-          <SmartReviewCard
-            dueCount={effectiveDueReviewCount}
-            mistakes={mistakeList}
-            reviewedRecords={reviewedRecordCount}
-            onReview={onOpenFlashcard}
-          />
-
-          <DailyHanziCard />
-
-          <DailyTipCard />
-
-          <StreakMilestoneCard streakDays={streakDaysCount} />
-
         <section
           aria-labelledby="daily-quests-heading"
           data-testid="home-daily-quests-card"
@@ -820,12 +806,78 @@ export function HomeDashboard({
 
         </section>
           </div>
+          <div className="min-w-0 flex flex-col gap-4 lg:col-span-4" data-bento="review">
+          <SmartReviewCard
+            dueCount={effectiveDueReviewCount}
+            mistakes={mistakeList}
+            reviewedRecords={reviewedRecordCount}
+            onReview={onOpenFlashcard}
+          />
+          <section
+            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
+            style={{ '--stagger': 6 } as React.CSSProperties}
+            data-bento="progress"
+            aria-labelledby="progress-heading"
+            data-testid="home-progress-card"
+          >
+            <h3 id="progress-heading" className="text-sm font-bold text-ink">
+              Kho từ &amp; lớp học
+            </h3>
 
+            <dl className="grid grid-cols-2 divide-x divide-border text-sm">
+              <div className="pr-3">
+                <dt className="text-ink-muted text-xs">Kho từ HSK 1–6</dt>
+                <dd className="mt-1">
+                  <button
+                    type="button"
+                    data-testid="home-dictionary-count-btn"
+                    onClick={onOpenDictionary}
+                    className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline cursor-pointer tabular-nums"
+                  >
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                    {HSK_DICTIONARY_WORD_COUNT.toLocaleString('vi-VN')} từ
+                  </button>
+                </dd>
+              </div>
+              <div className="pl-3 min-w-0">
+                {isSelfStudy ? (
+                  <>
+                    <dt className="text-ink-muted text-xs">Tự học cá nhân</dt>
+                    <dd className="mt-1">
+                      <button
+                        type="button"
+                        data-testid="home-join-class-btn"
+                        onClick={onJoinClass}
+                        className="inline-flex items-center gap-1 min-h-8 text-sm font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        Tham gia lớp
+                      </button>
+                    </dd>
+                  </>
+                ) : (
+                  <>
+                    <dt className="text-ink-muted text-xs truncate">
+                      Lớp {userProfile.classCode || 'của bạn'}
+                    </dt>
+                    <dd className="font-semibold text-ink tabular-nums mt-1 inline-flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
+                      {classroomStudentCount > 0 ? `${classroomStudentCount} học viên` : 'Đang đồng bộ'}
+                    </dd>
+                  </>
+                )}
+              </div>
+            </dl>
+          </section>
+          <StreakMilestoneCard streakDays={streakDaysCount} />
+          </div>
+
+        {/* Hàng 2 — Bài tập giáo viên giao (chỉ khi có) */}
         {hasRealAssignment && (
         <section
           aria-labelledby="assignment-overview-heading"
           data-testid="home-assignment-overview"
-          className="lg:col-span-2 rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
+          className="lg:col-span-12 rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
           style={{ '--stagger': 7 } as React.CSSProperties}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -910,6 +962,17 @@ export function HomeDashboard({
         </section>
         )}
 
+        {/* Hàng 3 — Lộ trình HSK */}
+          <div className="min-w-0 lg:col-span-12" data-bento="path">
+          <LearningPathCard
+            path={learningPath}
+            next={nextLesson}
+            onPickSlide={onPickSlide}
+            onOpenDictionary={onOpenDictionary}
+          />
+          </div>
+
+        {/* Hàng 4 — Bản đồ thành thạo HSK (toàn chiều ngang) */}
           <div className="animate-rise-in lg:col-span-12" data-bento="mastery" style={{ '--stagger': 8 } as React.CSSProperties}>
           <HskMasteryHeatmap
             slides={slides}
@@ -920,85 +983,24 @@ export function HomeDashboard({
             onPickSlide={onPickSlide}
           />
           </div>
-        </div>
 
-        {/* ---------- Cột tiến độ ---------- */}
-        <aside className="min-w-0 space-y-4 lg:space-y-0 lg:contents" aria-label="Tiến độ học tập">
-          <section
-            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in lg:col-span-4"
-            style={{ '--stagger': 6 } as React.CSSProperties}
-            data-bento="progress"
-            aria-labelledby="progress-heading"
-            data-testid="home-progress-card"
-          >
-            <h3 id="progress-heading" className="text-sm font-bold text-ink">
-              Kho từ &amp; lớp học
-            </h3>
-
-            <dl className="grid grid-cols-2 divide-x divide-border text-sm">
-              <div className="pr-3">
-                <dt className="text-ink-muted text-xs">Kho từ HSK 1–6</dt>
-                <dd className="mt-1">
-                  <button
-                    type="button"
-                    data-testid="home-dictionary-count-btn"
-                    onClick={onOpenDictionary}
-                    className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline cursor-pointer tabular-nums"
-                  >
-                    <Search className="w-4 h-4" aria-hidden="true" />
-                    {HSK_DICTIONARY_WORD_COUNT.toLocaleString('vi-VN')} từ
-                  </button>
-                </dd>
-              </div>
-              <div className="pl-3 min-w-0">
-                {isSelfStudy ? (
-                  <>
-                    <dt className="text-ink-muted text-xs">Tự học cá nhân</dt>
-                    <dd className="mt-1">
-                      <button
-                        type="button"
-                        data-testid="home-join-class-btn"
-                        onClick={onJoinClass}
-                        className="inline-flex items-center gap-1 min-h-8 text-sm font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
-                      >
-                        <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        Tham gia lớp
-                      </button>
-                    </dd>
-                  </>
-                ) : (
-                  <>
-                    <dt className="text-ink-muted text-xs truncate">
-                      Lớp {userProfile.classCode || 'của bạn'}
-                    </dt>
-                    <dd className="font-semibold text-ink tabular-nums mt-1 inline-flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
-                      {classroomStudentCount > 0 ? `${classroomStudentCount} học viên` : 'Đang đồng bộ'}
-                    </dd>
-                  </>
-                )}
-              </div>
-            </dl>
-          </section>
-          <div className="min-w-0 lg:col-span-8 [&>*]:h-full" data-bento="path">
-          <LearningPathCard
-            path={learningPath}
-            next={nextLesson}
-            onPickSlide={onPickSlide}
-            onOpenDictionary={onOpenDictionary}
-          />
-          </div>
+        {/* Hàng 5 — Lịch học · Thành tích */}
           <StudyCalendar
             activeDates={dailyProgress.activeDates}
             frozenDates={dailyProgress.frozenDates}
             todayKey={dailyProgress.todayDate}
-            className="animate-rise-in [--stagger:7] lg:col-span-5"
+            className="animate-rise-in [--stagger:7] lg:col-span-6"
           />
           <AchievementShelf
             stats={achievementStats}
-            className="animate-rise-in [--stagger:8] lg:col-span-7"
+            className="animate-rise-in [--stagger:8] lg:col-span-6"
           />
-        </aside>
+
+        {/* Hàng 6 — Cảm hứng mỗi ngày */}
+          <div className="min-w-0 grid gap-4 sm:grid-cols-2 lg:col-span-12" data-bento="daily">
+            <DailyHanziCard />
+            <DailyTipCard />
+          </div>
       </div>
 
     </div>
