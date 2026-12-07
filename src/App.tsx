@@ -1043,6 +1043,17 @@ export default function App() {
     setUserProfile((prev) => ({ ...prev, name: saved }));
   };
 
+  const [tabBarIds, setTabBarIds] = useState<string[] | null>(() => {
+    try { return JSON.parse(localStorage.getItem('tabBarIds') || 'null'); } catch { return null; }
+  });
+  const togglePinnedTab = (id: string) => {
+    setTabBarIds((prev) => {
+      const cur = prev ?? tabBarItems.map((i) => i.id);
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-4);
+      localStorage.setItem('tabBarIds', JSON.stringify(next));
+      return next;
+    });
+  };
   const navHome: NavItem = {
     id: 'home',
     label: 'Tổng quan',
@@ -1219,13 +1230,13 @@ export default function App() {
   const isTeacherRole = userProfile.role === 'teacher';
   const navSections: NavSection[] = isTeacherRole
     ? [
-        { id: 'teach', label: 'Giảng dạy', hanzi: '教学', items: [navHome, navBuilder, navClassroom, navTeacherExams] },
+        { id: 'teach', label: 'Giảng dạy', hanzi: '教学', items: [navHome, navBuilder, navClassroom, navTeacherExams, navStudyRoom] },
         { id: 'library', label: 'Tư liệu', hanzi: '资料', items: [navLesson, navDictionary, navReading, navLiterature, navShadowing] },
         { id: 'account', label: 'Tài khoản', hanzi: '账户', items: [navProfile, navAdmin] },
       ]
     : [
         // Điều hướng theo kỹ năng: Từ vựng · Nghe–Nói · Đọc · Thi HSK.
-        { id: 'learn', label: 'Học', hanzi: '学习', items: [navHome, navLesson] },
+        { id: 'learn', label: 'Học', hanzi: '学习', items: [navHome, navLesson, navStudyRoom] },
         { id: 'skill-vocab', label: 'Từ vựng', hanzi: '词汇', items: [navDictionary, navFlashcard] },
         { id: 'skill-listen-speak', label: 'Nghe · Nói', hanzi: '听说', items: [navShadowing, navDictation] },
         { id: 'skill-read', label: 'Đọc · Ngữ pháp', hanzi: '读写', items: [navReading, navLiterature] },
@@ -1234,7 +1245,7 @@ export default function App() {
       ];
   const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
 
-  const tabBarItems: NavItem[] =
+  const defaultTabBar: NavItem[] =
     userProfile.role === 'teacher'
       ? [navHome, navBuilder, navClassroom, navStudyRoom]
       : [
@@ -1243,11 +1254,17 @@ export default function App() {
           navStudyRoom,
           { ...navDictionary, icon: Search, shortLabel: 'Tìm kiếm' },
         ];
-  // Thanh tab điện thoại là điều hướng duy nhất: 3 trang chính + tab "Tôi" chứa hồ sơ và các trang phụ.
-  const tabBarMoreItems: NavItem[] =
-    userProfile.role === 'teacher'
-      ? [navProfile, navLesson, navTeacherExams, navDictionary, navFlashcard, navPractice, navHomework, navShadowing, navSettings]
-      : [navProfile, navLesson, navPractice, navFlashcard, navDictation, navReading, navHomework, navLiterature, navSettings];
+  const allTabCandidates: NavItem[] = [
+    ...defaultTabBar,
+    ...[navLesson, navPractice, navFlashcard, navDictation, navReading, navHomework, navLiterature, navTeacherExams, navSettings, navProfile],
+  ].filter((item, i, arr) => arr.findIndex((x) => x.id === item.id) === i);
+  // Người dùng tự chọn tối đa 4 tab hiện; phần còn lại nằm trong tab "Tôi".
+  const tabBarItems: NavItem[] = (() => {
+    const ids = tabBarIds ?? defaultTabBar.map((i) => i.id);
+    const picked = ids.map((id) => allTabCandidates.find((i) => i.id === id)).filter(Boolean) as NavItem[];
+    return picked.length ? picked.slice(0, 4) : defaultTabBar;
+  })();
+  const tabBarMoreItems: NavItem[] = allTabCandidates.filter((i) => !tabBarItems.some((t) => t.id === i.id));
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1419,7 +1436,7 @@ export default function App() {
 
       <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
         {/* Điện thoại: thanh tab là thanh duy nhất, nằm đầu trang và cuộn theo nội dung. */}
-        <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} />
+        <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} onTogglePin={togglePinnedTab} />
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"

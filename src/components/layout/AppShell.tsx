@@ -269,13 +269,16 @@ export function AppTabBar({
   items,
   activeId,
   moreItems = [],
+  onTogglePin,
 }: {
+  onTogglePin?: (id: string) => void;
   items: NavItem[];
   activeId: string;
   /** Các mục ít dùng hơn, gom vào tab "Tôi" để thanh tab chỉ còn 4 ô. */
   moreItems?: NavItem[];
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const sheetId = useId();
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const hasMore = moreItems.length > 0;
@@ -316,7 +319,15 @@ export function AppTabBar({
             className="absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
             style={{ backgroundColor: 'var(--token-canvas)' }}
           >
-            {moreItems.map((item) => {
+            {onTogglePin && (
+              <li className="col-span-2 flex items-center justify-between px-1">
+                <span className="text-xs text-ink-subtle">{editing ? 'Chạm để ghim / bỏ ghim (tối đa 4)' : 'Các trang khác'}</span>
+                <button type="button" data-testid="tabbar-customize" onClick={() => setEditing((e) => !e)} className="rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold">
+                  {editing ? 'Xong' : 'Tùy chỉnh thanh tab'}
+                </button>
+              </li>
+            )}
+            {(editing ? [...items, ...moreItems] : moreItems).map((item) => {
               const Icon = item.icon;
               const isActive = item.id === activeId;
               const badge = renderBadge(item.badge);
@@ -327,11 +338,12 @@ export function AppTabBar({
                     data-testid={item.testId ? `${item.testId}-tab` : undefined}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => {
+                      if (editing && onTogglePin) { onTogglePin(item.id); return; }
                       setMoreOpen(false);
                       item.onSelect();
                     }}
                     data-skill={skillOfNav(item.id)}
-                    className={`flex w-full min-h-14 items-center gap-3 rounded-2xl px-3.5 text-left text-sm font-medium cursor-pointer ${
+                    className={`flex w-full min-h-14 ${editing && items.some((t) => t.id === item.id) ? 'ring-2 ring-primary' : ''} items-center gap-3 rounded-2xl px-3.5 text-left text-sm font-medium cursor-pointer ${
                       isActive ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-ink'
                     }`}
                   >
