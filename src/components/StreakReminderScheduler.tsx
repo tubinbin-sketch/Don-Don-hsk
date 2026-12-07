@@ -38,6 +38,7 @@ export function StreakReminderScheduler() {
             studiedToday: (daily.activeDates ?? []).includes(daily.todayDate),
             now,
             reminderHour: profile.streakReminderHour,
+            freezeCards: daily.freezeCards,
           },
           {
             readLastSent: readStreakReminderSent,

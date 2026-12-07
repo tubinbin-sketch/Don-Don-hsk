@@ -290,6 +290,18 @@ export function streakWarning(
   return `Học hôm nay để giữ chuỗi ${streakDays} ngày`;
 }
 
+/**
+ * Câu nói rõ thẻ đóng băng sẽ cứu chuỗi nếu lỡ hôm nay, ví dụ
+ * "Lỡ hôm nay sẽ tự dùng 1 thẻ đóng băng (còn 2 thẻ)". Hết thẻ thì `null`.
+ * Khớp quy tắc trong getDailyStudyProgress: lỡ đúng một ngày mà còn thẻ thì
+ * tự dùng một thẻ để giữ chuỗi.
+ */
+export function freezeCardHint(freezeCards: number): string | null {
+  const n = Math.floor(Number(freezeCards) || 0);
+  if (n <= 0) return null;
+  return `Lỡ hôm nay sẽ tự dùng 1 thẻ đóng băng (còn ${n} thẻ)`;
+}
+
 /** "còn 3 giờ" / "còn dưới 1 giờ" — thời gian còn lại tới nửa đêm để giữ chuỗi. */
 export function timeLeftLabel(now: Date = new Date()): string {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);

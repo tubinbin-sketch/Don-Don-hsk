@@ -11,6 +11,7 @@ import {
   streakWarning,
   msUntilNextStreakCheck,
   timeLeftLabel,
+  freezeCardHint,
   type Achievement,
   type AchievementStats,
 } from '../../utils/achievements';
@@ -37,6 +38,7 @@ export function AchievementShelf({
   studiedToday,
   now,
   reminderHour,
+  freezeCards,
 }: {
   stats: AchievementStats;
   /** Hôm nay đã học chưa. Không truyền thì suy từ số từ đã ôn hôm nay. */
@@ -45,6 +47,8 @@ export function AchievementShelf({
   now?: Date;
   /** Giờ bắt đầu nhắc giữ chuỗi (người học chọn trong Cài đặt). Mặc định 18h. */
   reminderHour?: number;
+  /** Số thẻ đóng băng còn lại — nói rõ trên thẻ cảnh báo nếu lỡ hôm nay. */
+  freezeCards?: number;
   /** Bấm nút trên thẻ "huy hiệu gần nhất" — mở đúng màn để tiến tới huy hiệu đó. */
   onAction?: (a: Achievement) => void;
   className?: string;
@@ -98,7 +102,7 @@ export function AchievementShelf({
       </div>
 
       {warning ? (
-        <StreakWarningCard message={warning} timeLeft={timeLeftLabel(current)} onAction={onAction && next ? () => onAction(next) : undefined} />
+        <StreakWarningCard message={warning} timeLeft={timeLeftLabel(current)} freezeHint={freezeCardHint(freezeCards ?? 0)} onAction={onAction && next ? () => onAction(next) : undefined} />
       ) : (
         next && <NextAchievementCard next={next} prominent={prominent} onAction={onAction} />
       )}
@@ -227,11 +231,14 @@ export function NextAchievementCard({
 export function StreakWarningCard({
   message,
   timeLeft,
+  freezeHint,
   onAction,
 }: {
   message: string;
   /** Ví dụ "còn 3 giờ" — hạn chót cụ thể để giữ chuỗi. */
   timeLeft?: string;
+  /** Ví dụ "Lỡ hôm nay sẽ tự dùng 1 thẻ đóng băng (còn 2 thẻ)". */
+  freezeHint?: string | null;
   onAction?: () => void;
 }) {
   return (
@@ -248,6 +255,11 @@ export function StreakWarningCard({
         {timeLeft && (
           <p data-testid="achievement-streak-time-left" className="text-xs font-semibold opacity-80">
             Hôm nay {timeLeft}
+          </p>
+        )}
+        {freezeHint && (
+          <p data-testid="achievement-streak-freeze" className="text-xs font-semibold opacity-80">
+            {freezeHint}
           </p>
         )}
       </div>

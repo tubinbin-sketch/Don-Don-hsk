@@ -9,7 +9,7 @@
  * Giới hạn: không có máy chủ push, nên thông báo chỉ bật lên khi ứng dụng đang
  * mở (một tab hoặc bản PWA đã cài, kể cả đang chạy nền).
  */
-import { streakWarning, timeLeftLabel } from './achievements';
+import { freezeCardHint, streakWarning, timeLeftLabel } from './achievements';
 
 /** Khoá localStorage ghi ngày (YYYY-MM-DD giờ máy) đã gửi nhắc gần nhất. */
 export const STREAK_REMINDER_SENT_KEY = 'dondon_streak_reminder_sent';
@@ -27,6 +27,8 @@ export interface StreakReminderInput {
   studiedToday: boolean;
   now: Date;
   reminderHour: number;
+  /** Số thẻ đóng băng còn lại (để nói rõ trong thông báo). */
+  freezeCards?: number;
   /** Ngày đã gửi gần nhất (YYYY-MM-DD), hoặc null nếu chưa gửi lần nào. */
   lastSentDateKey: string | null;
 }
@@ -51,11 +53,21 @@ export function shouldSendStreakReminder(input: StreakReminderInput): boolean {
   return streakWarning(input.streakDays, input.studiedToday, input.now, input.reminderHour) !== null;
 }
 
-/** Nội dung thông báo, ví dụ "Học hôm nay để giữ chuỗi 5 ngày — hôm nay còn 4 giờ." */
-export function streakReminderContent(streakDays: number, now: Date): StreakReminderContent {
+/**
+ * Nội dung thông báo, ví dụ "Học hôm nay để giữ chuỗi 5 ngày — hôm nay còn 4 giờ."
+ * Còn thẻ đóng băng thì thêm một câu nói rõ, nhưng vẫn nhắc học.
+ */
+export function streakReminderContent(
+  streakDays: number,
+  now: Date,
+  freezeCards = 0
+): StreakReminderContent {
+  const hint = freezeCardHint(freezeCards);
   return {
     title: `Giữ chuỗi ${streakDays} ngày học`,
-    body: `Học hôm nay để giữ chuỗi ${streakDays} ngày — hôm nay ${timeLeftLabel(now)}.`,
+    body:
+      `Học hôm nay để giữ chuỗi ${streakDays} ngày — hôm nay ${timeLeftLabel(now)}.` +
+      (hint ? ` ${hint}.` : ''),
   };
 }
 
@@ -77,7 +89,7 @@ export async function maybeSendStreakReminder(
   if (!shouldSendStreakReminder({ ...input, lastSentDateKey })) return false;
   const today = localDateKey(input.now);
   deps.writeLastSent(today);
-  const sent = await deps.notify(streakReminderContent(input.streakDays, input.now)).catch(() => false);
+  const sent = await deps.notify(streakReminderContent(input.streakDays, input.now, input.freezeCards)).catch(() => false);
   if (!sent) deps.writeLastSent(lastSentDateKey ?? '');
   return sent;
 }
