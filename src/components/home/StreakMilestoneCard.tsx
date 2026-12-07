@@ -2,13 +2,17 @@ import React from 'react';
 import { Flame, Gift } from 'lucide-react';
 import { STREAK_MILESTONES, streakMilestoneProgress } from '../../utils/streakMilestones';
 
-export function StreakMilestoneCard({ streakDays }: { streakDays: number }) {
+export function StreakMilestoneCard({ streakDays, embedded = false }: { streakDays: number; embedded?: boolean }) {
   const { reached, next, percent, remaining } = streakMilestoneProgress(streakDays);
   return (
     <section
       aria-labelledby="streak-milestone-heading"
       data-testid="home-streak-milestones"
-      className="rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
+      className={
+        embedded
+          ? 'mt-4 border-t border-border pt-3'
+          : 'rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in'
+      }
     >
       <h2 id="streak-milestone-heading" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
         <Flame className="w-4 h-4 text-primary" aria-hidden="true" />

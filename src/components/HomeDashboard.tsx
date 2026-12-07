@@ -869,7 +869,6 @@ export function HomeDashboard({
               </div>
             </dl>
           </section>
-          <StreakMilestoneCard streakDays={streakDaysCount} />
           </div>
 
         {/* Hàng 2 — Bài tập giáo viên giao (chỉ khi có) */}
@@ -989,6 +988,7 @@ export function HomeDashboard({
             activeDates={dailyProgress.activeDates}
             frozenDates={dailyProgress.frozenDates}
             todayKey={dailyProgress.todayDate}
+            footer={<StreakMilestoneCard streakDays={streakDaysCount} embedded />}
             className="animate-rise-in [--stagger:7] lg:col-span-6"
           />
           <AchievementShelf

@@ -23,12 +23,14 @@ export function StudyCalendar({
   frozenDates = [],
   todayKey,
   className,
+  footer,
 }: {
   activeDates?: string[];
   frozenDates?: string[];
   /** Ngày hôm nay dạng YYYY-MM-DD, truyền vào để test được. */
   todayKey: string;
   className?: string;
+  footer?: React.ReactNode;
 }) {
   const today = useMemo(() => {
     const [y, m, d] = todayKey.split('-').map(Number);
@@ -144,6 +146,7 @@ export function StudyCalendar({
           ? `Đã học ${activeDaysThisMonth} ngày trong tháng này.`
           : 'Chưa có ngày học nào trong tháng này.'}
       </p>
+      {footer}
     </section>
   );
 }
