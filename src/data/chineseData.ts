@@ -1917,7 +1917,7 @@ export const TEACHER_THEME_PRESETS: TeacherThemePreset[] = [
     bgSurface: '#FFFDF8',
     inkPrimary: '#231A14',
     inkSecondary: '#54453A',
-    accentColor: '#B8322A',
+    accentColor: '#D0362A',
     bannerTone: '#9A251E',
   },
   {
@@ -1972,7 +1972,7 @@ export const TEACHER_THEME_PRESETS: TeacherThemePreset[] = [
     bgSurface: '#1E1916',
     inkPrimary: '#F6EFE3',
     inkSecondary: '#CDBFAC',
-    accentColor: '#E2574C',
+    accentColor: '#EA5A4C',
     bannerTone: '#E8BE62',
   },
 ];
