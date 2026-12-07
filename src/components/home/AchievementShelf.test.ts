@@ -10,6 +10,7 @@ import {
   timeLeftLabel,
   msUntilNextStreakCheck,
   normalizeReminderHour,
+  freezeCardHint,
   STREAK_REMINDER_HOUR_OPTIONS,
   type Achievement,
   type AchievementStats,
@@ -166,5 +167,25 @@ test('kệ thành tích theo giờ nhắc: 19:30 với giờ nhắc 21h chưa c�
   assert.match(
     render({ stats: SOME, studiedToday: false, now: new Date(2026, 11, 7, 20, 5), reminderHour: 20 }),
     /Học hôm nay để giữ chuỗi 4 ngày/
+  );
+});
+
+test('freezeCardHint: còn thẻ thì nói rõ, hết thẻ thì im', () => {
+  assert.equal(freezeCardHint(1), 'Lỡ hôm nay sẽ tự dùng 1 thẻ đóng băng (còn 1 thẻ)');
+  assert.equal(freezeCardHint(2), 'Lỡ hôm nay sẽ tự dùng 1 thẻ đóng băng (còn 2 thẻ)');
+  assert.equal(freezeCardHint(0), null);
+  assert.equal(freezeCardHint(-1), null);
+  assert.equal(freezeCardHint(NaN), null);
+});
+
+test('thẻ cảnh báo: còn thẻ đóng băng thì ghi rõ, vẫn nhắc học', () => {
+  const html = render({ stats: SOME, studiedToday: false, now: EVENING, freezeCards: 1, onAction: () => {} });
+  assert.match(html, /Học hôm nay để giữ chuỗi 4 ngày/);
+  assert.match(html, /data-testid="achievement-streak-freeze"/);
+  assert.match(html, /còn 1 thẻ/);
+  assert.match(html, /achievement-streak-warning-action/);
+  assert.doesNotMatch(
+    render({ stats: SOME, studiedToday: false, now: EVENING, freezeCards: 0 }),
+    /achievement-streak-freeze/
   );
 });

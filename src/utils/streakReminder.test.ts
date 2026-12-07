@@ -112,3 +112,17 @@ test('hồ sơ học: nhắc bằng thông báo mặc định tắt, chỉ bật
     false
   );
 });
+
+test('streakReminderContent: còn thẻ đóng băng thì thêm câu nói rõ', () => {
+  assert.equal(
+    streakReminderContent(5, EVENING, 2).body,
+    'Học hôm nay để giữ chuỗi 5 ngày — hôm nay còn 4 giờ. Lỡ hôm nay sẽ tự dùng 1 thẻ đóng băng (còn 2 thẻ).'
+  );
+  assert.equal(streakReminderContent(5, EVENING, 0).body, streakReminderContent(5, EVENING).body);
+});
+
+test('maybeSendStreakReminder: còn thẻ đóng băng vẫn gửi nhắc, kèm thông tin thẻ', async () => {
+  const f = fakeDeps(null, true);
+  assert.equal(await maybeSendStreakReminder({ ...INPUT, freezeCards: 1 }, f.deps), true);
+  assert.match(f.sent[0].body, /còn 1 thẻ/);
+});
