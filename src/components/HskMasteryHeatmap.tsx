@@ -336,6 +336,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
 }) => {
   const [dictEntries, setDictEntries] = useState<DictEntry[]>([]);
   const [selectedLevel, setSelectedLevel] = useState<HskLevelNumber>(1);
+  const [expanded, setExpanded] = useState(false);
   const [statusFilter, setStatusFilter] = useState<HeatmapStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -683,6 +684,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                     const firstOverdueLevel =
                       levelSummaries.find((s) => s.overdueCount > 0)?.level || selectedLevel;
                     setSelectedLevel(firstOverdueLevel);
+                    setExpanded(true);
                     setStatusFilter('overdue');
                   }}
                   className="font-semibold text-danger underline-offset-2 hover:underline cursor-pointer"
@@ -714,7 +716,10 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
               type="button"
               data-testid={`hsk-overview-card-${summary.level}`}
               aria-pressed={isSelected}
-              onClick={() => setSelectedLevel(summary.level)}
+              onClick={() => {
+                setSelectedLevel(summary.level);
+                setExpanded(true);
+              }}
               className={`relative flex min-h-16 flex-col justify-between gap-1.5 px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${
                 isSelected ? 'bg-primary-soft' : 'bg-surface hover:bg-surface-2'
               }`}
@@ -750,6 +755,8 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
         })}
       </div>
 
+      {expanded ? (
+      <>
       {/* Bản đồ chữ của cấp đang chọn */}
       <div data-testid="hsk-mastery-grid-heatmap" className="mt-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -984,6 +991,17 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
           </div>
         </div>
       </div>
+      </>
+      ) : (
+        <button
+          type="button"
+          data-testid="heatmap-expand-btn"
+          onClick={() => setExpanded(true)}
+          className="mt-4 w-full rounded-xl border border-border py-2.5 text-sm font-semibold text-primary hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          Xem chữ của HSK {selectedLevel}
+        </button>
+      )}
     </section>
   );
 };
