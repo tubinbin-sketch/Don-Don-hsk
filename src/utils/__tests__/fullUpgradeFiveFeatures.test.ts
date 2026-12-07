@@ -69,6 +69,8 @@ test('Daily Quests & Streak: tracks Flashcard (10), Writing (3), and Shadowing (
     {
       dateKey: afterShadowing.state.dateKey,
       streakDays: 7,
+      // Chuỗi từ máy khác chỉ được nhận khi còn sống (học lần cuối hôm nay/hôm qua).
+      lastActiveDateKey: afterShadowing.state.dateKey,
       totalXp: 500,
       xpEarnedToday: 200,
       flashcardCount: 12,

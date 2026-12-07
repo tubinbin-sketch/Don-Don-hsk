@@ -339,7 +339,8 @@ export function HomeDashboard({
     setDailyProgress(setDailyStudyGoal(goal, slides));
   };
 
-  const streakDaysCount = Math.max(dailyProgress.streakDays, dailyQuests.streakDays);
+  // Một nguồn chuỗi duy nhất (có thẻ đóng băng); nhiệm vụ đồng bộ đã được gộp vào đây.
+  const streakDaysCount = dailyProgress.streakDays;
 
   // Linh vật phản ứng theo tiến độ thật trong ngày, không phải ngẫu nhiên.
   const pandaMood = pickDashboardMood({

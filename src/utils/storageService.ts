@@ -2,6 +2,7 @@ import { INITIAL_VOCAB_SLIDES, VocabSlide } from '../data/chineseData';
 import { ClassStudentRecord, repairAndUpgradeSlide } from './chineseEngine';
 import { appStore } from '../context/AppStoreContext';
 import { normalizeStoredLevelLabel } from './hskLevels';
+import { adoptSyncedStreak, markStudyDay } from './hskStudyHelpers';
 
 export interface SystemBackupPayload {
   version: string;
@@ -754,7 +755,6 @@ export function recordDailyQuestProgress(
 ): { state: DailyQuestState; newlyCompleted: DailyQuestItem[] } {
   const current = loadDailyQuests(now);
   const todayKey = getLocalDayKey(now);
-  const yesterdayKey = getYesterdayDayKey(now);
   const delta = Math.max(1, Math.round(amount));
 
   const next: DailyQuestState = {
@@ -767,13 +767,12 @@ export function recordDailyQuestProgress(
     updatedAt: new Date(now).toISOString(),
   };
 
-  if (next.lastActiveDateKey !== todayKey) {
-    next.streakDays =
-      next.lastActiveDateKey === yesterdayKey ? Math.max(1, next.streakDays + 1) : Math.max(1, next.streakDays || 1);
-    next.lastActiveDateKey = todayKey;
-  } else if (next.streakDays === 0) {
-    next.streakDays = 1;
-  }
+  // Chuỗi ngày học chỉ có một nguồn: tiến độ học hằng ngày (có thẻ đóng băng).
+  // Mọi hoạt động nhiệm vụ — kể cả luyện viết, shadowing — đều giữ chuỗi ở đó,
+  // còn nhiệm vụ chỉ chép lại để đồng bộ lên Firestore.
+  const studyDay = markStudyDay(new Date(now));
+  next.streakDays = studyDay.streakDays;
+  next.lastActiveDateKey = studyDay.lastActiveDate || todayKey;
 
   // Base activity XP (+5 XP per action) + Quest completion bonus XP
   let addedXp = 5 * delta;
@@ -854,13 +853,18 @@ export function mergeRemoteDailyQuests(
     }
   }
 
+  // Chuỗi từ máy khác đi vào tiến độ học hằng ngày (nguồn duy nhất), theo đúng quy tắc
+  // chuỗi còn sống / thẻ đóng băng; nhiệm vụ chỉ chép lại kết quả.
+  const studyDay = adoptSyncedStreak(
+    { streakDays: remote.streakDays, lastActiveDate: remote.lastActiveDateKey },
+    new Date(now)
+  );
   const merged: DailyQuestState = {
     dateKey: todayKey,
-    streakDays: Math.max(local.streakDays, Number(remote.streakDays) || 0),
+    streakDays: studyDay.streakDays,
     lastActiveDateKey:
-      (remote.lastActiveDateKey && remote.lastActiveDateKey > local.lastActiveDateKey
-        ? remote.lastActiveDateKey
-        : local.lastActiveDateKey) || (flashcardCount + writingCount + shadowingCount > 0 ? todayKey : ''),
+      studyDay.lastActiveDate ||
+      (flashcardCount + writingCount + shadowingCount > 0 ? todayKey : ''),
     totalXp: Math.max(local.totalXp, Number(remote.totalXp) || 0),
     xpEarnedToday: isSameDay
       ? Math.max(local.xpEarnedToday, Number(remote.xpEarnedToday) || 0)
