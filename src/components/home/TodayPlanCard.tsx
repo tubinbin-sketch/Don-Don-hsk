@@ -110,20 +110,26 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
         })}
       </ul>
 
-      <div className="mt-3 border-t border-border pt-3">
-        <p className="text-xs text-ink-muted">7 ngày qua · {week.filter((d) => d.active).length} ngày có học</p>
-        <ol className="mt-2 grid grid-cols-7 gap-1.5" aria-label="Hoạt động 7 ngày qua" data-testid="today-plan-week">
-          {week.map((d) => (
-            <li key={d.key} className="flex flex-col items-center gap-1">
-              <span
-                className={`h-6 w-full rounded-md ${d.active ? 'bg-primary' : 'bg-surface-2'} ${d.isToday ? 'ring-2 ring-primary/30' : ''}`}
-                title={`${d.key}: ${d.active ? 'có học' : 'chưa học'}`}
-              />
-              <span className={`text-[10px] ${d.isToday ? 'font-bold text-ink' : 'text-ink-muted'}`}>{d.label}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      {week.some((d) => d.active) ? (
+        <div className="mt-3 border-t border-border pt-3">
+          <p className="text-xs text-ink-muted">7 ngày qua · {week.filter((d) => d.active).length} ngày có học</p>
+          <ol className="mt-2 grid grid-cols-7 gap-1.5" aria-label="Hoạt động 7 ngày qua" data-testid="today-plan-week">
+            {week.map((d) => (
+              <li key={d.key} className="flex flex-col items-center gap-1">
+                <span
+                  className={`h-6 w-full rounded-md ${d.active ? 'bg-primary' : 'bg-surface-2'} ${d.isToday ? 'ring-2 ring-primary/30' : ''}`}
+                  title={`${d.key}: ${d.active ? 'có học' : 'chưa học'}`}
+                />
+                <span className={`text-[10px] ${d.isToday ? 'font-bold text-ink' : 'text-ink-muted'}`}>{d.label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <p className="mt-3 border-t border-border pt-3 text-xs text-ink-muted" data-testid="today-plan-week-empty">
+          Hoàn thành mục đầu tiên ở trên để bắt đầu chuỗi ngày học của bạn 🔥
+        </p>
+      )}
     </section>
   );
 }
