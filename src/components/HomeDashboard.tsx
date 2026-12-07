@@ -993,6 +993,7 @@ export function HomeDashboard({
           />
           <AchievementShelf
             stats={achievementStats}
+            onAction={(a) => (a.id === 'daily-goal' ? onOpenFlashcard() : onContinueLesson())}
             className="animate-rise-in [--stagger:8] lg:col-span-6"
           />
 

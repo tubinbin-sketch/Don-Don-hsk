@@ -4,9 +4,11 @@ import {
   computeAchievements,
   loadSeenAchievements,
   newlyUnlocked,
+  actionLabel,
   nextAchievement,
   remainingLabel,
   saveSeenAchievements,
+  type Achievement,
   type AchievementStats,
 } from '../../utils/achievements';
 
@@ -28,8 +30,11 @@ const TONE_CLASS = {
 export function AchievementShelf({
   stats,
   className,
+  onAction,
 }: {
   stats: AchievementStats;
+  /** Bấm nút trên thẻ "huy hiệu gần nhất" — mở đúng màn để tiến tới huy hiệu đó. */
+  onAction?: (a: Achievement) => void;
   className?: string;
 }) {
   const achievements = useMemo(() => computeAchievements(stats), [stats]);
@@ -47,8 +52,9 @@ export function AchievementShelf({
   }, [achievements]);
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
-  // Chưa có huy hiệu nào: chỉ ra đích gần nhất thay vì để một hàng ổ khoá xám.
-  const next = unlockedCount === 0 ? nextAchievement(achievements) : null;
+  // Luôn chỉ ra đích gần nhất; chưa có huy hiệu nào thì thẻ nổi bật hơn.
+  const next = nextAchievement(achievements);
+  const prominent = unlockedCount === 0;
 
   return (
     <section
@@ -72,15 +78,24 @@ export function AchievementShelf({
       {next && (
         <div
           data-testid="achievement-next"
-          className={`mb-3 flex items-center gap-3 rounded-xl p-3 ${TONE_CLASS[next.tone]}`}
+          data-prominent={prominent ? 'true' : 'false'}
+          className={`mb-3 flex items-center gap-3 rounded-xl ${
+            prominent ? `p-3 ${TONE_CLASS[next.tone]}` : 'border border-border bg-surface-2 p-2 text-ink'
+          }`}
         >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface/70">
+          <span
+            className={`grid shrink-0 place-items-center rounded-2xl ${
+              prominent ? 'h-10 w-10 bg-surface/70' : `h-8 w-8 ${TONE_CLASS[next.tone]}`
+            }`}
+          >
             <Target className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
-              Huy hiệu gần nhất
-            </p>
+            {prominent && (
+              <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                Huy hiệu gần nhất
+              </p>
+            )}
             <p className="flex flex-wrap items-center gap-1 text-sm font-bold">
               {remainingLabel(next)}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -97,6 +112,16 @@ export function AchievementShelf({
               />
             </span>
           </div>
+          {onAction && (
+            <button
+              type="button"
+              data-testid="achievement-next-action"
+              onClick={() => onAction(next)}
+              className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-on-primary shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {actionLabel(next)}
+            </button>
+          )}
         </div>
       )}
 
