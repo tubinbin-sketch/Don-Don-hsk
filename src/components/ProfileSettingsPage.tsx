@@ -2,6 +2,7 @@ import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BellRing,
   CheckCircle2,
   Download,
   Palette,
@@ -30,6 +31,7 @@ import {
   type LearningSkillKey,
   type UserLearningProfile,
 } from '../utils/learningRecommendationEngine';
+import { STREAK_REMINDER_HOUR_OPTIONS } from '../utils/achievements';
 
 export interface ProfileSettingsPageProps {
   mode: 'profile' | 'settings';
@@ -299,6 +301,45 @@ export function ProfileSettingsPage({
                     );
                   })}
                 </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={BellRing}
+              title="Nhắc giữ chuỗi ngày học"
+              description="Từ giờ này trở đi, nếu hôm nay bạn chưa học thì trang Tổng quan sẽ nhắc giữ chuỗi."
+            />
+            <div className="mt-4">
+              <p id="streak-reminder-hour-label" className="text-xs font-semibold text-ink-muted mb-2">
+                Giờ bắt đầu nhắc
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="streak-reminder-hour-label"
+                data-testid="settings-streak-reminder-hour"
+                className="flex flex-wrap gap-2"
+              >
+                {STREAK_REMINDER_HOUR_OPTIONS.map((hour) => {
+                  const active = learningProfile.streakReminderHour === hour;
+                  return (
+                    <button
+                      key={hour}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => updateProfile({ streakReminderHour: hour })}
+                      className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold tabular-nums cursor-pointer transition-colors ${
+                        active
+                          ? 'border-primary bg-primary-soft text-primary-text'
+                          : 'border-border bg-surface-2/60 text-ink hover:bg-surface-2'
+                      }`}
+                    >
+                      {hour}:00
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </Card>

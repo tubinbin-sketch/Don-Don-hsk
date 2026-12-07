@@ -1,6 +1,7 @@
 import type { VocabSlide } from '../data/chineseData';
 import type { SrsWordRecord, DailyStudyProgress } from './hskStudyHelpers';
 import type { DailyQuestState } from './storageService';
+import { normalizeReminderHour, STREAK_WARNING_HOUR } from './achievements';
 
 export type LearningSkillKey =
   | 'vocabulary'
@@ -15,6 +16,8 @@ export interface UserLearningProfile {
   dailyGoalMinutes: 10 | 20 | 30 | 45 | 60;
   weeklyGoalDays: 3 | 5 | 7;
   focusSkills: LearningSkillKey[];
+  /** Giờ (0–23, giờ máy) bắt đầu nhắc giữ chuỗi nếu hôm nay chưa học. Mặc định 18. */
+  streakReminderHour: number;
   updatedAt: string;
 }
 
@@ -104,6 +107,7 @@ export const DEFAULT_LEARNING_PROFILE: UserLearningProfile = {
   dailyGoalMinutes: 20,
   weeklyGoalDays: 5,
   focusSkills: ['vocabulary', 'listening', 'writing'],
+  streakReminderHour: STREAK_WARNING_HOUR,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -189,6 +193,7 @@ export function normalizeLearningProfile(
     weeklyGoalDays,
     focusSkills:
       validSkills.length > 0 ? Array.from(new Set(validSkills)) : DEFAULT_LEARNING_PROFILE.focusSkills,
+    streakReminderHour: normalizeReminderHour(raw?.streakReminderHour),
     updatedAt: typeof raw?.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : new Date().toISOString(),
   };
 }
