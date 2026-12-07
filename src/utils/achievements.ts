@@ -151,6 +151,45 @@ export function computeAchievements(stats: AchievementStats): Achievement[] {
   });
 }
 
+/** Đơn vị đếm của từng huy hiệu, để nói "còn bao nhiêu" bằng lời tự nhiên. */
+const REMAINING_UNIT: Partial<Record<AchievementId, string>> = {
+  'first-steps': 'từ',
+  'streak-3': 'ngày',
+  'streak-7': 'ngày',
+  'streak-30': 'ngày',
+  'words-50': 'từ',
+  'words-200': 'từ',
+  'words-500': 'từ',
+};
+
+/** Huy hiệu có/không (không đếm được) thì nói thẳng việc cần làm. */
+const REMAINING_ACTION: Partial<Record<AchievementId, string>> = {
+  'daily-goal': 'Ôn đủ mục tiêu hôm nay',
+  'all-quests': 'Xong cả ba nhiệm vụ hôm nay',
+};
+
+/**
+ * Huy hiệu chưa đạt gần nhất: tỉ lệ tiến độ cao nhất, hoà thì cái còn thiếu ít
+ * hơn đứng trước. Trả về `null` khi đã đạt hết.
+ */
+export function nextAchievement(list: Achievement[]): Achievement | null {
+  const locked = list.filter((a) => !a.unlocked);
+  if (locked.length === 0) return null;
+  return [...locked].sort((a, b) => {
+    const ratio = b.progress / b.target - a.progress / a.target;
+    if (ratio !== 0) return ratio;
+    return a.target - a.progress - (b.target - b.progress);
+  })[0];
+}
+
+/** Câu ngắn như "Còn 3 ngày" cho huy hiệu chưa đạt. */
+export function remainingLabel(a: Achievement): string {
+  const action = REMAINING_ACTION[a.id];
+  if (action) return action;
+  const unit = REMAINING_UNIT[a.id] ?? '';
+  return `Còn ${Math.max(0, a.target - a.progress)} ${unit}`.trim();
+}
+
 /**
  * Những huy hiệu vừa mở khoá so với lần xem trước — để ăn mừng đúng một lần.
  * Trả về mảng rỗng khi không có gì mới, nên nơi gọi không cần tự so sánh.

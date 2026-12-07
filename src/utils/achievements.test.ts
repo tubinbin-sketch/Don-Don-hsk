@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeAchievements,
+  nextAchievement,
+  remainingLabel,
   hskLevelNumber,
   newlyUnlocked,
   type AchievementStats,
@@ -76,4 +78,22 @@ test('đọc số cấp HSK từ nhãn, nhãn hỏng thì về cấp 1', () => {
   assert.equal(hskLevelNumber('không có số'), 1);
   // HSK 7–9 đã bị gỡ khỏi hệ thống nên phải rơi về 1, không trả 7.
   assert.equal(hskLevelNumber('HSK 9'), 1);
+});
+
+const baseStats = { streakDays: 0, learnedWords: 0, reviewedToday: 0, dailyGoal: 10, questsDone: 0, questsTotal: 3 };
+
+test('nextAchievement chọn huy hiệu có tiến độ cao nhất', () => {
+  const next = nextAchievement(computeAchievements({ ...baseStats, streakDays: 2 }));
+  assert.equal(next?.id, 'streak-3');
+  assert.equal(remainingLabel(next!), 'Còn 1 ngày');
+});
+
+test('nextAchievement hoà tỉ lệ thì chọn cái còn thiếu ít nhất', () => {
+  const next = nextAchievement(computeAchievements(baseStats));
+  assert.equal(next && next.target - next.progress, 1);
+});
+
+test('nextAchievement trả null khi đã đạt hết', () => {
+  const all = computeAchievements({ streakDays: 30, learnedWords: 500, reviewedToday: 10, dailyGoal: 10, questsDone: 3, questsTotal: 3 });
+  assert.equal(nextAchievement(all), null);
 });
