@@ -10,8 +10,10 @@ export type AchievementId =
   | 'first-steps'
   | 'streak-3'
   | 'streak-7'
+  | 'streak-14'
   | 'streak-30'
   | 'words-50'
+  | 'words-100'
   | 'words-200'
   | 'words-500'
   | 'daily-goal'
@@ -96,6 +98,14 @@ const RULES: Rule[] = [
     value: (s) => s.streakDays,
   },
   {
+    id: 'streak-14',
+    title: 'Chuỗi 14 ngày',
+    requirement: 'Học 14 ngày liên tiếp',
+    target: 14,
+    tone: 'amber',
+    value: (s) => s.streakDays,
+  },
+  {
     id: 'streak-30',
     title: 'Chuỗi 30 ngày',
     requirement: 'Học 30 ngày liên tiếp',
@@ -108,6 +118,14 @@ const RULES: Rule[] = [
     title: '50 từ',
     requirement: 'Thuộc 50 từ',
     target: 50,
+    tone: 'green',
+    value: (s) => s.learnedWords,
+  },
+  {
+    id: 'words-100',
+    title: '100 từ',
+    requirement: 'Thuộc 100 từ',
+    target: 100,
     tone: 'green',
     value: (s) => s.learnedWords,
   },
@@ -156,8 +174,10 @@ const REMAINING_UNIT: Partial<Record<AchievementId, string>> = {
   'first-steps': 'từ',
   'streak-3': 'ngày',
   'streak-7': 'ngày',
+  'streak-14': 'ngày',
   'streak-30': 'ngày',
   'words-50': 'từ',
+  'words-100': 'từ',
   'words-200': 'từ',
   'words-500': 'từ',
 };

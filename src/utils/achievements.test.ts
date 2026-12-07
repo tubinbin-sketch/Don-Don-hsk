@@ -21,7 +21,7 @@ const EMPTY: AchievementStats = {
 
 test('người dùng mới không được thưởng bất kỳ huy hiệu nào', () => {
   const list = computeAchievements(EMPTY);
-  assert.equal(list.length, 9);
+  assert.equal(list.length, 11);
   assert.equal(list.filter((a) => a.unlocked).length, 0, 'không được thưởng khống');
   // Vẫn hiện đủ huy hiệu kèm tiến độ 0 để người học biết mục tiêu.
   assert.ok(list.every((a) => a.progress === 0 && a.target > 0));
