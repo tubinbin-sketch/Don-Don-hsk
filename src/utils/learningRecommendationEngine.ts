@@ -18,6 +18,8 @@ export interface UserLearningProfile {
   focusSkills: LearningSkillKey[];
   /** Giờ (0–23, giờ máy) bắt đầu nhắc giữ chuỗi nếu hôm nay chưa học. Mặc định 18. */
   streakReminderHour: number;
+  /** Đã bật nhắc giữ chuỗi bằng thông báo trình duyệt (người học tự bật). */
+  streakReminderNotify: boolean;
   updatedAt: string;
 }
 
@@ -108,6 +110,7 @@ export const DEFAULT_LEARNING_PROFILE: UserLearningProfile = {
   weeklyGoalDays: 5,
   focusSkills: ['vocabulary', 'listening', 'writing'],
   streakReminderHour: STREAK_WARNING_HOUR,
+  streakReminderNotify: false,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -194,6 +197,7 @@ export function normalizeLearningProfile(
     focusSkills:
       validSkills.length > 0 ? Array.from(new Set(validSkills)) : DEFAULT_LEARNING_PROFILE.focusSkills,
     streakReminderHour: normalizeReminderHour(raw?.streakReminderHour),
+    streakReminderNotify: raw?.streakReminderNotify === true,
     updatedAt: typeof raw?.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : new Date().toISOString(),
   };
 }
