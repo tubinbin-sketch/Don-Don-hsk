@@ -1720,6 +1720,56 @@ export function recordStudyActivity(
   return updateDailyStudy(null, slides, nowDate, activity);
 }
 
+/**
+ * Đánh dấu hôm nay là ngày học (giữ chuỗi) mà không tính thêm từ đã ôn hay hoạt động.
+ * Dùng cho luyện viết, shadowing, HSKK — những hoạt động trước đây chỉ cộng nhiệm vụ
+ * hằng ngày nên không giữ được chuỗi ở đây.
+ */
+export function markStudyDay(nowDate: Date = new Date()): DailyStudyProgress {
+  return updateDailyStudy(null, [], nowDate);
+}
+
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Nhận chuỗi đồng bộ từ máy khác (qua nhiệm vụ hằng ngày trên Firestore) vào tiến độ học
+ * trên máy này — nơi duy nhất giữ chuỗi. Chỉ nhận khi chuỗi bên kia còn sống (học lần cuối
+ * hôm nay hoặc hôm qua) và mới hơn hoặc dài hơn bên này. Thẻ đóng băng vẫn của máy này.
+ */
+export function adoptSyncedStreak(
+  remote: { streakDays?: unknown; lastActiveDate?: unknown },
+  nowDate: Date = new Date()
+): DailyStudyProgress {
+  const local = getDailyStudyProgress([], nowDate);
+  const streak = Math.max(0, Math.floor(Number(remote.streakDays) || 0));
+  const last = typeof remote.lastActiveDate === 'string' ? remote.lastActiveDate : '';
+  const todayKey = getLocalDateKey(nowDate);
+  const yesterdayKey = getYesterdayDateKey(nowDate);
+  if (streak <= 0 || !DATE_KEY_RE.test(last)) return local;
+  if (last !== todayKey && last !== yesterdayKey) return local;
+  const newer = last > local.lastActiveDate;
+  const longer = last === local.lastActiveDate && streak > local.streakDays;
+  if (!newer && !longer) return local;
+
+  const activeSet = new Set(local.activeDates || []);
+  activeSet.add(last);
+  const updated: DailyStudyProgress = {
+    ...local,
+    streakDays: streak,
+    lastActiveDate: last,
+    activeDates: Array.from(activeSet).sort().slice(-14),
+  };
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('hanu_daily_progress_updated', { detail: updated }));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return updated;
+}
+
 export function setDailyStudyGoal(
   goal: DailyGoalTarget,
   slides: VocabSlide[] = [],

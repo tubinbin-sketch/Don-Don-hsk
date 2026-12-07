@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { msUntilNextStreakCheck } from '../utils/achievements';
 import { getDailyStudyProgress } from '../utils/hskStudyHelpers';
 import { loadUserLearningProfile } from '../utils/learningRecommendationEngine';
-import { DAILY_QUESTS_EVENT, loadDailyQuests } from '../utils/storageService';
+import { DAILY_QUESTS_EVENT } from '../utils/storageService';
 import {
   maybeSendStreakReminder,
   notificationSupport,
@@ -28,8 +28,7 @@ export function StreakReminderScheduler() {
       const now = new Date();
       if (profile.streakReminderNotify && notificationSupport() === 'granted') {
         const daily = getDailyStudyProgress();
-        // Cùng cách tính chuỗi với trang Tổng quan.
-        const streakDays = Math.max(daily.streakDays, loadDailyQuests().streakDays);
+        const streakDays = daily.streakDays;
         void maybeSendStreakReminder(
           {
             enabled: true,
