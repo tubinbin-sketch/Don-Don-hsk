@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Check, Lock } from 'lucide-react';
+import { ArrowRight, Award, Check, Lock, Target } from 'lucide-react';
 import {
   computeAchievements,
   loadSeenAchievements,
   newlyUnlocked,
+  nextAchievement,
+  remainingLabel,
   saveSeenAchievements,
   type AchievementStats,
 } from '../../utils/achievements';
@@ -45,6 +47,8 @@ export function AchievementShelf({
   }, [achievements]);
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
+  // Chưa có huy hiệu nào: chỉ ra đích gần nhất thay vì để một hàng ổ khoá xám.
+  const next = unlockedCount === 0 ? nextAchievement(achievements) : null;
 
   return (
     <section
@@ -64,6 +68,37 @@ export function AchievementShelf({
           {unlockedCount}/{achievements.length} huy hiệu
         </span>
       </div>
+
+      {next && (
+        <div
+          data-testid="achievement-next"
+          className={`mb-3 flex items-center gap-3 rounded-xl p-3 ${TONE_CLASS[next.tone]}`}
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface/70">
+            <Target className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+              Huy hiệu gần nhất
+            </p>
+            <p className="flex flex-wrap items-center gap-1 text-sm font-bold">
+              {remainingLabel(next)}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only">để mở</span>
+              {next.title}
+            </p>
+            <span
+              aria-hidden="true"
+              className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface/60"
+            >
+              <span
+                className="progress-smooth block h-full rounded-full bg-current"
+                style={{ width: `${Math.round((next.progress / next.target) * 100)}%` }}
+              />
+            </span>
+          </div>
+        </div>
+      )}
 
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
         {achievements.map((a) => {
