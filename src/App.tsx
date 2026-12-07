@@ -46,6 +46,9 @@ import {
   Drum,
   GraduationCap,
   Home,
+  SendHorizontal,
+  SquarePlay,
+  Search,
   Layers,
   Lock,
   LogIn,
@@ -143,6 +146,7 @@ const SuperAdminConsole = React.lazy(() =>
   import('./components/admin/SuperAdminConsole').then((m) => ({ default: m.SuperAdminConsole }))
 );
 const DictationStudio = React.lazy(() => import('./components/shadowing/DictationStudio'));
+const StudyRoom = React.lazy(() => import('./components/studyroom/StudyRoom'));
 const ReadingStudio = React.lazy(() => import('./components/reading/ReadingStudio'));
 const LiteratureAndGrammarBrowser = React.lazy(() =>
   import('./components/content/LiteratureAndGrammarBrowser').then((m) => ({
@@ -954,6 +958,8 @@ export default function App() {
       ? 'practice'
       : path === '/shadowing'
       ? 'shadowing'
+      : path === '/phong-hoc'
+      ? 'studyroom'
       : path === '/chinh-ta'
       ? 'dictation'
       : path === '/doc'
@@ -1065,6 +1071,15 @@ export default function App() {
     testId: 'student-tab-flashcard',
     hanzi: '卡片',
     badge: dueReviewCount > 0 ? dueReviewCount : undefined,
+  };
+  const navStudyRoom: NavItem = {
+    id: 'studyroom',
+    label: 'Phòng học cùng bạn bè',
+    shortLabel: 'Học cùng',
+    icon: SendHorizontal,
+    onSelect: () => navigate('/phong-hoc'),
+    testId: 'nav-studyroom',
+    hanzi: '同学',
   };
   const navDictionary: NavItem = {
     id: 'dictionary',
@@ -1221,13 +1236,18 @@ export default function App() {
 
   const tabBarItems: NavItem[] =
     userProfile.role === 'teacher'
-      ? [navHome, navBuilder, navClassroom]
-      : [{ ...navHome, shortLabel: 'Trang chủ' }, { ...navLesson, shortLabel: 'Học' }, { ...navPractice, shortLabel: 'Luyện' }];
+      ? [navHome, navBuilder, navClassroom, navStudyRoom]
+      : [
+          { ...navHome, shortLabel: 'Trang chủ' },
+          { ...navShadowing, icon: SquarePlay, shortLabel: 'Video' },
+          navStudyRoom,
+          { ...navDictionary, icon: Search, shortLabel: 'Tìm kiếm' },
+        ];
   // Thanh tab điện thoại là điều hướng duy nhất: 3 trang chính + tab "Tôi" chứa hồ sơ và các trang phụ.
   const tabBarMoreItems: NavItem[] =
     userProfile.role === 'teacher'
       ? [navProfile, navLesson, navTeacherExams, navDictionary, navFlashcard, navPractice, navHomework, navShadowing, navSettings]
-      : [navProfile, navFlashcard, navDictionary, navShadowing, navDictation, navReading, navHomework, navLiterature, navSettings];
+      : [navProfile, navLesson, navPractice, navFlashcard, navDictation, navReading, navHomework, navLiterature, navSettings];
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1397,7 +1417,7 @@ export default function App() {
         }
       />
 
-      <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip">
+      <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
         {/* Điện thoại: thanh tab là thanh duy nhất, nằm đầu trang và cuộn theo nội dung. */}
         <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} />
         {/* Top bar */}
@@ -1995,6 +2015,16 @@ export default function App() {
           />
 
           {/* /van-hoc: Structured Grammar & Public-Domain Chinese Literature Library */}
+          <Route
+            path="/phong-hoc"
+            element={
+              <LazyErrorBoundary fallbackLabel="Không tải được Phòng học.">
+                <Suspense fallback={<PageSkeleton label="Đang tải phòng học…" />}>
+                  <StudyRoom />
+                </Suspense>
+              </LazyErrorBoundary>
+            }
+          />
           <Route
             path="/chinh-ta"
             element={

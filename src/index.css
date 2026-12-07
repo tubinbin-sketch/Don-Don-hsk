@@ -3292,3 +3292,9 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
 [data-anim-off]::after {
   animation-play-state: paused !important;
 }
+
+/* Instagram-style floating icon-only tab bar (mobile) */
+.ig-tabbar .app-tabbar-link { min-height: 60px; justify-content: center; }
+.ig-tabbar .app-tabbar-link svg { width: 26px; height: 26px; }
+.ig-tabbar .app-tabbar-pill { border-radius: 9999px; inset-block: 6px; }
+.ig-tabbar { background-color: color-mix(in srgb, var(--token-canvas, #fff) 100%, transparent) !important; backdrop-filter: blur(20px); }

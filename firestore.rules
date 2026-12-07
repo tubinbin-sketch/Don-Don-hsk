@@ -462,6 +462,48 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // 6b. Study rooms (học cùng bạn bè): video chung, chat, chuỗi học
+    // ===============================================================
+    match /studyRooms/{roomId} {
+      function isRoomMember() {
+        return isSignedIn() && request.auth.uid in resource.data.members;
+      }
+      // Ai có mã phòng (đã đăng nhập) mới đọc được; không cho liệt kê.
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(roomId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && isValidString(request.resource.data.name, 1, 80);
+      // Thành viên đổi video / chuỗi / tên; người mới chỉ được tự thêm mình vào.
+      allow update: if isSignedIn()
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.members.size() <= 50
+        && (
+          (isRoomMember()
+            && request.resource.data.members == resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['videoId', 'streak', 'memberNames']))
+          || (request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames']))
+        );
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+
+      match /messages/{messageId} {
+        function isMemberOfRoom() {
+          return isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.members;
+        }
+        allow read: if isMemberOfRoom();
+        allow create: if isMemberOfRoom()
+          && request.resource.data.uid == request.auth.uid
+          && isValidString(request.resource.data.text, 1, 500)
+          && isValidString(request.resource.data.name, 1, 80);
+        allow update, delete: if false;
+      }
+    }
+
+    // ===============================================================
     // 7. Default Deny All Other Paths
     // ===============================================================
     match /{document=**} {
