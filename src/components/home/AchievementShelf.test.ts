@@ -7,6 +7,8 @@ import {
   computeAchievements,
   nextAchievement,
   streakWarning,
+  timeLeftLabel,
+  msUntilNextStreakCheck,
   type Achievement,
   type AchievementStats,
 } from '../../utils/achievements';
@@ -93,4 +95,23 @@ test('streakWarning: chỉ cảnh báo khi có chuỗi, chưa học và từ 18h
   assert.equal(streakWarning(5, false, new Date(2026, 11, 7, 17, 59)), null);
   assert.equal(streakWarning(5, true, EVENING), null);
   assert.equal(streakWarning(0, false, EVENING), null);
+});
+
+test('thẻ cảnh báo ghi rõ còn bao nhiêu giờ tới nửa đêm', () => {
+  const html = render({ stats: SOME, studiedToday: false, now: EVENING, onAction: () => {} });
+  assert.match(html, /Hôm nay còn 4 giờ/);
+});
+
+test('timeLeftLabel: làm tròn xuống, dưới 1 giờ nói rõ', () => {
+  assert.equal(timeLeftLabel(new Date(2026, 11, 7, 18, 0)), 'còn 6 giờ');
+  assert.equal(timeLeftLabel(EVENING), 'còn 4 giờ');
+  assert.equal(timeLeftLabel(new Date(2026, 11, 7, 23, 15)), 'còn dưới 1 giờ');
+});
+
+test('msUntilNextStreakCheck: trước 18h hẹn đúng 18:00, sau đó hẹn đầu giờ kế', () => {
+  assert.equal(msUntilNextStreakCheck(new Date(2026, 11, 7, 17, 50)), 10 * 60_000);
+  assert.equal(msUntilNextStreakCheck(NOON), 6 * 3_600_000);
+  assert.equal(msUntilNextStreakCheck(EVENING), 30 * 60_000);
+  // 23:30 → 00:00 hôm sau, để qua ngày mới thì tính lại.
+  assert.equal(msUntilNextStreakCheck(new Date(2026, 11, 7, 23, 30)), 30 * 60_000);
 });
