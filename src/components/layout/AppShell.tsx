@@ -354,7 +354,7 @@ export function AppTabBar({
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
-        className="lg:hidden relative mx-2.5 mt-2.5 z-(--ds-z-nav) rounded-[1.5rem] lg-pane"
+        className="lg:hidden fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-full lg-pane shadow-2xl ig-tabbar"
       >
         <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {activeIndex >= 0 && (
@@ -393,10 +393,7 @@ export function AppTabBar({
                       </span>
                     )}
                   </span>
-                  <span className="max-w-full px-1 leading-tight text-center">{item.shortLabel || item.label}</span>
-                  {item.hanzi && (
-                    <span lang="zh-CN" aria-hidden="true" className="font-hanzi text-[9px] leading-none opacity-70">{item.hanzi}</span>
-                  )}
+                  <span className="sr-only">{item.shortLabel || item.label}</span>
                 </button>
               </li>
             );
@@ -422,7 +419,7 @@ export function AppTabBar({
                     </span>
                   )}
                 </span>
-                <span className="max-w-full px-1 leading-tight text-center">Tôi</span>
+                <span className="sr-only">Tôi</span>
               </button>
             </li>
           )}
