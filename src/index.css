@@ -83,7 +83,7 @@
   --breakpoint-2xl: 90rem;      /* 1440px */
 
   /* ---- Cinnabar & gold: Chinese-style accents (home desktop hub) ---- */
-  --color-cinnabar: #B8322A;
+  --color-cinnabar: #D0362A;
   --color-cinnabar-hover: #9E271F;
   --color-cinnabar-soft: rgb(184 50 42 / 0.12);
   --color-gold-line: #C99A2E;
@@ -154,10 +154,10 @@ html[data-theme="classic"] {
   --token-border: #352C25;
   --token-border-strong: #4A3E34;
 
-  --token-primary: #E2574C;
-  --token-primary-hover: #EC6E63;
-  --token-primary-text: #F28A80;
-  --token-primary-soft: rgba(226, 87, 76, 0.18);
+  --token-primary: #EA5A4C;
+  --token-primary-hover: #F26E61;
+  --token-primary-text: #FF958A;
+  --token-primary-soft: rgba(234, 90, 76, 0.2);
   --token-on-primary: #FFFFFF;
 
   --token-inverse: #2A231E;
@@ -206,10 +206,10 @@ html[data-theme="daylight-pearl"] {
   --token-border: #EADFC9;
   --token-border-strong: #D9C8A8;
 
-  --token-primary: #B8322A;
-  --token-primary-hover: #9A251E;
-  --token-primary-text: #9A251E;
-  --token-primary-soft: #F8E2DA;
+  --token-primary: #D0362A;
+  --token-primary-hover: #B42A1F;
+  --token-primary-text: #B02C22;
+  --token-primary-soft: #FCE1D9;
   --token-on-primary: #FFFFFF;
 
   --token-inverse: #2A1F1A;
@@ -225,7 +225,7 @@ html[data-theme="daylight-pearl"] {
   --token-success-soft: #E2F3E1;
   --token-warning: #A2570B;
   --token-danger: #B42318;
-  --token-focus: #B8322A;
+  --token-focus: #D0362A;
 
   --tint-blue-bg: #E5EDF7;   --tint-blue-fg: #1F4F8F;
   --tint-green-bg: #E1F1E6;  --tint-green-fg: #2A7034;
