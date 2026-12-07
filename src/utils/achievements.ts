@@ -260,3 +260,21 @@ export function hskLevelNumber(label: string | undefined | null): number {
   const n = match ? Number(match[1]) : NaN;
   return Number.isFinite(n) && n >= 1 && n <= 6 ? n : 1;
 }
+
+/** Từ giờ này trở đi (giờ máy người học) mà chưa học thì cảnh báo giữ chuỗi. */
+export const STREAK_WARNING_HOUR = 18;
+
+/**
+ * Câu cảnh báo giữ chuỗi khi trời đã tối mà hôm nay chưa học, ví dụ
+ * "Học hôm nay để giữ chuỗi 5 ngày". Trả về `null` khi không cần cảnh báo:
+ * đã học hôm nay, chưa đến tối, hoặc chưa có chuỗi nào để mất.
+ */
+export function streakWarning(
+  streakDays: number,
+  studiedToday: boolean,
+  now: Date = new Date()
+): string | null {
+  if (studiedToday || streakDays <= 0) return null;
+  if (now.getHours() < STREAK_WARNING_HOUR) return null;
+  return `Học hôm nay để giữ chuỗi ${streakDays} ngày`;
+}

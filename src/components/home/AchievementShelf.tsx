@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Award, Check, Lock, Target } from 'lucide-react';
+import { ArrowRight, Award, Check, Flame, Lock, Target } from 'lucide-react';
 import {
   computeAchievements,
   loadSeenAchievements,
@@ -8,6 +8,7 @@ import {
   nextAchievement,
   remainingLabel,
   saveSeenAchievements,
+  streakWarning,
   type Achievement,
   type AchievementStats,
 } from '../../utils/achievements';
@@ -31,8 +32,14 @@ export function AchievementShelf({
   stats,
   className,
   onAction,
+  studiedToday,
+  now,
 }: {
   stats: AchievementStats;
+  /** Hôm nay đã học chưa. Không truyền thì suy từ số từ đã ôn hôm nay. */
+  studiedToday?: boolean;
+  /** Thời điểm hiện tại — để test cố định giờ. */
+  now?: Date;
   /** Bấm nút trên thẻ "huy hiệu gần nhất" — mở đúng màn để tiến tới huy hiệu đó. */
   onAction?: (a: Achievement) => void;
   className?: string;
@@ -55,6 +62,7 @@ export function AchievementShelf({
   // Luôn chỉ ra đích gần nhất; chưa có huy hiệu nào thì thẻ nổi bật hơn.
   const next = nextAchievement(achievements);
   const prominent = unlockedCount === 0;
+  const warning = streakWarning(stats.streakDays, studiedToday ?? stats.reviewedToday > 0, now);
 
   return (
     <section
@@ -75,54 +83,10 @@ export function AchievementShelf({
         </span>
       </div>
 
-      {next && (
-        <div
-          data-testid="achievement-next"
-          data-prominent={prominent ? 'true' : 'false'}
-          className={`mb-3 flex items-center gap-3 rounded-xl ${
-            prominent ? `p-3 ${TONE_CLASS[next.tone]}` : 'border border-border bg-surface-2 p-2 text-ink'
-          }`}
-        >
-          <span
-            className={`grid shrink-0 place-items-center rounded-2xl ${
-              prominent ? 'h-10 w-10 bg-surface/70' : `h-8 w-8 ${TONE_CLASS[next.tone]}`
-            }`}
-          >
-            <Target className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            {prominent && (
-              <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
-                Huy hiệu gần nhất
-              </p>
-            )}
-            <p className="flex flex-wrap items-center gap-1 text-sm font-bold">
-              {remainingLabel(next)}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only">để mở</span>
-              {next.title}
-            </p>
-            <span
-              aria-hidden="true"
-              className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface/60"
-            >
-              <span
-                className="progress-smooth block h-full rounded-full bg-current"
-                style={{ width: `${Math.round((next.progress / next.target) * 100)}%` }}
-              />
-            </span>
-          </div>
-          {onAction && (
-            <button
-              type="button"
-              data-testid="achievement-next-action"
-              onClick={() => onAction(next)}
-              className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-on-primary shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              {actionLabel(next)}
-            </button>
-          )}
-        </div>
+      {warning ? (
+        <StreakWarningCard message={warning} onAction={onAction && next ? () => onAction(next) : undefined} />
+      ) : (
+        next && <NextAchievementCard next={next} prominent={prominent} onAction={onAction} />
       )}
 
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
@@ -181,5 +145,98 @@ export function AchievementShelf({
       </ul>
 
     </section>
+  );
+}
+
+/** Thẻ "huy hiệu gần nhất": nổi bật khi chưa có huy hiệu nào, gọn khi đã có. */
+export function NextAchievementCard({
+  next,
+  prominent,
+  onAction,
+}: {
+  next: Achievement;
+  prominent: boolean;
+  onAction?: (a: Achievement) => void;
+}) {
+  return (
+    <div
+      data-testid="achievement-next"
+      data-prominent={prominent ? 'true' : 'false'}
+      className={`mb-3 flex items-center gap-3 rounded-xl ${
+        prominent ? `p-3 ${TONE_CLASS[next.tone]}` : 'border border-border bg-surface-2 p-2 text-ink'
+      }`}
+    >
+      <span
+        className={`grid shrink-0 place-items-center rounded-2xl ${
+          prominent ? 'h-10 w-10 bg-surface/70' : `h-8 w-8 ${TONE_CLASS[next.tone]}`
+        }`}
+      >
+        <Target className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        {prominent && (
+          <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+            Huy hiệu gần nhất
+          </p>
+        )}
+        <p className="flex flex-wrap items-center gap-1 text-sm font-bold">
+          {remainingLabel(next)}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="sr-only">để mở</span>
+          {next.title}
+        </p>
+        <span
+          aria-hidden="true"
+          className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface/60"
+        >
+          <span
+            className="progress-smooth block h-full rounded-full bg-current"
+            style={{ width: `${Math.round((next.progress / next.target) * 100)}%` }}
+          />
+        </span>
+      </div>
+      {onAction && (
+        <button
+          type="button"
+          data-testid="achievement-next-action"
+          onClick={() => onAction(next)}
+          className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-on-primary shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {actionLabel(next)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Thay thẻ huy hiệu khi đã tối mà hôm nay chưa học: nhắc giữ chuỗi. */
+export function StreakWarningCard({
+  message,
+  onAction,
+}: {
+  message: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div
+      data-testid="achievement-streak-warning"
+      role="status"
+      className="mb-3 flex items-center gap-3 rounded-xl bg-tint-rose p-3 text-tint-rose-fg"
+    >
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface/70">
+        <Flame className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <p className="min-w-0 flex-1 text-sm font-bold">{message}</p>
+      {onAction && (
+        <button
+          type="button"
+          data-testid="achievement-streak-warning-action"
+          onClick={onAction}
+          className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-on-primary shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Học hôm nay
+        </button>
+      )}
+    </div>
   );
 }
