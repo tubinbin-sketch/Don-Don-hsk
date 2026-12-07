@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { placeAnchoredPopover, type PopoverPlacement } from '../../utils/anchoredPopover';
 import {
   Bookmark,
   Check,
@@ -227,7 +228,35 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     token: TokenizedShadowWord;
     sentenceContext: string;
     wasPlayingBeforeLookup: boolean;
+    /** Chỉ số từ trong câu phụ đề chính, để neo ô tra từ ngay dưới từ đó. */
+    tokenIdx?: number;
   } | null>(null);
+  // Khung chứa phụ đề chính + ô tra từ; vị trí ô tính theo từ được chạm.
+  const cueAreaRef = useRef<HTMLDivElement | null>(null);
+  const [lookupPlacement, setLookupPlacement] = useState<PopoverPlacement | null>(null);
+  const lookupTokenIdx = lookupToken?.tokenIdx;
+  useLayoutEffect(() => {
+    if (lookupTokenIdx === undefined) {
+      setLookupPlacement(null);
+      return;
+    }
+    const measure = () => {
+      const area = cueAreaRef.current;
+      const btn = area?.querySelector<HTMLElement>(`[data-testid="openquiz-word-token-${lookupTokenIdx}"]`);
+      if (!area || !btn) {
+        setLookupPlacement(null);
+        return;
+      }
+      const a = area.getBoundingClientRect();
+      const b = btn.getBoundingClientRect();
+      setLookupPlacement(
+        placeAnchoredPopover({ left: b.left - a.left, width: b.width, bottom: b.bottom - a.top }, a.width)
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [lookupTokenIdx]);
   const [savedToastWord, setSavedToastWord] = useState<string | null>(null);
 
   // Mode 1: Video Shadowing state
@@ -2490,6 +2519,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   </div>
                 </div>
 
+                {/* Khung chứa phụ đề + ô tra từ: ô tra từ neo ngay dưới từ được chạm. */}
+                <div ref={cueAreaRef} className="relative">
                 {/* Khối phụ đề chính đồng bộ với 4 nút: Chữ Hán · Pinyin · Tiếng Việt · Che phụ đề (rê chuột vào tự hiện rõ) */}
                 <div
                   data-testid="openquiz-active-cue-mask-box"
@@ -2542,10 +2573,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                               token: tok,
                               sentenceContext: currentCue.text,
                               wasPlayingBeforeLookup: wasPlaying,
+                              tokenIdx: idx,
                             });
                           }}
+                          aria-expanded={lookupToken?.tokenIdx === idx}
                           className={`group inline-flex flex-col items-center rounded-xl px-1.5 py-1 transition cursor-pointer ${
-                            isKaraokeActive
+                            lookupToken?.tokenIdx === idx
+                              ? 'bg-primary-soft ring-1 ring-primary/45'
+                              : isKaraokeActive
                               ? 'bg-primary/20 ring-1 ring-primary/45 scale-105'
                               : 'hover:bg-primary-soft/50'
                           }`}
@@ -2596,8 +2631,26 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   )}
                 </div>
 
-                {/* Mini-popover tra từ hiện ngay dưới câu phụ đề; đóng lại là video phát tiếp. */}
+                {/* Ô tra từ neo ngay dưới từ được chạm (màn rộng) hoặc trải dưới câu (điện thoại);
+                    đóng lại là video phát tiếp. */}
                 {lookupToken && (
+                  <div
+                    data-testid="openquiz-lookup-anchor"
+                    data-anchored={lookupPlacement ? 'true' : 'false'}
+                    className={lookupPlacement ? 'absolute z-30 rounded-2xl bg-surface shadow-xl' : 'mt-3'}
+                    style={
+                      lookupPlacement
+                        ? { left: lookupPlacement.left, top: lookupPlacement.top, width: lookupPlacement.width }
+                        : undefined
+                    }
+                  >
+                    {lookupPlacement && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute z-10 -top-1.5 h-3 w-3 -translate-x-1/2 rotate-45 border-l border-t border-primary/35 bg-surface"
+                        style={{ left: lookupPlacement.caretLeft }}
+                      />
+                    )}
                   <InlineWordLookupPopover
                     word={lookupToken.token}
                     sentenceContext={lookupToken.sentenceContext}
@@ -2632,7 +2685,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         : undefined
                     }
                   />
+                  </div>
                 )}
+                </div>
 
                 {showSandhiNotes && currentCueSandhi.sandhiRules.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
