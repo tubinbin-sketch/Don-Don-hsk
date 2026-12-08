@@ -1,5 +1,5 @@
 import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BellRing,
@@ -32,6 +32,11 @@ import {
   type UserLearningProfile,
 } from '../utils/learningRecommendationEngine';
 import { STREAK_REMINDER_HOUR_OPTIONS } from '../utils/achievements';
+import {
+  getDailyStudyProgress,
+  setDailyStudyGoal,
+  type DailyGoalTarget,
+} from '../utils/hskStudyHelpers';
 import {
   notificationSupport,
   requestNotificationPermission,
@@ -76,6 +81,17 @@ export function ProfileSettingsPage({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const isProfile = mode === 'profile';
+  // Mục tiêu số từ ôn: cùng một giá trị với nút 5/10/20 trên trang Tổng quan.
+  const [wordGoal, setWordGoal] = useState<DailyGoalTarget>(() => getDailyStudyProgress().dailyGoal);
+  useEffect(() => {
+    const sync = () => setWordGoal(getDailyStudyProgress().dailyGoal);
+    window.addEventListener('hanu_daily_progress_updated', sync);
+    return () => window.removeEventListener('hanu_daily_progress_updated', sync);
+  }, []);
+  const updateWordGoal = (goal: DailyGoalTarget) => {
+    setWordGoal(setDailyStudyGoal(goal).dailyGoal);
+    setToastMsg('Đã tự động lưu mục tiêu học tập.');
+  };
   const [notifyPermission, setNotifyPermission] = useState<NotificationSupport>(() =>
     notificationSupport()
   );
@@ -255,7 +271,7 @@ export function ProfileSettingsPage({
             <CardHeader
               icon={Sliders}
               title="Mục tiêu học HSK (tự động lưu)"
-              description="Kế hoạch học hằng ngày trên trang Tổng quan sẽ tự điều chỉnh theo cấu hình này."
+              description="Trang Tổng quan đo tiến độ hôm nay theo hai mục tiêu: số từ ôn và thời gian học."
             />
 
             <div className="mt-5 space-y-5">
@@ -283,14 +299,56 @@ export function ProfileSettingsPage({
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-ink-muted mb-2">Thời lượng học mỗi ngày</p>
-                <div className="flex flex-wrap gap-2">
+                <p id="word-goal-label" className="text-xs font-semibold text-ink-muted mb-2">
+                  Mục tiêu số từ ôn mỗi ngày
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="word-goal-label"
+                  data-testid="settings-word-goal"
+                  className="flex flex-wrap gap-2"
+                >
+                  {([5, 10, 20] as const).map((goal) => {
+                    const active = wordGoal === goal;
+                    return (
+                      <button
+                        key={goal}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => updateWordGoal(goal)}
+                        className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold tabular-nums cursor-pointer transition-colors ${
+                          active
+                            ? 'border-primary bg-primary-soft text-primary-text'
+                            : 'border-border bg-surface-2/60 text-ink hover:bg-surface-2'
+                        }`}
+                      >
+                        {goal} từ
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 text-xs text-ink-subtle">Tính mỗi từ khác nhau bạn ôn hoặc luyện trong ngày.</p>
+              </div>
+
+              <div>
+                <p id="minutes-goal-label" className="text-xs font-semibold text-ink-muted mb-2">
+                  Mục tiêu thời gian học mỗi ngày
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="minutes-goal-label"
+                  data-testid="settings-minutes-goal"
+                  className="flex flex-wrap gap-2"
+                >
                   {([10, 20, 30, 45, 60] as const).map((mins) => {
                     const active = learningProfile.dailyGoalMinutes === mins;
                     return (
                       <button
                         key={mins}
                         type="button"
+                        role="radio"
+                        aria-checked={active}
                         onClick={() => updateProfile({ dailyGoalMinutes: mins })}
                         className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold tabular-nums cursor-pointer transition-colors ${
                           active
@@ -303,6 +361,9 @@ export function ProfileSettingsPage({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-xs text-ink-subtle">
+                  Chỉ tính lúc bạn đang ở màn học và có thao tác (hoặc đang nghe/xem bài).
+                </p>
               </div>
 
               <div>

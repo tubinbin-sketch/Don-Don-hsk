@@ -46,6 +46,7 @@ import { StreakMilestoneCard } from './home/StreakMilestoneCard';
 import { buildLearningPath, buildTodayPlan, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
 import { loadUserLearningProfile } from '../utils/learningRecommendationEngine';
+import { STUDY_TIME_EVENT, studyMinutesToday } from '../utils/studyTime';
 import {
   DAILY_QUESTS_EVENT,
   DailyQuestState,
@@ -249,17 +250,32 @@ export function HomeDashboard({
     };
   }, [slides, userProfile.studentCode, userProfile.name]);
 
-  // Giờ nhắc giữ chuỗi do người học chọn trong Cài đặt; đổi ở tab khác cũng cập nhật.
-  const [streakReminderHour, setStreakReminderHour] = useState(
-    () => loadUserLearningProfile().streakReminderHour
-  );
+  // Hồ sơ học (giờ nhắc giữ chuỗi, mục tiêu phút) do người học chọn trong Cài đặt;
+  // đổi ở tab khác cũng cập nhật.
+  const [learningProfile, setLearningProfile] = useState(() => loadUserLearningProfile());
+  const streakReminderHour = learningProfile.streakReminderHour;
   useEffect(() => {
-    const sync = () => setStreakReminderHour(loadUserLearningProfile().streakReminderHour);
+    const sync = () => setLearningProfile(loadUserLearningProfile());
     window.addEventListener('dondon_learning_profile_updated', sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener('dondon_learning_profile_updated', sync);
       window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  // Phút học thật hôm nay (đo bởi StudyTimeTracker, không ước lượng).
+  const [minutesToday, setMinutesToday] = useState(() => studyMinutesToday());
+  useEffect(() => {
+    const sync = () => setMinutesToday(studyMinutesToday());
+    window.addEventListener(STUDY_TIME_EVENT, sync);
+    window.addEventListener('storage', sync);
+    // Qua nửa đêm thì về 0 dù không có sự kiện nào.
+    const timer = window.setInterval(sync, 60_000);
+    return () => {
+      window.removeEventListener(STUDY_TIME_EVENT, sync);
+      window.removeEventListener('storage', sync);
+      window.clearInterval(timer);
     };
   }, []);
 
@@ -446,6 +462,8 @@ export function HomeDashboard({
         reviewedToday={dailyProgress.reviewedCountToday}
         dailyGoal={dailyProgress.dailyGoal}
         onSelectGoal={handleSelectDailyGoal}
+        minutesToday={minutesToday}
+        goalMinutes={learningProfile.dailyGoalMinutes}
       />
       </div>
       {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
