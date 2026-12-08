@@ -1334,11 +1334,11 @@ export default function App() {
       navigate('/');
       scrollToStudio();
     };
+    const signedInFlag = Boolean(userProfile.uid) && !userProfile.isDemo;
     const loginAction = () => {
-      navigate('/dang-nhap');
+      navigate(signedInFlag ? '/' : '/dang-nhap');
       scrollToStudio();
     };
-    const signedInFlag = Boolean(userProfile.uid) && !userProfile.isDemo;
 
     return (
       <div id="top" className="min-h-dvh w-full text-ink" data-theme-dark={isDarkTheme ? 'true' : undefined}>

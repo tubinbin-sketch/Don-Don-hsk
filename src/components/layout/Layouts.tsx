@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { PandaMascot } from '../brand/PandaMascot';
 import { Breadcrumbs, type BreadcrumbItem } from '../ui/Breadcrumbs';
@@ -34,6 +34,9 @@ export function PublicLayout({
 }: PublicLayoutProps) {
   return (
     <div className={cx('min-h-dvh flex flex-col bg-canvas text-ink', className)}>
+      <a href="#public-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 rounded-lg bg-surface px-4 py-2 text-ink">
+        Chuyển đến nội dung chính
+      </a>
       <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
@@ -51,9 +54,9 @@ export function PublicLayout({
 
           <nav aria-label="Điều hướng công khai" className="hidden md:flex items-center gap-6 text-sm font-medium text-ink-muted">
             {PUBLIC_NAV_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="hover:text-ink transition-colors whitespace-nowrap">
+              <NavLink end key={link.to} to={link.to} className="hover:text-ink aria-[current=page]:text-primary-text aria-[current=page]:underline underline-offset-4 transition-colors whitespace-nowrap">
                 {link.label}
-              </Link>
+              </NavLink>
             ))}
           </nav>
 
@@ -81,7 +84,7 @@ export function PublicLayout({
                 onClick={onStartLearning}
                 className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Bắt đầu học miễn phí</span>
+                <span className="sm:hidden">Bắt đầu học</span><span className="hidden sm:inline">Bắt đầu học miễn phí</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (
@@ -89,7 +92,7 @@ export function PublicLayout({
                 to="/hoc"
                 className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover transition-colors whitespace-nowrap shrink-0"
               >
-                <span>Bắt đầu học miễn phí</span>
+                <span className="sm:hidden">Bắt đầu học</span><span className="hidden sm:inline">Bắt đầu học miễn phí</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </Link>
             )}
@@ -101,13 +104,13 @@ export function PublicLayout({
         >
           <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 text-sm font-medium text-ink-muted [scrollbar-width:none]">
             {PUBLIC_NAV_LINKS.map((link) => (
-              <Link
+              <NavLink end
                 key={link.to}
                 to={link.to}
-                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 hover:text-ink"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-text"
               >
                 {link.label}
-              </Link>
+              </NavLink>
             ))}
             {onOpenLogin && (
               <button
@@ -122,7 +125,7 @@ export function PublicLayout({
         </nav>
       </header>
 
-      <div className="flex-1">{children}</div>
+      <main id="public-content" tabIndex={-1} className="flex-1 scroll-mt-32">{children}</main>
 
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
