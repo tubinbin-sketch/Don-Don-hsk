@@ -17,7 +17,6 @@ export function PictureWordCard({ eager = false }: { eager?: boolean }) {
     <figure className="picture-word-card" aria-label="Học từ qua tranh">
       <div className="picture-stage">
         <img key={card.image} src={card.image} alt={card.alt} width="860" height="575" loading={eager ? 'eager' : 'lazy'} />
-        <span className="picture-count">Từ qua tranh · {index + 1}/{CARDS.length}</span>
       </div>
       <figcaption>
         <div aria-live="polite">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { SheepLogo } from '../brand/SheepLogo';
 import { Breadcrumbs, type BreadcrumbItem } from '../ui/Breadcrumbs';
@@ -21,6 +21,7 @@ export interface PublicLayoutProps {
 const PUBLIC_NAV_LINKS = [
   { to: '/gioi-thieu', label: 'Giới thiệu' },
   { to: '/tu-dien', label: 'Từ điển HSK' },
+  { to: '/tu-dien?dich=', label: 'Dịch câu' },
   { to: '/bang-gia', label: 'Gói học' },
   { to: '/huong-dan', label: 'Hướng dẫn' },
 ];
@@ -32,12 +33,22 @@ export function PublicLayout({
   isSignedIn = false,
   className,
 }: PublicLayoutProps) {
+  const location = useLocation();
+  const isCurrentPublicLink = (to: string) => {
+    const [pathname, query] = to.split('?');
+    if (location.pathname !== pathname) return false;
+    const searchParams = new URLSearchParams(location.search);
+    if (!query) return !searchParams.has('dich');
+    if (query === 'dich=') return searchParams.has('dich');
+    return searchParams.toString() === query;
+  };
+
   return (
     <div className={cx('min-h-dvh flex flex-col bg-canvas text-ink', className)}>
       <a href="#public-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 rounded-lg bg-surface px-4 py-2 text-ink">
         Chuyển đến nội dung chính
       </a>
-      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-md">
+      <header className="border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             to="/gioi-thieu"
@@ -54,9 +65,9 @@ export function PublicLayout({
 
           <nav aria-label="Điều hướng công khai" className="hidden md:flex items-center gap-6 text-sm font-medium text-ink-muted">
             {PUBLIC_NAV_LINKS.map((link) => (
-              <NavLink end key={link.to} to={link.to} className="hover:text-ink aria-[current=page]:text-primary-text aria-[current=page]:underline underline-offset-4 transition-colors whitespace-nowrap">
+              <Link key={link.to} to={link.to} aria-current={isCurrentPublicLink(link.to) ? 'page' : undefined} className="hover:text-ink aria-[current=page]:text-primary-text aria-[current=page]:underline underline-offset-4 transition-colors whitespace-nowrap">
                 {link.label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
 
@@ -104,13 +115,14 @@ export function PublicLayout({
         >
           <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 text-sm font-medium text-ink-muted [scrollbar-width:none]">
             {PUBLIC_NAV_LINKS.map((link) => (
-              <NavLink end
+              <Link
                 key={link.to}
                 to={link.to}
+                aria-current={isCurrentPublicLink(link.to) ? 'page' : undefined}
                 className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-text"
               >
                 {link.label}
-              </NavLink>
+              </Link>
             ))}
             {onOpenLogin && (
               <button
@@ -138,7 +150,7 @@ export function PublicLayout({
                 <span className="text-base font-extrabold text-ink">DonDon HSK</span>
               </div>
               <p className="text-sm leading-relaxed text-ink-muted">
-                Nền tảng học tiếng Trung HSK thông minh dành cho học viên tự học, giáo viên và lớp học tiếng Trung tại Việt Nam.
+                Công cụ tự học tiếng Trung và quản lý lớp HSK cho học viên, giáo viên.
               </p>
             </div>
 
@@ -176,7 +188,7 @@ export function PublicLayout({
 
           <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} DonDon HSK (汉萌羊 HSK). Bảo lưu mọi quyền.</p>
-            <p>Thiết kế cho lộ trình HSK 1–6 và lớp học tương tác.</p>
+            <p>Từ điển · Luyện tập · Lớp học</p>
           </div>
         </div>
       </footer>
