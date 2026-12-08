@@ -1793,6 +1793,8 @@ export default function App() {
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Tra từ.">
                 <Suspense fallback={<PageSkeleton label="Đang tải kho từ…" />}>
                   <DictionaryStudio
+                    key={location.search}
+                    initialTranslation={new URLSearchParams(location.search).get('dich')?.slice(0, 260)}
                     initialQuery={new URLSearchParams(location.search).get('q') || ''}
                     slides={slides}
                     onAddSlides={handleAddSlides}

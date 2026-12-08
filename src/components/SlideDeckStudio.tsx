@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { Suspense, useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
   Volume2,
@@ -2330,14 +2331,14 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 <div
                   className={
                     viewportModuleTab === 'cau-vi-du'
-                      ? 'grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)] gap-3 items-stretch pt-1 animate-rise-in'
+                      ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 items-stretch pt-1 animate-rise-in'
                       : 'hidden'
                   }
                   data-testid="scene-and-example-column"
                 >
                   {/* Visual Illustration Card */}
                   <div
-                    className="order-2 aspect-[400/220] md:aspect-auto md:min-h-[160px] w-full rounded-2xl overflow-hidden border border-border bg-[#18221D]"
+                    className="order-1 aspect-[16/9] xl:aspect-auto xl:min-h-[235px] w-full rounded-2xl overflow-hidden border border-border bg-[#18221D]"
                     data-testid="inline-slide-illustration"
                   >
                     <SlideIllustration
@@ -2362,7 +2363,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
                   {/* THẺ VÍ DỤ NGỮ CẢNH & HỘI THOẠI BÀI KHÓA THỰC TẾ (情境对话 & 课文) */}
                   <div
-                    className="order-1 rounded-2xl bg-surface border border-border p-4 flex flex-col gap-3 max-h-[260px] overflow-y-auto"
+                    className="order-2 min-w-0 rounded-2xl bg-surface border border-border p-4 flex flex-col gap-3"
                     data-testid="scene-example-card"
                   >
                 {/* Tabs: example sentence / dialogue */}
@@ -2406,7 +2407,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   <>
                     <div className="space-y-1">
                       {/* Dòng 1: Câu ví dụ tiếng Trung */}
-                      <div className="example-sentence-line flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+                      <div className="example-sentence-line leading-relaxed break-words">
                         <span
                           className="font-hanzi text-2xl text-ink"
                           data-testid="scene-example-hanzi"
@@ -2414,6 +2415,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                           {renderHighlightedExample(currentSlide.exampleHanzi, currentSlide.hanzi)}
                         </span>
                       </div>
+
+                      <Link to={`/tu-dien?dich=${encodeURIComponent(currentSlide.exampleHanzi)}`} className="translation-link">Dịch và tra từng từ</Link>
 
                       {/* Dòng 2: Phiên âm Pinyin */}
                       {showPinyin && (

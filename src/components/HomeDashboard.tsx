@@ -40,6 +40,7 @@ import { StudyCalendar } from './home/StudyCalendar';
 import { WelcomeCenter } from './home/WelcomeCenter';
 import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
+import { PictureWordCard } from './home/PictureWordCard';
 import { TodayPlanCard } from './home/TodayPlanCard';
 import { DailyTipCard } from './home/DailyTipCard';
 import { StreakMilestoneCard } from './home/StreakMilestoneCard';
@@ -865,6 +866,7 @@ export function HomeDashboard({
             reviewedRecords={reviewedRecordCount}
             onReview={onOpenFlashcard}
           />
+          <PictureWordCard />
           <section
             className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 6 } as React.CSSProperties}

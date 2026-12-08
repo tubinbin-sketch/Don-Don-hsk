@@ -11,6 +11,7 @@ import {
   Grid3X3,
   History,
   Layers,
+  Languages,
   Plus,
   Search,
   Sparkles,
@@ -52,6 +53,7 @@ import { RoomHeader } from '../ui/RoomHeader';
 import { useReveal } from '../../hooks/useReveal';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { DictionarySearchBar } from './DictionarySearchBar';
+import { SentenceTranslator } from './SentenceTranslator';
 import { HandwritingAndOcrBar } from './HandwritingAndOcrBar';
 import { WordDetailCard, type WordExample } from './WordDetailCard';
 import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
@@ -72,7 +74,7 @@ const ParagraphAnalyzerPanel = React.lazy(() =>
   import('./ParagraphAnalyzerPanel').then((m) => ({ default: m.ParagraphAnalyzerPanel }))
 );
 
-type DictionaryMode = 'search' | 'grammar' | 'radicals' | 'analyzer';
+type DictionaryMode = 'translate' | 'search' | 'grammar' | 'radicals' | 'analyzer';
 
 /** Chờ người học gõ xong mới tra, nên ô tra từ không giật trên điện thoại. */
 const DEBOUNCE_MS = 150;
@@ -175,6 +177,7 @@ export function DictionaryStudio({
   onGoFlashcards,
   onGoShadowing,
   initialQuery = '',
+  initialTranslation,
   toneColors = true,
 }: {
   slides: VocabSlide[];
@@ -183,10 +186,12 @@ export function DictionaryStudio({
   onGoFlashcards: () => void;
   onGoShadowing?: (hanzi?: string) => void;
   initialQuery?: string;
+  initialTranslation?: string | null;
   toneColors?: boolean;
 }) {
   useReveal();
-  const [activeMode, setActiveMode] = useState<DictionaryMode>('search');
+  const [activeMode, setActiveMode] = useState<DictionaryMode>(initialTranslation != null ? 'translate' : 'search');
+  const [translationInput, setTranslationInput] = useState(initialTranslation || '');
   const [query, setQuery] = useState(initialQuery);
   const [hits, setHits] = useState<DictSearchHit[]>([]);
   const [levels, setLevels] = useState<number[]>([]);
@@ -528,11 +533,12 @@ export function DictionaryStudio({
       <nav
         aria-label="Chế độ tra cứu và thư viện từ điển"
         data-testid="dictionary-mode-tabs"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-2xl bg-surface border border-border p-1.5 shadow-(--ds-shadow-card)"
+        className="grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-2xl bg-surface border border-border p-1.5 shadow-(--ds-shadow-card)"
       >
         {(
           [
             { id: 'search' as const, label: 'Tra từ điển', icon: Search },
+            { id: 'translate' as const, label: 'Dịch câu', icon: Languages },
             { id: 'grammar' as const, label: 'Ngữ pháp HSK (42)', icon: BookMarked },
             { id: 'radicals' as const, label: 'Bộ thủ & Nét', icon: Grid3X3 },
             { id: 'analyzer' as const, label: 'Phân tích đoạn văn', icon: FileText },
@@ -546,7 +552,7 @@ export function DictionaryStudio({
               type="button"
               data-testid={`dict-mode-${tab.id}`}
               aria-pressed={active}
-              onClick={() => setActiveMode(tab.id)}
+              onClick={() => { if (tab.id === 'translate' && activeMode === 'search') setTranslationInput(query.slice(0, 260)); setActiveMode(tab.id); }}
               className={`inline-flex min-h-11 justify-center items-center gap-1.5 rounded-xl px-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
                 active
                   ? 'bg-primary text-on-primary shadow-sm'
@@ -559,6 +565,10 @@ export function DictionaryStudio({
           );
         })}
       </nav>
+
+      {activeMode === 'translate' && (
+        <SentenceTranslator initialText={translationInput} slides={slides} onSelectWord={openByHanzi} />
+      )}
 
       {activeMode === 'grammar' && (
         <Suspense
@@ -674,7 +684,9 @@ export function DictionaryStudio({
         )}
 
         {/* Multi-modal Tools: Handwriting Canvas, Image OCR & AI Sentence Analyzer */}
-        <HandwritingAndOcrBar onSelectWord={openByHanzi} />
+        <HandwritingAndOcrBar onSelectWord={openByHanzi} onTranslate={text => {
+          setTranslationInput(text.slice(0, 260)); setActiveMode('translate');
+        }} />
       </div>
 
       {notice && (

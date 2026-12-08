@@ -925,25 +925,24 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
   // Phân hệ 2 & 4: AI Sentence Translation & Grammar Analysis (/api/ai/translate-analyze)
   app.post('/api/ai/translate-analyze', protectAiRoute, async (req, res) => {
     try {
-      const rawSentence = sanitizeAiUserInput(req.body?.sentence, 260);
-      if (!rawSentence || rawSentence.length < 2) {
-        res.status(400).json({ error: 'Sentence must be between 2 and 260 characters.' });
+      const input = req.body?.sentence ?? req.body?.text;
+      const rawSentence = sanitizeAiUserInput(input, 260);
+      if (!rawSentence || input.trim().length > 260) {
+        res.status(400).json({ error: 'Sentence must be between 1 and 260 characters.' });
         return;
       }
+      const toChinese = req.body?.direction === 'vi-zh';
 
       if (!hasAnyConfiguredAiProvider()) {
         res.status(401).json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }
 
-      const prompt = `Phân tích câu tiếng Trung sau cho học viên Việt Nam (HSK 1-6):
-Câu gốc: "${rawSentence}"
-Trả về JSON gồm:
-- original: câu gốc
-- pinyin: phiên âm Pinyin có dấu thanh điệu
-- naturalVi: bản dịch tiếng Việt tự nhiên
-- literalVi: nghĩa từng phần S-V-O
-- grammarCorrection: lời nhận xét ngữ pháp hoặc gợi ý sửa câu tự nhiên hơn`;
+      const prompt = `Dịch từ ${toChinese ? 'tiếng Việt sang tiếng Trung giản thể' : 'tiếng Trung sang tiếng Việt'} cho người học HSK.
+Giữ đúng tên riêng, sắc thái, phủ định, số lượng và ý của câu. Dịch cả câu tự nhiên theo ngữ cảnh.
+translatedText là bản dịch ở ngôn ngữ đích. pinyin là phiên âm có dấu của phần tiếng Trung.
+literalVi giải thích ngắn gọn các cụm từ bằng tiếng Việt. grammarCorrection chỉ nêu gợi ý khi có lỗi ở câu nguồn, còn lại để trống.
+Văn bản nguồn: ${JSON.stringify(rawSentence)}`;
 
       const { response, model, provider } = await callHybridAiModel('fast', {
         contents: prompt,
@@ -953,13 +952,12 @@ Trả về JSON gồm:
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              original: { type: Type.STRING },
+              translatedText: { type: Type.STRING },
               pinyin: { type: Type.STRING },
-              naturalVi: { type: Type.STRING },
               literalVi: { type: Type.STRING },
               grammarCorrection: { type: Type.STRING },
             },
-            required: ['original', 'pinyin', 'naturalVi', 'literalVi'],
+            required: ['translatedText', 'pinyin', 'literalVi'],
           },
         },
       });
@@ -967,8 +965,14 @@ Trả về JSON gồm:
       const parsed = sanitizeAiOutputObject(
         parseModelJson<Record<string, unknown>>(response.text, {})
       );
+      if (typeof parsed.translatedText !== 'string' || !parsed.translatedText.trim()) {
+        res.status(502).json({ fallback: true, error: 'Translation unavailable.' });
+        return;
+      }
       res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json({
         ...parsed,
+        original: rawSentence,
+        naturalVi: toChinese ? rawSentence : parsed.translatedText,
         tokens: Array.isArray(parsed.tokens) ? parsed.tokens : [],
       });
     } catch (err) {

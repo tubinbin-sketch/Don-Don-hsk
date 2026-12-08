@@ -440,6 +440,7 @@ const WORD_SPECIFIC_VISUAL_OVERRIDES: Record<
     sceneCaptionVi: 'Thầy cô giáo tận tâm giảng bài trên bục giảng',
   },
   融会贯通: {
+    photoUrls: ['/illustrations/learning-connections.webp', ...getLocalArchetypeUrls('school_study')],
     archetype: 'school_study',
     englishKeyword: 'library wisdom books knowledge',
     wikiQueryEn: 'Knowledge',
@@ -459,6 +460,7 @@ const WORD_SPECIFIC_VISUAL_OVERRIDES: Record<
     photoUrls: getLocalArchetypeUrls('work_effort'),
   },
   温暖: {
+    photoUrls: ['/illustrations/warm-sun.webp', ...getLocalArchetypeUrls('state_warm_sun')],
     archetype: 'state_warm_sun',
     englishKeyword: 'warm spring sunlight cozy home',
     wikiQueryEn: 'Sunlight',
@@ -761,9 +763,12 @@ export function resolveSemanticVisualProfile(
 
   const basePhotos = wordOverride?.photoUrls || baseDef.photoUrls;
   const mergedPhotos: string[] = [];
+  // Older saved lessons still reference their original bundled cover.
+  const isLegacyCover = (cleanHanzi === '温暖' && customImageUrl === '/illustrations/state_warm_sun.svg')
+    || (cleanHanzi === '融会贯通' && customImageUrl === '/illustrations/school_study_2.svg');
   if (
     customImageUrl &&
-    customImageUrl.trim() &&
+    customImageUrl.trim() && !isLegacyCover &&
     !customImageUrl.toLowerCase().includes('pollinations.ai')
   ) {
     mergedPhotos.push(customImageUrl.trim());

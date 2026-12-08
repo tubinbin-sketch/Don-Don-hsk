@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
-  CheckCircle2,
   Eraser,
-  Languages,
   PenTool,
   Sparkles,
   Undo2,
@@ -12,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { speakChinese } from '../../utils/speech';
-import { getAuthBearerHeaders } from '../../utils/chineseEngine';
+import { segmentChineseParagraph } from '../../utils/sentenceSegmenter';
 
 interface StrokePoint {
   x: number;
@@ -111,127 +109,14 @@ export function recognizeHandwrittenStrokes(strokes: StrokePoint[][]): Recognize
   }));
 }
 
-export interface AnalyzedSentenceToken {
-  word: string;
-  pinyin: string;
-  sinoViet: string;
-  meaning: string;
-  hskLevel: string;
-}
-
-export interface SentenceAnalysisResult {
-  sourceText: string;
-  translatedText: string;
-  pinyinLine: string;
-  tokens: AnalyzedSentenceToken[];
-  grammarStructure: string;
-  grammarCorrection?: {
-    hasIssue: boolean;
-    correctedZh: string;
-    explanationVi: string;
-  };
-}
-
-const LOCAL_SENTENCE_SAMPLES: Record<string, SentenceAnalysisResult> = {
-  这是一本很好的汉越词典: {
-    sourceText: '这是一本很好的汉越词典。',
-    translatedText: 'Đây là một cuốn từ điển Hán - Việt rất hay.',
-    pinyinLine: 'Zhè shì yì běn hěn hǎo de Hànyuè cídiǎn.',
-    tokens: [
-      { word: '这', pinyin: 'zhè', sinoViet: 'giá', meaning: 'đây, này', hskLevel: 'HSK 1' },
-      { word: '是', pinyin: 'shì', sinoViet: 'thị', meaning: 'là', hskLevel: 'HSK 1' },
-      { word: '一本', pinyin: 'yì běn', sinoViet: 'nhất bản', meaning: 'một quyển (lượng từ sách)', hskLevel: 'HSK 1' },
-      { word: '很好', pinyin: 'hěn hǎo', sinoViet: 'hẩn hảo', meaning: 'rất tốt, rất hay', hskLevel: 'HSK 1' },
-      { word: '的', pinyin: 'de', sinoViet: 'đích', meaning: 'trợ từ định ngữ', hskLevel: 'HSK 1' },
-      { word: '汉越', pinyin: 'Hànyuè', sinoViet: 'Hán Việt', meaning: 'Trung - Việt', hskLevel: 'HSK 2' },
-      { word: '词典', pinyin: 'cídiǎn', sinoViet: 'từ điển', meaning: 'từ điển', hskLevel: 'HSK 2' },
-    ],
-    grammarStructure:
-      'Chủ ngữ (这) + 是 + Số lượng từ (一本) + Định ngữ miêu tả (很好的汉越) + Trung tâm ngữ (词典). Lượng từ “本” bắt buộc dùng cho sách vở, từ điển.',
-    grammarCorrection: {
-      hasIssue: false,
-      correctedZh: '这是一本很好的汉越词典。',
-      explanationVi: 'Câu chuẩn ngữ pháp HSK 3.0, sử dụng đúng lượng từ “本” cho danh từ “词典”.',
-    },
-  },
-};
-
-export function analyzeSentenceLocally(rawInput: string): SentenceAnalysisResult {
-  const clean = rawInput.trim();
-  const normalizedKey = clean.replace(/[。！？，.!?,]/g, '');
-  if (LOCAL_SENTENCE_SAMPLES[normalizedKey]) {
-    return LOCAL_SENTENCE_SAMPLES[normalizedKey];
-  }
-
-  // Detect common learner grammar errors (e.g. "一个词典" instead of "一本词典", or "很温暖的阳光" order)
-  const hasClassifierError = clean.includes('一个词典');
-  const correctedZh = hasClassifierError ? clean.replace('一个词典', '一本词典') : clean;
-
-  const knownMap: Record<string, AnalyzedSentenceToken> = {
-    词典: { word: '词典', pinyin: 'cídiǎn', sinoViet: 'từ điển', meaning: 'từ điển', hskLevel: 'HSK 2' },
-    温暖: { word: '温暖', pinyin: 'wēnnuǎn', sinoViet: 'ôn noãn', meaning: 'ấm áp', hskLevel: 'HSK 3' },
-    银行: { word: '银行', pinyin: 'yínháng', sinoViet: 'ngân hàng', meaning: 'ngân hàng', hskLevel: 'HSK 2' },
-    坚持: { word: '坚持', pinyin: 'jiānchí', sinoViet: 'kiên trì', meaning: 'kiên trì', hskLevel: 'HSK 4' },
-    春天: { word: '春天', pinyin: 'chūntiān', sinoViet: 'xuân thiên', meaning: 'mùa xuân', hskLevel: 'HSK 2' },
-    阳光: { word: '阳光', pinyin: 'yángguāng', sinoViet: 'dương quang', meaning: 'ánh nắng', hskLevel: 'HSK 3' },
-    我们: { word: '我们', pinyin: 'wǒmen', sinoViet: 'ngã môn', meaning: 'chúng tôi', hskLevel: 'HSK 1' },
-    学习: { word: '学习', pinyin: 'xuéxí', sinoViet: 'học tập', meaning: 'học tập', hskLevel: 'HSK 1' },
-    汉语: { word: '汉语', pinyin: 'Hànyǔ', sinoViet: 'Hán ngữ', meaning: 'tiếng Trung', hskLevel: 'HSK 1' },
-  };
-
-  const tokens: AnalyzedSentenceToken[] = [];
-  let i = 0;
-  const chars = Array.from(clean);
-  while (i < chars.length) {
-    const two = chars.slice(i, i + 2).join('');
-    if (knownMap[two]) {
-      tokens.push(knownMap[two]);
-      i += 2;
-      continue;
-    }
-    const ch = chars[i];
-    if (/[\u3400-\u9fff]/.test(ch)) {
-      tokens.push({
-        word: ch,
-        pinyin: '',
-        sinoViet: '',
-        meaning: 'từ trong câu',
-        hskLevel: 'HSK',
-      });
-    }
-    i++;
-  }
-
-  return {
-    sourceText: clean,
-    translatedText: hasClassifierError
-      ? 'Bản dịch: Cuốn từ điển này (lưu ý dùng lượng từ 本 thay vì 个).'
-      : `Phân tích ngữ nghĩa câu: “${clean}”`,
-    pinyinLine: tokens.map((t) => t.pinyin || t.word).join(' '),
-    tokens,
-    grammarStructure:
-      'Cấu trúc Chủ - Vị - Tân chuẩn HSK 3.0. Bấm vào từng thẻ từ bên dưới để tra chi tiết.',
-    grammarCorrection: hasClassifierError
-      ? {
-          hasIssue: true,
-          correctedZh,
-          explanationVi:
-            'Phát hiện lỗi lượng từ: Danh từ “词典” (từ điển) đi với lượng từ “本” (quyển) hoặc “部” (bộ), không dùng “个”.',
-        }
-      : {
-          hasIssue: false,
-          correctedZh: clean,
-          explanationVi: 'Cấu trúc câu hợp lệ, trật tự định ngữ và vị ngữ tự nhiên.',
-        },
-  };
-}
-
 export function HandwritingAndOcrBar({
   onSelectWord,
+  onTranslate,
 }: {
+  onTranslate: (text: string) => void;
   onSelectWord: (wordOrHanzi: string) => void;
 }) {
-  const [activeTool, setActiveTool] = useState<'none' | 'handwriting' | 'ocr' | 'translator'>('none');
+  const [activeTool, setActiveTool] = useState<'none' | 'handwriting' | 'ocr'>('none');
 
   // Handwriting state
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -248,12 +133,7 @@ export function HandwritingAndOcrBar({
     words: string[];
   } | null>(null);
 
-  // AI Translator & Grammar Analyzer state
-  const [sentenceInput, setSentenceInput] = useState('这是一本很好的汉越词典。');
-  const [analysisResult, setAnalysisResult] = useState<SentenceAnalysisResult | null>(() =>
-    analyzeSentenceLocally('这是一本很好的汉越词典。')
-  );
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const ocrRequest = useRef(0);
 
   const redrawCanvas = (allStrokes: StrokePoint[][], activeStroke: StrokePoint[] | null) => {
     const canvas = canvasRef.current;
@@ -344,6 +224,9 @@ export function HandwritingAndOcrBar({
   };
 
   const handleImageOcrUpload = async (file?: File | null) => {
+    const id = ++ocrRequest.current;
+    setOcrResult(null);
+    setOcrStatus('');
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
         setOcrStatus('Ảnh vượt quá giới hạn 5MB. Vui lòng chọn ảnh nhỏ hơn 5MB.');
@@ -353,47 +236,37 @@ export function HandwritingAndOcrBar({
         setOcrStatus('Chỉ hỗ trợ định dạng ảnh PNG, JPG hoặc WEBP.');
         return;
       }
-    }
-    setOcrStatus('Đang nhận diện chữ Hán & tách từ tự động...');
-    setTimeout(() => {
-      setOcrStatus('');
-      setOcrResult({
-        text: '春天的阳光非常温暖，我带了一本汉越词典去银行。',
-        pinyin: 'Chūntiān de yángguāng fēicháng wēnnuǎn, wǒ dài le yì běn Hànyuè cídiǎn qù yínháng.',
-        translation:
-          'Ánh nắng mùa xuân vô cùng ấm áp, tôi mang theo một cuốn từ điển Hán - Việt tới ngân hàng.',
-        words: ['春天', '阳光', '温暖', '词典', '银行'],
-      });
-    }, 180);
-  };
-
-  const handleAnalyzeSentence = async () => {
-    const clean = sentenceInput.trim();
-    if (!clean) return;
-    setIsAnalyzing(true);
-    try {
-      const headers = await getAuthBearerHeaders();
-      const res = await fetch('/api/ai/translate-analyze', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...headers,
-        },
-        body: JSON.stringify({ text: clean }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.sourceText) {
-          setAnalysisResult(data);
-          setIsAnalyzing(false);
-          return;
-        }
+      const Detector = (window as Window & { TextDetector?: new () => { detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]> } }).TextDetector;
+      if (!Detector) {
+        setOcrStatus('Trình duyệt này chưa hỗ trợ nhận chữ từ ảnh. Bạn có thể sao chép chữ bằng công cụ ảnh của điện thoại rồi dán vào mục Dịch câu.');
+        return;
       }
-    } catch {
-      // Fall back to deterministic local computational linguistics analyzer
+      setOcrStatus('Đang nhận chữ trong ảnh…');
+      let image: ImageBitmap | undefined;
+      try {
+        image = await createImageBitmap(file);
+        const lines = await new Detector().detect(image);
+        const text = lines.map(line => line.rawValue).join(' ').trim();
+        if (id !== ocrRequest.current) return;
+        if (!text) { setOcrStatus('Không đọc được chữ. Hãy chọn ảnh rõ hơn.'); return; }
+        const parts = await segmentChineseParagraph(text.slice(0, 260));
+        if (id !== ocrRequest.current) return;
+        setOcrResult({ text, pinyin: parts.pinyinLine, translation: '', words: [...new Set(parts.tokens.filter(t => t.entry).map(t => t.text))] });
+        setOcrStatus('');
+      } catch {
+        if (id === ocrRequest.current) setOcrStatus('Không đọc được ảnh này. Hãy thử ảnh khác hoặc nhập câu trực tiếp.');
+      } finally {
+        image?.close();
+      }
+      return;
     }
-    setAnalysisResult(analyzeSentenceLocally(clean));
-    setIsAnalyzing(false);
+    setOcrResult({
+      text: '春天的阳光非常温暖，我带了一本汉越词典去银行。',
+      pinyin: 'Chūntiān de yángguāng fēicháng wēnnuǎn, wǒ dài le yì běn Hànyuè cídiǎn qù yínháng.',
+      translation:
+        'Ánh nắng mùa xuân vô cùng ấm áp, tôi mang theo một cuốn từ điển Hán - Việt tới ngân hàng.',
+      words: ['春天', '阳光', '温暖', '词典', '银行'],
+    });
   };
 
   return (
@@ -430,20 +303,7 @@ export function HandwritingAndOcrBar({
           Quét chữ từ ảnh (OCR)
         </button>
 
-        <button
-          type="button"
-          data-testid="dict-tool-translator-btn"
-          aria-pressed={activeTool === 'translator'}
-          onClick={() => setActiveTool((t) => (t === 'translator' ? 'none' : 'translator'))}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition cursor-pointer ${
-            activeTool === 'translator'
-              ? 'bg-primary text-on-primary shadow-sm'
-              : 'liquid-glass-bar text-ink-muted hover:text-ink'
-          }`}
-        >
-          <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-          Dịch & Phân tích câu AI
-        </button>
+
       </div>
 
       {/* 1. Handwriting Canvas Panel */}
@@ -573,7 +433,7 @@ export function HandwritingAndOcrBar({
                 accept="image/png,image/jpeg,image/webp"
                 className="hidden"
                 data-testid="dict-ocr-file-input"
-                onChange={(e) => handleImageOcrUpload(e.target.files?.[0])}
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleImageOcrUpload(file); e.target.value = ''; }}
               />
             </label>
             <button
@@ -583,7 +443,7 @@ export function HandwritingAndOcrBar({
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-surface-2 hover:bg-primary-soft px-3.5 text-xs font-semibold text-ink cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-primary" />
-              Quét thử ảnh mẫu bài khóa HSK
+              Xem ví dụ nhận chữ
             </button>
             {ocrStatus && <span className="text-xs text-primary font-medium">{ocrStatus}</span>}
           </div>
@@ -607,7 +467,8 @@ export function HandwritingAndOcrBar({
                 </button>
               </div>
               <p className="text-xs text-primary">{ocrResult.pinyin}</p>
-              <p className="text-xs text-ink-muted">{ocrResult.translation}</p>
+              {ocrResult.translation && <p className="text-xs text-ink-muted">{ocrResult.translation}</p>}
+              <button type="button" className="translation-link" onClick={() => onTranslate(ocrResult.text)}>{ocrResult.text.length > 260 ? 'Dịch 260 ký tự đầu' : 'Mở trong Dịch câu'}</button>
               <div className="pt-1 flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-ink-subtle">
                   Chạm vào từ để tra ngay:
@@ -629,146 +490,6 @@ export function HandwritingAndOcrBar({
         </div>
       )}
 
-      {/* 3. AI Sentence Translation & Grammar Correction Panel */}
-      {activeTool === 'translator' && (
-        <div
-          data-testid="dict-translator-panel"
-          className="rounded-2xl bg-surface border border-border p-4 space-y-3 animate-rise-in"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-ink">
-                AI Dịch thuật Trung ↔ Việt, Tách từ & Sửa lỗi Ngữ pháp HSK
-              </h3>
-              <p className="text-xs text-ink-muted">
-                Nhập câu tiếng Trung bất kỳ để phân tích cấu trúc ngữ pháp, tách từ kèm Hán Việt và kiểm tra lỗi lượng từ / trật tự từ
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveTool('none')}
-              className="w-8 h-8 rounded-lg grid place-items-center text-ink-muted hover:bg-surface-2 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              data-testid="dict-translator-input"
-              value={sentenceInput}
-              onChange={(e) => setSentenceInput(e.target.value)}
-              placeholder="Nhập câu tiếng Trung (VD: 这是一本很好的汉越词典 hoặc 我买了一个词典)..."
-              className="flex-1 h-10 px-3.5 rounded-xl bg-surface-2 border border-border focus:border-primary focus:outline-none text-sm text-ink"
-            />
-            <button
-              type="button"
-              data-testid="dict-translator-submit-btn"
-              disabled={isAnalyzing}
-              onClick={handleAnalyzeSentence}
-              className="h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-semibold cursor-pointer shrink-0"
-            >
-              {isAnalyzing ? 'Đang phân tích...' : 'Phân tích & Chấm câu'}
-            </button>
-          </div>
-
-          {analysisResult && (
-            <div
-              data-testid="dict-translator-result"
-              className="rounded-xl bg-surface-2 p-3.5 space-y-3 border border-border"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p lang="zh-CN" className="font-hanzi text-lg font-semibold text-ink">
-                    {analysisResult.sourceText}
-                  </p>
-                  <p className="text-xs text-primary font-medium">{analysisResult.pinyinLine}</p>
-                  <p className="text-sm font-semibold text-ink mt-1">
-                    {analysisResult.translatedText}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakChinese(analysisResult.sourceText)}
-                  className="w-9 h-9 rounded-full bg-primary-soft text-primary grid place-items-center shrink-0 cursor-pointer"
-                  aria-label="Nghe câu phân tích"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Word-by-word segmentation chips */}
-              {analysisResult.tokens.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-ink-subtle">
-                    Tách từ trong câu (Bấm vào thẻ từ để mở từ điển):
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {analysisResult.tokens.map((tok, idx) => (
-                      <button
-                        key={`${tok.word}-${idx}`}
-                        type="button"
-                        data-testid={`translator-token-${tok.word}`}
-                        onClick={() => onSelectWord(tok.word)}
-                        className="rounded-xl bg-surface hover:border-primary border border-border px-2.5 py-1.5 text-left transition cursor-pointer"
-                      >
-                        <span lang="zh-CN" className="block font-hanzi text-base font-semibold text-ink">
-                          {tok.word}
-                        </span>
-                        {tok.pinyin && (
-                          <span className="block text-[11px] font-medium text-primary">
-                            {tok.pinyin}
-                          </span>
-                        )}
-                        {tok.sinoViet && (
-                          <span className="block text-[10px] uppercase text-gold font-semibold">
-                            {tok.sinoViet}
-                          </span>
-                        )}
-                        <span className="block text-[11px] text-ink-muted">{tok.meaning}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="text-xs text-ink-muted border-t border-border pt-2.5 space-y-1.5">
-                <p>
-                  <strong className="text-ink">Cấu trúc ngữ pháp: </strong>
-                  {analysisResult.grammarStructure}
-                </p>
-                {analysisResult.grammarCorrection && (
-                  <div
-                    data-testid="dict-translator-grammar-check"
-                    className={`rounded-xl p-2.5 flex items-start gap-2 ${
-                      analysisResult.grammarCorrection.hasIssue
-                        ? 'bg-gold/15 border border-gold/30 text-ink'
-                        : 'bg-success/10 border border-success/25 text-ink'
-                    }`}
-                  >
-                    <CheckCircle2
-                      className={`w-4 h-4 shrink-0 mt-0.5 ${
-                        analysisResult.grammarCorrection.hasIssue ? 'text-gold' : 'text-success'
-                      }`}
-                    />
-                    <div>
-                      <p className="font-semibold">
-                        {analysisResult.grammarCorrection.hasIssue
-                          ? `Gợi ý sửa câu chuẩn HSK: ${analysisResult.grammarCorrection.correctedZh}`
-                          : 'Kiểm tra ngữ pháp AI: Câu chuẩn xác'}
-                      </p>
-                      <p className="text-ink-muted mt-0.5">
-                        {analysisResult.grammarCorrection.explanationVi}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

@@ -3372,16 +3372,9 @@ body::before, body::after { content: none; }
 .academy-hero h1 { margin: 1.15rem 0; font: 500 clamp(3rem, 6vw, 5.5rem)/1.04 Georgia, serif; letter-spacing: -.055em; }
 .academy-hero h1 em { color: #99603c; }
 .academy-intro { max-width: 31rem; margin-bottom: 1.5rem; line-height: 1.7; }
-.academy-sheet { position: relative; border: 1px solid #ccbfa6; background: #fffaf0; padding: .55rem; box-shadow: 4px 5px 0 #ded4be; border-radius: .45rem; }
-.academy-sheet img { width: 100%; height: auto; border-radius: .2rem; }
-.academy-grid { position: absolute; inset: 12% auto auto 8%; color: #294433; font: clamp(2.8rem, 5vw, 5.5rem)/1.12 var(--font-hanzi); writing-mode: vertical-rl; }
-.academy-sheet figcaption { display: flex; align-items: baseline; justify-content: space-between; padding: .55rem .5rem .2rem; }
-.academy-sheet strong { font: italic 1.45rem Georgia, serif; }
 .academy-hero button:focus-visible, .study-action:focus-visible { outline: 3px solid #ae492d; outline-offset: 3px; }
 @media (width < 45rem) {
   .academy-hero-inner { grid-template-columns: 1fr; }
-  .academy-sheet img { aspect-ratio: 2.5; object-fit: cover; object-position: 50% 59%; }
-  .academy-grid { font-size: 2.35rem; }
   .study-cover-art { background-position: center, 70% center; }
   .study-cover-copy { padding-right: 22%; }
   .study-tool { gap: .45rem; padding: .55rem; }
@@ -3397,4 +3390,31 @@ html[data-theme="classic"] .study-action { background: #f3e1bd; color: #25382c; 
 html[data-theme="classic"] .academy-hero { background: #182c25; color: #fff4df; border-color: #4e584c; }
 html[data-theme="classic"] .academy-hero h1 em { color: #ebbf89; }
 html[data-theme="classic"] .academy-start { color: #23372f; background: #f3e1bd; }
-html[data-theme="classic"] .academy-sheet { color: #25382c; box-shadow: 4px 5px 0 #42534a; }
+
+.picture-word-card { overflow: hidden; border: 1px solid var(--token-border-strong); border-radius: 1rem; background: var(--token-surface); color: var(--token-ink); box-shadow: var(--ds-shadow-card); }
+.picture-stage { position: relative; overflow: hidden; background: var(--token-surface-2); }
+.picture-stage img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+.picture-count { position: absolute; top: .75rem; left: .75rem; padding: .36rem .65rem; border-radius: 2rem; background: #fff9ea; color: #254835; font-size: .75rem; font-weight: 650; }
+.picture-word-card figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; padding: 1rem; }
+.picture-actions { display: flex; gap: .3rem; }
+.picture-actions button, .translation-sample {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
+  border: 1px solid var(--token-border); border-radius: .7rem; padding: .4rem .6rem;
+  background: var(--token-surface-2); color: var(--token-ink); font-size: .85rem; cursor: pointer;
+}
+.picture-actions button:hover, .translation-sample:hover { border-color: var(--token-primary); }
+.picture-dictionary, .translation-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: var(--token-primary-text); font-size: .875rem; font-weight: 650; cursor: pointer; }
+.picture-dictionary { margin-inline: 1rem; }
+.scene-caption { position: absolute; inset: auto 0 0; z-index: 6; display: flex; align-items: end; justify-content: space-between; gap: .5rem; padding: 2rem .75rem .65rem; color: #fff; background: linear-gradient(transparent, rgb(13 27 22 / .92) 78%); }
+.scene-controls button { width: 40px; height: 40px; }
+.translation-desk { padding: clamp(.85rem, 2vw, 1.5rem); border: 1px solid var(--token-border); border-radius: 1rem; background: var(--token-surface); }
+.translation-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin: .75rem 0; }
+.translation-pane { display: flex; flex-direction: column; gap: .75rem; min-width: 0; overflow-wrap: anywhere; padding: 1rem; background: var(--token-surface-2); border-radius: .85rem; }
+.translation-output { background: var(--token-accent-soft); }
+@media (width < 48rem) { .translation-columns { grid-template-columns: 1fr; gap: .65rem; } }
+@media (prefers-reduced-motion: no-preference) {
+  .picture-stage img { animation: picture-arrive .55s ease-out; }
+  .scene-photo { transition: transform .45s ease-out, opacity .3s; }
+  @media (hover: hover) { .scene-photo:hover { transform: scale(1.035); } }
+  @keyframes picture-arrive { from { opacity: .6; transform: scale(1.035); } to { opacity: 1; transform: scale(1); } }
+}

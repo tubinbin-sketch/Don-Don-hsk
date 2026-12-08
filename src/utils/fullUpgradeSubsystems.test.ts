@@ -30,9 +30,9 @@ import {
   recordDailyWordReview,
 } from './hskStudyHelpers';
 import {
-  analyzeSentenceLocally,
   recognizeHandwrittenStrokes,
 } from '../components/dictionary/HandwritingAndOcrBar';
+import { findLessonTranslation } from './sentenceTranslation';
 import { evaluateWritingLocally } from '../components/PracticeStudio';
 import {
   classifyWordMasteryLevel,
@@ -130,9 +130,9 @@ test('Phân hệ 2: Multi-Modal Search (Simplified, Traditional, Pinyin numbered
   ]);
   assert.ok(candidates.length >= 4);
 
-  const analysis = analyzeSentenceLocally('我买了一本汉越词典。');
-  assert.equal(analysis.sourceText, '我买了一本汉越词典。');
-  assert.ok(analysis.tokens.length >= 2);
+  assert.equal(findLessonTranslation('我想喝茶。', 'zh-vi', [])?.vietnamese, 'Tôi muốn uống trà.');
+  assert.equal(findLessonTranslation('Tôi muốn uống trà', 'vi-zh', [])?.chinese, '我想喝茶。');
+  assert.equal(findLessonTranslation('Câu chưa có trong kho', 'vi-zh', []), null);
 });
 
 test('Phân hệ 3 & 4: Polyphonic character disambiguation (多音字) & HSK Writing Rubric Grader', () => {

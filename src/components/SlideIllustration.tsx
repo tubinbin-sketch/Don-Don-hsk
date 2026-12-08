@@ -160,6 +160,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
     if (!trimmed) {
       saveCustomVocabImage(hanzi, null);
       setSavedCustomUrl(undefined);
+      onUpdateImageUrl?.('');
       setPhotoAngleIdx(0);
       setIsCustomUrlEditorOpen(false);
       return;
@@ -1312,7 +1313,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
             pinyin={pinyin}
             meaning={meaning}
             testId="vocab-active-photo-img"
-            className="w-full h-full object-cover"
+            className="scene-photo w-full h-full object-cover"
             fallbackNode={renderProceduralSvgArtwork()}
             onImageLoaded={() => setImageLoaded(true)}
             onImageError={() => {
@@ -1325,33 +1326,12 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
             }}
           />
 
-          {/* Elegant Dark-to-Transparent Vignette Gradient */}
-          <div className="absolute inset-0 bg-black/85 pointer-events-none" />
-
-          {/* Halora Gold Filigree Inner Frame */}
-          <div className="absolute inset-2 border border-highlight/40 rounded-xl pointer-events-none" />
-
-          {/* Top-Left Word & Meaning Badge */}
-          <div className="absolute top-3 left-3 bg-[#182A21]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-highlight/60 shadow-lg flex items-center gap-2 max-w-[60%]">
-            <span className="w-2 h-2 rounded-full bg-highlight shrink-0" />
-            <div className="flex flex-col min-w-0">
-              <span className="font-['Noto_Sans_SC'] text-base font-bold text-[#F7E29C] leading-tight truncate">
-                {hanzi}
-              </span>
-              <span className="text-sm text-[#E5E9D7] font-medium leading-tight truncate">
-                {pinyin} {meaning ? `· ${meaning}` : ''}
-              </span>
-            </div>
-          </div>
-
-          {/* Bottom Angle Indicator */}
-          <div className="absolute bottom-2.5 right-3 flex items-center justify-end pointer-events-none">
-            <span
-              data-testid="vocab-photo-angle-badge"
-              className="px-2.5 py-0.5 rounded-md bg-[#182A21]/90 border border-highlight/50 text-sm font-bold text-[#E5E9D7] shrink-0 tabular-nums shadow"
-            >
-              Ảnh {safeAngleIdx + 1}/{availablePhotos.length}
+          <div className="scene-caption">
+            <span className="min-w-0">
+              <strong lang="zh-CN" className="font-hanzi text-xl">{hanzi}</strong>
+              <span className="block text-xs leading-snug">{pinyin} · {meaning}</span>
             </span>
+            <span data-testid="vocab-photo-angle-badge" className="shrink-0 text-xs">{safeAngleIdx + 1}/{availablePhotos.length}</span>
           </div>
         </div>
       ) : (
@@ -1437,7 +1417,7 @@ export const SlideIllustration: React.FC<SlideIllustrationProps> = ({
       </svg>
 
       {/* Top-Right Controls: [Đổi ảnh] + [Tự cập nhật] + [Tranh vẽ/Ảnh thật] */}
-      <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1">
+      <div className="scene-controls absolute top-2 right-2 z-10 flex items-center gap-1">
         <button
           type="button"
           data-testid="cycle-vocab-image-btn"

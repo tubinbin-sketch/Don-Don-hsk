@@ -18,6 +18,7 @@ import {
   PlayCircle,
   ShieldCheck,
 } from 'lucide-react';
+import { PictureWordCard } from '../home/PictureWordCard';
 import { PublicLayout } from '../layout/Layouts';
 import { PandaMascot } from '../brand/PandaMascot';
 import type { SkillKey } from '../brand/skillAccent';
@@ -194,11 +195,7 @@ export function PublicLandingPage({
               <button type="button" onClick={onOpenLogin} className="min-h-11 px-2 font-semibold underline underline-offset-4 cursor-pointer">Tôi là giáo viên</button>
             </div>
           </div>
-          <figure className="academy-sheet">
-            <img src="/brand/study-landscape.webp" alt="" width={1200} height={800} fetchPriority="high" />
-            <div className="academy-grid" lang="zh-CN">山水</div>
-            <figcaption><strong lang="zh-Latn">shān shuǐ</strong><span>non nước, sơn thủy</span></figcaption>
-          </figure>
+          <PictureWordCard eager />
         </div>
       </section>
 

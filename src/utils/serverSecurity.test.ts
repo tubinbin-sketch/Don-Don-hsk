@@ -1720,5 +1720,31 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
       );
     }
   );
+  await t.test('translation endpoint accepts both language directions and returns the UI result fields', async () => {
+    for (const [sentence, direction, translation] of [
+      ['猫', 'zh-vi', 'mèo'],
+      ['mèo', 'vi-zh', '猫'],
+    ]) {
+      setGeminiCallOverrideForTesting(async () => ({
+        model: 'test-model',
+        response: { text: JSON.stringify({ translatedText: translation, pinyin: 'māo', literalVi: 'mèo' }) },
+      }));
+      try {
+        const res = await fetch(`${baseUrl}/api/ai/translate-analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: baseUrl, Authorization: 'Bearer token-student-1' },
+          body: JSON.stringify({ sentence, direction }),
+        });
+        assert.equal(res.status, 200);
+        const data = await res.json();
+        assert.equal(data.translatedText, translation);
+        assert.equal(data.pinyin, 'māo');
+        assert.equal(data.original, sentence);
+      } finally {
+        setGeminiCallOverrideForTesting(null);
+      }
+    }
+  });
+
 });
 
