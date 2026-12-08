@@ -3306,3 +3306,49 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
     radial-gradient(40rem 24rem at -10% 110%, var(--token-accent-soft, transparent), transparent 60%),
     var(--token-surface);
 }
+
+.academy-hero {
+  background: #173d36;
+  color: #fff8e9;
+  border-bottom: 5px solid #ceac72;
+}
+.academy-hero-inner {
+  max-width: 72rem;
+  margin: auto;
+  padding: clamp(3rem, 6vw, 6rem) 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 7vw, 7rem);
+}
+.academy-kicker { font-size: .85rem; font-weight: 650; letter-spacing: .08em; }
+.academy-kicker span { color: #d7bc90; margin-inline: .45rem; }
+.academy-hero h1 { margin: 1.4rem 0; font: 500 clamp(3rem, 6vw, 5.4rem)/1.08 Georgia, serif; letter-spacing: -.045em; }
+.academy-hero h1 em { color: #f0d7a9; }
+.academy-intro { max-width: 32rem; margin-bottom: 1.8rem; line-height: 1.65; color: #dce7de; }
+.academy-start { display: inline-flex; align-items: center; gap: .75rem; background: #ffe4af; color: #193831; padding: .9rem 1.3rem; border-radius: .6rem; font-weight: 700; cursor: pointer; }
+.academy-start:hover { background: #fff1d6; }
+.academy-sheet { width: min(100%, 20rem); justify-self: center; padding: 1.35rem; background: #faf0d9; color: #233f37; transform: rotate(3deg); box-shadow: .55rem .55rem 0 #a58960; }
+.academy-grid { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #c4ad85; background: linear-gradient(90deg, transparent 49.8%, #cfba98 50%, transparent 50.3%), linear-gradient(transparent 49.8%, #cfba98 50%, transparent 50.3%); font: 500 clamp(7rem, 14vw, 12rem)/1 serif; }
+.academy-sheet figcaption { display: flex; align-items: baseline; justify-content: space-between; padding-top: .7rem; }
+.academy-sheet strong { font: italic 2rem Georgia, serif; }
+@media (max-width: 700px) {
+  .academy-hero-inner { grid-template-columns: 1fr; }
+  .academy-sheet { width: min(100%, 15rem); }
+}
+.academy-hero button:focus-visible {
+  outline: 3px solid #ffe4af;
+  outline-offset: 4px;
+}
+@media (max-width: 480px) {
+  .academy-sheet {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    width: 100%;
+    padding: .85rem;
+    transform: none;
+  }
+  .academy-grid { width: 5rem; font-size: 3.75rem; }
+  .academy-sheet figcaption { display: grid; padding: 0; }
+}

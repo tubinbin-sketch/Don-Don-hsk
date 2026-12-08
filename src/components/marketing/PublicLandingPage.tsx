@@ -17,7 +17,6 @@ import {
   PenTool,
   PlayCircle,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { PublicLayout } from '../layout/Layouts';
 import { PandaMascot } from '../brand/PandaMascot';
@@ -48,7 +47,6 @@ const LEARNING_EXPERIENCE_ITEMS = [
     route: '/flashcard',
     cta: 'Mở Flashcard',
     icon: Layers,
-    spanTwo: true,
   },
   {
     code: '02',
@@ -60,7 +58,6 @@ const LEARNING_EXPERIENCE_ITEMS = [
     route: '/viet-chu',
     cta: 'Luyện viết nét',
     icon: PenTool,
-    spanTwo: false,
   },
   {
     code: '03',
@@ -72,7 +69,6 @@ const LEARNING_EXPERIENCE_ITEMS = [
     route: '/shadowing',
     cta: 'Mở Shadowing',
     icon: AudioLines,
-    spanTwo: false,
   },
   {
     code: '04',
@@ -84,7 +80,6 @@ const LEARNING_EXPERIENCE_ITEMS = [
     route: '/shadowing?che-do=video',
     cta: 'Khám phá bài học',
     icon: PlayCircle,
-    spanTwo: true,
   },
   {
     code: '05',
@@ -96,7 +91,6 @@ const LEARNING_EXPERIENCE_ITEMS = [
     route: '/tu-dien',
     cta: 'Tra từ điển HSK',
     icon: BookOpenCheck,
-    spanTwo: false,
   },
   {
     code: '06',
@@ -108,7 +102,6 @@ const LEARNING_EXPERIENCE_ITEMS = [
     route: '/luyen-tap',
     cta: 'Vào kho luyện đề',
     icon: BookOpen,
-    spanTwo: false,
   },
 ];
 
@@ -151,19 +144,6 @@ const HSK_PATH_LEVELS = [
   },
 ];
 
-const HERO_FLOATERS: { hanzi: string; skill: SkillKey; pos: string; tilt: string; dur: string; delay: string }[] = [
-  { hanzi: '听', skill: 'listen', pos: '-left-4 top-10', tilt: '-6deg', dur: '6s', delay: '0s' },
-  { hanzi: '说', skill: 'grammar', pos: '-right-3 top-24', tilt: '5deg', dur: '7s', delay: '-2s' },
-  { hanzi: '读', skill: 'read', pos: '-left-6 bottom-16', tilt: '4deg', dur: '6.5s', delay: '-1s' },
-  { hanzi: '写', skill: 'write', pos: '-right-5 -bottom-3', tilt: '-5deg', dur: '7.5s', delay: '-3s' },
-];
-
-const HERO_PLAN = [
-  { title: 'Ôn Flashcard SRS', sub: 'Lặp lại ngắt quãng từ sắp quên', mins: '8 phút', skill: 'vocab' as SkillKey, icon: Layers, meter: '72%' },
-  { title: 'Luyện viết chữ 学 · 习', sub: 'Kiểm tra đúng thứ tự nét trên ô 米字格', mins: '5 phút', skill: 'write' as SkillKey, icon: PenTool, meter: '45%' },
-  { title: 'Nghe & Shadowing hội thoại', sub: 'Tăng phản xạ nghe hiểu câu bản xứ', mins: '7 phút', skill: 'listen' as SkillKey, icon: AudioLines, meter: '30%' },
-];
-
 const LEVEL_SKILLS: SkillKey[] = ['vocab', 'listen', 'read', 'write', 'grammar', 'exam'];
 
 const FAQ_ITEMS = [
@@ -203,138 +183,21 @@ export function PublicLandingPage({
       onOpenLogin={onOpenLogin}
       isSignedIn={isSignedIn}
     >
-      {/* 1. HERO SECTION */}
-      <section className="landing-hero relative overflow-hidden border-b border-border bg-surface">
-        <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-10 -top-6 text-[22rem] hidden lg:block">学</span>
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
-          <div className="relative space-y-6 lg:col-span-7">
-            <p className="cn-eyebrow">
-              <span lang="zh-CN">汉语水平考试</span>
-              <span aria-hidden="true">·</span>
-              <span>HSK 1–6 cho học sinh &amp; giáo viên</span>
-            </p>
-
-            <div className="space-y-2">
-              <p lang="zh-CN" className="font-hanzi text-2xl font-bold tracking-[0.2em] text-primary-text sm:text-3xl">
-                学而时习之，不亦说乎
-              </p>
-              <p className="text-xs italic text-ink-subtle">
-                Xué ér shí xí zhī, bù yì yuè hū — Học rồi thường xuyên ôn luyện, chẳng phải vui sao? (《论语》)
-              </p>
-            </div>
-
-            <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-5xl leading-[1.12]">
-              Học tiếng Trung mỗi ngày —{' '}
-              <span className="skill-gradient-text">từ chữ Hán đầu tiên</span> đến chứng chỉ HSK.
-            </h1>
-
-            <p className="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
-              Một nơi cho cả lớp: học sinh luyện 词汇 · 听说 · 读写 · 考试 với Flashcard SRS, ô 米字格,
-              Shadowing và trợ giảng AI 墩墩; giáo viên soạn bài, giao bài và chấm điểm ngay trên cùng nền tảng.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                data-testid="landing-cta-start"
-                onClick={onStartLearning}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-base font-bold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span>开始学习 · Bắt đầu học miễn phí</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
-
-              <a
-                href="#tinh-nang"
-                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-border-strong bg-surface px-5 text-base font-semibold text-ink hover:bg-surface-2 transition-colors whitespace-nowrap"
-              >
-                Khám phá tính năng
-              </a>
-
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-base font-semibold text-primary-text hover:bg-primary-soft transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <GraduationCap className="h-4 w-4" aria-hidden="true" />
-                <span>Tôi là giáo viên</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-ink-muted">
-              <span>Lộ trình HSK 1–6 sẵn sàng mở rộng HSK 3.0</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span>Chữ Hán · Pinyin · Nghĩa Việt song song</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span>Cài đặt PWA dùng mượt trên điện thoại</span>
+      <section className="academy-hero">
+        <div className="academy-hero-inner">
+          <div>
+            <p className="academy-kicker">DonDon HSK <span aria-hidden="true">/</span> HSK 1–6</p>
+            <h1>Học tiếng Trung<br /><em>mỗi ngày.</em></h1>
+            <p className="academy-intro">Từ chữ Hán đầu tiên đến kỳ thi HSK, luyện nghe, nói, đọc và viết theo lộ trình của bạn.</p>
+            <div className="flex flex-wrap items-center gap-5">
+              <button type="button" data-testid="landing-cta-start" onClick={onStartLearning} className="academy-start">Bắt đầu học miễn phí <ArrowRight size={17} /></button>
+              <button type="button" onClick={onOpenLogin} className="min-h-11 px-2 font-semibold underline underline-offset-4 cursor-pointer">Tôi là giáo viên</button>
             </div>
           </div>
-
-          {/* Product Preview Card — grounded in real DonDon HSK UI */}
-          <div className="relative lg:col-span-5">
-            {HERO_FLOATERS.map((f) => (
-              <span
-                key={f.hanzi}
-                aria-hidden="true"
-                lang="zh-CN"
-                data-skill={f.skill}
-                className={`skill-chip skill-float absolute z-10 hidden h-12 w-12 font-hanzi text-2xl font-bold shadow-(--ds-shadow-card) ring-2 ring-surface sm:grid ${f.pos}`}
-                style={{ '--tilt': f.tilt, '--float-dur': f.dur, '--float-delay': f.delay } as React.CSSProperties}
-              >
-                {f.hanzi}
-              </span>
-            ))}
-            <div className="relative rounded-3xl border border-border bg-canvas p-5 sm:p-6 shadow-(--ds-shadow-card)">
-              <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-tint-violet" aria-hidden="true">
-                    <PandaMascot className="h-8 w-8" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-bold text-ink">
-                      <span lang="zh-CN" className="font-hanzi text-primary-text">今日计划</span> · Kế hoạch hôm nay
-                    </p>
-                    <p className="text-xs text-ink-muted">Mục tiêu HSK 2 · 20 phút/ngày</p>
-                  </div>
-                </div>
-                <span className="text-xs font-semibold text-primary-text tabular-nums">
-                  3 chặng ngắn
-                </span>
-              </div>
-
-              <div className="mt-4 space-y-2.5">
-                {HERO_PLAN.map((row) => {
-                  const RowIcon = row.icon;
-                  return (
-                    <div
-                      key={row.title}
-                      data-skill={row.skill}
-                      className="reveal rounded-2xl border border-border bg-surface p-3.5"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="skill-chip h-9 w-9 shrink-0 !rounded-xl" aria-hidden="true">
-                          <RowIcon className="h-[18px] w-[18px]" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-ink">{row.title}</p>
-                          <p className="text-xs text-ink-muted">{row.sub}</p>
-                        </div>
-                        <span className="skill-text text-xs font-semibold tabular-nums whitespace-nowrap">{row.mins}</span>
-                      </div>
-                      <div className="skill-meter mt-2.5" aria-hidden="true">
-                        <span style={{ '--meter': row.meter } as React.CSSProperties} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-2xl bg-primary-soft/70 px-4 py-3 text-xs font-semibold text-primary-text">
-                <span>Trợ giảng AI 墩墩 sẵn sàng giải đáp ngữ pháp</span>
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </div>
-            </div>
-          </div>
+          <figure className="academy-sheet">
+            <div className="academy-grid" lang="zh-CN">学</div>
+            <figcaption><strong lang="zh-Latn">xué</strong><span>học, học tập</span></figcaption>
+          </figure>
         </div>
       </section>
 
@@ -347,7 +210,7 @@ export function PublicLandingPage({
             <span>Nghe – Nói – Đọc – Viết</span>
           </p>
           <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Mọi kỹ năng tiếng Trung được kết nối thành một mạch học liền mạch
+            Bạn muốn luyện kỹ năng nào?
           </h2>
           <p className="text-sm sm:text-base text-ink-muted">
             Tra một từ mới trong từ điển, thêm ngay vào bộ thẻ Flashcard, tập viết nét trên ô 米字格 và
@@ -355,7 +218,7 @@ export function PublicLandingPage({
           </p>
         </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {LEARNING_EXPERIENCE_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -363,9 +226,7 @@ export function PublicLandingPage({
                 key={item.code}
                 data-skill={item.skill}
                 style={{ '--reveal-delay': `${idx * 70}ms` } as React.CSSProperties}
-                className={`skill-card reveal overflow-hidden flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 ${
-                  item.spanTwo ? 'md:col-span-2' : 'md:col-span-1'
-                }`}
+                className="skill-card reveal overflow-hidden flex flex-col justify-between rounded-2xl border border-border bg-surface p-6"
               >
                 <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-3 -bottom-6 text-[9rem]">{item.hanzi}</span>
                 <div className="relative">

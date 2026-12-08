@@ -467,7 +467,7 @@ export function HomeDashboard({
       />
       </div>
       {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
-      <section className="sm:hidden" data-testid="home-mobile-intro">
+      <section className="-order-2 sm:hidden" data-testid="home-mobile-intro">
         <MobileDictSearch />
       </section>
       {/* =====================================================================
@@ -727,7 +727,7 @@ export function HomeDashboard({
           ===================================================================== */}
       <div className="-order-1 grid gap-4 lg:grid-cols-12 lg:gap-5 lg:items-stretch" data-testid="home-today-zone" data-layout="bento">
         {/* Hàng 1 — Học hôm nay + nhiệm vụ (trái) · Ôn tập, kho từ & chuỗi ngày (phải) */}
-          <div className="min-w-0 flex flex-col gap-4 lg:col-span-8" data-bento="today-col">
+          <div className="min-w-0 flex flex-col gap-4 lg:col-span-7" data-bento="today-col">
           <div className="min-w-0 [&>*]:h-full" data-bento="today-plan">
           <TodayPlanCard
             items={todayPlan}
@@ -840,7 +840,7 @@ export function HomeDashboard({
 
         </section>
           </div>
-          <div className="min-w-0 flex flex-col gap-4 lg:col-span-4" data-bento="review">
+          <div className="min-w-0 flex flex-col gap-4 lg:col-span-5" data-bento="review">
           <SmartReviewCard
             dueCount={effectiveDueReviewCount}
             mistakes={mistakeList}
