@@ -454,6 +454,10 @@ export function HomeDashboard({
       {/* Thứ tự hiển thị: Lời chào → Học hôm nay (CTA + bản đồ HSK) → phần còn lại. */}
       <div className="-order-2">
       <WelcomeCenter
+        primaryAction={{
+          label: effectiveDueReviewCount > 0 ? `Ôn ${effectiveDueReviewCount} từ đến hạn` : 'Vào bài học',
+          onClick: effectiveDueReviewCount > 0 ? onOpenFlashcard : onContinueLesson,
+        }}
         greeting={greeting}
         name={greetingName}
         currentLevel={learningPath.currentLevel}
@@ -466,6 +470,20 @@ export function HomeDashboard({
         goalMinutes={learningProfile.dailyGoalMinutes}
       />
       </div>
+      <nav aria-label="Công cụ học nhanh" className="-order-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        {[
+          { label: 'Tra từ điển', hanzi: '词', skill: 'vocab', open: onOpenDictionary },
+          { label: 'Ôn flashcard', hanzi: '记', skill: 'read', open: onOpenFlashcard },
+          { label: 'Luyện nghe', hanzi: '听', skill: 'listen', open: onOpenShadowing },
+          { label: 'Làm bài tập', hanzi: '练', skill: 'exam', open: onOpenHomework },
+        ].map(({ label, hanzi, skill, open }) => (
+          <button key={skill} type="button" data-skill={skill} className="study-tool" onClick={open}>
+            <span lang="zh-CN" aria-hidden="true" className="study-tool-glyph">{hanzi}</span>
+            <span>{label}</span>
+            <ChevronRight size={15} aria-hidden="true" />
+          </button>
+        ))}
+      </nav>
       {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
       <section className="-order-2 sm:hidden" data-testid="home-mobile-intro">
         <MobileDictSearch />

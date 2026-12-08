@@ -195,8 +195,9 @@ export function PublicLandingPage({
             </div>
           </div>
           <figure className="academy-sheet">
-            <div className="academy-grid" lang="zh-CN">学</div>
-            <figcaption><strong lang="zh-Latn">xué</strong><span>học, học tập</span></figcaption>
+            <img src="/brand/study-landscape.webp" alt="" width={1200} height={800} fetchPriority="high" />
+            <div className="academy-grid" lang="zh-CN">山水</div>
+            <figcaption><strong lang="zh-Latn">shān shuǐ</strong><span>non nước, sơn thủy</span></figcaption>
           </figure>
         </div>
       </section>
@@ -209,7 +210,7 @@ export function PublicLandingPage({
             <span aria-hidden="true">·</span>
             <span>Nghe – Nói – Đọc – Viết</span>
           </p>
-          <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
             Bạn muốn luyện kỹ năng nào?
           </h2>
           <p className="text-sm sm:text-base text-ink-muted">
@@ -266,7 +267,7 @@ export function PublicLandingPage({
               <span aria-hidden="true">·</span>
               <span>AI thực dụng, minh bạch</span>
             </p>
-            <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+            <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               Trợ giảng AI 墩墩 hỗ trợ đúng việc học, không hứa hẹn quá khả năng
             </h2>
             <p className="text-sm sm:text-base leading-relaxed text-ink-muted">
@@ -326,7 +327,7 @@ export function PublicLandingPage({
                 <span aria-hidden="true">·</span>
                 <span>Giáo viên &amp; Trung tâm</span>
               </div>
-              <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+              <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
                 Soạn giảng, giao bài tập và chấm duyệt học viên trên một bảng điều khiển
               </h2>
               <p className="text-sm sm:text-base leading-relaxed text-ink-muted">
@@ -401,7 +402,7 @@ export function PublicLandingPage({
               <span aria-hidden="true">·</span>
               <span>Lộ trình chuẩn hóa</span>
             </p>
-            <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+            <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               Từ nền tảng HSK 1 đến nâng cao HSK 6, sẵn sàng mở rộng HSK 3.0
             </h2>
           </div>
@@ -440,7 +441,7 @@ export function PublicLandingPage({
         <div className="grid items-center gap-8 overflow-hidden rounded-[2rem] border border-border bg-gradient-to-br from-primary-soft via-surface to-surface p-6 sm:p-10 lg:grid-cols-2">
           <div className="space-y-4">
             <p className="cn-eyebrow"><span lang="zh-CN" className="font-hanzi">一起学</span> · Học cùng bạn bè</p>
-            <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Rủ bạn vào phòng học, giữ chuỗi mỗi ngày</h2>
+            <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Rủ bạn vào phòng học, giữ chuỗi mỗi ngày</h2>
             <p className="text-sm sm:text-base text-ink-muted">Tạo phòng bằng mã 6 ký tự, cùng xem video tiếng Trung, nhắn tin và điểm danh để chuỗi học không bị đứt.</p>
             <button type="button" onClick={onStartLearning} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 font-bold text-on-primary hover:bg-primary-hover transition-colors">Tạo phòng học <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
           </div>
@@ -472,7 +473,7 @@ export function PublicLandingPage({
             <span aria-hidden="true">·</span>
             <span>Câu hỏi thường gặp</span>
           </p>
-          <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
             Giải đáp nhanh trước khi bắt đầu
           </h2>
         </div>

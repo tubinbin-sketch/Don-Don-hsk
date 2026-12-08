@@ -528,7 +528,7 @@ export function DictionaryStudio({
       <nav
         aria-label="Chế độ tra cứu và thư viện từ điển"
         data-testid="dictionary-mode-tabs"
-        className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface border border-border p-1.5 shadow-(--ds-shadow-card)"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-2xl bg-surface border border-border p-1.5 shadow-(--ds-shadow-card)"
       >
         {(
           [
@@ -547,7 +547,7 @@ export function DictionaryStudio({
               data-testid={`dict-mode-${tab.id}`}
               aria-pressed={active}
               onClick={() => setActiveMode(tab.id)}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              className={`inline-flex min-h-11 justify-center items-center gap-1.5 rounded-xl px-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
                 active
                   ? 'bg-primary text-on-primary shadow-sm'
                   : 'text-ink-muted hover:bg-surface-2 hover:text-ink'

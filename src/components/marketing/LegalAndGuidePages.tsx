@@ -127,7 +127,7 @@ export function PricingPage({
             <span aria-hidden="true">·</span>
             <span>Gói học minh bạch</span>
           </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
+          <h1 className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-ink">
             Chọn gói phù hợp cho tự học, giáo viên hoặc trung tâm
           </h1>
           <p className="text-sm sm:text-base text-ink-muted">
@@ -228,11 +228,11 @@ export function TermsOfServicePage({
       <article className="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8">
         <header className="space-y-2 border-b border-border pb-6">
           <p className="cn-eyebrow"><span lang="zh-CN">服务条款</span><span aria-hidden="true">·</span><span>Pháp lý</span></p>
-          <h1 className="text-3xl font-extrabold text-ink">Điều khoản sử dụng &amp; Chính sách dịch vụ</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">Điều khoản sử dụng &amp; Chính sách dịch vụ</h1>
           <p className="text-sm text-ink-muted">Cập nhật lần cuối: 2026 · Áp dụng cho nền tảng DonDon HSK.</p>
         </header>
 
-        <section className="space-y-2 text-sm leading-relaxed text-ink-muted">
+        <section className="space-y-2 text-base leading-relaxed text-ink-muted">
           <h2 className="text-lg font-bold text-ink">1. Phạm vi dịch vụ và tài khoản</h2>
           <p>
             DonDon HSK cung cấp công cụ học tiếng Trung HSK 1–6 (từ điển, Flashcard SRS, luyện viết nét chữ Hán,
@@ -241,7 +241,7 @@ export function TermsOfServicePage({
           </p>
         </section>
 
-        <section className="space-y-2 text-sm leading-relaxed text-ink-muted">
+        <section className="space-y-2 text-base leading-relaxed text-ink-muted">
           <h2 className="text-lg font-bold text-ink">2. Chính sách gói đăng ký và hoàn tiền</h2>
           <p>
             Khi các gói trả phí được kích hoạt qua cổng thanh toán chính thức, mọi giao dịch được xác thực phía máy chủ
@@ -251,7 +251,7 @@ export function TermsOfServicePage({
           </p>
         </section>
 
-        <section className="space-y-2 text-sm leading-relaxed text-ink-muted">
+        <section className="space-y-2 text-base leading-relaxed text-ink-muted">
           <h2 className="text-lg font-bold text-ink">3. Nội dung học tập và tính minh bạch AI</h2>
           <p>
             Nội dung tự biên soạn hoặc do trợ giảng AI gợi ý chỉ phục vụ tham khảo học tập, không phải tài liệu đề thi
@@ -259,7 +259,7 @@ export function TermsOfServicePage({
           </p>
         </section>
 
-        <section className="space-y-2 text-sm leading-relaxed text-ink-muted">
+        <section className="space-y-2 text-base leading-relaxed text-ink-muted">
           <h2 className="text-lg font-bold text-ink">4. Quyền xuất và xóa dữ liệu</h2>
           <p>
             Người dùng có thể xuất bản sao dữ liệu học tập cục bộ (.json) hoặc đặt lại tiến độ trong mục{' '}
@@ -294,7 +294,7 @@ export function UserGuidePage({
       <article className="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-8">
         <header className="space-y-2 border-b border-border pb-6">
           <p className="cn-eyebrow"><span lang="zh-CN">使用指南</span><span aria-hidden="true">·</span><span>Hướng dẫn</span></p>
-          <h1 className="text-3xl font-extrabold text-ink">Bắt đầu hiệu quả với DonDon HSK</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">Bắt đầu hiệu quả với DonDon HSK</h1>
           <p className="text-sm sm:text-base text-ink-muted">
             Quy trình 4 bước giúp học viên tự học duy trì nhịp học đều đặn và giáo viên vận hành lớp học nhanh gọn.
           </p>

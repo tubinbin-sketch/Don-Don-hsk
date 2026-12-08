@@ -34,7 +34,7 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
       className="rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 id="today-plan-heading" className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+        <h3 id="today-plan-heading" className="inline-flex items-center gap-2 font-serif text-xl font-semibold text-ink">
           <ListChecks className="h-4 w-4 text-primary" aria-hidden="true" /> Học hôm nay
         </h3>
         <span className="text-xs text-ink-muted tabular-nums" data-testid="today-plan-count">
@@ -48,7 +48,7 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
           type="button"
           onClick={onContinue}
           data-testid="today-plan-continue"
-          className="mt-3 flex w-full items-center gap-3 rounded-xl bg-primary p-3 text-left text-white hover:opacity-95 cursor-pointer"
+          className="mt-3 flex w-full items-center gap-3 rounded-xl bg-primary p-3 text-left text-on-primary hover:opacity-95 cursor-pointer"
         >
           <span lang="zh-CN" className="text-2xl font-bold">{resume.hanzi}</span>
           <span className="min-w-0 flex-1">
@@ -66,7 +66,7 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
           type="button"
           onClick={() => onPickSlide(next.index)}
           data-testid="today-plan-start"
-          className="mt-3 flex w-full items-center gap-3 rounded-xl bg-primary p-3 text-left text-white cursor-pointer"
+          className="mt-3 flex w-full items-center gap-3 rounded-xl bg-primary p-3 text-left text-on-primary cursor-pointer"
         >
           <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 text-sm font-semibold">

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
-import { PandaMascot } from '../brand/PandaMascot';
+import { SheepLogo } from '../brand/SheepLogo';
 import { Breadcrumbs, type BreadcrumbItem } from '../ui/Breadcrumbs';
 import { cx } from '../ui/cx';
 
@@ -44,10 +44,10 @@ export function PublicLayout({
             className="inline-flex items-center gap-2.5 min-h-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-xl"
             aria-label="DonDon HSK — Trang giới thiệu"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-tint-violet" aria-hidden="true">
-              <PandaMascot className="h-7 w-7" />
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
+              <SheepLogo className="h-7 w-7" />
             </span>
-            <span className="text-base font-extrabold tracking-tight text-ink whitespace-nowrap">
+            <span className="font-serif text-xl font-bold tracking-tight text-ink whitespace-nowrap">
               DonDon HSK
             </span>
           </Link>
@@ -132,8 +132,8 @@ export function PublicLayout({
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-tint-violet" aria-hidden="true">
-                  <PandaMascot className="h-6 w-6" />
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
+                  <SheepLogo className="h-6 w-6" />
                 </span>
                 <span className="text-base font-extrabold text-ink">DonDon HSK</span>
               </div>

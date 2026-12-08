@@ -40,13 +40,13 @@ export function PageHeader({
 }: PageHeaderProps) {
   const autoHanzi = hanzi ?? (typeof title === 'string' ? TITLE_HANZI.find(([re]) => re.test(title))?.[1] : undefined);
   return (
-    <header data-skill={skill} className={cx('mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
+    <header data-skill={skill} className={cx('study-page-heading mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0 space-y-1.5">
         {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
         {autoHanzi && (
           <p lang="zh-CN" className={cx('cn-eyebrow', skill && 'skill-text')} aria-hidden="true">{autoHanzi}</p>
         )}
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink leading-tight">
           {title}
         </h1>
         {description && (

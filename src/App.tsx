@@ -1299,7 +1299,7 @@ export default function App() {
         </span>
         <div className="min-w-0">
           <p lang="zh-CN" className="text-xs font-semibold tracking-[0.2em] text-ink-subtle">教师专区</p>
-          <h2 id="teacher-gate-title" className="mt-1 text-xl font-bold text-ink">Khu giảng viên</h2>
+          <h2 id="teacher-gate-title" className="mt-1 font-serif text-3xl font-semibold text-ink">Khu giảng viên</h2>
           <p className="mt-1.5 text-sm text-ink-muted">
             Đăng nhập bằng tài khoản Google đã được cấp quyền giáo viên để mở các công cụ dưới đây.
           </p>
@@ -1382,7 +1382,7 @@ export default function App() {
     <div
       id="top"
       className={`min-h-dvh w-full text-ink transition-[padding] duration-300 motion-reduce:transition-none ${
-        sidebarPinned ? 'lg:pl-[17.75rem]' : 'lg:pl-0'
+        sidebarPinned ? 'lg:pl-[15rem]' : 'lg:pl-0'
       }`}
       data-theme-dark={isDarkTheme ? 'true' : undefined}
     >
@@ -1437,14 +1437,23 @@ export default function App() {
       />
 
       <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
-        {/* Điện thoại: thanh tab là thanh duy nhất, nằm đầu trang và cuộn theo nội dung. */}
+        <header className="study-mobile-header lg:hidden">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-2 font-serif text-lg font-bold">
+            <SheepLogo className="h-8 w-8" /> DonDon HSK
+          </Link>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+            <Avatar name={userProfile.name} size={28} />
+            {userProfile.uid && !userProfile.isDemo ? 'Tài khoản' : 'Đăng nhập'}
+          </button>
+        </header>
+        {/* Các tab cố định ở cạnh dưới trên điện thoại. */}
         <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} onTogglePin={togglePinnedTab} />
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"
-          className="hidden lg:block sticky top-0 z-(--ds-z-sticky) h-16 lg:h-20 px-2 sm:px-3 py-2"
+          className="study-toolbar hidden lg:block sticky top-0 z-(--ds-z-sticky) h-16"
         >
-          <div className="h-full max-w-[1320px] mx-auto rounded-[1.25rem] lg-pane px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
+          <div className="h-full max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center gap-2.5 sm:gap-3">
             {!sidebarPinned && (
               <button
                 type="button"
@@ -1469,7 +1478,7 @@ export default function App() {
             </div>
             {/* Trang Tổng quan đã có lời chào lớn trong banner nên bỏ tiêu đề lặp. */}
             {location.pathname === '/' && (
-              <h1 className="lg:hidden min-w-0 shrink-0 text-base font-bold text-ink truncate">Trang chủ</h1>
+              <span className="min-w-0 shrink-0 text-base font-bold text-ink truncate">Góc học tập</span>
             )}
             {location.pathname !== '/' && (
               <h1 className="min-w-0 shrink-0 text-base sm:text-lg lg:text-xl font-bold text-ink truncate">

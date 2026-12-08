@@ -1,6 +1,5 @@
 import React from 'react';
-import { Clock, Flame, Snowflake, Target } from 'lucide-react';
-import { SheepLogo } from '../brand/SheepLogo';
+import { ArrowRight, Clock, Flame, Snowflake, Target } from 'lucide-react';
 import { formatVietnameseDate } from '../../utils/dashboardSummary';
 import type { DailyGoalTarget } from '../../utils/hskStudyHelpers';
 
@@ -18,6 +17,7 @@ export interface WelcomeCenterProps {
   minutesToday?: number;
   /** Mục tiêu phút mỗi ngày chọn trong Cài đặt. */
   goalMinutes?: number;
+  primaryAction?: { label: string; onClick: () => void };
   avatarUrl?: string;
 }
 
@@ -36,6 +36,7 @@ export function WelcomeCenter({
   minutesToday,
   goalMinutes,
   avatarUrl,
+  primaryAction,
 }: WelcomeCenterProps) {
   const showMinutes = typeof minutesToday === 'number' && typeof goalMinutes === 'number' && goalMinutes > 0;
   const pct = Math.min(100, Math.round((reviewedToday / Math.max(1, dailyGoal)) * 100));
@@ -44,38 +45,30 @@ export function WelcomeCenter({
     <section
       data-testid="home-welcome-center"
       aria-labelledby="welcome-center-heading"
-      className="glass-surface-strong rounded-3xl p-4 sm:p-6"
+      className="study-cover"
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <span className="grid h-14 w-14 sm:h-16 sm:w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-tint-rose">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-            ) : (
-              <SheepLogo className="h-12 w-12 sm:h-14 sm:w-14" />
-            )}
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs text-ink-muted" data-testid="home-welcome-date">
-              {formatVietnameseDate()}
-            </p>
-            <h2 id="welcome-center-heading" className="truncate text-lg sm:text-2xl font-bold text-ink">
-              {greeting.vi}, {name}!
-            </h2>
-            <p className="text-sm text-ink-muted">
-              <span lang="zh-CN">{greeting.zh}</span> · {greeting.pinyin}
-            </p>
-          </div>
+      <div className="study-cover-art">
+        <div className="study-cover-copy">
+          <p className="study-date" data-testid="home-welcome-date">{formatVietnameseDate()}</p>
+          <h1 id="welcome-center-heading">{greeting.vi}, {name}!</h1>
+          <p className="study-greeting">
+            {avatarUrl && <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />}
+            <span lang="zh-CN">{greeting.zh}</span> · {greeting.pinyin}
+          </p>
+          {primaryAction && <button type="button" onClick={primaryAction.onClick} className="study-action">
+            {primaryAction.label} <ArrowRight size={17} aria-hidden="true" />
+          </button>}
         </div>
-
-        <dl className={`grid gap-2 sm:gap-3 lg:w-auto ${showMinutes ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-          <div className="rounded-2xl bg-surface-2 px-3 py-2.5">
+      </div>
+      <div className="study-summary">
+        <dl className={`study-metrics grid gap-x-3 gap-y-2 ${showMinutes ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+          <div className="min-w-0">
             <dt className="text-[11px] text-ink-muted">Cấp độ</dt>
             <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-level">
               {currentLevel ? `HSK ${currentLevel}` : '—'}
             </dd>
           </div>
-          <div className="rounded-2xl bg-surface-2 px-3 py-2.5">
+          <div className="min-w-0">
             <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
               <Flame className="h-3 w-3 text-cinnabar" aria-hidden="true" /> Chuỗi ngày
             </dt>
@@ -88,7 +81,7 @@ export function WelcomeCenter({
               </span>
             )}
           </div>
-          <div className="rounded-2xl bg-surface-2 px-3 py-2.5">
+          <div className="min-w-0">
             <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
               <Target className="h-3 w-3 text-primary" aria-hidden="true" /> Hôm nay
             </dt>
@@ -97,7 +90,7 @@ export function WelcomeCenter({
             </dd>
           </div>
           {showMinutes && (
-            <div className="rounded-2xl bg-surface-2 px-3 py-2.5" title="Chỉ tính lúc đang ở màn học và có thao tác">
+            <div className="min-w-0" title="Chỉ tính lúc đang ở màn học và có thao tác">
               <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
                 <Clock className="h-3 w-3 text-primary" aria-hidden="true" /> Thời gian học
               </dt>
@@ -109,7 +102,7 @@ export function WelcomeCenter({
         </dl>
       </div>
 
-      <div className="mt-4">
+      <div className="study-goal">
         <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span>{done ? 'Đã đạt mục tiêu từ hôm nay 🎉' : `Mục tiêu từ ôn hôm nay · ${reviewedToday}/${dailyGoal}`}</span>
           <span role="group" aria-label="Chọn mục tiêu từ mỗi ngày" className="inline-flex gap-1">
@@ -121,7 +114,7 @@ export function WelcomeCenter({
                 aria-pressed={g === dailyGoal}
                 data-testid={`welcome-goal-btn-${g}`}
                 className={`min-h-8 rounded-full px-2.5 text-xs font-semibold tabular-nums cursor-pointer transition-colors ${
-                  g === dailyGoal ? 'bg-primary text-white' : 'text-ink hover:bg-surface-2'
+                  g === dailyGoal ? 'bg-primary text-on-primary' : 'text-ink hover:bg-surface-2'
                 }`}
               >
                 {g}

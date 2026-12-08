@@ -1,6 +1,6 @@
 import { SheepLogo } from '../brand/SheepLogo';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, CircleUserRound, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
+import { Check, LayoutGrid, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
 import { TeacherThemePreset } from '../../data/chineseData';
 import { SKILL_BY_SECTION_ID, skillOfNav } from '../brand/skillAccent';
 
@@ -33,15 +33,15 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
-      aria-label="汉萌羊 HSK — về trang tổng quan"
+      aria-label="DonDon HSK — về trang tổng quan"
     >
       <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-amber ring-1 ring-border" aria-hidden="true">
         <SheepLogo className="h-10 w-10" />
         <span lang="zh-CN" className="cn-seal absolute -right-1.5 -bottom-1.5 h-5 w-5 text-[11px] !rounded-md">学</span>
       </span>
       <span className="leading-tight text-left">
-        <span lang="zh-CN" className="block font-hanzi text-[18px] font-bold tracking-[0.08em] text-ink">汉萌羊</span>
-        <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-text">HSK · 中文</span>
+        <span className="block whitespace-nowrap font-serif text-lg font-bold tracking-tight text-ink">DonDon HSK</span>
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-text">汉萌羊 · 中文</span>
       </span>
     </button>
   );
@@ -152,7 +152,7 @@ export function AppSidebar({
         onKeyDown={(e) => {
           if (e.key === 'Escape' && !pinned) onOpenChange?.(false);
         }}
-        className={`hidden lg:flex fixed inset-y-3 left-3 z-(--ds-z-nav) w-[16.5rem] flex-col overflow-hidden rounded-[1.75rem] lg-pane transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`study-sidebar hidden lg:flex fixed inset-y-0 left-0 z-(--ds-z-nav) w-[15rem] flex-col overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           visible ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
         } ${
           // Khi nổi đè lên nội dung thì nền phải đục, nếu không chữ phía sau lộ qua.
@@ -316,13 +316,13 @@ export function AppTabBar({
           <ul
             id={sheetId}
             aria-label="Các trang khác"
-            className="absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
+            className="max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
             style={{ backgroundColor: 'var(--token-canvas)' }}
           >
             {onTogglePin && (
               <li className="col-span-2 flex items-center justify-between px-1">
                 <span className="text-xs text-ink-subtle">{editing ? 'Chạm để ghim / bỏ ghim (tối đa 4)' : 'Các trang khác'}</span>
-                <button type="button" data-testid="tabbar-customize" onClick={() => setEditing((e) => !e)} className="rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold">
+                <button type="button" data-testid="tabbar-customize" onClick={() => setEditing((e) => !e)} className="min-h-11 rounded-xl bg-surface-2 px-3 py-1 text-xs font-semibold">
                   {editing ? 'Xong' : 'Tùy chỉnh thanh tab'}
                 </button>
               </li>
@@ -395,7 +395,7 @@ export function AppTabBar({
                     item.onSelect();
                   }}
                   data-skill={skillOfNav(item.id)}
-                  className="app-tabbar-link w-full cursor-pointer"
+                  className="app-tabbar-link min-w-0 w-full cursor-pointer"
                 >
                   <span className="relative inline-flex">
                     <Icon aria-hidden="true" />
@@ -405,7 +405,7 @@ export function AppTabBar({
                       </span>
                     )}
                   </span>
-                  <span className="sr-only">{item.shortLabel || item.label}</span>
+                  <span className="study-tab-label">{item.shortLabel || item.label}</span>
                 </button>
               </li>
             );
@@ -419,19 +419,19 @@ export function AppTabBar({
                 aria-expanded={moreOpen}
                 aria-controls={sheetId}
                 aria-current={activeInMore ? 'page' : undefined}
-                aria-label={moreBadge > 0 ? `Tôi (${moreBadge} mục mới)` : undefined}
+                aria-label={moreBadge > 0 ? `Thêm (${moreBadge} mục mới)` : undefined}
                 onClick={() => setMoreOpen((open) => !open)}
-                className="app-tabbar-link w-full cursor-pointer"
+                className="app-tabbar-link min-w-0 w-full cursor-pointer"
               >
                 <span className="relative inline-flex">
-                  <CircleUserRound aria-hidden="true" />
+                  <LayoutGrid aria-hidden="true" />
                   {moreBadge > 0 && (
                     <span className="app-tabbar-badge" aria-hidden="true">
                       {moreBadge > 99 ? '99+' : moreBadge}
                     </span>
                   )}
                 </span>
-                <span className="sr-only">Tôi</span>
+                <span className="study-tab-label">Thêm</span>
               </button>
             </li>
           )}
