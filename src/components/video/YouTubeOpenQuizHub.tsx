@@ -27,6 +27,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
+import { ProgressiveImage } from '../ProgressiveImage';
 import { recordStudyActivity } from '../../utils/hskStudyHelpers';
 import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { recordDailyQuestProgress } from '../../utils/storageService';
@@ -2154,14 +2155,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       }`}
                     >
                       <div className="relative w-20 h-14 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-border/60">
-                        <img
+                        <ProgressiveImage
                           src={vid.thumbnail || `https://i.ytimg.com/vi/${vid.id}/hqdefault.jpg`}
                           alt=""
                           loading="lazy"
                           className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                          }}
+                          fallback={<span className="video-thumbnail-fallback">Video</span>}
                         />
                         <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[9px] font-bold text-white">
                           {vid.durationFormatted}

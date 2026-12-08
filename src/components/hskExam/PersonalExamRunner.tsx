@@ -11,6 +11,7 @@ import {
   type SheetResult,
 } from '../../utils/personalExam';
 import { getPersonalExam, getStoredFile, updatePersonalExam, type StoredFile } from '../../services/personalExamStore';
+import { ProgressiveImage } from '../ProgressiveImage';
 
 const INSTANT_KEY = 'hanmengyang_hsk_instant_answer_v1';
 
@@ -241,7 +242,7 @@ export function PersonalExamRunner({
           {!file ? (
             <p className="p-6 text-sm text-ink-muted">Không tìm thấy file đề trên máy này.</p>
           ) : file.type.startsWith('image/') ? (
-            <img src={fileUrl} alt={`Trang đề ${exam.name}`} className="w-full" />
+            <ProgressiveImage src={fileUrl} alt={`Trang đề ${exam.name}`} loading="lazy" className="w-full h-auto" fallback={<span className="document-image-fallback">Không thể tải trang đề.</span>} />
           ) : (
             <iframe title={`File đề ${exam.name}`} src={pdfSrc} className="h-[75vh] w-full bg-white" />
           )}

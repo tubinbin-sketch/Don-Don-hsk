@@ -1017,7 +1017,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 <div className="md:col-span-5">
                   {miniGameMode === 'image-to-hanzi' ? (
                     <div className="space-y-2">
-                      <div className="aspect-[400/220] w-full rounded-2xl overflow-hidden border-2 border-border-strong/50 bg-[#18221D]">
+                      <div className="aspect-[16/10] w-full rounded-2xl overflow-hidden border border-border bg-[#edf0e8]">
                         <SlideIllustration
                           illustrationKey={currentMiniGameQ.illustrationKey}
                           hanzi="？"

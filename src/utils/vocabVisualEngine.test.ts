@@ -13,11 +13,11 @@ import { INITIAL_VOCAB_SLIDES } from '../data/chineseData';
 test('Auto Semantic Vocabulary Visual Engine maps family and people words to family_home and friends_community', () => {
   const jiaTing = resolveSemanticVisualProfile('家庭', 'gia đình, mái ấm', 'jiā tíng');
   assert.equal(jiaTing.archetype, 'family_home');
-  assert.ok(jiaTing.photoUrls.length >= 3);
+  assert.ok(jiaTing.photoUrls.length >= 1);
   assert.ok(jiaTing.sceneCaptionVi.includes('Gia đình'));
   assert.ok(
     jiaTing.photoUrls.every(
-      (u) => u.startsWith('/illustrations/') || u.startsWith('data:image/svg+xml')
+      (u) => u.startsWith('/illustrations/')
     )
   );
 
@@ -59,10 +59,10 @@ test('resolveSemanticVisualProfile prioritizes custom image URL when provided', 
   const customUrl = '/illustrations/custom_test.svg';
   const profile = resolveSemanticVisualProfile('家庭', 'gia đình', 'jiā tíng', customUrl);
   assert.equal(profile.photoUrls[0], customUrl);
-  assert.ok(profile.photoUrls.length >= 4);
+  assert.ok(profile.photoUrls.length >= 2);
 });
 
-test('All INITIAL_VOCAB_SLIDES and semantic visual profiles use local /illustrations/*.svg files and zero external Unsplash URLs', () => {
+test('All INITIAL_VOCAB_SLIDES and semantic visual profiles use local /illustrations/*.webp files and zero external Unsplash URLs', () => {
   for (const slide of INITIAL_VOCAB_SLIDES) {
     const profile = resolveSemanticVisualProfile(slide.hanzi, slide.meaning, slide.pinyin);
     for (const url of profile.photoUrls) {

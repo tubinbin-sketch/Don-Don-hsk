@@ -46,11 +46,7 @@ interface ArchetypeDefinition {
 }
 
 function getLocalArchetypeUrls(archetype: SemanticVisualArchetype): string[] {
-  return [
-    `/illustrations/${archetype}.svg`,
-    `/illustrations/${archetype}_2.svg`,
-    `/illustrations/${archetype}_3.svg`,
-  ];
+  return [`/illustrations/${archetype}.webp`];
 }
 
 export const ARCHETYPE_DEFINITIONS: Record<SemanticVisualArchetype, ArchetypeDefinition> = {
@@ -735,8 +731,7 @@ export function buildSafeContextualSvgDataUrl(
 }
 
 /**
- * Resolves the complete visual profile for any vocabulary word, including multi-angle curated static photos,
- * Wikipedia REST API queries, radical hints, and procedural SVG archetype (never uses pollinations.ai).
+ * Resolves the visual profile for a vocabulary word from curated local artwork and semantic metadata.
  */
 export function resolveSemanticVisualProfile(
   hanzi = '',
@@ -778,16 +773,6 @@ export function resolveSemanticVisualProfile(
       mergedPhotos.push(url);
     }
   }
-  const safeSvgDataUrl = buildSafeContextualSvgDataUrl(
-    cleanHanzi,
-    meaning,
-    exampleHanzi,
-    exampleMeaning
-  );
-  if (!mergedPhotos.includes(safeSvgDataUrl)) {
-    mergedPhotos.push(safeSvgDataUrl);
-  }
-
   return {
     hanzi: cleanHanzi,
     archetype,
@@ -839,7 +824,7 @@ export function saveCustomVocabImage(hanzi: string, url: string | null): void {
 }
 
 /**
- * Local-first illustration resolver (replaces external Wikipedia HTTP calls with local /illustrations/*.svg).
+ * Local-first fallback resolver. Curated editorial artwork is available without a network request.
  */
 export async function fetchWikipediaImageForVocab(
   hanzi: string,
@@ -854,7 +839,7 @@ export async function fetchWikipediaImageForVocab(
   }
 
   const archetype = inferSemanticArchetype(cleanHanzi, wikiQueryEn || '');
-  const localUrl = `/illustrations/${archetype}.svg`;
+  const localUrl = `/illustrations/${archetype}.webp`;
   WIKI_IMAGE_CACHE.set(cacheKey, localUrl);
   return localUrl;
 }

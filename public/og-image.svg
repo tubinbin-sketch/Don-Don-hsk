@@ -1,9 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
-  <rect width="1200" height="630" fill="#FAF7F2"/>
-  <circle cx="1080" cy="80" r="220" fill="#FFEEDD"/>
-  <circle cx="120" cy="590" r="160" fill="#FFEEDD"/>
-  <image href="icon.svg" x="96" y="155" width="320" height="320"/>
-  <text x="480" y="270" font-family="Noto Sans SC, Be Vietnam Pro, Arial, sans-serif" font-size="92" font-weight="700" fill="#1F1915">汉萌羊 HSK</text>
-  <text x="482" y="352" font-family="Noto Sans SC, sans-serif" font-size="56" font-weight="700" fill="#C2410C">Học tiếng Trung mỗi ngày</text>
-  <text x="482" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" fill="#4D433B">Học tiếng Trung vui mỗi ngày · HSK 1–9</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <clipPath id="landscape-frame"><rect x="690" y="0" width="510" height="630" rx="0" /></clipPath>
+  </defs>
+  <rect width="1200" height="630" fill="#FAF9F6" />
+  <image href="/brand/study-landscape.webp" x="690" y="0" width="510" height="630" preserveAspectRatio="xMidYMid slice" clip-path="url(#landscape-frame)" />
+  <path d="M0 0H736V630H0Z" fill="#FAF9F6" />
+  <circle cx="584" cy="590" r="170" fill="#E9F0E8" opacity=".7" />
+  <image href="/brand/sheep-logo.png" x="88" y="112" width="120" height="120" preserveAspectRatio="xMidYMid meet" />
+  <text x="235" y="170" fill="#1C1917" font-family="Arial, sans-serif" font-size="58" font-weight="700">DonDon HSK</text>
+  <text x="238" y="216" fill="#355B46" font-family="Arial, sans-serif" font-size="28" font-weight="600">汉萌羊 HSK</text>
+  <text x="88" y="340" fill="#1C1917" font-family="Arial, sans-serif" font-size="38" font-weight="700">Học tiếng Trung HSK 1–6</text>
+  <text x="90" y="390" fill="#5C625C" font-family="Arial, sans-serif" font-size="24">Tra từ · Luyện nghe · Tập viết · Ôn luyện</text>
+  <rect x="88" y="445" width="392" height="54" rx="27" fill="#E3EEE3" />
+  <text x="116" y="480" fill="#355B46" font-family="Arial, sans-serif" font-size="20" font-weight="600">Học theo nhịp của riêng bạn</text>
 </svg>

@@ -2338,7 +2338,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 >
                   {/* Visual Illustration Card */}
                   <div
-                    className="order-1 aspect-[16/9] xl:aspect-auto xl:min-h-[235px] w-full rounded-2xl overflow-hidden border border-border bg-[#18221D]"
+                    className="order-1 aspect-[16/10] w-full rounded-2xl overflow-hidden border border-border bg-[#edf0e8]"
                     data-testid="inline-slide-illustration"
                   >
                     <SlideIllustration

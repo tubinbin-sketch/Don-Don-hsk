@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Clock, Flame, Snowflake, Target } from 'lucide-react';
 import { formatVietnameseDate } from '../../utils/dashboardSummary';
 import type { DailyGoalTarget } from '../../utils/hskStudyHelpers';
+import { ProgressiveImage } from '../ProgressiveImage';
 
 export interface WelcomeCenterProps {
   greeting: { vi: string; zh: string; pinyin: string };
@@ -52,7 +53,7 @@ export function WelcomeCenter({
           <p className="study-date" data-testid="home-welcome-date">{formatVietnameseDate()}</p>
           <h1 id="welcome-center-heading">{greeting.vi}, {name}!</h1>
           <p className="study-greeting">
-            {avatarUrl && <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />}
+            {avatarUrl && <ProgressiveImage src={avatarUrl} alt="" width="32" height="32" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" fallback={<span className="avatar-image-fallback">{name.trim().slice(0, 1).toLocaleUpperCase('vi')}</span>} />}
             <span lang="zh-CN">{greeting.zh}</span> · {greeting.pinyin}
           </p>
           {primaryAction && <button type="button" onClick={primaryAction.onClick} className="study-action">

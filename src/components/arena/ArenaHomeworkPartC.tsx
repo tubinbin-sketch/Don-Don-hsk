@@ -15,6 +15,7 @@ import { UploadedAssignmentPackage } from '../../utils/assignmentParser';
 import type { AiGradedQuestionResult } from '../../utils/assignmentGrading';
 import { speakChinese } from '../../utils/speech';
 import { EssayInputHelper } from './EssayInputHelper';
+import { ProgressiveImage } from '../ProgressiveImage';
 
 interface ArenaHomeworkPartCProps {
   assignmentPackage: UploadedAssignmentPackage;
@@ -332,10 +333,12 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                 </div>
               </div>
               {homeworkImagePreview && (
-                <img
+                <ProgressiveImage
                   src={homeworkImagePreview}
                   alt="Ảnh bài viết tay đã đính kèm"
+                  loading="lazy"
                   className="w-10 h-10 object-cover rounded-lg border border-border shrink-0"
+                  fallback={<span className="uploaded-image-fallback">Ảnh</span>}
                 />
               )}
             </div>

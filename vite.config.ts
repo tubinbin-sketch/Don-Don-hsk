@@ -19,6 +19,7 @@ export default defineConfig(() => {
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
           'illustrations/*.svg',
+          'illustrations/*.webp',
         ],
         manifest: {
           id: '/',
@@ -26,7 +27,7 @@ export default defineConfig(() => {
           short_name: '汉萌羊 HSK',
           description:
             'Nền tảng học tiếng Trung HSK 1–6, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
-          theme_color: '#C2410C',
+          theme_color: '#355B46',
           background_color: '#FAF7F2',
           display: 'standalone',
           orientation: 'portrait',
@@ -63,7 +64,7 @@ export default defineConfig(() => {
         workbox: {
           // Bấm thông báo nhắc giữ chuỗi thì mở lại ứng dụng (src/utils/streakReminder.ts).
           importScripts: ['/streak-reminder-sw.js'],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
           // Kho từ điển (~1,2 MB) và dictionaryWorker (~1,2 MB): không nạp sẵn lúc cài,
           // chỉ lưu lại sau lần tra từ đầu tiên (xem runtimeCaching bên dưới).
           globIgnores: ['**/hsk-dictionary-*.js', '**/dictionaryWorker-*.js'],

@@ -116,7 +116,7 @@ export function PublicLandingPage({
         <div className="academy-hero-inner">
           <div className="academy-hero-copy">
             <p className="academy-kicker">Tự học tiếng Trung · HSK 1–6</p>
-            <h1>Học tiếng Trung<br />theo cách của bạn</h1>
+            <h1>Học tiếng Trung<br />{' '}theo cách của bạn</h1>
             <p className="academy-intro">
               Tra từ, luyện nghe, tập viết và ôn HSK trong cùng một nơi. Bắt đầu từ bài học phù hợp với bạn.
             </p>
