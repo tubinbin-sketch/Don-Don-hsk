@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { PUBLIC_DOMAIN_LITERATURE, type LiteratureWorkEntry } from '../../utils/hskContentEngine';
 import { buildGrammarLessons, type GrammarExercise, type GrammarLesson } from '../../data/grammarPractice';
+import { normalizeSearchText } from '../../utils/chineseEngine';
 import { speakChinese } from '../../utils/speech';
 import { RoomHeader } from '../ui/RoomHeader';
 import { useReveal } from '../../hooks/useReveal';
@@ -76,9 +77,9 @@ function initialTab(): LibraryTab {
 }
 
 function matchesQuery(fields: string[], query: string) {
-  const q = query.trim().toLowerCase();
+  const q = normalizeSearchText(query);
   if (!q) return true;
-  return fields.some((field) => field.toLowerCase().includes(q));
+  return fields.some((field) => normalizeSearchText(field).includes(q));
 }
 
 /** Thư viện Ngữ pháp HSK và Văn học Trung Hoa (tác phẩm thuộc phạm vi công cộng). */
@@ -110,7 +111,10 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
         (w) =>
           (level === null || w.hskLevel === level) &&
           (kind === 'all' || w.kind === kind) &&
-          matchesQuery([w.titleHanzi, w.titlePinyin, w.titleVi, w.author], query)
+          matchesQuery([
+            w.titleHanzi, w.titlePinyin, w.titleVi, w.author, KIND_LABEL[w.kind],
+            ...w.lines.flatMap((line) => [line.hanzi, line.pinyin, line.vi]),
+          ], query)
       ),
     [level, kind, query]
   );
@@ -642,7 +646,7 @@ function LiteratureWorkView({
             <LearnedToggle learned={learned} onChange={onLearnedChange} />
           </div>
         </div>
-        <h2 className="font-hanzi text-2xl font-bold text-ink sm:text-3xl">{work.titleHanzi}</h2>
+        <h2 lang="zh-Hans" className="font-hanzi text-2xl font-bold text-ink sm:text-3xl">{work.titleHanzi}</h2>
         <p className="text-sm text-ink-muted">
           {work.titlePinyin} · {work.titleVi}
         </p>
@@ -680,13 +684,18 @@ function LiteratureWorkView({
         </Button>
       </div>
 
-      <ol className={`space-y-4 rounded-2xl bg-surface-2 px-4 py-5 ${isPoem ? 'text-center' : ''}`}>
-        {work.lines.map((line) => (
-          <li key={line.hanzi} className={`flex items-start gap-2 ${isPoem ? 'justify-center' : ''}`}>
-            <div className="min-w-0">
-              {showPinyin && <p className="text-xs text-ink-muted">{line.pinyin}</p>}
-              <p className={`font-hanzi text-ink ${isPoem ? 'text-xl tracking-wide' : 'text-lg'}`}>{line.hanzi}</p>
-              {showTranslation && <p className="text-sm text-ink-muted">{line.vi}</p>}
+      <ol
+        aria-label="Nguyên tác và chú giải"
+        className={`mx-auto border-y border-border py-2 ${isPoem ? 'max-w-lg' : 'max-w-2xl'}`}
+      >
+        {work.lines.map((line, index) => (
+          <li key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-4">
+            <div className="space-y-1">
+              <p lang="zh-Hans" className="font-hanzi text-xl leading-relaxed text-ink [line-break:strict] sm:text-2xl">
+                {line.hanzi}
+              </p>
+              {showPinyin && <p lang="zh-Latn-pinyin" className="text-sm leading-relaxed text-ink-muted">{line.pinyin}</p>}
+              {showTranslation && <p className="text-base leading-relaxed text-ink">{line.vi}</p>}
             </div>
             <ListenButton text={line.hanzi} label={`Nghe: ${line.hanzi}`} />
           </li>
@@ -713,7 +722,7 @@ function LiteratureWorkView({
         </ul>
       </section>
 
-      <section className="rounded-xl border border-border p-3">
+      <section className="border-l-2 border-border pl-4">
         <SectionTitle>Bối cảnh</SectionTitle>
         <p className="text-sm leading-relaxed text-ink">{work.culturalNoteVi}</p>
       </section>
