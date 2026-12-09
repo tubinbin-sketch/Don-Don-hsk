@@ -47,4 +47,8 @@ export const COMMON_PHRASE_ROWS: RawDictRow[] = [
   phrase('生日快乐', 'shēng rì kuài lè', 'sinh nhật khoái lạc', 'chúc mừng sinh nhật'),
   phrase('新年快乐', 'xīn nián kuài lè', 'tân niên khoái lạc', 'chúc mừng năm mới'),
   phrase('我爱你', 'wǒ ài nǐ', 'ngã ái nhĩ', 'anh yêu em; tôi yêu bạn'),
+  phrase('以捕鱼为生', 'yǐ bǔ yú wéi shēng', 'dĩ bộ ngư vi sinh', 'sống bằng nghề đánh cá'),
+  phrase('沿着小溪走', 'yán zhe xiǎo xī zǒu', 'duyên trứ tiểu khê tẩu', 'đi men theo con suối'),
+  phrase('上山采药', 'shàng shān cǎi yào', 'thượng sơn thải dược', 'lên núi hái thuốc'),
+  phrase('落英缤纷', 'luò yīng bīn fēn', 'lạc anh tân phân', 'cánh hoa rơi lả tả'),
 ];

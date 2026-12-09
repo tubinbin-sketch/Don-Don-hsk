@@ -561,4 +561,37 @@ export const EXTRA_LITERATURE_WORKS: LiteratureWorkEntry[] = [
       explanationVi: '温故: ôn cái cũ; 知新: biết cái mới.',
     },
   },
+  {
+    id: 'lit-xun-yin-zhe', kind: 'poem', hskLevel: 4,
+    titleHanzi: '寻隐者不遇', titlePinyin: 'Xún Yǐnzhě Bù Yù', titleVi: 'Tìm người ở ẩn mà không gặp',
+    author: '贾岛 (Giả Đảo)', era: 'Đời Đường', license: 'Public Domain',
+    lines: [
+      { hanzi: '松下问童子，', pinyin: 'Sōng xià wèn tóngzǐ,', vi: 'Dưới gốc thông, tôi hỏi chú bé,' },
+      { hanzi: '言师采药去。', pinyin: 'yán shī cǎi yào qù.', vi: 'Em bảo thầy đã đi hái thuốc.' },
+      { hanzi: '只在此山中，', pinyin: 'Zhǐ zài cǐ shān zhōng,', vi: 'Thầy ở ngay trong núi này thôi,' },
+      { hanzi: '云深不知处。', pinyin: 'yún shēn bù zhī chù.', vi: 'Mây dày, em chẳng biết nơi đâu.' },
+    ],
+    keyVocabulary: [
+      { hanzi: '隐者', pinyin: 'yǐnzhě', meaningVi: 'người ở ẩn' },
+      { hanzi: '采药', pinyin: 'cǎi yào', meaningVi: 'hái thuốc' },
+    ],
+    culturalNoteVi: 'Sau chữ 问 (hỏi), ta chỉ nghe lời đáp của chú bé. Qua từng câu đáp, người đọc có thể tự hình dung khách vừa hỏi điều gì.',
+    comprehensionQuestion: { questionVi: 'Chú bé biết chắc điều gì?', options: ['Thầy đang ở dưới gốc thông', 'Thầy đi hái thuốc trong núi', 'Thầy sẽ về trước trưa'], correctIndex: 1, explanationVi: '采药去 cho biết thầy đi hái thuốc. 此山 chỉ ngọn núi này, còn 不知处 nghĩa là chưa biết chỗ cụ thể.' },
+  },
+  {
+    id: 'lit-tao-hua-yuan-opening', kind: 'essay', hskLevel: 6,
+    titleHanzi: '桃花源记（节选）', titlePinyin: 'Táohuāyuán Jì (jiéxuǎn)', titleVi: 'Đào hoa nguyên ký (trích đoạn mở đầu)',
+    author: '陶渊明 (Đào Uyên Minh)', era: 'Đông Tấn', license: 'Public Domain',
+    lines: [
+      { hanzi: '晋太元中，武陵人捕鱼为业。', pinyin: 'Jìn Tàiyuán zhōng, Wǔlíng rén bǔ yú wéi yè.', vi: 'Vào niên hiệu Thái Nguyên đời Tấn, có người ở Vũ Lăng sống bằng nghề đánh cá.' },
+      { hanzi: '缘溪行，忘路之远近。', pinyin: 'Yuán xī xíng, wàng lù zhī yuǎnjìn.', vi: 'Men theo dòng suối, người ấy quên mất mình đã đi bao xa.' },
+      { hanzi: '忽逢桃花林，夹岸数百步，中无杂树，芳草鲜美，落英缤纷。', pinyin: 'Hū féng táohuā lín, jiā àn shù bǎi bù, zhōng wú zá shù, fāngcǎo xiānměi, luòyīng bīnfēn.', vi: 'Chợt gặp rừng đào trải dọc đôi bờ mấy trăm bước. Giữa rừng chẳng lẫn loài cây nào khác, cỏ thơm tươi đẹp, cánh hoa rơi lả tả.' },
+    ],
+    keyVocabulary: [
+      { hanzi: '缘溪', pinyin: 'yuán xī', meaningVi: 'men theo dòng suối' },
+      { hanzi: '落英', pinyin: 'luòyīng', meaningVi: 'hoa rụng, cánh hoa rơi' },
+    ],
+    culturalNoteVi: 'Trong câu 芳草鲜美, 鲜美 tả vẻ tươi đẹp của cỏ. Trong tiếng Trung hiện đại, từ này thường dùng để khen hương vị món ăn.',
+    comprehensionQuestion: { questionVi: 'Chi tiết nào khiến rừng đào nổi bật khi nhìn từ dòng suối?', options: ['Đào mọc xen giữa rừng thông', 'Hoa chỉ nở trên một bờ', 'Đào trải dài hai bờ, chẳng lẫn cây khác'], correctIndex: 2, explanationVi: '夹岸 chỉ hai bên bờ suối, còn 中无杂树 nghĩa là trong rừng không lẫn cây khác.' },
+  },
 ];
