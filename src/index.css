@@ -3444,21 +3444,86 @@ html[data-theme="classic"] .academy-start { color: #23372f; background: #f3e1bd;
 .picture-stage img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
 .picture-word-card figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; padding: 1rem; }
 .picture-actions { display: flex; gap: .3rem; }
-.picture-actions button, .translation-sample {
+.picture-actions button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
   border: 1px solid var(--token-border); border-radius: .7rem; padding: .4rem .6rem;
   background: var(--token-surface-2); color: var(--token-ink); font-size: .85rem; cursor: pointer;
 }
-.picture-actions button:hover, .translation-sample:hover { border-color: var(--token-primary); }
+.picture-actions button:hover { border-color: var(--token-primary); }
 .picture-dictionary, .translation-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: var(--token-primary-text); font-size: .875rem; font-weight: 650; cursor: pointer; }
 .picture-dictionary { margin-inline: 1rem; }
 .scene-caption { position: absolute; inset: auto 0 0; z-index: 6; display: flex; align-items: end; justify-content: space-between; gap: .5rem; padding: 2rem .75rem .65rem; color: #fff; background: linear-gradient(transparent, rgb(13 27 22 / .92) 78%); }
 .scene-controls button { width: 40px; height: 40px; }
-.translation-desk { padding: clamp(.85rem, 2vw, 1.5rem); border: 1px solid var(--token-border); border-radius: 1rem; background: var(--token-surface); }
-.translation-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin: .75rem 0; }
-.translation-pane { display: flex; flex-direction: column; gap: .75rem; min-width: 0; overflow-wrap: anywhere; padding: 1rem; background: var(--token-surface-2); border-radius: .85rem; }
-.translation-output { background: var(--token-accent-soft); }
-@media (width < 48rem) { .translation-columns { grid-template-columns: 1fr; gap: .65rem; } }
+.dictionary-masthead,
+.translation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem 1.25rem;
+}
+.dictionary-action { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; cursor: pointer; }
+.dictionary-mode-nav {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--token-border);
+  gap: clamp(.25rem, 1vw, 1rem);
+}
+.dictionary-mode-nav button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: .6rem;
+  border-bottom: 2px solid transparent;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--token-ink-muted);
+  cursor: pointer;
+}
+.dictionary-mode-nav button[aria-pressed="true"] { border-color: currentColor; color: var(--token-primary-text); }
+.dictionary-mode-nav button:focus-visible { outline-offset: -3px; }
+.translation-desk {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--token-border);
+  border-radius: 1rem;
+  background: var(--token-surface);
+}
+.translation-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: .75rem .5rem;
+  border: 1px solid var(--token-border);
+  border-radius: .85rem;
+  overflow: hidden;
+}
+.translation-pane {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: .5rem 1rem .75rem;
+}
+.translation-input {
+  display: block;
+  flex: 1;
+  width: 100%;
+  resize: vertical;
+  min-height: 6rem;
+  padding: .4rem .25rem;
+  background: transparent;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.translation-input:focus-visible { outline: 2px solid var(--token-primary); outline-offset: 1px; border-radius: .25rem; }
+.translation-output { border-inline-start: 1px solid var(--token-border); background: var(--token-surface-2); }
+.translation-examples { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .85rem; color: var(--token-ink-muted); }
+.translation-examples button { min-height: 44px; color: var(--token-primary-text); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (width < 48rem) {
+  .dictionary-mode-nav { gap: 0; }
+  .dictionary-mode-nav button { flex-grow: 1; padding-inline: .45rem; font-size: .84rem; }
+  .translation-columns { grid-template-columns: 1fr; }
+  .translation-output { min-height: 7rem; border-inline-start: 0; border-top: 1px solid var(--token-border); }
+}
 
 /* Bright editorial image surfaces with stable frames and a quiet load-in. */
 .progressive-image {
@@ -3525,14 +3590,14 @@ html[data-theme="classic"] .academy-start { color: #23372f; background: #f3e1bd;
 .picture-word-meaning { min-height: 1.4rem; margin: .22rem 0 0; color: #3f4a42; font-size: .9rem; line-height: 1.45; opacity: 0; transform: translateY(4px); transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
 .picture-word-meaning.is-revealed { opacity: 1; transform: translateY(0); }
 .picture-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
-.picture-actions button, .translation-sample {
+.picture-actions button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
   border: 1px solid #e7e5df; border-radius: .7rem; padding: .4rem .65rem;
   background: #fff; color: #343b35; font-size: .85rem; cursor: pointer;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease;
 }
-.picture-actions button:hover, .translation-sample:hover { transform: translateY(-2px); border-color: #b9c5b5; background: #fafbf8; }
-.picture-actions button:active, .translation-sample:active { transform: scale(.98); }
+.picture-actions button:hover { transform: translateY(-2px); border-color: #b9c5b5; background: #fafbf8; }
+.picture-actions button:active { transform: scale(.98); }
 .picture-dictionary-slot { min-height: 2.55rem; padding-inline: 1rem; }
 .picture-dictionary { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; color: var(--token-primary-text); font-size: .875rem; font-weight: 650; text-decoration: none; }
 .picture-dictionary:hover { text-decoration: underline; text-underline-offset: 3px; }

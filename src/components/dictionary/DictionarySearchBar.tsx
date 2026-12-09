@@ -72,6 +72,7 @@ export function DictionarySearchBar({
           onFocus={onFocusInput}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === 'ArrowDown') {
               event.preventDefault();
               onMoveSelection(1);
