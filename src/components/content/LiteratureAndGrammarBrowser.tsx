@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -68,14 +69,6 @@ function writeProgress(progress: LibraryProgress) {
   }
 }
 
-function initialTab(): LibraryTab {
-  try {
-    return new URLSearchParams(window.location.search).get('muc') === 'van-hoc' ? 'literature' : 'grammar';
-  } catch {
-    return 'grammar';
-  }
-}
-
 function matchesQuery(fields: string[], query: string) {
   const q = normalizeSearchText(query);
   if (!q) return true;
@@ -85,15 +78,24 @@ function matchesQuery(fields: string[], query: string) {
 /** Thư viện Ngữ pháp HSK và Văn học Trung Hoa (tác phẩm thuộc phạm vi công cộng). */
 export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGrammarBrowserProps) {
   useReveal();
-  const [tab, setTab] = useState<LibraryTab>(initialTab);
-  const [query, setQuery] = useState('');
-  const [level, setLevel] = useState<number | null>(null);
-  const [kind, setKind] = useState<LiteratureKind | 'all'>('all');
-  const [selectedId, setSelectedId] = useState<Record<LibraryTab, string>>({
-    grammar: GRAMMAR_LESSONS[0]?.id ?? '',
-    literature: LITERATURE_WORKS[0]?.id ?? '',
-  });
-  const [mobileDetail, setMobileDetail] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const tab: LibraryTab = params.get('muc') === 'van-hoc' ? 'literature' : 'grammar';
+  const query = params.get('tim') ?? '';
+  const level = LEVELS.find((lv) => String(lv) === params.get('hsk')) ?? null;
+  const kind = params.get('loai');
+  const selectedId = params.get('bai');
+
+  function updateParams(changes: Record<string, string | null>, replace = true) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, { replace, preventScrollReset: true });
+  }
+
   const [progress, setProgress] = useState<LibraryProgress>(readProgress);
 
   const grammarList = useMemo(
@@ -110,7 +112,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
       LITERATURE_WORKS.filter(
         (w) =>
           (level === null || w.hskLevel === level) &&
-          (kind === 'all' || w.kind === kind) &&
+          (kind === null || !Object.hasOwn(KIND_LABEL, kind) || w.kind === kind) &&
           matchesQuery([
             w.titleHanzi, w.titlePinyin, w.titleVi, w.author, KIND_LABEL[w.kind],
             ...w.lines.flatMap((line) => [line.hanzi, line.pinyin, line.vi]),
@@ -120,7 +122,8 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
   );
 
   const visibleIds = tab === 'grammar' ? grammarList.map((g) => g.id) : literatureList.map((w) => w.id);
-  const currentId = visibleIds.includes(selectedId[tab]) ? selectedId[tab] : visibleIds[0];
+  const currentId = selectedId && visibleIds.includes(selectedId) ? selectedId : visibleIds[0];
+  const mobileDetail = Boolean(selectedId && currentId === selectedId);
   const currentIndex = currentId ? visibleIds.indexOf(currentId) : -1;
   const learned = new Set(progress[tab]);
   const total = tab === 'grammar' ? GRAMMAR_LESSONS.length : LITERATURE_WORKS.length;
@@ -131,8 +134,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
   }, [progress]);
 
   const select = (id: string) => {
-    setSelectedId((prev) => ({ ...prev, [tab]: id }));
-    setMobileDetail(true);
+    updateParams({ bai: id }, Boolean(mobileDetail));
     if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -188,8 +190,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
         idPrefix="library"
         activeId={tab}
         onChange={(id) => {
-          setTab(id);
-          setMobileDetail(false);
+          updateParams({ muc: id === 'literature' ? 'van-hoc' : null, bai: null, tim: null, hsk: null, loai: null }, false);
         }}
         items={[
           { id: 'grammar', label: 'Ngữ pháp', icon: PenLine, count: GRAMMAR_LESSONS.length },
@@ -212,27 +213,27 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
               hideLabel
               placeholder={tab === 'grammar' ? 'Tìm: 把, so sánh, bị động…' : 'Tìm: 李白, 春晓, thành ngữ…'}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClear={() => setQuery('')}
+              onChange={(e) => updateParams({ tim: e.target.value, bai: null })}
+              onClear={() => updateParams({ tim: null, bai: null })}
             />
           </div>
           <div role="group" aria-label="Lọc theo cấp HSK" className="flex flex-wrap gap-1.5 sm:flex-nowrap">
-            <FilterChip active={level === null} onClick={() => setLevel(null)}>
+            <FilterChip active={level === null} onClick={() => updateParams({ hsk: null, bai: null })}>
               Tất cả
             </FilterChip>
             {LEVELS.map((lv) => (
-              <FilterChip key={lv} active={level === lv} onClick={() => setLevel(lv)}>
+              <FilterChip key={lv} active={level === lv} onClick={() => updateParams({ hsk: String(lv), bai: null })}>
                 HSK {lv}
               </FilterChip>
             ))}
           </div>
           {tab === 'literature' && (
             <div role="group" aria-label="Lọc theo thể loại" className="flex flex-wrap gap-1.5 sm:flex-nowrap">
-              <FilterChip active={kind === 'all'} onClick={() => setKind('all')}>
+              <FilterChip active={!kind || !Object.hasOwn(KIND_LABEL, kind)} onClick={() => updateParams({ loai: null, bai: null })}>
                 Mọi thể loại
               </FilterChip>
               {(Object.keys(KIND_LABEL) as LiteratureKind[]).map((k) => (
-                <FilterChip key={k} active={kind === k} onClick={() => setKind(k)}>
+                <FilterChip key={k} active={kind === k} onClick={() => updateParams({ loai: k, bai: null })}>
                   {KIND_LABEL[k]}
                 </FilterChip>
               ))}
@@ -254,9 +255,12 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
             className={`${mobileDetail ? 'hidden lg:block' : ''} lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto rounded-2xl border border-border bg-surface p-2`}
           >
             {groups.length === 0 ? (
-              <p className="p-4 text-sm text-ink-muted">
-                Không có mục nào khớp bộ lọc. Hãy xóa từ khóa hoặc chọn “Tất cả”.
-              </p>
+              <div className="space-y-2 p-4">
+                <p role="status" className="text-sm text-ink-muted">Không có bài phù hợp với bộ lọc hiện tại.</p>
+                <Button size="sm" variant="outline" onClick={() => updateParams({ tim: null, loai: null, hsk: null, bai: null })}>
+                  Xóa bộ lọc
+                </Button>
+              </div>
             ) : (
               groups.map((group) => {
                 const done = group.items.filter((it) => learned.has(it.id)).length;
@@ -317,7 +321,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
               size="sm"
               icon={ArrowLeft}
               className="mb-2 lg:hidden"
-              onClick={() => setMobileDetail(false)}
+              onClick={() => updateParams({ bai: null })}
             >
               Danh sách
             </Button>
@@ -340,12 +344,6 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
                 onLookupWord={onLookupWord}
               />
             )}
-            {!activeGrammar && !activeWork && (
-              <Card>
-                <p className="text-sm text-ink-muted">Chọn một mục trong danh sách để bắt đầu.</p>
-              </Card>
-            )}
-
             {currentIndex >= 0 && (
               <div className="mt-3 flex items-center justify-between gap-2">
                 <Button

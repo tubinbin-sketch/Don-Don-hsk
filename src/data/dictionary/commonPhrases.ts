@@ -47,8 +47,13 @@ export const COMMON_PHRASE_ROWS: RawDictRow[] = [
   phrase('生日快乐', 'shēng rì kuài lè', 'sinh nhật khoái lạc', 'chúc mừng sinh nhật'),
   phrase('新年快乐', 'xīn nián kuài lè', 'tân niên khoái lạc', 'chúc mừng năm mới'),
   phrase('我爱你', 'wǒ ài nǐ', 'ngã ái nhĩ', 'anh yêu em; tôi yêu bạn'),
-  phrase('以捕鱼为生', 'yǐ bǔ yú wéi shēng', 'dĩ bộ ngư vi sinh', 'sống bằng nghề đánh cá'),
-  phrase('沿着小溪走', 'yán zhe xiǎo xī zǒu', 'duyên trứ tiểu khê tẩu', 'đi men theo con suối'),
-  phrase('上山采药', 'shàng shān cǎi yào', 'thượng sơn thải dược', 'lên núi hái thuốc'),
-  phrase('落英缤纷', 'luò yīng bīn fēn', 'lạc anh tân phân', 'cánh hoa rơi lả tả'),
+  // Từ vựng của hai bài đọc cổ văn, thuộc phần tra cứu mở rộng.
+  ['以捕鱼为生', 'yǐ bǔ yú wéi shēng', 'dĩ bộ ngư vi sinh', 0, 'sống bằng nghề đánh cá', 'l', '', 0, '以捕魚為生'],
+  ['沿着小溪走', 'yán zhe xiǎo xī zǒu', 'duyên trứ tiểu khê tẩu', 0, 'đi men theo con suối', 'l', '', 0, '沿著小溪走'],
+  ['上山采药', 'shàng shān cǎi yào', 'thượng sơn thải dược', 0, 'lên núi hái thuốc', 'l', '', 0, '上山採藥'],
+  ['落英缤纷', 'luò yīng bīn fēn', 'lạc anh tân phân', 0, 'cánh hoa rơi lả tả', 'i', '', 0, '落英繽紛'],
+  ['缘溪', 'yuán xī', 'duyên khê', 0, 'men theo dòng suối (văn cổ)', 'l', '', 0, '緣溪'],
+  ['落英', 'luò yīng', 'lạc anh', 0, 'hoa rụng, cánh hoa rơi', 'n', '', 0, ''],
+  ['隐者', 'yǐn zhě', 'ẩn giả', 0, 'người ở ẩn', 'n', '', 0, '隱者'],
+  ['采药', 'cǎi yào', 'thải dược', 0, 'hái cây thuốc', 'v', '', 0, '採藥'],
 ];

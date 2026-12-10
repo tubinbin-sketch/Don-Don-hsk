@@ -31,7 +31,7 @@ import { findGrammarForWord } from '../../utils/grammarSearch';
 import { speakChinese } from '../../utils/speech';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { MiZiGeBackdrop } from '../ui/MiZiGe';
-import { getLexiconEntrySync } from '../../services/lexiconDb';
+import { CURATED_LEXICON_ENTRIES } from '../../services/lexiconDb';
 import { analyzePolyphonicWord } from '../../utils/polyphonicTts';
 import {
   addMnemonicForWord,
@@ -113,10 +113,7 @@ export function WordDetailCard({
   const [isGeneratingAiMnemonic, setIsGeneratingAiMnemonic] = useState(false);
   const [decompMap, setDecompMap] = useState<Map<string, HanziCharInfo>>(() => new Map());
 
-  const lexicon = useMemo(
-    () => getLexiconEntrySync(entry.hanzi, entry),
-    [entry]
-  );
+  const lexicon = CURATED_LEXICON_ENTRIES[getCanonicalHanzi(entry.hanzi)];
 
   const collocationPhrases = useMemo(() => {
     const word = entry.hanzi;
