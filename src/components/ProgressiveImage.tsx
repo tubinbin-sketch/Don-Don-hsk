@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 
 interface ProgressiveImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt' | 'loading' | 'onLoad' | 'onError'> {
@@ -22,13 +22,9 @@ export function ProgressiveImage({
   onImageError,
   ...imageProps
 }: ProgressiveImageProps) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(!src);
-
-  useEffect(() => {
-    setLoaded(false);
-    setFailed(!src);
-  }, [src]);
+  const [imageState, setImageState] = useState<{ src?: string; status: 'loaded' | 'failed' }>({ status: 'loaded' });
+  const loaded = imageState.src === src && imageState.status === 'loaded';
+  const failed = imageState.src === src && imageState.status === 'failed';
 
   if (!src || failed) {
     return (
@@ -54,11 +50,11 @@ export function ProgressiveImage({
       className={`progressive-image ${loaded ? 'is-loaded' : ''} ${className}`.trim()}
       style={style}
       onLoad={() => {
-        setLoaded(true);
+        setImageState({ src, status: 'loaded' });
         onImageLoaded?.();
       }}
       onError={() => {
-        setFailed(true);
+        setImageState({ src, status: 'failed' });
         onImageError?.();
       }}
     />

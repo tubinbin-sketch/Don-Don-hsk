@@ -759,8 +759,8 @@ export function resolveSemanticVisualProfile(
   const basePhotos = wordOverride?.photoUrls || baseDef.photoUrls;
   const mergedPhotos: string[] = [];
   // Older saved lessons still reference their original bundled cover.
-  const isLegacyCover = (cleanHanzi === '温暖' && customImageUrl === '/illustrations/state_warm_sun.svg')
-    || (cleanHanzi === '融会贯通' && customImageUrl === '/illustrations/school_study_2.svg');
+  const isLegacyCover = (cleanHanzi === '温暖' && ['/illustrations/state_warm_sun.svg', '/illustrations/state_warm_sun.webp'].includes(customImageUrl || ''))
+    || (cleanHanzi === '融会贯通' && ['/illustrations/school_study_2.svg', '/illustrations/school_study.webp'].includes(customImageUrl || ''));
   if (
     customImageUrl &&
     customImageUrl.trim() && !isLegacyCover &&
