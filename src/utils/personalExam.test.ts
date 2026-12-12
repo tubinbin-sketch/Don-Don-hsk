@@ -42,3 +42,31 @@ test('Level 3 sentence writing is self-reviewed, even if a shared exam provides 
   assert.equal(result.correct, 1);
   assert.equal(result.byNumber[66], null);
 });
+
+test('AI-imported Level 3 writing keeps characters scorable and all reference sentences ungraded', () => {
+  for (const suppliedType of ['text', 'choice']) {
+    const [exam] = sanitizeAnalysis({
+      tests: [{
+        level: 3, version: '3.0',
+        rows: [
+          { from: 61, to: 65, type: 'text' },
+          { from: 66, to: 70, type: suppliedType, options: 4 },
+        ],
+        answers: '好 ? ? ? ? 我今天去学校 ? ? ? ?',
+      }],
+    });
+    assert.equal(exam.answers[65], '我今天去学校');
+    const questions = expandRows(exam.rows, exam);
+    assert.deepEqual(questions.filter((q) => q.reviewOnly).map((q) => [q.n, q.type]), [[66, 'text'], [67, 'text'], [68, 'text'], [69, 'text'], [70, 'text']]);
+    const result = gradeSheet(questions, exam.answers, { 61: '好', 66: '今天我去学校' });
+    assert.equal(result.byNumber[61], true);
+    assert.equal(result.byNumber[66], null);
+    assert.equal(result.gradable, 1);
+  }
+
+  const rows = [{ from: 61, to: 70, type: 'text' as const, options: 0 }];
+  const spanning = expandRows(rows, { version: '3.0', level: 3 });
+  assert.deepEqual(spanning.filter((q) => !q.reviewOnly).map((q) => q.n), [61, 62, 63, 64, 65]);
+  assert.ok(expandRows(rows, { version: '2.0', level: 3 }).every((q) => !q.reviewOnly));
+  assert.ok(expandRows(rows, { version: '3.0', level: 4 }).every((q) => !q.reviewOnly));
+});

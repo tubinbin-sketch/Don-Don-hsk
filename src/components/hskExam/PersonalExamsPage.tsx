@@ -346,14 +346,10 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
   const manualDraft = async (file: File, fallbackNotice = '') => {
     setManualBusy(true);
     try {
-      let pageCount = 1;
-      if (guessMime(file) === 'application/pdf') {
-        try {
-          pageCount = (await openExamPdf(file)).pageCount;
-        } catch {
-          throw new Error('Không đọc được số trang PDF. Hãy kiểm tra file hoặc lưu lại PDF không có mật khẩu rồi thử lại.');
-        }
-      }
+      const pdf = guessMime(file) === 'application/pdf'
+        ? await openExamPdf(file, { keepProtectedOriginal: !shared })
+        : null;
+      const pageCount = pdf?.pageCount ?? 1;
       const version = normalizeVersion(versionHint, levelHint);
       const rows = defaultRowsForLevel(levelHint, version);
       setPdfPages(pageCount);
@@ -370,7 +366,10 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
         }, 0),
         manual: true,
       }]);
-      setNotice(fallbackNotice);
+      setNotice([
+        fallbackNotice,
+        pdf?.protected ? 'PDF có bảo vệ. Đề cá nhân giữ nguyên file; trình xem PDF có thể yêu cầu mật khẩu.' : '',
+      ].filter(Boolean).join(' '));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Không tạo được phiếu trả lời.');
     } finally {
@@ -485,10 +484,10 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
   const save = async () => {
     if (!examFile || !drafts?.length) return;
     if (drafts.some((d) => !Number.isInteger(d.startPage) || !Number.isInteger(d.endPage) ||
-      d.endPage < d.startPage || (pdfPages !== null && d.endPage > pdfPages))) {
+      d.startPage < 1 || d.endPage < d.startPage || (pdfPages !== null && d.endPage > pdfPages))) {
       setNotice(pdfPages
         ? `Chọn khoảng trang trong 1–${pdfPages}, với trang cuối không nhỏ hơn trang đầu.`
-        : 'Trang cuối không được nhỏ hơn trang đầu; hãy nhập số trang nguyên.');
+        : 'Hãy nhập số trang nguyên từ 1 trở lên; trang cuối không được nhỏ hơn trang đầu.');
       return;
     }
     setBusy(true);
@@ -838,8 +837,8 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                         type="number"
                         min={1}
                         max={pdfPages ?? undefined}
-                        value={d.startPage}
-                        onChange={(e) => updateDraft(d.key, { startPage: Math.max(1, Number(e.target.value) || 1) })}
+                        value={Number.isNaN(d.startPage) ? '' : d.startPage}
+                        onChange={(e) => updateDraft(d.key, { startPage: e.currentTarget.valueAsNumber })}
                         className={`${inputClass} w-20`}
                       />
                     </label>
@@ -849,8 +848,8 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                         type="number"
                         min={1}
                         max={pdfPages ?? undefined}
-                        value={d.endPage}
-                        onChange={(e) => updateDraft(d.key, { endPage: Math.max(1, Number(e.target.value) || 1) })}
+                        value={Number.isNaN(d.endPage) ? '' : d.endPage}
+                        onChange={(e) => updateDraft(d.key, { endPage: e.currentTarget.valueAsNumber })}
                         className={`${inputClass} w-20`}
                       />
                     </label>

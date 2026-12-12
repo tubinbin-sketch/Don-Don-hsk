@@ -97,7 +97,7 @@ export function PersonalExamRunner({
 
   const fileUrl = useBlobUrl(file);
   const audioUrl = useBlobUrl(audio);
-  const questions = useMemo(() => (exam ? expandRows(exam.rows) : []), [exam]);
+  const questions = useMemo(() => (exam ? expandRows(exam.rows, exam) : []), [exam]);
   const hasKey = !!exam?.answers.some(Boolean);
   const hasScoredKey = questions.some((q) => !q.reviewOnly && exam?.answers[q.n - 1]);
   const showInstant = instant && hasScoredKey && !result;
@@ -173,7 +173,7 @@ export function PersonalExamRunner({
               {exam.collectionName} · {result ? 'Đã chấm' : `Đã làm ${answeredCount}/${questions.length} câu`}
             </p>
           </div>
-          {hasKey && !result && (
+          {hasScoredKey && !result && (
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer select-none">
               <input
                 type="checkbox"

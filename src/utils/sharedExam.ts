@@ -121,7 +121,7 @@ export function sanitizeSharedExamInput(raw: unknown): SharedExamInput | null {
     }))
     .filter((row) => row.to >= row.from);
   const finalRows = rows.length ? rows : defaultRowsForLevel(level || 1, version);
-  const questions = expandRows(finalRows);
+  const questions = expandRows(finalRows, { level, version });
   const answersIn = Array.isArray(r.answers) ? r.answers : [];
   const answers = questions.map((q) => normalizeSheetAnswer(q.type, answersIn[q.n - 1] as string | null));
   const fileType = String(r.fileType || '');

@@ -88,15 +88,18 @@ export interface AnalyzedTest {
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 export const MAX_SHEET_QUESTIONS = 200;
 
-export function expandRows(rows: SheetRow[]): SheetQuestion[] {
+export function expandRows(rows: SheetRow[], exam?: Pick<PersonalExam, 'level' | 'version'>): SheetQuestion[] {
   const byNumber = new Map<number, SheetQuestion>();
   for (const r of rows) {
     for (let n = r.from; n <= r.to && n <= MAX_SHEET_QUESTIONS; n++) {
+      // CTI cấp 3: 61–65 viết chữ; 66–70 viết câu với đáp án tham khảo.
+      const sentenceWriting = exam?.version === '3.0' && exam.level === 3 && n >= 66 && n <= 70;
+      const type = sentenceWriting ? 'text' : r.type;
       byNumber.set(n, {
         n,
-        type: r.type,
-        letters: r.type === 'choice' ? LETTERS.slice(0, Math.min(7, Math.max(2, r.options))) : [],
-        ...(r.type === 'text' && r.reviewOnly ? { reviewOnly: true } : {}),
+        type,
+        letters: type === 'choice' ? LETTERS.slice(0, Math.min(7, Math.max(2, r.options))) : [],
+        ...(sentenceWriting || (type === 'text' && r.reviewOnly) ? { reviewOnly: true } : {}),
       });
     }
   }
@@ -251,7 +254,7 @@ export function sanitizeAnalysis(raw: unknown, pageCount = 999): AnalyzedTest[] 
       })
       .filter((r) => r.to >= r.from);
     const finalRows = rows.length ? rows : defaultRowsForLevel(level, version);
-    const questions = expandRows(finalRows);
+    const questions = expandRows(finalRows, { level, version });
     const tokens = String(t.answers ?? '')
       .trim()
       .split(/\s+/)
