@@ -16,13 +16,13 @@ import {
   Video,
   Flame,
 } from 'lucide-react';
-import { PictureWordCard } from '../home/PictureWordCard';
+import { PictureWordCard, type PictureWordCardProps } from '../home/PictureWordCard';
 import { ProgressiveImage } from '../ProgressiveImage';
 import { SheepLogo } from '../brand/SheepLogo';
 import { useReveal } from '../../hooks/useReveal';
 import { PublicLayout } from '../layout/Layouts';
 
-export interface PublicLandingPageProps {
+export interface PublicLandingPageProps extends PictureWordCardProps {
   onStartLearning: () => void;
   onOpenLogin: () => void;
   isSignedIn?: boolean;
@@ -74,12 +74,12 @@ const LEARNING_TOOLS = [
 ];
 
 const HSK_LEVELS = [
-  { level: 'HSK 1', title: 'Làm quen với tiếng Trung', detail: 'Pinyin, thanh điệu và những câu giao tiếp đầu tiên.' },
-  { level: 'HSK 2', title: 'Giao tiếp hằng ngày', detail: 'Từ vựng và hội thoại quen thuộc trong cuộc sống.' },
-  { level: 'HSK 3', title: 'Mở rộng câu', detail: 'Đọc đoạn ngắn, luyện nghe và diễn đạt ý đầy đủ hơn.' },
-  { level: 'HSK 4', title: 'Dùng tiếng Trung tự tin', detail: 'Từ vựng theo chủ đề, ngữ pháp và bài đọc dài hơn.' },
-  { level: 'HSK 5', title: 'Đọc và diễn đạt', detail: 'Làm quen văn bản dài, thành ngữ và cách nêu ý kiến.' },
-  { level: 'HSK 6', title: 'Nâng cao', detail: 'Luyện đọc hiểu, sắc thái từ và dạng đề nâng cao.' },
+  { level: 'HSK 1', title: 'Giới thiệu bản thân', detail: 'Nói mình là ai, có gì và đang ở đâu với 是, 有 và 在.' },
+  { level: 'HSK 2', title: 'So sánh và kể chuyện', detail: 'So sánh với 比 và kể trải nghiệm đã qua với 过.' },
+  { level: 'HSK 3', title: 'Mở rộng câu', detail: 'Dùng 把 và 被 để diễn tả tác động của một hành động.' },
+  { level: 'HSK 4', title: 'Nối các ý', detail: 'Nêu thêm ý với 不但…而且… và đặt điều kiện với 只要…就…' },
+  { level: 'HSK 5', title: 'Trình bày quan điểm', detail: 'Giải thích nguyên nhân và cân nhắc lựa chọn với 与其…不如…' },
+  { level: 'HSK 6', title: 'Diễn đạt sắc thái', detail: 'Nhấn mạnh lập luận với 何况 và nêu hệ quả với 因此.' },
 ];
 
 const FAQ_ITEMS = [
@@ -105,6 +105,7 @@ export function PublicLandingPage({
   onStartLearning,
   onOpenLogin,
   isSignedIn = false,
+  slides, onAddSlides,
 }: PublicLandingPageProps) {
   useReveal();
   useEffect(() => {
@@ -126,7 +127,7 @@ export function PublicLandingPage({
           <div className="academy-hero-copy">
             <h1>Học tiếng Trung<br /><span>qua hình ảnh</span></h1>
             <p className="academy-intro">
-              Nhìn tranh, nghe phát âm và thử đoán nghĩa. Cùng DonDon học từng câu, từ HSK 1 đến HSK 6.
+              Thử sức với 100 từ qua tranh, nghe câu mẫu và lưu từ để ôn lại. Bạn có thể bắt đầu ngay, không cần đăng nhập.
             </p>
             <div className="academy-actions">
               <a href="#hoc-qua-tranh" className="academy-start">
@@ -148,7 +149,7 @@ export function PublicLandingPage({
       </section>
 
       <div id="hoc-qua-tranh" className="public-picture-section reveal mx-auto max-w-6xl px-4 sm:px-6">
-        <PictureWordCard showcase />
+        <PictureWordCard showcase slides={slides} onAddSlides={onAddSlides} />
       </div>
 
       <section id="tinh-nang" className="public-section mx-auto max-w-6xl px-4 sm:px-6">
@@ -174,12 +175,12 @@ export function PublicLandingPage({
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14">
           <div className="public-section-heading reveal">
             <h2>Lộ trình HSK 1–6</h2>
-            <p>Chọn cấp độ để mở sách luyện tập.</p>
+            <p>Chọn cấp độ để học mẫu câu, nghe ví dụ và tra từ ngay trong bài.</p>
           </div>
           <ol className="public-levels-grid">
             {HSK_LEVELS.map((step, index) => (
               <li key={step.level} className="public-level reveal">
-                <Link to={`/luyen-tap/sach/${index + 1}`}>
+                <Link to={`/van-hoc?hsk=${index + 1}`}>
                   <span>{step.level}</span>
                   <div>
                     <h3>{step.title}</h3>

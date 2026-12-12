@@ -221,12 +221,12 @@ export class HanziDecompClient {
 
     return {
       char: ch,
-      radical: raw.r || ch,
+      radical: raw.r || '',
       strokeCount: raw.s || 0,
-      decomposition: raw.d || '',
+      decomposition: /[?？]/u.test(raw.d || '') ? '' : raw.d || '',
       pinyin: raw.p || [],
       definition: raw.m || '',
-      etymologyTypeVi: ETYMOLOGY_VI_MAP[raw.e?.t || ''] || 'hình thanh',
+      etymologyTypeVi: ETYMOLOGY_VI_MAP[raw.e?.t || ''] || '',
       semanticPart: raw.e?.sem,
       phoneticPart: raw.e?.pho,
       hint: raw.e?.h,

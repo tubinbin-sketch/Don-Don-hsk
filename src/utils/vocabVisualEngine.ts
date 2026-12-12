@@ -769,10 +769,8 @@ export function resolveSemanticVisualProfile(
     mergedPhotos.add(custom);
   }
   if (picture) mergedPhotos.add(picture.image);
-  // The generic drink picture shows only tea, and the garden is not a mountain landscape.
-  if (cleanHanzi !== '咖啡' && cleanHanzi !== '山水') {
-    defaults.forEach((url) => mergedPhotos.add(url));
-  }
+  // Never offer unrelated category art when there is an exact match.
+  if (!picture) defaults.forEach((url) => mergedPhotos.add(url));
   return {
     hanzi: cleanHanzi,
     archetype,

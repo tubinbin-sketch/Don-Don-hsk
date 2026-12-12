@@ -1346,6 +1346,7 @@ export default function App() {
           <Suspense fallback={<PageSkeleton label="Đang tải nội dung…" />}>
             {path === '/gioi-thieu' && (
               <PublicLandingPage
+                slides={slides} onAddSlides={handleAddSlides}
                 onStartLearning={startAction}
                 onOpenLogin={loginAction}
                 isSignedIn={signedInFlag}
@@ -1608,6 +1609,7 @@ export default function App() {
             path="/"
             element={
               isRestoringSession ? <HomeSkeleton /> : <HomeDashboard
+                onAddSlides={handleAddSlides}
                 userProfile={userProfile}
                 slides={slides}
                 activeSlideIndex={activeSlideIndex}

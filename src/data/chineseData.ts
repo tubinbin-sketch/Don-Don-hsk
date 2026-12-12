@@ -1549,7 +1549,7 @@ export const INITIAL_VOCAB_SLIDES: VocabSlide[] = [
     examplePinyin: 'Wǒ jiā de xiǎogǒu fēicháng cōngmíng kě’ài.',
     exampleMeaning: 'Chú cún con nhà tôi rất thông minh và đáng yêu.',
     illustrationKey: 'dog',
-    imageUrl: '/illustrations/animal_dog_cat.webp',
+    imageUrl: pictureByWord.get('狗')?.image,
     learned: false,
     characters: [STROKE_LIBRARY['狗']],
   },

@@ -1,9 +1,7 @@
 import { HSK_DICTIONARY_WORD_COUNT } from '../data/dictionary/meta';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AudioLines,
   BellRing,
-  BookOpen,
   CalendarCheck,
   CalendarClock,
   Check,
@@ -12,16 +10,12 @@ import {
   ClipboardList,
   Layers,
   LogIn,
-  Pencil,
-  PenLine,
   PenTool,
   Search,
-  Snowflake,
   Star,
   Target,
   Trophy,
   Users,
-  Volume2,
   X,
 } from 'lucide-react';
 import type { SkillKey } from './brand/skillAccent';
@@ -30,10 +24,7 @@ import type { SkillKey } from './brand/skillAccent';
 const QUEST_SKILL: Record<string, SkillKey> = { flashcard_10: 'vocab', writing_3: 'write' };
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
-import { speakChinese, subscribeSpeakingState } from '../utils/speech';
 import { GlassIcon } from './ui/GlassIcon';
-import { ChineseCultureLayer } from './brand/ChineseCultureLayer';
-import { PandaMascot, WelcomeBannerArt, type WelcomeBannerPeriod } from './brand/PandaMascot';
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
@@ -83,6 +74,7 @@ import { MiZiGeBackdrop } from './ui/MiZiGe';
 interface HomeDashboardProps {
   userProfile: UserProfile;
   slides: VocabSlide[];
+  onAddSlides?: (slides: VocabSlide[]) => void;
   activeSlideIndex: number;
   dueReviewCount?: number;
   classroomStudentCount: number;
@@ -115,13 +107,6 @@ function greetingForNow(): { vi: string; zh: string; pinyin: string } {
   return { vi: 'Chào buổi tối', zh: '晚上好', pinyin: 'wǎnshang hǎo' };
 }
 
-function bannerPeriodForNow(): WelcomeBannerPeriod {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 11) return 'morning';
-  if (h >= 11 && h < 18) return 'afternoon';
-  return 'evening';
-}
-
 /** Signed-in learners are greeted by their given name (last word in Vietnamese). */
 function displayGreetingName(full: string, isSelfStudy: boolean): string {
   const clean = full.replace(/\s*\(.*?\)\s*/g, '').trim();
@@ -129,36 +114,6 @@ function displayGreetingName(full: string, isSelfStudy: boolean): string {
   if (isSelfStudy) return clean;
   const parts = clean.split(/\s+/);
   return parts[parts.length - 1] || clean;
-}
-
-/** Circular progress for the daily goal. */
-function ProgressRing({ value, max, size = 44 }: { value: number; max: number; size?: number }) {
-  const stroke = 4;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const pct = Math.min(1, value / Math.max(1, max));
-  return (
-    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--token-surface-2)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={pct >= 1 ? 'var(--token-success)' : 'var(--token-primary)'}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct)}
-          style={{ transition: 'stroke-dashoffset 400ms cubic-bezier(0.16, 1, 0.3, 1)' }}
-        />
-      </svg>
-      <span className="absolute text-[11px] font-semibold tabular-nums text-ink">
-        {pct >= 1 ? <Check className="w-4 h-4 text-success" aria-hidden="true" /> : `${Math.round(pct * 100)}%`}
-      </span>
-    </span>
-  );
 }
 
 function formatDueDateVi(value?: string): string {
@@ -171,6 +126,7 @@ function formatDueDateVi(value?: string): string {
 export function HomeDashboard({
   userProfile,
   slides,
+  onAddSlides,
   activeSlideIndex,
   dueReviewCount,
   classroomStudentCount,
@@ -188,34 +144,8 @@ export function HomeDashboard({
   onJoinClass,
   onNavigatePath,
 }: HomeDashboardProps) {
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState('');
-  const [playingExample, setPlayingExample] = useState(false);
-  const [playingHeroHanzi, setPlayingHeroHanzi] = useState(false);
-  const [pandaWaving, setPandaWaving] = useState(false);
-  const [pandaQuoteIdx, setPandaQuoteIdx] = useState(0);
-
-  useEffect(
-    () =>
-      subscribeSpeakingState((speaking) => {
-        if (!speaking) {
-          setPlayingExample(false);
-          setPlayingHeroHanzi(false);
-        }
-      }),
-    []
-  );
-
-  const bannerPeriod = useMemo(() => bannerPeriodForNow(), []);
-  const isEveningBanner = bannerPeriod === 'evening';
-
   const greetingName = displayGreetingName(userProfile.name, isSelfStudy);
   const greeting = useMemo(() => greetingForNow(), []);
-  const saveName = () => {
-    onRenameSelf?.(nameDraft);
-    setIsEditingName(false);
-  };
-
   const latestAssignment = useAppStoreSelector((st) => st.latestAssignment);
   const activeAssignment = useMemo(
     () => latestAssignment || getStoredAssignment(),
@@ -227,6 +157,7 @@ export function HomeDashboard({
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
   const pendingAssignmentCount = hasRealAssignment && !assignmentSubmitted ? 1 : 0;
 
+  const [pictureSession, setPictureSession] = useState(0);
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)
   );
@@ -368,28 +299,6 @@ export function HomeDashboard({
     streakDays: streakDaysCount,
   });
 
-  // Bong bóng thoại tương tác của Đôn Đôn dựa trên tiến độ thực
-  const pandaQuotes = useMemo(
-    () => [
-      effectiveDueReviewCount > 0
-        ? `Ôn ${effectiveDueReviewCount} từ chỉ mất 2 phút thôi!`
-        : `Cố lên nhé! Hôm nay chinh phục thêm từ mới nào!`,
-      `Hôm nay viết chữ "${current?.hanzi || 'Hán'}" trong ô 米字格 nào!`,
-      streakDaysCount > 0
-        ? `Chuỗi ${streakDaysCount} ngày học liên tiếp rồi, giữ lửa nhé!`
-        : `Cùng Đôn Đôn mở chuỗi ngày học đầu tiên hôm nay nhé!`,
-      `Chạm vào chữ Hán bất kỳ để nghe phát âm chuẩn Bắc Kinh nha!`,
-    ],
-    [effectiveDueReviewCount, current?.hanzi, streakDaysCount]
-  );
-
-  const activePandaQuote = pandaQuotes[pandaQuoteIdx % pandaQuotes.length];
-
-  const handleInteractPanda = () => {
-    setPandaWaving(true);
-    setPandaQuoteIdx((prev) => (prev + 1) % pandaQuotes.length);
-  };
-
   const achievementStats = {
     streakDays: streakDaysCount,
     learnedWords: learnedCount,
@@ -456,11 +365,18 @@ export function HomeDashboard({
       <div className="-order-2">
       <WelcomeCenter
         primaryAction={{
-          label: effectiveDueReviewCount > 0 ? `Ôn ${effectiveDueReviewCount} từ đến hạn` : 'Vào bài học',
-          onClick: effectiveDueReviewCount > 0 ? onOpenFlashcard : onContinueLesson,
+          label: current ? 'Tiếp tục bài học' : 'Vào bài học',
+          onClick: onContinueLesson,
         }}
         greeting={greeting}
-        name={greetingName}
+        name={isSignedIn || userProfile.name !== DEFAULT_SELF_STUDY_NAME ? greetingName : ''}
+        onRename={isSelfStudy ? onRenameSelf : undefined}
+        mood={pandaMood}
+        currentWord={current?.hanzi}
+        onPictures={() => {
+          setPictureSession(n => n + 1);
+          requestAnimationFrame(() => document.getElementById('home-pictures')?.scrollIntoView({ block: 'start' }));
+        }}
         currentLevel={learningPath.currentLevel}
         streakDays={streakDaysCount}
         freezeCards={dailyProgress.freezeCards}
@@ -485,179 +401,10 @@ export function HomeDashboard({
           </button>
         ))}
       </nav>
-      {/* Điện thoại: chỉ lời chào và thẻ ôn tập; điều hướng nằm ở thanh dưới đáy. */}
+
       <section className="-order-2 sm:hidden" data-testid="home-mobile-intro">
         <MobileDictSearch />
       </section>
-      {/* =====================================================================
-          1. WELCOME BANNER (CẢNH NỀN ĐA LỚP, CTA & ĐÔN ĐÔN TƯƠNG TÁC)
-          ===================================================================== */}
-      <section
-        data-testid="home-welcome-banner"
-        className="relative hidden sm:block lg:hidden overflow-hidden rounded-[28px] border border-[#c99a2e]/25 shadow-(--ds-shadow-card) animate-rise-in"
-      >
-        <WelcomeBannerArt period={bannerPeriod} className="absolute inset-0 h-full w-full" />
-        <ChineseCultureLayer evening={isEveningBanner} />
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-8 sm:py-7 lg:py-4">
-          <div className={`min-w-0 flex-1 ${isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'}`}>
-            {isSignedIn ? (
-              <p className="text-sm font-semibold opacity-85">
-                {greeting.vi} · <span lang="zh-CN">{greeting.zh}</span>,
-              </p>
-            ) : (
-              // Chưa đăng nhập: chào theo buổi bằng hai thứ tiếng, không gọi tên.
-              <div data-testid="home-guest-greeting">
-                <h2
-                  className={`text-2xl font-extrabold sm:text-[30px] lg:text-2xl tracking-tight ${
-                    isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'
-                  }`}
-                >
-                  {greeting.vi}!
-                </h2>
-                <p className="mt-0.5 text-lg font-semibold opacity-90">
-                  <span lang="zh-CN" className="font-hanzi">{greeting.zh}！</span>{' '}
-                  <span className="text-sm font-medium opacity-80">{greeting.pinyin}</span>
-                </p>
-              </div>
-            )}
-            {!isSignedIn ? null : isEditingName ? (
-              <form
-                className="mt-1 flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  saveName();
-                }}
-              >
-                <input
-                  autoFocus
-                  value={nameDraft}
-                  maxLength={40}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Escape' && setIsEditingName(false)}
-                  aria-label="Tên hiển thị của bạn"
-                  placeholder="Nhập tên của bạn"
-                  data-testid="home-name-input"
-                  className="h-11 w-56 max-w-full rounded-xl border border-[#1A1A2E]/15 bg-white px-3 text-lg font-semibold text-[#1A1A2E]"
-                />
-                <button
-                  type="submit"
-                  aria-label="Lưu tên"
-                  className="w-11 h-11 rounded-xl bg-primary text-on-primary grid place-items-center cursor-pointer active:scale-95 transition"
-                >
-                  <Check className="w-5 h-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Hủy đổi tên"
-                  onClick={() => setIsEditingName(false)}
-                  className={`grid h-11 w-11 cursor-pointer place-items-center rounded-xl ${
-                    isEveningBanner ? 'text-white/80 hover:bg-white/15' : 'text-[#1A1A2E]/70 hover:bg-white/60'
-                  }`}
-                >
-                  <X className="w-5 h-5" aria-hidden="true" />
-                </button>
-              </form>
-            ) : (
-              <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                <h2
-                  data-testid="home-greeting-name"
-                  className={`truncate text-2xl font-extrabold sm:text-[30px] lg:text-2xl tracking-tight ${
-                    isEveningBanner ? 'text-white' : 'text-[#1A1A2E]'
-                  }`}
-                >
-                  {greetingName}
-                </h2>
-                {isSelfStudy && onRenameSelf && (
-                  <button
-                    type="button"
-                    data-testid="home-edit-name-btn"
-                    onClick={() => {
-                      setNameDraft(userProfile.name === DEFAULT_SELF_STUDY_NAME ? '' : userProfile.name);
-                      setIsEditingName(true);
-                    }}
-                    aria-label="Đổi tên hiển thị"
-                    title="Đổi tên hiển thị"
-                    className={`grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl transition-colors ${
-                      isEveningBanner
-                        ? 'text-white/70 hover:bg-white/15 hover:text-white'
-                        : 'text-[#1A1A2E]/55 hover:bg-white/50 hover:text-[#1A1A2E]'
-                    }`}
-                  >
-                    <Pencil className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            <p className="mt-1 text-sm font-medium opacity-90 max-w-xl leading-relaxed">
-              {completedQuestsCount === questItems.length
-                ? 'Tuyệt vời! Bạn đã hoàn thành trọn vẹn mục tiêu hôm nay.'
-                : effectiveDueReviewCount > 0
-                ? `Hôm nay bạn có ${effectiveDueReviewCount} từ cần ôn tập. Dành 5 phút ôn lại để giữ vững trí nhớ nhé!`
-                : 'Mỗi ngày học thêm vài chữ Hán, hành trình HSK của bạn sẽ tiến rất xa.'}
-            </p>
-
-            {/* Nút hành động chính ngay dưới câu chào */}
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                data-testid="home-banner-cta-btn"
-                onClick={effectiveDueReviewCount > 0 ? onOpenFlashcard : onContinueLesson}
-                className="cta-pulse-glow tap-feedback inline-flex min-h-10 items-center gap-2 rounded-2xl bg-primary px-4 py-2 text-xs sm:text-sm font-bold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer"
-              >
-                {effectiveDueReviewCount > 0 ? (
-                  <>
-                    <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Bắt đầu ôn ngay ({effectiveDueReviewCount} từ)</span>
-                  </>
-                ) : (
-                  <>
-                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Học tiếp ngay ({current?.hanzi || 'HSK'})</span>
-                  </>
-                )}
-                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* Tương tác linh vật Đôn Đôn: nhún thở, chớp mắt, vẫy tay & đổi bong bóng thoại khi hover/click */}
-          <div className="relative flex items-center sm:flex-col sm:items-end justify-end gap-2 shrink-0 self-end sm:self-center">
-            <div
-              key={pandaQuoteIdx}
-              data-testid="home-panda-speech-bubble"
-              className="panda-speech-bubble relative max-w-[215px] sm:max-w-[230px] rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-primary/25 px-3.5 py-2 text-xs font-bold text-[#1A1A2E] dark:text-slate-100 shadow-md"
-            >
-              <span className="block leading-snug">{activePandaQuote}</span>
-              <span
-                aria-hidden="true"
-                className="hidden sm:block absolute -bottom-1.5 right-10 w-3 h-3 rotate-45 bg-white/95 dark:bg-slate-900/95 border-r border-b border-primary/25"
-              />
-            </div>
-
-            <button
-              type="button"
-              data-testid="home-panda-interactive"
-              onClick={handleInteractPanda}
-              onMouseEnter={() => setPandaWaving(true)}
-              onMouseLeave={() => setPandaWaving(false)}
-              aria-label="Trò chuyện cùng linh vật Đôn Đôn"
-              title="Bấm vào Đôn Đôn để xem lời nhắn khích lệ mới!"
-              className={`panda-interactive-trigger group relative rounded-2xl p-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary ${
-                pandaWaving ? 'panda-wave-active' : ''
-              }`}
-            >
-              <PandaMascot
-                mood={pandaMood}
-                animated
-                waving={pandaWaving}
-                className="h-24 w-24 shrink-0 drop-shadow-md sm:h-32 sm:w-32 transition-transform duration-300 group-hover:scale-105"
-              />
-            </button>
-          </div>
-        </div>
-      </section>
-
       {/* =====================================================================
           2. STUDY OVERVIEW — 4 STAT CARDS
           ===================================================================== */}
@@ -773,6 +520,15 @@ export function HomeDashboard({
             }}
           />
           </div>
+          <div className="min-w-0" data-bento="path">
+          <LearningPathCard
+            path={learningPath}
+            next={nextLesson}
+            onPickSlide={onPickSlide}
+            onOpenDictionary={onOpenDictionary}
+          />
+          </div>
+
         <section
           aria-labelledby="daily-quests-heading"
           data-testid="home-daily-quests-card"
@@ -860,13 +616,15 @@ export function HomeDashboard({
         </section>
           </div>
           <div className="min-w-0 flex flex-col gap-4 lg:col-span-5" data-bento="review">
+          <div id="home-pictures" className="scroll-mt-20">
+            <PictureWordCard key={pictureSession} slides={slides} onAddSlides={onAddSlides} />
+          </div>
           <SmartReviewCard
             dueCount={effectiveDueReviewCount}
             mistakes={mistakeList}
             reviewedRecords={reviewedRecordCount}
             onReview={onOpenFlashcard}
           />
-          <PictureWordCard />
           <section
             className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
             style={{ '--stagger': 6 } as React.CSSProperties}
@@ -1014,16 +772,6 @@ export function HomeDashboard({
             </div>
         </section>
         )}
-
-        {/* Hàng 3 — Lộ trình HSK */}
-          <div className="min-w-0 lg:col-span-12" data-bento="path">
-          <LearningPathCard
-            path={learningPath}
-            next={nextLesson}
-            onPickSlide={onPickSlide}
-            onOpenDictionary={onOpenDictionary}
-          />
-          </div>
 
         {/* Hàng 4 — Bản đồ thành thạo HSK (toàn chiều ngang) */}
           <div className="animate-rise-in lg:col-span-12" data-bento="mastery" style={{ '--stagger': 8 } as React.CSSProperties}>

@@ -43,6 +43,7 @@ import {
   type MnemonicEntry,
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
+import { characterOrigins, exchanges } from '../../data/wordUsage';
 import { pictureByWord } from '../../data/pictureWords';
 import { ProgressiveImage } from '../ProgressiveImage';
 import { getAuthBearerHeaders } from '../../utils/chineseEngine';
@@ -127,6 +128,7 @@ export function WordDetailCard({
   const canonicalHanzi = getCanonicalHanzi(entry.hanzi);
   const lexicon = CURATED_LEXICON_ENTRIES[canonicalHanzi];
   const picture = pictureByWord.get(canonicalHanzi);
+  const usage = exchanges.filter(item => item.words.includes(canonicalHanzi));
 
   const collocationPhrases = useMemo(() => {
     const word = entry.hanzi;
@@ -550,6 +552,35 @@ export function WordDetailCard({
               </ol>
             )}
 
+            {usage.map(({ scene, lines, words, distinction }) => (
+              <section className="pt-3 space-y-3" key={scene} aria-label={scene}>
+                {distinction && <div className="border-l-2 border-primary pl-3">
+                  <h4 className="font-semibold">Phân biệt {words.slice(0, 2).map((word, index) => (
+                    <React.Fragment key={word}>
+                      {index > 0 && ' và '}
+                      {word === canonicalHanzi ? <span lang="zh-Hans">{word}</span> :
+                        <button type="button" lang="zh-Hans" className="py-1 text-primary-text underline underline-offset-4"
+                          onClick={() => onSelectWord(word)}>{word}</button>}
+                    </React.Fragment>
+                  ))}</h4>
+                  <p className="mt-1 text-sm leading-relaxed">{distinction}</p>
+                </div>}
+                <h4 className="font-semibold">{scene}</h4>
+                {lines.map((line, index) => (
+                  <div key={line.hanzi} className="flex items-start gap-3">
+                    <span className="text-xs mt-2.5 text-ink-muted">{index === 0 ? 'A' : 'B'}</span>
+                    <div>
+                      <button type="button" aria-label={`Nghe ${line.hanzi}`} onClick={() => speakChinese(line.hanzi)}
+                        className="flex min-h-10 items-center gap-2 text-left font-hanzi text-lg leading-relaxed">
+                        <span lang="zh-Hans">{line.hanzi}</span><Volume2 size={16} className="shrink-0" aria-hidden="true"/>
+                      </button>
+                      <p className="text-sm text-ink-muted" lang="zh-Latn-pinyin">{line.pinyin}</p>
+                      <p className="mt-1 text-sm">{line.meaning}</p>
+                    </div>
+                  </div>
+                ))}
+              </section>
+            ))}
             {englishMeanings.length > 0 && (
               <div
                 data-testid="dict-english-meanings"
@@ -924,13 +955,13 @@ export function WordDetailCard({
                   return {
                     char: ch,
                     traditionalChar: ch,
-                    pinyin: mmah?.pinyin?.length ? mmah.pinyin : [entry.pinyin],
-                    sinoVietnamese: entry.hanViet ? [entry.hanViet] : [],
+                    pinyin: mmah?.pinyin?.length ? mmah.pinyin : chars.length === 1 ? [entry.pinyin] : [],
+                    sinoVietnamese: chars.length === 1 && entry.hanViet ? [entry.hanViet] : [],
                     radical: {
-                      char: mmah?.radical || sig?.radical || entry.radical || ch,
-                      name: sig?.radicalName || (mmah?.radical ? `Bộ ${mmah.radical}` : 'Bộ thủ'),
+                      char: mmah?.radical || sig?.radical || (chars.length === 1 && entry.radical) || '—',
+                      name: sig?.radicalName || '',
                       pinyin: '',
-                      meaning: sig?.radicalMeaning || mmah?.definition || '',
+                      meaning: sig?.radicalMeaning || '',
                     },
                     decomposition: mmah?.decomposition || sig?.structure || '',
                     components:
@@ -940,16 +971,12 @@ export function WordDetailCard({
                         role: 'semantic' as const,
                         meaning: c.meaning,
                       })) || mmahComponents,
-                    sixWritings: (mmah?.etymologyTypeVi || 'hình thanh') as
-                      | 'tượng hình'
-                      | 'chỉ sự'
-                      | 'hội ý'
-                      | 'hình thanh',
+                    sixWritings: mmah?.etymologyTypeVi,
                     strokeCount: mmah?.strokeCount || sig?.strokeCount || 0,
                     strokeOrderCode: '',
                     classicalCitations: [] as string[],
                     historicalForms: [],
-                    defaultMnemonic: sig?.mnemonic || mmah?.hint,
+                    defaultMnemonic: sig?.mnemonic,
                   };
                 })
             ).map((charItem, idx) => (
@@ -975,9 +1002,9 @@ export function WordDetailCard({
                             ? ` (Phồn thể: ${charItem.traditionalChar})`
                             : ''}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-semibold">
+                        {charItem.sixWritings && <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-semibold">
                           Lục thư: {charItem.sixWritings.toUpperCase()}
-                        </span>
+                        </span>}
                         {charItem.strokeCount > 0 && (
                           <span
                             data-testid={`dict-char-strokes-${charItem.char}`}
@@ -988,17 +1015,14 @@ export function WordDetailCard({
                         )}
                       </div>
                       <p className="text-xs text-ink-muted mt-1">
-                        Bộ thủ:{' '}
-                        <strong className="font-hanzi text-ink">{charItem.radical.char}</strong> (
-                        {charItem.radical.name}
-                        {charItem.radical.meaning ? ` — ${charItem.radical.meaning}` : ''})
+                        Bộ thủ <strong className="font-hanzi text-ink">{charItem.radical.char}</strong>
+                        {charItem.radical.name && ` (${charItem.radical.name}${charItem.radical.meaning ? ' — ' + charItem.radical.meaning : ''})`}
                         {charItem.decomposition && (
                           <>
                             {' '}· Cấu trúc:{' '}
                             <code className="font-mono text-primary">{charItem.decomposition}</code>{' '}
-                            <span className="text-ink-subtle">
-                              ({describeIdsStructure(charItem.decomposition)})
-                            </span>
+                            {describeIdsStructure(charItem.decomposition) !== charItem.decomposition &&
+                              <span className="text-ink-subtle">({describeIdsStructure(charItem.decomposition)})</span>}
                           </>
                         )}
                       </p>
@@ -1027,6 +1051,10 @@ export function WordDetailCard({
                   )}
                 </div>
 
+                {characterOrigins[charItem.char] && <div className="text-sm leading-relaxed">
+                  <h4 className="font-semibold">Nguồn gốc chữ <span lang="zh-Hans">{charItem.char}</span></h4>
+                  <p className="mt-1">{characterOrigins[charItem.char]}</p>
+                </div>}
                 {/* Component Decomposition (Hình phù / Thanh phù) */}
                 {charItem.components.length > 0 && (
                   <div className="grid gap-2 sm:grid-cols-2">

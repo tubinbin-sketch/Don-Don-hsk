@@ -21,6 +21,19 @@ const phrase = (hanzi: string, pinyin: string, hanViet: string, meaning: string)
 ];
 
 export const COMMON_PHRASE_ROWS: RawDictRow[] = [
+  // Illustrated words missing from the compact dictionary. Level 0 means ungraded.
+  ['面条', 'miàn tiáo', 'diện điều', 0, 'mì sợi', 'n', '', 0, '麵條'],
+  ['课桌', 'kè zhuō', 'khóa trác', 0, 'bàn học', 'n', '', 0, '課桌'],
+  ['融会贯通', 'róng huì guàn tōng', 'dung hội quán thông', 0, 'hiểu thấu và vận dụng linh hoạt', 'i', '', 0, '融會貫通'],
+  ['山水', 'shān shuǐ', 'sơn thủy', 0, 'non nước, sơn thủy', 'n', '', 0, ''],
+  ['熊猫', 'xióng māo', 'hùng miêu', 0, 'gấu trúc', 'n', '', 0, '熊貓'],
+  ['兔子', 'tù zi', 'thố tử', 0, 'thỏ', 'n', '', 0, ''],
+  ['看书', 'kàn shū', 'khán thư', 0, 'đọc sách', 'v', '', 0, '看書'],
+  ['喝水', 'hē shuǐ', 'hát thủy', 0, 'uống nước', 'v', '', 0, ''],
+  ['写字', 'xiě zì', 'tả tự', 0, 'viết chữ', 'v', '', 0, '寫字'],
+  ['打篮球', 'dǎ lán qiú', 'đả lam cầu', 0, 'chơi bóng rổ', 'v', '', 0, '打籃球'],
+  ['雨伞', 'yǔ sǎn', 'vũ tản', 0, 'ô che mưa', 'n', '', 0, '雨傘'],
+
   phrase('你好', 'nǐ hǎo', 'nhĩ hảo', 'xin chào'),
   phrase('您好', 'nín hǎo', 'nâm hảo', 'xin chào (kính trọng)'),
   phrase('你好吗', 'nǐ hǎo ma', 'nhĩ hảo ma', 'bạn khỏe không?'),

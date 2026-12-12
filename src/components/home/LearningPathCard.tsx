@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useReveal } from '../../hooks/useReveal';
 import { Check, ChevronRight, Clock, Route } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
@@ -40,6 +41,37 @@ export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: 
         </span>
       </div>
 
+      <p className="mt-2 text-sm text-ink-muted">Chọn một cấp để học mẫu câu và nghe ví dụ.</p>
+      <ol className="level-trail" aria-label="Tiến độ từng cấp HSK">
+        {path.levels.map((l) => {
+          const pct = l.total ? Math.round((l.learned / l.total) * 100) : 0;
+          const tone =
+            l.status === 'done'
+              ? 'bg-success text-white'
+              : l.status === 'current'
+                ? 'bg-primary text-white ring-2 ring-primary/30'
+                : l.status === 'upcoming'
+                  ? 'bg-surface-2 text-ink'
+                  : 'bg-surface-2 text-ink-subtle opacity-60';
+          return (
+            <li
+              key={l.level}
+              data-testid={`learning-path-level-${l.level}`}
+              data-status={l.status}
+              className="flex flex-col items-center gap-1"
+              title={`HSK ${l.level}: ${STATUS_LABEL[l.status]}${l.total ? ` (${l.learned}/${l.total})` : ''}`}
+            >
+              <Link to={`/van-hoc?hsk=${l.level}`} aria-label={`Học ngữ pháp HSK ${l.level}, ${STATUS_LABEL[l.status]}`}>
+                <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${tone}`}>
+                  {l.status === 'done' ? <Check className="h-4 w-4" aria-hidden="true" /> : l.level}
+                </span>
+                <span className="text-[10px] text-ink-muted tabular-nums">{l.total ? `${pct}%` : '—'}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+
       {path.totalWords === 0 ? (
         <div className="mt-3 rounded-xl bg-surface-2 p-4 text-sm text-ink-muted" data-testid="home-learning-path-empty">
           Bạn chưa có bộ từ nào. Mở Từ điển để thêm từ vào bài học đầu tiên.
@@ -53,37 +85,6 @@ export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: 
         </div>
       ) : (
         <>
-          <ol className="mt-3 grid grid-cols-6 gap-1.5" aria-label="Tiến độ từng cấp HSK">
-            {path.levels.map((l) => {
-              const pct = l.total ? Math.round((l.learned / l.total) * 100) : 0;
-              const tone =
-                l.status === 'done'
-                  ? 'bg-success text-white'
-                  : l.status === 'current'
-                    ? 'bg-primary text-white ring-2 ring-primary/30'
-                    : l.status === 'upcoming'
-                      ? 'bg-surface-2 text-ink'
-                      : 'bg-surface-2 text-ink-subtle opacity-60';
-              return (
-                <li
-                  key={l.level}
-                  data-testid={`learning-path-level-${l.level}`}
-                  data-status={l.status}
-                  className="flex flex-col items-center gap-1"
-                  title={`HSK ${l.level}: ${STATUS_LABEL[l.status]}${l.total ? ` (${l.learned}/${l.total})` : ''}`}
-                >
-                  <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${tone}`}>
-                    {l.status === 'done' ? <Check className="h-4 w-4" aria-hidden="true" /> : l.level}
-                  </span>
-                  <span className="text-[10px] text-ink-muted tabular-nums">{l.total ? `${pct}%` : '—'}</span>
-                  <span className="sr-only">
-                    HSK {l.level}: {STATUS_LABEL[l.status]}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-
           {next ? (
             <button
               type="button"

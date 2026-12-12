@@ -1,24 +1,61 @@
 import React, { useId, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, Volume2 } from 'lucide-react';
+import { ArrowUpRight, BookmarkPlus, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Volume2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PICTURE_WORDS } from '../../data/pictureWords';
+import { dailyPictureIndex, PICTURE_TOPICS, PICTURE_WORDS } from '../../data/pictureWords';
+import { PictureQuiz } from './PictureQuiz';
+import type { VocabSlide } from '../../data/chineseData';
+import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
+import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
 import { speakChinese } from '../../utils/speech';
 import { ProgressiveImage } from '../ProgressiveImage';
 
-export function PictureWordCard({ showcase = false }: { showcase?: boolean }) {
-  const [index, setIndex] = useState(0);
-  const [readyIndex, setReadyIndex] = useState<number | null>(null);
-  const [retainedIndex, setRetainedIndex] = useState<number | null>(null);
+export interface PictureWordCardProps {
+  showcase?: boolean;
+  slides?: VocabSlide[];
+  onAddSlides?: (slides: VocabSlide[]) => void;
+}
+
+const modes = [
+  { id: 'read', label: 'Xem thẻ' },
+  { id: 'guess', label: 'Đoán từ' },
+  { id: 'listen', label: 'Nghe và chọn' },
+] as const;
+
+export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: PictureWordCardProps) {
+  const [mode, setMode] = useState<typeof modes[number]['id']>('read');
+  const [topic, setTopic] = useState('');
+  const cards = PICTURE_TOPICS.find(t => t.name === topic)?.cards ?? PICTURE_WORDS;
+  const [index, setIndex] = useState(() => showcase ? 0 : dailyPictureIndex());
+  const [saved, setSaved] = useState(() => new Set(Object.values(loadStoredSrsRecords(slides)).map(record => record.hanzi)));
+  const [ready, setReady] = useState<typeof cards[number] | null>(null);
+  const [retained, setRetained] = useState<typeof cards[number] | null>(null);
   const [revealed, setRevealed] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const meaningId = useId();
-  const card = PICTURE_WORDS[index];
-  const previous = retainedIndex !== null && retainedIndex !== index ? PICTURE_WORDS[retainedIndex] : null;
+  const card = cards[index];
+  const previous = retained !== card ? retained : null;
 
   function move(step: number) {
-    setRetainedIndex(readyIndex);
-    setIndex((current) => (current + step + PICTURE_WORDS.length) % PICTURE_WORDS.length);
+    setRetained(ready);
+    setIndex((current) => (current + step + cards.length) % cards.length);
     setRevealed(false);
+  }
+
+  function openTopic(name: string, start = 0) {
+    setIndex(start);
+    setTopic(name);
+    setRetained(ready);
+    setRevealed(false);
+  }
+
+  function saveCard() {
+    if (!onAddSlides || saved.has(card.word)) return;
+    const result = quickAddWordToPersonalFlashcards({
+      hanzi: card.word, pinyin: card.pinyin, meaning: card.meaning, hskLevel: slides.find(s => s.hanzi === card.word)?.hskLevel || 'Học qua tranh',
+      sourceLabel: 'Học qua tranh',
+      exampleHanzi: card.example.hanzi, examplePinyin: card.example.pinyin, exampleMeaning: card.example.meaning,
+    }, slides, onAddSlides);
+    if (result.slide) setSaved(prev => new Set(prev).add(card.word));
   }
 
   return (
@@ -27,7 +64,7 @@ export function PictureWordCard({ showcase = false }: { showcase?: boolean }) {
       aria-label="Học từ qua tranh"
       aria-roledescription="bộ thẻ"
       onKeyDown={(event) => {
-        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        if (mode !== 'read' || event.target instanceof HTMLSelectElement || event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
           move(event.key === 'ArrowLeft' ? -1 : 1);
@@ -36,16 +73,38 @@ export function PictureWordCard({ showcase = false }: { showcase?: boolean }) {
     >
       <div className="picture-reader-head">
         <h2>{showcase ? 'Học thử qua tranh' : 'Học qua tranh'}</h2>
+        <select aria-label="Chọn chủ đề tranh" value={topic} onChange={e => openTopic(e.target.value)}>
+          <option value="">Tất cả · {PICTURE_WORDS.length} từ</option>
+          {PICTURE_TOPICS.map(t => <option key={t.name} value={t.name}>{t.name} · {t.cards.length}</option>)}
+        </select>
+      </div>
+      <div className="picture-toolbar">
+        <div className="picture-modes" role="group" aria-label="Cách học">
+          {modes.map(m => <button key={m.id} type="button" aria-pressed={mode === m.id}
+            onClick={() => {
+              if (mode === m.id) return;
+              setMode(m.id);
+              setRevealed(false);
+              setRetained(null);
+              setReady(null);
+            }}>{m.label}</button>)}
+        </div>
+        {mode === 'read' && (
         <div className="picture-navigation">
-          <span className="picture-card-count" aria-label={`Tranh ${index + 1} trên ${PICTURE_WORDS.length}`}>{index + 1} / {PICTURE_WORDS.length}</span>
+          {!showcase && <button type="button" className="picture-today" onClick={() => openTopic('', dailyPictureIndex())}>Từ hôm nay</button>}
+          <span className="picture-card-count">{index + 1} / {cards.length}</span>
           <button type="button" aria-label="Xem tranh trước" onClick={() => move(-1)}><ChevronLeft size={20} /></button>
           <button type="button" aria-label="Xem tranh tiếp theo" onClick={() => move(1)}><ChevronRight size={20} /></button>
         </div>
+        )}
       </div>
+      {mode !== 'read' ? (
+        <PictureQuiz key={topic + mode} cards={cards} listen={mode === 'listen'} onClose={() => setMode('read')} />
+      ) : (
       <figure className="picture-word-card">
         <div
           className="picture-stage"
-          aria-busy={readyIndex !== index}
+          aria-busy={ready !== card}
           onTouchStart={({ touches }) => {
             touch.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
           }}
@@ -69,8 +128,8 @@ export function PictureWordCard({ showcase = false }: { showcase?: boolean }) {
             width="800"
             height="500"
             className="picture-stage-image"
-            onImageLoaded={() => setReadyIndex(index)}
-            onImageError={() => setReadyIndex(index)}
+            onImageLoaded={() => setReady(card)}
+            onImageError={() => setReady(card)}
             fallback={<span lang="zh-Hans" className="font-hanzi">{card.word}</span>}
           />
         </div>
@@ -98,12 +157,19 @@ export function PictureWordCard({ showcase = false }: { showcase?: boolean }) {
               {revealed ? <EyeOff size={17} /> : <Eye size={17} />}
               {revealed ? 'Ẩn nghĩa' : 'Xem nghĩa'}
             </button>
+            {onAddSlides && <button type="button" onClick={saveCard} disabled={saved.has(card.word)}>
+              {saved.has(card.word) ? <><Check size={16}/> Đã lưu</> : <><BookmarkPlus size={16}/> Lưu Flashcard</>}
+            </button>}
             <Link className="picture-dictionary" to={`/tu-dien?q=${encodeURIComponent(card.word)}`}>
               Tra từ điển <ArrowUpRight size={17} />
+            </Link>
+            <Link className="picture-dictionary" to={`/tu-dien?dich=${encodeURIComponent(card.example.hanzi)}`}>
+              Dịch câu <ArrowUpRight size={17} />
             </Link>
           </div>
         </figcaption>
       </figure>
+      )}
     </section>
   );
 }

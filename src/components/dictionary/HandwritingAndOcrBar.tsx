@@ -134,6 +134,11 @@ export function HandwritingAndOcrBar({
   } | null>(null);
 
   const ocrRequest = useRef(0);
+  const scan = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    ocrRequest.current++;
+    scan.current?.abort();
+  }, [activeTool]);
 
   const redrawCanvas = (allStrokes: StrokePoint[][], activeStroke: StrokePoint[] | null) => {
     const canvas = canvasRef.current;
@@ -224,6 +229,9 @@ export function HandwritingAndOcrBar({
   };
 
   const handleImageOcrUpload = async (file?: File | null) => {
+    scan.current?.abort();
+    const request = new AbortController();
+    scan.current = request;
     const id = ++ocrRequest.current;
     setOcrResult(null);
     setOcrStatus('');
@@ -237,25 +245,42 @@ export function HandwritingAndOcrBar({
         return;
       }
       const Detector = (window as Window & { TextDetector?: new () => { detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]> } }).TextDetector;
-      if (!Detector) {
-        setOcrStatus('Trình duyệt này chưa hỗ trợ nhận chữ từ ảnh. Bạn có thể sao chép chữ bằng công cụ ảnh của điện thoại rồi dán vào mục Dịch câu.');
-        return;
-      }
       setOcrStatus('Đang nhận chữ trong ảnh…');
       let image: ImageBitmap | undefined;
+      const timer = window.setTimeout(() => {
+        request.abort();
+        if (id === ocrRequest.current) {
+          ocrRequest.current++;
+          setOcrStatus('Nhận chữ quá lâu. Hãy cắt ảnh sát dòng chữ và thử lại.');
+        }
+      }, 45000);
       try {
         image = await createImageBitmap(file);
-        const lines = await new Detector().detect(image);
-        const text = lines.map(line => line.rawValue).join(' ').trim();
+        request.signal.throwIfAborted();
+        let text = '';
+        if (Detector) {
+          try {
+            const lines = await new Detector().detect(image);
+            text = lines.map(line => line.rawValue).join(' ').trim();
+          } catch { /* Use local recognition if the native detector cannot read it. */ }
+        }
+        if (!/\p{Script=Han}/u.test(text)) {
+          request.signal.throwIfAborted();
+          setOcrStatus('Đang nhận chữ giản thể trên thiết bị…');
+          const { recognizeChinese } = await import('../../utils/localOcr');
+          text = await recognizeChinese(image, request.signal);
+        }
         if (id !== ocrRequest.current) return;
-        if (!text) { setOcrStatus('Không đọc được chữ. Hãy chọn ảnh rõ hơn.'); return; }
-        const parts = await segmentChineseParagraph(text.slice(0, 260));
+        text = text.replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '').slice(0, 260);
+        if (!/\p{Script=Han}/u.test(text)) { setOcrStatus('Không đọc được chữ. Hãy chọn ảnh rõ hơn.'); return; }
+        const parts = await segmentChineseParagraph(text);
         if (id !== ocrRequest.current) return;
         setOcrResult({ text, pinyin: parts.pinyinLine, translation: '', words: [...new Set(parts.tokens.filter(t => t.entry).map(t => t.text))] });
         setOcrStatus('');
       } catch {
         if (id === ocrRequest.current) setOcrStatus('Không đọc được ảnh này. Hãy thử ảnh khác hoặc nhập câu trực tiếp.');
       } finally {
+        window.clearTimeout(timer);
         image?.close();
       }
       return;
@@ -318,7 +343,7 @@ export function HandwritingAndOcrBar({
                 Bảng viết tay nhận dạng chữ Hán (Không phụ thuộc thứ tự nét)
               </h3>
               <p className="text-xs text-ink-muted">
-                Vẽ chữ Hán lên ôễễ 米字格 bên dưới ({strokes.length} nét đã vẽ) — chọn chữ gợi ý để tra ngay
+                Vẽ chữ Hán lên ô 米字格 bên dưới ({strokes.length} nét đã vẽ) — chọn chữ gợi ý để tra ngay
               </p>
             </div>
             <button
@@ -412,12 +437,12 @@ export function HandwritingAndOcrBar({
                 Quét chữ Hán từ ảnh (OCR) & Tách từ tra nhanh
               </h3>
               <p className="text-xs text-ink-muted">
-                Tải ảnh trang sách, đề thi hoặc biển hiệu tiếng Trung (tối đa 5MB, PNG/JPG/WEBP)
+                Ảnh được xử lý ngay trên thiết bị. Chọn ảnh chữ giản thể rõ nét, tối đa 5 MB. Mỗi lần đọc tối đa 260 ký tự.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setActiveTool('none')}
+              aria-label="Đóng công cụ" onClick={() => setActiveTool('none')}
               className="w-8 h-8 rounded-lg grid place-items-center text-ink-muted hover:bg-surface-2 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -425,13 +450,18 @@ export function HandwritingAndOcrBar({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary cursor-pointer hover:bg-primary-hover transition">
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary cursor-pointer focus-within:ring-2">
+              <Camera size={17} /> Chụp ảnh
+              <input type="file" accept="image/*" capture="environment" className="sr-only"
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleImageOcrUpload(file); e.target.value = ''; }} />
+            </label>
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-ink cursor-pointer focus-within:ring-2">
               <Upload className="w-4 h-4" />
               Chọn ảnh từ thiết bị
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                className="hidden"
+                className="sr-only"
                 data-testid="dict-ocr-file-input"
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleImageOcrUpload(file); e.target.value = ''; }}
               />
@@ -445,7 +475,7 @@ export function HandwritingAndOcrBar({
               <Sparkles className="w-3.5 h-3.5 text-primary" />
               Xem ví dụ nhận chữ
             </button>
-            {ocrStatus && <span className="text-xs text-primary font-medium">{ocrStatus}</span>}
+            {ocrStatus && <span role="status" className="text-xs text-primary font-medium">{ocrStatus}</span>}
           </div>
 
           {ocrResult && (

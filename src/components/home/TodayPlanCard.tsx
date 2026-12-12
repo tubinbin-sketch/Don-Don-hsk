@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Check, ChevronRight, ListChecks, Mic, PenLine, RotateCcw, Sparkles } from 'lucide-react';
 import type { NextLessonPick, PlanItem, PlanItemId } from '../../utils/dashboardSummary';
+import { loadStudyTimeLog, studyMinutesOn } from '../../utils/studyTime';
 import { lastSevenDays } from '../../utils/dashboardSummary';
 
 interface TodayPlanCardProps {
@@ -26,7 +27,12 @@ const ICONS: Record<PlanItemId, React.ComponentType<{ className?: string }>> = {
 /** "Học hôm nay": resume point + today's plan + 7-day activity strip, all from persisted progress. */
 export function TodayPlanCard({ items, resume, next, activeDates, onContinue, onPickSlide, onOpen }: TodayPlanCardProps) {
   const doneCount = items.filter((i) => i.completed).length;
-  const week = lastSevenDays(activeDates);
+  const log = loadStudyTimeLog();
+  const week = lastSevenDays(activeDates).map(day => ({
+    ...day, minutes: studyMinutesOn(log, day.key), active: day.active || log[day.key] > 0,
+  }));
+  const minutes = week.reduce((sum, day) => sum + day.minutes, 0);
+  const maxMinutes = Math.max(1, ...week.map(day => day.minutes));
   return (
     <section
       data-testid="home-today-plan"
@@ -112,14 +118,14 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
 
       {week.some((d) => d.active) ? (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="text-xs text-ink-muted">7 ngày qua · {week.filter((d) => d.active).length} ngày có học</p>
+          <p className="text-xs text-ink-muted">7 ngày qua · {minutes} phút · {week.filter((d) => d.active).length} ngày có học</p>
           <ol className="mt-2 grid grid-cols-7 gap-1.5" aria-label="Hoạt động 7 ngày qua" data-testid="today-plan-week">
             {week.map((d) => (
               <li key={d.key} className="flex flex-col items-center gap-1">
-                <span
-                  className={`h-6 w-full rounded-md ${d.active ? 'bg-primary' : 'bg-surface-2'} ${d.isToday ? 'ring-2 ring-primary/30' : ''}`}
-                  title={`${d.key}: ${d.active ? 'có học' : 'chưa học'}`}
-                />
+                <span className="text-xs text-ink-muted tabular-nums">{d.minutes || '–'}</span>
+                <span className="week-track" aria-label={`${d.key}, ${d.minutes} phút, ${d.active ? 'có học' : 'chưa học'}`}>
+                  <span style={{ height: d.active ? `max(4px, ${100 * d.minutes / maxMinutes}%)` : 0 }} />
+                </span>
                 <span className={`text-[10px] ${d.isToday ? 'font-bold text-ink' : 'text-ink-muted'}`}>{d.label}</span>
               </li>
             ))}
@@ -127,7 +133,7 @@ export function TodayPlanCard({ items, resume, next, activeDates, onContinue, on
         </div>
       ) : (
         <p className="mt-3 border-t border-border pt-3 text-xs text-ink-muted" data-testid="today-plan-week-empty">
-          Hoàn thành mục đầu tiên ở trên để bắt đầu chuỗi ngày học của bạn 🔥
+          Hoàn thành mục đầu tiên ở trên để bắt đầu chuỗi ngày học của bạn.
         </p>
       )}
     </section>

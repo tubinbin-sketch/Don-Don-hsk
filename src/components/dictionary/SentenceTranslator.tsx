@@ -4,10 +4,12 @@ import type { VocabSlide } from '../../data/chineseData';
 import { speakChinese } from '../../utils/speech';
 import { hasHanzi } from '../../utils/dictionarySearch';
 import { segmentChineseParagraph, type SegmentedParagraphResult } from '../../utils/sentenceSegmenter';
+import { sentenceNotes } from '../../utils/sentenceNotes';
 import { translateSentence, type Translation, type TranslationDirection } from '../../utils/sentenceTranslation';
 
 const EXAMPLES = [
   ['我想喝茶。', 'Tôi muốn uống trà.'],
+  ['我们一起去旅行吧！', 'Chúng mình cùng đi du lịch nhé!'],
   ['明天见！', 'Hẹn mai gặp!'],
 ];
 
@@ -37,6 +39,7 @@ export function SentenceTranslator({ initialText, active, slides, onSelectWord }
   const revision = useRef(0);
   const manualDirection = useRef(false);
   const fromChinese = direction === 'zh-vi';
+  const notes = sentenceNotes(result?.chinese || (fromChinese && message ? text : ''));
   const sourceLabel = fromChinese ? 'Tiếng Trung' : 'Tiếng Việt';
   const targetLabel = fromChinese ? 'Tiếng Việt' : 'Tiếng Trung';
 
@@ -179,6 +182,13 @@ export function SentenceTranslator({ initialText, active, slides, onSelectWord }
           {!result && message && fromChinese && <button type="button" className="translation-link" onClick={showWords}><BookOpen size={16}/> Tra từng từ</button>}
         </div>
       </div>
+      {notes.length > 0 && <section className="space-y-2 border-l-2 border-primary pl-4 text-sm" aria-label="Gợi ý ngữ pháp">
+        <h3 className="font-semibold">Gợi ý ngữ pháp</h3>
+        {notes.map(note => <div key={note.pattern}>
+          <p className="font-medium text-primary-text">{note.pattern}</p>
+          <p className="mt-1 leading-relaxed text-ink-muted">{note.explanationVi}</p>
+        </div>)}
+      </section>}
       <div className="translation-examples">
         <span>Câu mẫu</span>
         {EXAMPLES.map(pair => <button type="button" key={pair[0]} lang={fromChinese ? 'zh-CN' : 'vi'} onClick={() => {

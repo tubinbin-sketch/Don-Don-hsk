@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pictureByWord } from '../../data/pictureWords';
 import { NotebookMatchGame } from './NotebookMatchGame';
 import {
   ArrowLeft,
@@ -409,6 +410,7 @@ export function DictionaryStudio({
 
   const handleQuickAddToFlashcards = useCallback(
     (entry: DictEntry) => {
+      const example = pictureByWord.get(entry.hanzi)?.example;
       const result = quickAddWordToPersonalFlashcards(
         {
           hanzi: entry.hanzi,
@@ -419,6 +421,9 @@ export function DictionaryStudio({
           meaning: entry.meaning || entry.hanzi,
           hskLevel: levelLabel(entry.level),
           partOfSpeech: entry.pos[0] || '',
+          exampleHanzi: example?.hanzi,
+          examplePinyin: example?.pinyin,
+          exampleMeaning: example?.meaning,
           sourceLabel: 'Lưu nhanh từ Từ điển',
         },
         slides,

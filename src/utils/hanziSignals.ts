@@ -104,21 +104,8 @@ const CURATED_HANZI_SIGNALS: Record<string, Omit<HanziDecompSignal, 'char'>> = {
   },
 };
 
-export function decomposeHanzi(char: string): HanziDecompSignal {
-  const first = Array.from(char || '')[0] || '字';
+export function decomposeHanzi(char: string): HanziDecompSignal | null {
+  const first = Array.from(char)[0];
   const hit = CURATED_HANZI_SIGNALS[first];
-  if (hit) {
-    return { char: first, ...hit };
-  }
-  return {
-    char: first,
-    radical: first,
-    radicalName: 'Bộ thủ',
-    radicalMeaning: 'Bộ thủ cơ sở',
-    structure: 'Trái – Phải (⿰)',
-    strokeCount: 8,
-    components: [{ part: first, name: first, meaning: 'thành phần cấu tạo chữ' }],
-    etymology: `Chữ Hán "${first}" kết hợp bộ thủ biểu ý và thành phần biểu âm trong hệ thống HSK 3.0.`,
-    mnemonic: `Ghi nhớ mặt chữ "${first}" qua bộ thủ và ngữ cảnh câu ví dụ.`,
-  };
+  return hit ? { char: first, ...hit } : null;
 }

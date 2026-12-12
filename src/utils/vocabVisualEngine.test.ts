@@ -9,7 +9,7 @@ import {
   resolveSemanticVisualProfile,
 } from './vocabVisualEngine';
 import { INITIAL_VOCAB_SLIDES } from '../data/chineseData';
-import { PICTURE_WORDS, pictureByWord } from '../data/pictureWords';
+import { PICTURE_WORDS, PICTURE_TOPICS, pictureByWord } from '../data/pictureWords';
 
 test('Auto Semantic Vocabulary Visual Engine maps family and people words to family_home and friends_community', () => {
   const jiaTing = resolveSemanticVisualProfile('家庭', 'gia đình, mái ấm', 'jiā tíng');
@@ -115,12 +115,14 @@ test('data URL của hình dự phòng không chứa ký tự làm hỏng thuộ
 });
 
 test('Mỗi thẻ có một tranh cục bộ riêng, câu ví dụ chứa từ và trùng tranh trong bài học', () => {
-  assert.equal(pictureByWord.size, PICTURE_WORDS.length);
+  assert.equal(pictureByWord.size, 100);
+  assert.equal(PICTURE_TOPICS.length, 10);
+  assert.ok(PICTURE_TOPICS.every((t) => t.cards.length === 10));
   assert.equal(new Set(PICTURE_WORDS.map((card) => card.image)).size, PICTURE_WORDS.length);
   for (const { word, image, example, alt } of PICTURE_WORDS) {
     assert.ok(example.hanzi.includes(word), word);
     assert.ok(alt && example.pinyin && example.meaning);
-    assert.match(image, /^\/(illustrations|brand)\/[\w-]+\.webp$/);
+    assert.match(image, /^\/(illustrations|brand)\/(?:words\/)?[\w-]+\.webp$/);
     assert.ok(fs.existsSync(path.join('public', image)), image);
     const slide = INITIAL_VOCAB_SLIDES.find((item) => item.hanzi === word);
     if (slide) assert.equal(slide.imageUrl, image);

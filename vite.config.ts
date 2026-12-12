@@ -64,9 +64,10 @@ export default defineConfig(() => {
           // Bấm thông báo nhắc giữ chuỗi thì mở lại ứng dụng (src/utils/streakReminder.ts).
           importScripts: ['/streak-reminder-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
-          // Kho từ điển (~1,2 MB) và dictionaryWorker (~1,2 MB): không nạp sẵn lúc cài,
-          // chỉ lưu lại sau lần tra từ đầu tiên (xem runtimeCaching bên dưới).
-          globIgnores: ['**/hsk-dictionary-*.js', '**/dictionaryWorker-*.js', 'illustrations/riverside-tram*.webp'],
+          // Cache large optional resources on demand, including only pictures the learner visits.
+          globIgnores: ['**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
+            'illustrations/riverside-tram*.webp', 'illustrations/words/*.webp',
+            '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
@@ -101,7 +102,7 @@ export default defineConfig(() => {
               // Kho từ điển & worker tra từ: lưu lại sau lần tra đầu để lần sau mở ngay cả khi offline.
               urlPattern: ({ url }) =>
                 url.origin === self.location.origin &&
-                /\/assets\/(?:hsk-dictionary|dictionaryWorker)-[^/]+\.js$/i.test(url.pathname),
+                /\/assets\/(?:hskDictionary-[^/]+\.json|(?:dictionaryWorker|tesseract-core[^/]*|worker\.min)-[^/]+\.js|ocr-[^/]+\/chi_sim\.traineddata\.gz)$/i.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'hsk-dictionary-cache',
@@ -111,7 +112,7 @@ export default defineConfig(() => {
             },
             {
               urlPattern: ({ url }) =>
-                url.origin === self.location.origin && /^\/illustrations\/(?:.+\.svg|riverside-tram(?:-small)?\.webp)$/i.test(url.pathname),
+                url.origin === self.location.origin && /^\/illustrations\/(?:.+\.svg|(?:riverside-tram(?:-small)?|words\/[\w-]+)\.webp)$/i.test(url.pathname),
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'vocab-illustrations-cache',
@@ -190,6 +191,10 @@ export default defineConfig(() => {
       sourcemap: false,
       rolldownOptions: {
         output: {
+          // Tesseract appends the language filename, so version the directory instead.
+          assetFileNames: (asset) => asset.names.includes('chi_sim.traineddata.gz')
+            ? 'assets/ocr-[hash]/[name][extname]'
+            : 'assets/[name]-[hash][extname]',
           manualChunks(moduleId) {
             if (moduleId.includes('node_modules')) {
               if (
@@ -218,9 +223,6 @@ export default defineConfig(() => {
                 return 'vendor-react';
               }
               return undefined; // let Vite split remaining libs per importer (avoids one 700 kB catch-all)
-            }
-            if (moduleId.includes('/src/data/dictionary/')) {
-              return 'hsk-dictionary';
             }
             if (moduleId.includes('/src/data/chineseData')) {
               return 'hsk-vocab-data';

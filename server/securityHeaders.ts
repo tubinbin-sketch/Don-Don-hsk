@@ -12,6 +12,7 @@ const DIRECTIVES: Array<[string, string[]]> = [
     'script-src',
     [
       "'self'",
+      "'wasm-unsafe-eval'", // Local Chinese OCR in the worker. JS eval remains blocked.
       'https://apis.google.com',
       'https://www.gstatic.com',
       'https://www.google.com',

@@ -5,16 +5,14 @@
  * worker (trình duyệt cũ, bản build không hỗ trợ) thì tự nạp kho và tra ngay
  * trên luồng chính. Kho được nạp động nên không nằm trong bundle đầu tiên.
  */
-import { COMMON_PHRASE_ROWS } from '../data/dictionary/commonPhrases';
+import { loadDictionary } from './loadDictionary';
 import {
-  buildDictionaryIndex,
   frequentWords,
   relatedWords,
   searchDictionary,
   type DictEntry,
   type DictionaryIndex,
   type DictSearchHit,
-  type RawDictRow,
 } from './dictionarySearch';
 import { getDictionaryV2Client } from './dictionaryV2Client';
 import { pinyinNoSpaceKey } from './dictionaryV2Types';
@@ -103,11 +101,12 @@ function askWorker<T>(message: Record<string, unknown>): Promise<T> {
 async function getLocalIndex(): Promise<DictionaryIndex> {
   if (localIndex) return localIndex;
   if (!localLoading) {
-    localLoading = import('../data/dictionary/hskDictionary.json').then((mod) => {
-      const payload = (mod.default ?? mod) as unknown as { entries: RawDictRow[] };
-      localIndex = buildDictionaryIndex([...(payload.entries || []), ...COMMON_PHRASE_ROWS]);
-      entryCount = localIndex.entries.length;
-      return localIndex;
+    localLoading = loadDictionary().then((loaded) => {
+      entryCount = loaded.entries.length;
+      return localIndex = loaded;
+    }).catch((error) => {
+      localLoading = null;
+      throw error;
     });
   }
   return localLoading;

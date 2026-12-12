@@ -1,3 +1,6 @@
+import { PICTURE_WORDS } from '../data/pictureWords';
+import { exchanges } from '../data/wordUsage';
+import { HSK_GRAMMAR_LIBRARY } from '../data/grammarLibrary';
 import { READING_PASSAGES } from '../data/readingLibrary';
 import { SHADOWING_LIBRARY } from './shadowing';
 import type { VocabSlide } from '../data/chineseData';
@@ -16,6 +19,9 @@ export interface Translation {
 }
 
 const examples = [
+  ...PICTURE_WORDS.map(card => card.example),
+  ...exchanges.flatMap(exchange => exchange.lines),
+  ...HSK_GRAMMAR_LIBRARY.flatMap(point => point.examples.map(({ zh, pinyin, vi }) => ({ hanzi: zh, pinyin, meaning: vi }))),
   { hanzi: '这是一本很好的汉越词典。', pinyin: 'Zhè shì yì běn hěn hǎo de Hàn-Yuè cídiǎn.', meaning: 'Đây là một cuốn từ điển Hán - Việt rất hay.' },
   ...SHADOWING_LIBRARY,
   ...READING_PASSAGES.flatMap(passage => passage.lines),

@@ -3,14 +3,12 @@
  * ngoài luồng chính, nên ô tra từ không bị giật khi gõ. Nếu trình duyệt không
  * tạo được worker, dictionaryClient tự tra ngay trên luồng chính.
  */
-import { COMMON_PHRASE_ROWS } from '../data/dictionary/commonPhrases';
+import { loadDictionary } from '../utils/loadDictionary';
 import {
-  buildDictionaryIndex,
   frequentWords,
   relatedWords,
   searchDictionary,
   type DictionaryIndex,
-  type RawDictRow,
 } from '../utils/dictionarySearch';
 
 export type DictWorkerRequest =
@@ -25,10 +23,11 @@ let loading: Promise<DictionaryIndex> | null = null;
 async function getIndex(): Promise<DictionaryIndex> {
   if (index) return index;
   if (!loading) {
-    loading = import('../data/dictionary/hskDictionary.json').then((mod) => {
-      const payload = (mod.default ?? mod) as unknown as { entries: RawDictRow[] };
-      index = buildDictionaryIndex([...(payload.entries || []), ...COMMON_PHRASE_ROWS]);
-      return index;
+    loading = loadDictionary().then((loaded) => {
+      return index = loaded;
+    }).catch((error) => {
+      loading = null;
+      throw error;
     });
   }
   return loading;
