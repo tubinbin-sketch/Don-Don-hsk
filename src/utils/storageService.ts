@@ -322,7 +322,7 @@ export function runStorageMigrations(
             if (
               s.hanzi.trim() === '既哦' ||
               s.hanzi.trim() === '既 哦' ||
-              ((s.id === 'slide-25' || s.index === 25) && s.hanzi.trim() !== '既然')
+              (s.id === 'slide-25' && s.hanzi.trim() !== '既然')
             ) {
               hasLegacySlide = true;
             }

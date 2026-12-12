@@ -179,7 +179,7 @@ export function DictionaryStudio({
   slides: VocabSlide[];
   onAddSlides: (slides: VocabSlide[]) => void;
   onOpenWritingModal: (slide: VocabSlide) => void;
-  onGoFlashcards: () => void;
+  onGoFlashcards: (word?: string) => void;
   onGoShadowing?: (hanzi?: string) => void;
   initialQuery?: string;
   initialTranslation?: string | null;
@@ -289,6 +289,7 @@ export function DictionaryStudio({
     let active = true;
     setRelated([]);
     if (selected) {
+      if (window.matchMedia('(max-width: 1023px)').matches) window.scrollTo({ top: 0, behavior: 'instant' });
       lookupRelated(selected.hanzi, 12).then(words => {
         if (active) setRelated(words);
       }).catch(() => {});
@@ -518,7 +519,7 @@ export function DictionaryStudio({
 
   return (
     <section className="space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
-      <header data-testid="dictionary-room-header" className="dictionary-masthead">
+      <header data-testid="dictionary-room-header" className={`dictionary-masthead ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
         <h1 id="dictionary-heading" className="font-serif text-2xl font-semibold text-ink sm:text-3xl">
           Từ điển Hán ngữ <span lang="zh-CN" className="font-hanzi text-sm font-normal text-ink-muted">汉语词典</span>
         </h1>
@@ -533,13 +534,13 @@ export function DictionaryStudio({
             }}>
             <Bookmark size={16} aria-hidden="true" /> Sổ tay
           </button>
-          <button type="button" className="dictionary-action" onClick={onGoFlashcards}>
+          <button type="button" className="dictionary-action" onClick={() => onGoFlashcards()}>
             <Layers size={16} aria-hidden="true" /> Ôn Flashcard
           </button>
         </div>
       </header>
 
-      <nav aria-label="Công cụ từ điển" data-testid="dictionary-mode-tabs" className="dictionary-mode-nav">
+      <nav aria-label="Công cụ từ điển" data-testid="dictionary-mode-tabs" className={`dictionary-mode-nav ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
         {([
           ['search', 'Tra từ'], ['translate', 'Dịch câu'], ['grammar', 'Ngữ pháp'],
           ['radicals', 'Bộ thủ'], ['analyzer', 'Đoạn văn'],
@@ -605,7 +606,7 @@ export function DictionaryStudio({
       {/* 2. Search Area: Ô tìm kiếm lớn, viết tay/OCR và lịch sử tra cứu nhanh */}
       <div
         data-testid="dictionary-search-area"
-        className="glass-surface-strong rounded-3xl p-5 sm:p-6 space-y-4"
+        className={`glass-surface-strong rounded-3xl p-5 sm:p-6 space-y-4 ${selected ? 'hidden lg:block' : ''}`}
       >
         <DictionarySearchBar
           value={query}
@@ -990,7 +991,7 @@ export function DictionaryStudio({
                 onAddToDeck={() => addToDeck()}
                 onAddToFlashcards={() => {
                   handleQuickAddToFlashcards(selected);
-                  onGoFlashcards();
+                  onGoFlashcards(selected.hanzi);
                 }}
                 onPractiseWriting={() => {
                   if (!alreadyInDeck) onAddSlides([slideForEntry]);

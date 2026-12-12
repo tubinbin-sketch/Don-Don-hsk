@@ -202,31 +202,9 @@ export interface SrsWordRecord {
 
 export const STORAGE_KEY_SRS_MISTAKE_BOOK = 'hanu_student_srs_mistake_book_v2';
 
-export function getInitialSrsRecords(slides: VocabSlide[]): Record<string, SrsWordRecord> {
-  const defaults: Record<string, SrsWordRecord> = {};
-  const seedHanzis = ['温暖', '融会贯通', '坚持'];
-  const now = Date.now();
-
-  slides.forEach((s) => {
-    if (seedHanzis.includes(s.hanzi)) {
-      const isDifficult = s.hanzi === '融会贯通';
-      defaults[s.id] = {
-        slideId: s.id,
-        hanzi: s.hanzi,
-        pinyin: s.pinyin,
-        hanViet: s.hanViet,
-        meaning: s.meaning,
-        hskLevel: s.hskLevel,
-        rating: isDifficult ? 'forgot' : 'hard',
-        intervalLabel: isDifficult ? 'Ôn lại ngay (1 phút)' : 'Cần củng cố (10 phút)',
-        reviewCount: 1,
-        inMistakeBook: true,
-        nextReviewTimestamp: isDifficult ? now - 1000 : now + 10 * 60 * 1000,
-        updatedAt: 'Hôm nay',
-      };
-    }
-  });
-  return defaults;
+// A word enters the schedule only after the learner saves or rates it.
+export function getInitialSrsRecords(_slides: VocabSlide[]): Record<string, SrsWordRecord> {
+  return {};
 }
 
 export function getStudentSrsStorageKey(studentId?: string): string {

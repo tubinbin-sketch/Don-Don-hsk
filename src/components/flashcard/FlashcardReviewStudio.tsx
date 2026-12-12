@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Clock3,
@@ -135,6 +136,7 @@ function HighlightedExample({ text, word }: { text: string; word: string }) {
 }
 
 interface SessionState {
+  singleWord?: string;
   filter: ReviewFilter;
   queue: string[];
   pos: number;
@@ -212,9 +214,16 @@ export function FlashcardReviewStudio({
     [slides, srsRecords]
   );
 
-  const [session, setSession] = useState<SessionState>(() =>
-    startSession(counts.due > 0 ? 'due' : counts.new > 0 ? 'new' : 'random')
-  );
+  const [params] = useSearchParams();
+  const [session, setSession] = useState<SessionState>(() => {
+    const word = params.get('tu');
+    const requested = word && slides.find(slide => slide.hanzi === word);
+    if (requested) {
+      const filter = !srsRecords[requested.id] ? 'new' : isDueRecord(srsRecords[requested.id], now) ? 'due' : 'random';
+      return { ...startSession(filter, [requested.id]), singleWord: requested.hanzi };
+    }
+    return startSession(counts.due > 0 ? 'due' : counts.new > 0 ? 'new' : 'random');
+  });
   const [flipped, setFlipped] = useState(false);
 
   const [autoPlay, setAutoPlay] = useState(() => readBool(AUTOPLAY_KEY, true));
@@ -474,7 +483,7 @@ export function FlashcardReviewStudio({
       }`}
     >
       {/* ---------------- Bộ thẻ: chọn bộ, tiến độ, tùy chọn ---------------- */}
-      <aside aria-label="Bộ thẻ và tùy chọn" hidden={focusMode} className="min-w-0 space-y-4 lg:sticky lg:top-4">
+      <aside aria-label="Bộ thẻ và tùy chọn" hidden={focusMode} className={`min-w-0 space-y-4 lg:sticky lg:top-4 ${session.singleWord && !finished ? 'srs-quick-options' : ''}`}>
         <div data-testid="flashcard-studio-header" data-skill="vocab" className="reveal hidden lg:flex items-start gap-2.5">
           <span className="skill-chip h-9 w-9 shrink-0 !rounded-xl" aria-hidden="true">
             <Layers className="h-4.5 w-4.5" />
@@ -495,7 +504,7 @@ export function FlashcardReviewStudio({
         >
           {FILTERS.map((f) => {
             const Icon = f.icon;
-            const active = session.filter === f.id;
+            const active = !session.singleWord && session.filter === f.id;
             return (
               <button
                 key={f.id}
@@ -576,7 +585,7 @@ export function FlashcardReviewStudio({
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
                   <h2 className="text-[15px] font-semibold text-ink">Xong lượt ôn</h2>
-                  <p className="text-xs text-ink-muted">{FILTERS.find((f) => f.id === session.filter)?.label}</p>
+                  <p className="text-xs text-ink-muted">{session.singleWord ? `Ôn riêng · ${session.singleWord}` : FILTERS.find((f) => f.id === session.filter)?.label}</p>
                 </div>
                 {lastUndoItem && (
                   <button
@@ -707,11 +716,12 @@ export function FlashcardReviewStudio({
             >
               {!flipped ? (
                 <div key="front" data-testid="flashcard-front" className="flashcard-face flashcard-face-front flex flex-1 flex-col items-center justify-center gap-4 p-6">
-                  <div className="relative grid place-items-center px-6 py-4">
+                  <div className="relative grid place-items-center px-3 py-1 lg:px-6 lg:py-4">
                     <MiZiGeBackdrop className="text-primary/20" frame={false} lineWidth={0.7} />
                     <span
                       lang="zh-CN"
                       data-testid="flashcard-front-hanzi"
+                      style={{ '--glyph-width': (74 / Math.max(1, Array.from(current.hanzi).length)) + 'cqw' } as React.CSSProperties}
                       className={`relative whitespace-nowrap font-hanzi-calligraphy leading-none text-ink ${hanziSize(current.hanzi)}`}
                     >
                       {current.hanzi}
@@ -723,9 +733,9 @@ export function FlashcardReviewStudio({
                   </div>
                 </div>
               ) : (
-                <div key="back" data-testid="flashcard-back" className="flashcard-face flashcard-face-back flex flex-1 flex-col justify-center gap-4 overflow-y-auto p-5 sm:p-7">
+                <div key="back" data-testid="flashcard-back" className="flashcard-face flashcard-face-back flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-7">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span lang="zh-CN" className="whitespace-nowrap font-hanzi text-4xl leading-none text-ink sm:text-6xl">
+                    <span lang="zh-CN" className="font-hanzi text-4xl leading-none text-ink sm:text-6xl">
                       {current.hanzi}
                     </span>
                     <div className="min-w-[9rem] flex-1">
@@ -875,7 +885,7 @@ export function FlashcardReviewStudio({
                 role="group"
                 aria-label="Bạn nhớ từ này thế nào?"
                 data-testid="srs-grade-row"
-                className="glass-surface-strong grid grid-cols-4 overflow-hidden divide-x divide-border max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:z-40 [&>button]:min-h-14"
+                className="glass-surface-strong grid grid-cols-4 overflow-hidden divide-x divide-border shrink-0 [&>button]:min-h-14"
               >
                 {GRADES.map((g) => (
                   <button
@@ -885,9 +895,9 @@ export function FlashcardReviewStudio({
                     data-grade={g.id}
                     onClick={() => gradeCard(g.id)}
                     aria-label={`${g.label}, ôn lại sau ${intervals[g.id]} (phím ${g.key})`}
-                    className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 transition-colors hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                    className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 transition-colors hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                   >
-                    <span className={`text-sm font-semibold ${GRADE_TONE[g.id].text}`}>{g.label}</span>
+                    <span className={`text-xs min-[360px]:text-sm font-semibold ${GRADE_TONE[g.id].text}`}>{g.label}</span>
                     <span className="text-[11px] text-ink-muted tabular-nums">{intervals[g.id]}</span>
                     <kbd className="absolute right-1.5 top-1 hidden text-[10px] text-ink-muted sm:block">{g.key}</kbd>
                   </button>

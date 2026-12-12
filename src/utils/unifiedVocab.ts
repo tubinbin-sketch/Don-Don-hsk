@@ -217,13 +217,14 @@ export function quickAddWordToPersonalFlashcards(
       slides.length + 1
     );
 
-  if (!existingSlide && slideToUse && onAddSlides) {
-    onAddSlides([slideToUse]);
-  }
-
   const stableId =
     input.wordId?.trim() ||
     (input.numericPinyin ? buildStableWordId(canonicalHanzi, input.numericPinyin) : '');
+  if (!existingSlide && slideToUse && onAddSlides) {
+    // The review queue looks up records by slide ID, including words from the extended dictionary.
+    if (stableId) slideToUse.id = stableId;
+    onAddSlides([slideToUse]);
+  }
   const srsRecords = loadStoredSrsRecords(slides, studentScope);
   const existingSrs = findSrsRecordForHanzi(canonicalHanzi, slides, srsRecords, stableId || undefined);
   // Ưu tiên khóa slide bài học đang có; nếu là từ thêm từ Từ điển v2 có `wordId` ổn định thì dùng `wordId`

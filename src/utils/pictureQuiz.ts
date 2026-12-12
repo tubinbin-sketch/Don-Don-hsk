@@ -1,6 +1,6 @@
 import type { PictureWord } from '../data/pictureWords';
 
-function shuffle<T>(values: readonly T[]) {
+export function shuffle<T>(values: readonly T[]) {
   const result = [...values];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

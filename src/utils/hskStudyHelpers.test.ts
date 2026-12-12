@@ -436,7 +436,9 @@ test('evaluateChinesePronunciation scores exact, partial, Pinyin, and wrong tran
 });
 
 test('filterUnlearnedSlides and extractUnlearnedPosCategories filter by search, hard, new, and part of speech', () => {
-  const srsRecords = getInitialSrsRecords(INITIAL_VOCAB_SLIDES);
+  const empty = getInitialSrsRecords(INITIAL_VOCAB_SLIDES);
+  assert.deepEqual(getMistakeNotebookList(empty), []);
+  const srsRecords = applySrsRatingToRecords(empty, INITIAL_VOCAB_SLIDES[0], 'forgot');
   const allUnlearned = filterUnlearnedSlides(INITIAL_VOCAB_SLIDES, srsRecords, {
     filter: 'all',
   });

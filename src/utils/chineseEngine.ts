@@ -1873,7 +1873,7 @@ export function repairAndUpgradeSlide(slide: VocabSlide): VocabSlide {
     cleanHanzi === '既哦' ||
     cleanHanzi === '既 哦' ||
     cleanHanzi === '既噢' ||
-    ((slide.id === 'slide-25' || slide.index === 25) && cleanHanzi !== '既然')
+    (slide.id === 'slide-25' && cleanHanzi !== '既然')
   ) {
     const standard25 =
       INITIAL_VOCAB_SLIDES.find((s) => s.hanzi === '既然') || INITIAL_VOCAB_SLIDES[24];
@@ -1893,6 +1893,7 @@ export function repairAndUpgradeSlide(slide: VocabSlide): VocabSlide {
   const hasMechanicalMeaning =
     slide.meaning.includes(' · ') || slide.meaning.startsWith('Từ vựng tiếng Trung:');
   const hasMechanicalExample =
+    !slide.exampleHanzi?.trim() ||
     slide.exampleHanzi.includes('我们今天一起学习') ||
     slide.exampleHanzi.includes('我们 今天 一起 学习');
 
@@ -1916,15 +1917,15 @@ export function repairAndUpgradeSlide(slide: VocabSlide): VocabSlide {
     hskLevel: dictEntry?.hskLevel || presetEntry?.hskLevel || slide.hskLevel,
     usageNote: dictEntry?.usageNote || presetEntry?.usageNote || slide.usageNote,
     exampleHanzi:
-      hasMechanicalExample || dictEntry
+      hasMechanicalExample
         ? dictEntry?.exampleHanzi || presetEntry?.exampleHanzi || synthEx.exampleHanzi
         : slide.exampleHanzi,
     examplePinyin:
-      hasMechanicalExample || dictEntry
+      hasMechanicalExample
         ? dictEntry?.examplePinyin || presetEntry?.examplePinyin || synthEx.examplePinyin
         : slide.examplePinyin,
     exampleMeaning:
-      hasMechanicalExample || dictEntry
+      hasMechanicalExample
         ? dictEntry?.exampleMeaning || presetEntry?.exampleMeaning || synthEx.exampleMeaning
         : slide.exampleMeaning,
     characters:

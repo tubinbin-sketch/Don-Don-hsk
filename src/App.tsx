@@ -62,8 +62,8 @@ import {
   Settings,
   FileText,
 } from 'lucide-react';
+import { STARTER_DECK } from './utils/starterDeck';
 import {
-  INITIAL_VOCAB_SLIDES,
   TEACHER_THEME_PRESETS,
   TeacherThemePreset,
   VocabSlide,
@@ -85,7 +85,7 @@ import { PageSkeleton, HomeSkeleton } from './components/ui/PageSkeleton';
 import { Button } from './components/ui/Button';
 import { GlassIcon } from './components/ui/GlassIcon';
 import { ReturnToLessonBanner } from './components/ui/ReturnToLessonBanner';
-import { saveLearningReturnContext } from './utils/learningReturnContext';
+import { getLearningReturnContext, saveLearningReturnContext } from './utils/learningReturnContext';
 import { appStore, useAppStoreSelector } from './context/AppStoreContext';
 import {
   AppSidebar,
@@ -310,7 +310,7 @@ export default function App() {
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [slides, setSlides] = useState<VocabSlide[]>(() =>
-    runStorageMigrations(INITIAL_VOCAB_SLIDES)
+    runStorageMigrations(STARTER_DECK)
   );
   // Tách khóa lưu activeSlideId theo tài khoản + lớp học để tải lại trang luôn khôi phục đúng từ đang học.
   const slideStorageScope = `${
@@ -318,7 +318,7 @@ export default function App() {
   }__${userProfile.classId || 'self'}`;
   const [activeSlideIndex, setActiveSlideIndex] = usePersistentSlideIndex(
     slides,
-    10,
+    0,
     slideStorageScope
   );
   const [writingModalSlide, setWritingModalSlide] = useState<VocabSlide | null>(null);
@@ -342,6 +342,7 @@ export default function App() {
   // Sync URL pathname with userProfile.role, studentTab, and teacherTab
   useEffect(() => {
     const path = location.pathname;
+    if (path === '/tu-dien' || path === '/flashcard') window.scrollTo({ top: 0, behavior: 'instant' });
     if (path === '/hoc') {
       if (userProfile.role !== 'student') {
         setUserProfile((prev) => ({ ...prev, role: 'student' }));
@@ -761,7 +762,7 @@ export default function App() {
   const persistCustomSlides = (allSlides: VocabSlide[]) => {
     try {
       localStorage.setItem('hanu_full_slides_deck_v3', JSON.stringify(allSlides));
-      const baseHanzis = new Set(INITIAL_VOCAB_SLIDES.map((s) => s.hanzi));
+      const baseHanzis = new Set(STARTER_DECK.map((s) => s.hanzi));
       const customOnly = allSlides.filter((s) => !baseHanzis.has(s.hanzi));
       localStorage.setItem('hanu_custom_vocab_slides_v2', JSON.stringify(customOnly));
       if (
@@ -855,8 +856,8 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-    setSlides(INITIAL_VOCAB_SLIDES);
-    setActiveSlideIndex(10);
+    setSlides(STARTER_DECK);
+    setActiveSlideIndex(0);
   };
 
   const handleApplyBinBinSlidePayload = (payload: BinBinSlidePayload) => {
@@ -988,6 +989,9 @@ export default function App() {
     homework: 'Bài tập được giao',
     practice: 'Luyện tập',
     shadowing: 'Shadowing',
+    reading: 'Phòng đọc',
+    studyroom: 'Phòng học cùng bạn bè',
+    dictation: 'Chính tả nghe',
     literature: 'Ngữ pháp & Văn học',
     leaderboard: 'Bảng xếp hạng',
     profile: 'Hồ sơ',
@@ -1601,7 +1605,7 @@ export default function App() {
               }
             }
             navigate(targetPath);
-            scrollToStudio();
+            if (!new URLSearchParams(targetPath.split('?')[1]).has('tranh') && ctx.route !== '/doc') scrollToStudio();
           }}
         />
         <Routes>
@@ -1801,14 +1805,17 @@ export default function App() {
                     slides={slides}
                     onAddSlides={handleAddSlides}
                     onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
-                    onGoFlashcards={() => {
-                      saveLearningReturnContext({
-                        path: `${location.pathname}${location.search}`,
-                        label: 'Từ điển HSK',
-                        subtitle: new URLSearchParams(location.search).get('q') || undefined,
-                      });
+                    onGoFlashcards={(word) => {
+                      // A dictionary detour should not replace the original reading or picture.
+                      if (!word || !getLearningReturnContext()) {
+                        saveLearningReturnContext({
+                          path: `${location.pathname}${location.search}`,
+                          label: 'Từ điển HSK',
+                          subtitle: new URLSearchParams(location.search).get('q') || undefined,
+                        });
+                      }
                       setStudentTab('flashcard-srs');
-                      navigate('/flashcard');
+                      navigate(word ? `/flashcard?tu=${encodeURIComponent(word)}` : '/flashcard');
                     }}
                     onGoShadowing={(hanzi) => {
                       saveLearningReturnContext({
@@ -2074,7 +2081,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Đọc.">
                 <Suspense fallback={<PageSkeleton label="Đang tải bài đọc…" />}>
-                  <ReadingStudio onLookupWord={(hanzi) => goStudent(`/tu-dien?q=${encodeURIComponent(hanzi)}`)} />
+                  <ReadingStudio slides={slides} onAddSlides={handleAddSlides} />
                 </Suspense>
               </LazyErrorBoundary>
             }

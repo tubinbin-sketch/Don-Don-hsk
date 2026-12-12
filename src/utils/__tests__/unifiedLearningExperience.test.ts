@@ -156,7 +156,12 @@ describe('Unified Vocabulary & Quick Add to Flashcards', () => {
     assert.equal(unseen.inFlashcards, false);
   });
 
-  it('quickAddWordToPersonalFlashcards adds a new word once and deduplicates repeat clicks', () => {
+  it('quickAddWordToPersonalFlashcards adds a new word once and deduplicates repeat clicks', (t) => {
+    // Exercise browser persistence instead of the stateless server fallback.
+    if (typeof window === 'undefined') {
+      Object.defineProperty(globalThis, 'window', { value: { localStorage }, configurable: true });
+      t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+    }
     let deck = [...SAMPLE_SLIDES];
     const addedBatches: VocabSlide[][] = [];
     const onAddSlides = (incoming: VocabSlide[]) => {
@@ -167,6 +172,7 @@ describe('Unified Vocabulary & Quick Add to Flashcards', () => {
     const first = quickAddWordToPersonalFlashcards(
       {
         hanzi: '温暖',
+        wordId: '温暖|wen1 nuan3',
         pinyin: 'wēnnuǎn',
         hanViet: 'ÔN NOÃN',
         meaning: 'ấm áp',
@@ -179,6 +185,7 @@ describe('Unified Vocabulary & Quick Add to Flashcards', () => {
     );
 
     assert.equal(first.alreadyInDeck, false);
+    assert.equal(first.srsKey, addedBatches[0][0].id);
     assert.equal(first.alreadyInSrs, false);
     assert.equal(addedBatches.length, 1);
     assert.equal(deck.filter((s) => s.hanzi === '温暖').length, 1);

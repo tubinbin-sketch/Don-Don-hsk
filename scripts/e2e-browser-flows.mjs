@@ -7,6 +7,7 @@
  *   3. Homework: empty until assigned, then complete & grade (/bai-tap)
  *   4. Header search (pages, passages, lesson words), dictionary search (/tu-dien) and the Shadowing reading library (/shadowing)
  *   5. Lesson: character pop-up, insight tabs, writing modes, shortcuts, Học từ ⇄ Viết chữ tabs (/hoc, /viet-chu)
+ *   6. Reading, contextual dictionary lookup and comprehension checks (/doc)
  * Plus verification of Browser Error Reporting (POST /api/client-errors) and zero runtime page errors.
  */
 import assert from 'node:assert/strict';
@@ -164,9 +165,14 @@ async function runE2EFlows() {
     const initialMistakeText = (await page.getByTestId('mistake-notebook-count').textContent()) || '0';
     const initialMistakeCount = Number.parseInt(initialMistakeText, 10) || 0;
 
+    assert.equal(initialMistakeCount, 0, 'A new learner has no mistakes');
+    assert.equal(await page.getByTestId('flashcard-front-hanzi').innerText(), '水');
+
     // Flip the flashcard to view Pinyin + Vietnamese meaning
     await flipBtn.click();
     assert.equal(await flipBtn.getAttribute('aria-pressed'), 'true');
+
+    await page.getByTestId('flashcard-speak-btn').click();
 
     // Rate card as "Quên" (srs-rate-again-btn) and verify Mistake Notebook updates
     await page.getByTestId('srs-rate-again-btn').click();
@@ -631,6 +637,31 @@ async function runE2EFlows() {
     await page.getByTestId('hskk-metric-tone-sandhi').waitFor({ state: 'visible' });
     await page.getByTestId('hskk-metric-hsk3-vocab').waitFor({ state: 'visible' });
     console.log('   ✓ Phòng luyện HSKK & Phản xạ 60s: 3 phần thi, đồng hồ 45s & chấm điểm 3 tiêu chí hoạt động mượt.');
+
+    // =========================================================================
+    // Reading a word from its last character must preserve the passage and hidden hints.
+    await page.goto(`${BASE_URL}/doc?cap=so-cap&bai=truyen-xiao-mao-mai-yu`, { waitUntil: 'domcontentloaded' });
+    const passage = page.getByTestId('reading-passage-view');
+    const pinyinToggle = passage.getByRole('button', { name: 'Pinyin', exact: true });
+    await pinyinToggle.click();
+    await passage.getByRole('button', { name: '店', exact: true }).first().click();
+    const lookup = page.getByTestId('reading-lookup');
+    await lookup.getByRole('button', { name: 'Lưu Flashcard' }).click();
+    assert.equal(await lookup.locator('strong').textContent(), '商店');
+    await lookup.getByRole('link', { name: 'Tra chi tiết' }).click();
+    await page.getByTestId('dictionary-word-detail').waitFor();
+    await page.getByTestId('dictionary-add-flashcard-btn').click();
+    assert.equal(await page.getByTestId('flashcard-front-hanzi').innerText(), '商店');
+    await page.getByTestId('return-to-lesson-btn').click();
+    assert.equal(await pinyinToggle.getAttribute('aria-pressed'), 'false');
+    const readingCheck = page.getByTestId('reading-check');
+    await readingCheck.getByText('Mười tệ', { exact: true }).click();
+    await readingCheck.getByText('Thử lại', { exact: true }).click();
+    await readingCheck.getByText('Năm tệ', { exact: true }).click();
+    await readingCheck.getByText('Chính xác!', { exact: true }).waitFor();
+    await readingCheck.getByText(/Bài tiếp theo/).click();
+    await passage.getByText('Làm quen bạn mới', { exact: true }).waitFor();
+    console.log('   ✓ Tra từ, trở về bài đọc, thử lại câu hỏi và chuyển bài theo cấp độ.');
 
     // =========================================================================
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime

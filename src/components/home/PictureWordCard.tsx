@@ -1,6 +1,7 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, BookmarkPlus, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Volume2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { saveLearningReturnContext } from '../../utils/learningReturnContext';
 import { dailyPictureIndex, PICTURE_TOPICS, PICTURE_WORDS } from '../../data/pictureWords';
 import { PictureQuiz } from './PictureQuiz';
 import type { VocabSlide } from '../../data/chineseData';
@@ -23,29 +24,50 @@ const modes = [
 
 export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: PictureWordCardProps) {
   const [mode, setMode] = useState<typeof modes[number]['id']>('read');
-  const [topic, setTopic] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const reader = useRef<HTMLElement>(null);
+  const params = new URLSearchParams(location.search);
+  const topic = PICTURE_TOPICS.find(t => t.name === params.get('chu-de'))?.name || '';
   const cards = PICTURE_TOPICS.find(t => t.name === topic)?.cards ?? PICTURE_WORDS;
-  const [index, setIndex] = useState(() => showcase ? 0 : dailyPictureIndex());
+  const selectedIndex = cards.findIndex(c => c.word === params.get('tranh'));
+  const index = selectedIndex >= 0 ? selectedIndex : showcase || topic ? 0 : dailyPictureIndex();
+  const [restorePosition] = useState(selectedIndex >= 0);
+  useEffect(() => {
+    if (!restorePosition) return;
+    const frame = requestAnimationFrame(() => reader.current?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    return () => cancelAnimationFrame(frame);
+  }, [restorePosition]);
   const [saved, setSaved] = useState(() => new Set(Object.values(loadStoredSrsRecords(slides)).map(record => record.hanzi)));
   const [ready, setReady] = useState<typeof cards[number] | null>(null);
   const [retained, setRetained] = useState<typeof cards[number] | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const revealed = params.get('nghia') === '1';
   const touch = useRef<{ x: number; y: number } | null>(null);
   const meaningId = useId();
   const card = cards[index];
   const previous = retained !== card ? retained : null;
 
-  function move(step: number) {
+  function showCard(name: string, start: number, showMeaning = false) {
+    const source = PICTURE_TOPICS.find(t => t.name === name)?.cards ?? PICTURE_WORDS;
+    const next = new URLSearchParams(location.search);
+    next.set('tranh', source[start].word);
+    if (name) next.set('chu-de', name);
+    else next.delete('chu-de');
+    if (showMeaning) next.set('nghia', '1');
+    else next.delete('nghia');
     setRetained(ready);
-    setIndex((current) => (current + step + cards.length) % cards.length);
-    setRevealed(false);
+    navigate({ search: next.toString(), hash: location.hash }, { replace: true, preventScrollReset: true });
   }
 
-  function openTopic(name: string, start = 0) {
-    setIndex(start);
-    setTopic(name);
-    setRetained(ready);
-    setRevealed(false);
+  function move(step: number) {
+    showCard(topic, (index + step + cards.length) % cards.length);
+  }
+
+  function rememberCard() {
+    params.set('tranh', card.word);
+    saveLearningReturnContext({
+      path: `${location.pathname}?${params}`, label: 'Học qua tranh', subtitle: card.word,
+    });
   }
 
   function saveCard() {
@@ -61,6 +83,7 @@ export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: 
   return (
     <section
       className={showcase ? 'picture-reader picture-reader--wide' : 'picture-reader'}
+      ref={reader}
       aria-label="Học từ qua tranh"
       aria-roledescription="bộ thẻ"
       onKeyDown={(event) => {
@@ -73,7 +96,7 @@ export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: 
     >
       <div className="picture-reader-head">
         <h2>{showcase ? 'Học thử qua tranh' : 'Học qua tranh'}</h2>
-        <select aria-label="Chọn chủ đề tranh" value={topic} onChange={e => openTopic(e.target.value)}>
+        <select aria-label="Chọn chủ đề tranh" value={topic} onChange={e => showCard(e.target.value, 0)}>
           <option value="">Tất cả · {PICTURE_WORDS.length} từ</option>
           {PICTURE_TOPICS.map(t => <option key={t.name} value={t.name}>{t.name} · {t.cards.length}</option>)}
         </select>
@@ -84,14 +107,13 @@ export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: 
             onClick={() => {
               if (mode === m.id) return;
               setMode(m.id);
-              setRevealed(false);
               setRetained(null);
               setReady(null);
             }}>{m.label}</button>)}
         </div>
         {mode === 'read' && (
         <div className="picture-navigation">
-          {!showcase && <button type="button" className="picture-today" onClick={() => openTopic('', dailyPictureIndex())}>Từ hôm nay</button>}
+          {!showcase && <button type="button" className="picture-today" onClick={() => showCard('', dailyPictureIndex())}>Từ hôm nay</button>}
           <span className="picture-card-count">{index + 1} / {cards.length}</span>
           <button type="button" aria-label="Xem tranh trước" onClick={() => move(-1)}><ChevronLeft size={20} /></button>
           <button type="button" aria-label="Xem tranh tiếp theo" onClick={() => move(1)}><ChevronRight size={20} /></button>
@@ -153,17 +175,21 @@ export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: 
             </div>
           </div>
           <div className="picture-actions">
-            <button type="button" aria-expanded={revealed} aria-controls={`${meaningId} ${meaningId}-example`} onClick={() => setRevealed((value) => !value)}>
+            <button type="button" aria-expanded={revealed} aria-controls={`${meaningId} ${meaningId}-example`} onClick={() => showCard(topic, index, !revealed)}>
               {revealed ? <EyeOff size={17} /> : <Eye size={17} />}
               {revealed ? 'Ẩn nghĩa' : 'Xem nghĩa'}
             </button>
-            {onAddSlides && <button type="button" onClick={saveCard} disabled={saved.has(card.word)}>
-              {saved.has(card.word) ? <><Check size={16}/> Đã lưu</> : <><BookmarkPlus size={16}/> Lưu Flashcard</>}
-            </button>}
-            <Link className="picture-dictionary" to={`/tu-dien?q=${encodeURIComponent(card.word)}`}>
+            {onAddSlides && (saved.has(card.word) ? (
+              <Link className="picture-review" onClick={rememberCard} to={`/flashcard?tu=${encodeURIComponent(card.word)}`}>
+                <Check size={16}/> Đã lưu · Ôn ngay
+              </Link>
+            ) : (
+              <button type="button" onClick={saveCard}><BookmarkPlus size={16}/> Lưu Flashcard</button>
+            ))}
+            <Link onClick={rememberCard} className="picture-dictionary" to={`/tu-dien?q=${encodeURIComponent(card.word)}`}>
               Tra từ điển <ArrowUpRight size={17} />
             </Link>
-            <Link className="picture-dictionary" to={`/tu-dien?dich=${encodeURIComponent(card.example.hanzi)}`}>
+            <Link onClick={rememberCard} className="picture-dictionary" to={`/tu-dien?dich=${encodeURIComponent(card.example.hanzi)}`}>
               Dịch câu <ArrowUpRight size={17} />
             </Link>
           </div>

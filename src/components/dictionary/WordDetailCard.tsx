@@ -324,8 +324,8 @@ export function WordDetailCard({
               ))}
             </div>
 
-            <div className="min-w-0 flex-1 basis-48 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2 max-lg:order-last">
                 {entry.source === 'lesson' && (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
                     Từ bài học
@@ -390,12 +390,12 @@ export function WordDetailCard({
                 )}
               </div>
 
-              <p className="text-base sm:text-lg font-bold text-ink leading-snug">
+              <p data-testid="dictionary-first-meaning" className="text-base sm:text-lg font-bold text-ink leading-snug">
                 {formatDefinition(meanings[0] || entry.meaning)}
               </p>
 
               {lexicon?.pinyinNormalized && (
-                <p className="text-[11px] text-ink-subtle">
+                <p className="text-[11px] text-ink-subtle max-lg:order-2">
                   Mã tra nhanh: <code className="font-mono">{lexicon.pinyinNormalized.noTone}</code> ·{' '}
                   <code className="font-mono">{lexicon.pinyinNormalized.numbered}</code> · viết tắt{' '}
                   <code className="font-mono">{lexicon.pinyinNormalized.initials}</code>
@@ -411,7 +411,7 @@ export function WordDetailCard({
       <section
         aria-label="Học từ này"
         data-block="actions"
-        className="rounded-3xl bg-surface border border-border p-4 sm:p-5 shadow-(--ds-shadow-card) max-lg:sticky max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:p-3"
+        className="rounded-3xl bg-surface border border-border p-4 sm:p-5 shadow-(--ds-shadow-card) max-lg:p-3"
       >
         <div data-testid="dictionary-quick-actions" className="space-y-3">
           <WordLearningActionBar

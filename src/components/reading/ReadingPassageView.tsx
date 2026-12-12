@@ -1,0 +1,176 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, BookmarkPlus, Check, Search, Volume2, X } from 'lucide-react';
+import type { VocabSlide } from '../../data/chineseData';
+import type { ReadingPassage } from '../../data/readingLibrary';
+import { lookupEntry } from '../../utils/dictionaryClient';
+import { levelLabel, type DictEntry } from '../../utils/dictionarySearch';
+import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
+import { saveLearningReturnContext } from '../../utils/learningReturnContext';
+import { readingMeaning, readingSpan } from '../../utils/readingWord';
+import { speakChinese } from '../../utils/speech';
+import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
+import { ReadingQuestion } from './ReadingQuestion';
+
+export interface ReadingDeckProps {
+  slides: VocabSlide[];
+  onAddSlides: (slides: VocabSlide[]) => void;
+}
+
+interface Selection {
+  line: number;
+  index: number;
+  word: string;
+  start: number;
+  single: boolean;
+}
+
+export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides }: ReadingDeckProps & {
+  passage: ReadingPassage;
+  next?: ReadingPassage;
+  onOpen: (passage?: ReadingPassage) => void;
+}) {
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [entry, setEntry] = useState<DictEntry | null | undefined>();
+  const [saved, setSaved] = useState(() => new Set(Object.values(loadStoredSrsRecords(slides)).map(r => r.hanzi)));
+  const [resumeLine] = useState(() => Number(params.get('cau')) - 1);
+  const start = useRef<HTMLDivElement>(null);
+  const showPinyin = params.get('pinyin') !== '0';
+  const showMeaning = params.get('dich') !== '0';
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const line = start.current?.querySelector<HTMLElement>(`[data-line="${resumeLine}"]`);
+      (line ?? start.current)?.scrollIntoView({ behavior: 'instant', block: line ? 'center' : 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [resumeLine]);
+
+  // A slow dictionary response must never overwrite a later tap or reopen a dismissed panel.
+  useEffect(() => {
+    if (!selection) return;
+    let active = true;
+    const singleChar = Array.from(passage.lines[selection.line].hanzi)[selection.index];
+    const word = selection.single ? singleChar : selection.word;
+    async function fetchEntry() {
+      const result = await lookupEntry(word);
+      if (!active) return;
+      if (!result && word !== singleChar) {
+        setSelection(prev => prev && { ...prev, single: true });
+      } else {
+        setEntry(result);
+      }
+    }
+    void fetchEntry().catch(() => { if (active) setEntry(null); });
+    return () => { active = false; };
+  }, [selection, passage]);
+
+  const update = (key: string, value: string) => {
+    const revised = new URLSearchParams(params);
+    revised.set(key, value);
+    setParams(revised, { replace: true, preventScrollReset: true });
+  };
+
+  function saveWord() {
+    if (!selection || !entry || saved.has(entry.hanzi)) return;
+    const line = passage.lines[selection.line];
+    const result = quickAddWordToPersonalFlashcards({
+      hanzi: entry.hanzi, pinyin: entry.pinyin, hanViet: entry.hanViet,
+      meaning: readingMeaning(entry), hskLevel: levelLabel(entry.level),
+      wordId: entry.wordId, numericPinyin: entry.numericPinyin, sourceLabel: passage.titleVi,
+      exampleHanzi: line.hanzi, examplePinyin: line.pinyin, exampleMeaning: line.meaning,
+    }, slides, onAddSlides);
+    if (result.slide) setSaved(old => new Set(old).add(entry.hanzi));
+  }
+
+  const remember = () => saveLearningReturnContext({
+    path: location.pathname + location.search, label: passage.titleVi,
+    subtitle: selection ? `Câu ${selection.line + 1}` : undefined,
+  });
+  return (
+    <div className="reader-page mx-auto max-w-3xl scroll-mt-20" data-testid="reading-passage-view" ref={start}
+      onKeyDown={event => { if (event.key === 'Escape') setSelection(null); }}>
+      <div className="reader-tools">
+        <button type="button" onClick={() => onOpen()}><ArrowLeft size={17}/> Danh sách bài</button>
+        <div role="group" aria-label="Gợi ý khi đọc">
+          <button type="button" aria-pressed={showPinyin} onClick={() => update('pinyin', showPinyin ? '0' : '1')}>
+            {showPinyin && <Check size={15}/>} Pinyin
+          </button>
+          <button type="button" aria-pressed={showMeaning} onClick={() => update('dich', showMeaning ? '0' : '1')}>
+            {showMeaning && <Check size={15}/>} Bản dịch
+          </button>
+        </div>
+      </div>
+      <header className="reader-title">
+        <p className="text-sm text-primary-text font-medium">HSK {passage.levels.join('–')} · {passage.lines.length} câu</p>
+        <h2 lang="zh-Hans" className="font-hanzi text-3xl font-semibold my-2">{passage.title}</h2>
+        <p>{passage.titleVi}{passage.author ? ' · ' + passage.author : ''}</p>
+        <p className="mt-3 text-sm text-ink-muted">Chạm vào chữ để tra từ. Cuối bài có một câu hỏi đọc hiểu.</p>
+      </header>
+      <ol className="reader-lines">
+        {passage.lines.map((line, li) => {
+          const active = selection?.line === li ? selection : null;
+          const chars = Array.from(line.hanzi);
+          const word = active && (active.single ? chars[active.index] : active.word);
+          const from = active ? active.single ? active.index : active.start : -1;
+          return (
+            <li key={li} data-line={li}>
+              <div className="reader-line">
+                <div className="min-w-0">
+                  <p lang="zh-Hans" className="reader-zh font-hanzi">
+                    {chars.map((ch, ci) => /\p{Script=Han}/u.test(ch) ? (
+                      <button type="button" key={ci} aria-pressed={!!word && ci >= from && ci < from + Array.from(word).length}
+                        onClick={() => {
+                          if (active?.index === ci) { setSelection(null); return; }
+                          setEntry(undefined);
+                          setSelection({ ...readingSpan(line.hanzi, ci), index: ci, line: li, single: false });
+                          update('cau', String(li + 1));
+                        }}>{ch}</button>
+                    ) : ch)}
+                  </p>
+                  {showPinyin && <p className="text-primary-text text-sm leading-relaxed" lang="zh-Latn-pinyin">{line.pinyin}</p>}
+                  {showMeaning && <p className="mt-1 leading-relaxed text-ink-muted">{line.meaning}</p>}
+                </div>
+                <button type="button" className="reader-listen" onClick={() => speakChinese(line.hanzi)} aria-label={`Nghe câu ${li + 1}`}>
+                  <Volume2 size={18}/>
+                </button>
+              </div>
+              {active && word && (
+                <section className="reader-lookup" aria-label="Tra nhanh" data-testid="reading-lookup">
+                  <div className="flex items-center gap-2">
+                    <strong lang="zh-Hans" className="text-xl font-hanzi">{word}</strong>
+                    <button type="button" className="reader-listen" aria-label={`Nghe ${word}`} onClick={() => speakChinese(word)}><Volume2 size={17}/></button>
+                    <button type="button" className="reader-listen ml-auto" aria-label="Đóng tra nhanh" onClick={() => setSelection(null)}><X size={17}/></button>
+                  </div>
+                  <div role="status">
+                    {entry ? <>
+                      <p className="text-sm text-primary-text">{entry.pinyin}{entry.hanViet && ' · ' + entry.hanViet}</p>
+                      <p className="mt-1 leading-relaxed">{readingMeaning(entry)}</p>
+                    </> : entry === undefined ? 'Đang tra…' : 'Chưa tìm thấy từ này.'}
+                  </div>
+                  {Array.from(active.word).length > 1 && <button type="button" className="reader-alternate"
+                    onClick={() => { setEntry(undefined); setSelection({ ...active, single: !active.single }); }}>
+                    {active.single ? 'Tra cả từ ' + active.word : 'Tra riêng chữ ' + chars[active.index]}
+                  </button>}
+                  <div className="reader-actions">
+                    {entry && (saved.has(entry.hanzi)
+                      ? <Link className="reader-action" onClick={remember} to={`/flashcard?tu=${encodeURIComponent(entry.hanzi)}`}><Check size={16}/> Đã lưu · Ôn ngay</Link>
+                      : <button className="reader-action" type="button" onClick={saveWord}><BookmarkPlus size={16}/> Lưu Flashcard</button>)}
+                    <Link className="inline-flex gap-1.5 items-center" onClick={remember} to={`/tu-dien?q=${encodeURIComponent(word)}`}><Search size={16}/> Tra chi tiết</Link>
+                  </div>
+                </section>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <ReadingQuestion passage={passage} next={next} onNext={() => onOpen(next)} />
+      {passage.note && <details className="mt-6 text-sm leading-relaxed">
+        <summary className="font-semibold cursor-pointer">Ghi chú về bài đọc</summary>
+        <p className="mt-2 text-ink-muted">{passage.note}</p>
+      </details>}
+    </div>
+  );
+}

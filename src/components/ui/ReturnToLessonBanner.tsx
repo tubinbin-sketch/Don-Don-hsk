@@ -12,6 +12,10 @@ interface ReturnToLessonBannerProps {
   onReturn: (path: string, context: LearningReturnContext) => void;
 }
 
+function isReadingOrPicture(ctx: LearningReturnContext | null) {
+  return ctx?.route === '/gioi-thieu' || ctx?.route === '/' || ctx?.route === '/doc';
+}
+
 /**
  * Thanh quay lại ngữ cảnh học tập trước đó (Cross-Feature Navigation).
  * Hiện khi người học nhảy từ Shadowing / Video / Bài học sang Từ điển, Luyện viết hoặc Flashcard.
@@ -28,7 +32,13 @@ export function ReturnToLessonBanner({
     return () => window.removeEventListener(RETURN_CONTEXT_EVENT, sync);
   }, []);
 
-  if (!ctx) return null;
+  const isShortVisit = isReadingOrPicture(ctx);
+  const isTool = ['/tu-dien', '/flashcard'].includes(currentPathWithSearch.split('?')[0]);
+  useEffect(() => {
+    // Only clear on navigation away from tools. The save event fires before the link navigates.
+    if (!isTool && isReadingOrPicture(getLearningReturnContext())) clearLearningReturnContext();
+  }, [isTool]);
+  if (!ctx || (isShortVisit && !isTool)) return null;
 
   // Nếu đã quay lại đúng trang nguồn thì tự ẩn thanh quay lại
   const normalizedCurrent = currentPathWithSearch.split('#')[0];
@@ -42,7 +52,7 @@ export function ReturnToLessonBanner({
       data-testid="return-to-lesson-banner"
       className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/30 bg-primary-soft/55 px-3.5 py-2.5 text-xs sm:text-sm shadow-xs animate-rise-in"
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-1 items-center gap-2.5 min-w-0">
         <button
           type="button"
           data-testid="return-to-lesson-btn"
@@ -54,9 +64,9 @@ export function ReturnToLessonBanner({
           className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-on-primary hover:bg-primary-hover transition-colors cursor-pointer shrink-0"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Quay lại bài đang học
+          {ctx.route === '/doc' ? 'Về bài đọc' : isShortVisit ? 'Về thẻ tranh' : 'Quay lại bài đang học'}
         </button>
-        <div className="min-w-0 truncate text-ink">
+        <div className="min-w-0 truncate text-ink hidden sm:block">
           <span className="font-semibold">{ctx.label}</span>
           {ctx.subtitle && <span className="text-ink-muted"> · {ctx.subtitle}</span>}
         </div>

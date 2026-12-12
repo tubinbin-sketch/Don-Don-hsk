@@ -1,4 +1,5 @@
 import { HSK_DICTIONARY_WORD_COUNT } from '../data/dictionary/meta';
+import { useSearchParams } from 'react-router-dom';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BellRing,
@@ -157,6 +158,7 @@ export function HomeDashboard({
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
   const pendingAssignmentCount = hasRealAssignment && !assignmentSubmitted ? 1 : 0;
 
+  const [params, setParams] = useSearchParams();
   const [pictureSession, setPictureSession] = useState(0);
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)
@@ -262,6 +264,7 @@ export function HomeDashboard({
     [srsRecords]
   );
   const learningPath = useMemo(() => buildLearningPath(slides), [slides]);
+  const firstLesson = activeSlideIndex === 0 && learnedCount === 0 && dailyProgress.reviewedCountToday === 0;
   const nextLesson = useMemo(() => findNextUnlearned(slides, activeSlideIndex), [slides, activeSlideIndex]);
 
   const [dismissedDueBanner, setDismissedDueBanner] = useState(false);
@@ -365,7 +368,7 @@ export function HomeDashboard({
       <div className="-order-2">
       <WelcomeCenter
         primaryAction={{
-          label: current ? 'Tiếp tục bài học' : 'Vào bài học',
+          label: firstLesson ? 'Bắt đầu học' : current ? 'Tiếp tục bài học' : 'Vào bài học',
           onClick: onContinueLesson,
         }}
         greeting={greeting}
@@ -374,6 +377,9 @@ export function HomeDashboard({
         mood={pandaMood}
         currentWord={current?.hanzi}
         onPictures={() => {
+          const next = new URLSearchParams(params);
+          for (const field of ['tranh', 'chu-de', 'nghia']) next.delete(field);
+          setParams(next, { replace: true, preventScrollReset: true });
           setPictureSession(n => n + 1);
           requestAnimationFrame(() => document.getElementById('home-pictures')?.scrollIntoView({ block: 'start' }));
         }}
@@ -498,7 +504,7 @@ export function HomeDashboard({
           <TodayPlanCard
             items={todayPlan}
             resume={
-              current && slides.length > 0 && !(activeSlideIndex === 0 && learnedCount === 0 && dailyProgress.reviewedCountToday === 0)
+              current && !firstLesson
                 ? {
                     hanzi: current.hanzi,
                     pinyin: current.pinyin,
@@ -508,7 +514,7 @@ export function HomeDashboard({
                   }
                 : null
             }
-            next={nextLesson}
+            next={firstLesson && current ? { index: 0, slide: current } : nextLesson}
             activeDates={dailyProgress.activeDates}
             onContinue={onContinueLesson}
             onPickSlide={onPickSlide}
