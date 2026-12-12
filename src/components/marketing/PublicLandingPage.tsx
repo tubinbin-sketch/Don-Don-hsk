@@ -188,14 +188,24 @@ export function PublicLandingPage({
       <section className="academy-hero">
         <div className="academy-hero-inner">
           <div className="academy-hero-copy">
+            <p className="academy-eyebrow">
+              <Sparkles size={14} aria-hidden="true" />
+              Tự học HSK 1–6 · Miễn phí · Không cần đăng nhập
+            </p>
             <h1>
               Học tiếng Trung
               <br />
-              <span>qua hình ảnh &amp; ngữ cảnh</span>
+              <span>nhớ lâu hơn nhờ hình ảnh &amp; ngữ cảnh</span>
             </h1>
             <p className="academy-intro">
-              Nhìn tranh nhớ từ, tra từ điển kèm chiết tự Hán Việt, luyện nét chữ <span className="whitespace-nowrap font-hanzi" lang="zh-Hans">米字格</span> và học qua video song ngữ <span className="whitespace-nowrap">HSK 1–6</span>. Bắt đầu ngay, không cần đăng nhập.
+              Nhìn tranh nhớ từ, tra từ điển kèm chiết tự và âm Hán Việt, luyện nét chữ <span className="whitespace-nowrap font-hanzi" lang="zh-Hans">米字格</span> và học qua video song ngữ. Mở ra là học được ngay.
             </p>
+
+            <ul className="academy-proof" aria-label="Điểm nổi bật">
+              <li><strong>6</strong><span>cấp độ HSK</span></li>
+              <li><strong>PWA</strong><span>học cả khi ngoại tuyến</span></li>
+              <li><strong>0đ</strong><span>để bắt đầu</span></li>
+            </ul>
 
             <form onSubmit={handleQuickSearch} className="academy-quick-search" role="search" aria-label="Tra từ điển nhanh">
               <Search size={17} aria-hidden="true" className="academy-quick-search-icon" />
