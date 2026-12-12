@@ -97,9 +97,10 @@ export function PersonalExamRunner({
 
   const fileUrl = useBlobUrl(file);
   const audioUrl = useBlobUrl(audio);
-  const questions = useMemo(() => (exam ? expandRows(exam.rows) : []), [exam]);
+  const questions = useMemo(() => (exam ? expandRows(exam.rows, exam) : []), [exam]);
   const hasKey = !!exam?.answers.some(Boolean);
-  const showInstant = instant && hasKey && !result;
+  const hasScoredKey = questions.some((q) => !q.reviewOnly && exam?.answers[q.n - 1]);
+  const showInstant = instant && hasScoredKey && !result;
 
   if (exam === undefined) return <p className="p-6 text-sm text-ink-muted">{load ? "Đang tải đề và file nghe…" : "Đang mở đề…"}</p>;
   if (exam === null) {
@@ -120,7 +121,7 @@ export function PersonalExamRunner({
   const answer = (q: SheetQuestion, value: string, lockNow: boolean) => {
     if (result || locked[q.n]) return;
     setResponses((r) => ({ ...r, [q.n]: value }));
-    if (showInstant && lockNow && keyOf(q.n)) setLocked((l) => ({ ...l, [q.n]: true }));
+    if (showInstant && lockNow && !q.reviewOnly && keyOf(q.n)) setLocked((l) => ({ ...l, [q.n]: true }));
   };
 
   const submit = () => setResult(gradeSheet(questions, exam.answers, responses));
@@ -148,6 +149,7 @@ export function PersonalExamRunner({
 
   const pdfSrc = fileUrl && exam.fileType === 'application/pdf' ? `${fileUrl}#page=${exam.startPage}` : fileUrl;
   const answeredCount = questions.filter((q) => responses[q.n]).length;
+  const reviewOnlyCount = questions.filter((q) => q.reviewOnly).length;
 
   return (
     <div className="space-y-4 pb-16" data-testid="personal-runner">
@@ -171,7 +173,7 @@ export function PersonalExamRunner({
               {exam.collectionName} · {result ? 'Đã chấm' : `Đã làm ${answeredCount}/${questions.length} câu`}
             </p>
           </div>
-          {hasKey && !result && (
+          {hasScoredKey && !result && (
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -260,14 +262,17 @@ export function PersonalExamRunner({
                     <span className="text-base font-semibold text-ink-muted">/{result.gradable}</span>
                     <span className="ml-3 text-base font-semibold text-ink-muted">{result.percent}%</span>
                   </p>
-                  {result.gradable < result.total && (
+                  {result.gradable < result.total - reviewOnlyCount && (
                     <p className="mt-1 text-xs text-ink-muted">
-                      {result.total - result.gradable} câu chưa có đáp án nên không chấm.
+                      {result.total - result.gradable - reviewOnlyCount} câu chưa có đáp án nên không chấm.
                     </p>
                   )}
                 </>
               ) : (
-                <p className="text-sm text-ink">Đề này chưa có đáp án nên chưa chấm được. Thêm đáp án ở cuối phiếu.</p>
+                <p className="text-sm text-ink">Đề này chưa có đáp án để chấm tự động.</p>
+              )}
+              {reviewOnlyCount > 0 && (
+                <p className="mt-1 text-xs text-ink-muted">{reviewOnlyCount} câu viết để tự đối chiếu, không tính điểm tự động.</p>
               )}
             </div>
           )}
@@ -279,7 +284,7 @@ export function PersonalExamRunner({
                 const key = keyOf(q.n);
                 const reveal = (!!result || (showInstant && locked[q.n])) && key !== null;
                 const given = normalizeSheetAnswer(q.type, responses[q.n]);
-                const ok = reveal ? given === key : null;
+                const ok = reveal && !q.reviewOnly ? given === key : null;
                 const disabled = !!result || !!locked[q.n];
                 const btn = (value: string, label: React.ReactNode, aria: string) => {
                   const selected = given === value;
@@ -330,6 +335,11 @@ export function PersonalExamRunner({
                         onBlur={(e) => e.target.value.trim() && answer(q, e.target.value, true)}
                         className="lg-solid h-9 min-w-0 flex-1 rounded-lg border border-border-strong bg-surface px-2 font-hanzi text-base text-ink"
                       />
+                    )}
+                    {q.reviewOnly && (
+                      <span className="text-xs text-ink-muted">
+                        {reveal ? `Tham khảo: ${displayAnswer(q, key)}` : 'Tự đối chiếu'}
+                      </span>
                     )}
                     {ok !== null && (
                       <span className={`text-xs font-semibold ${ok ? 'text-success' : 'text-danger'}`}>

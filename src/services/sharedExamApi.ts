@@ -87,25 +87,3 @@ export async function fetchSharedExamFile(fileId: string, name: string): Promise
   const blob = new Blob(parts, { type });
   return { id: fileId, name, type: blob.type, size: blob.size, blob };
 }
-
-/**
- * Đọc file PDF một lần, rồi cắt từng dải trang from..to (đếm từ 1) thành file PDF mới.
- * File sách scan có thể nặng hàng chục MB, nên không đọc lại cho mỗi đề.
- */
-export async function createPdfSplitter(file: Blob): Promise<(from: number, to: number) => Promise<Blob>> {
-  const { PDFDocument } = await import('pdf-lib');
-  const source = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
-  const last = source.getPageCount();
-  return async (from: number, to: number) => {
-    const start = Math.min(Math.max(1, from), last);
-    const end = Math.min(Math.max(start, to), last);
-    const out = await PDFDocument.create();
-    const pages = await out.copyPages(
-      source,
-      Array.from({ length: end - start + 1 }, (_, i) => start - 1 + i)
-    );
-    pages.forEach((p) => out.addPage(p));
-    const bytes = await out.save();
-    return new Blob([bytes as BlobPart], { type: 'application/pdf' });
-  };
-}

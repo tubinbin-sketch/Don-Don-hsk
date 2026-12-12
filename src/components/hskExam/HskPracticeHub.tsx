@@ -2,7 +2,7 @@ import { RoomHeader } from '../ui/RoomHeader';
 import { useReveal } from '../../hooks/useReveal';
 import React, { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpenText, ChevronRight, GraduationCap, Headphones, PenLine, Upload } from 'lucide-react';
+import { ArrowLeft, BookOpenText, ChevronRight, ExternalLink, GraduationCap, Headphones, PenLine, Upload } from 'lucide-react';
 import {
   HSK_LEVELS,
   SKILL_LABELS,
@@ -140,6 +140,21 @@ function Shelf() {
           );
         })}
       </ul>
+
+      <section aria-labelledby="hsk3-resources" className="lg-solid rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <h2 id="hsk3-resources" className="text-base font-bold text-ink">Đề mẫu HSK 3.0 chính thức</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          Xem cấu trúc mới hoặc làm thử trên trang của CTI. Các đề có sẵn trên kệ phía trên vẫn theo dạng HSK 2.0.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-x-5">
+          <a href="https://www.chinesetest.cn/HSK" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-text underline underline-offset-4">
+            Đề mẫu và đề cương <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+          <a href="https://hsk3demo-intl.chinesetest.cn/?p=9999903" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-text underline underline-offset-4">
+            Thi thử HSK 3.0 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
 
       <PersonalShelfSection />
     </div>

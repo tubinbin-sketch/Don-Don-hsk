@@ -29,6 +29,8 @@ export interface SheetRow {
   type: SheetQuestionType;
   /** Số phương án cho kiểu 'choice' (A, B, C… tối đa 7). */
   options: number;
+  /** Câu tự đối chiếu với đáp án tham khảo, không tính vào điểm tự động. */
+  reviewOnly?: boolean;
 }
 
 export interface SheetQuestion {
@@ -36,6 +38,7 @@ export interface SheetQuestion {
   type: SheetQuestionType;
   /** Các chữ cái phương án, vd ['A','B','C']. Rỗng với 'judge' và 'text'. */
   letters: string[];
+  reviewOnly?: boolean;
 }
 
 export interface PersonalExam {
@@ -85,14 +88,18 @@ export interface AnalyzedTest {
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 export const MAX_SHEET_QUESTIONS = 200;
 
-export function expandRows(rows: SheetRow[]): SheetQuestion[] {
+export function expandRows(rows: SheetRow[], exam?: Pick<PersonalExam, 'level' | 'version'>): SheetQuestion[] {
   const byNumber = new Map<number, SheetQuestion>();
   for (const r of rows) {
     for (let n = r.from; n <= r.to && n <= MAX_SHEET_QUESTIONS; n++) {
+      // CTI cấp 3: 61–65 viết chữ; 66–70 viết câu với đáp án tham khảo.
+      const sentenceWriting = exam?.version === '3.0' && exam.level === 3 && n >= 66 && n <= 70;
+      const type = sentenceWriting ? 'text' : r.type;
       byNumber.set(n, {
         n,
-        type: r.type,
-        letters: r.type === 'choice' ? LETTERS.slice(0, Math.min(7, Math.max(2, r.options))) : [],
+        type,
+        letters: type === 'choice' ? LETTERS.slice(0, Math.min(7, Math.max(2, r.options))) : [],
+        ...(sentenceWriting || (type === 'text' && r.reviewOnly) ? { reviewOnly: true } : {}),
       });
     }
   }
@@ -162,7 +169,7 @@ export function gradeSheet(
   const byNumber: Record<number, boolean | null> = {};
   for (const q of questions) {
     const key = answers[q.n - 1] ?? null;
-    if (key === null) {
+    if (key === null || q.reviewOnly) {
       byNumber[q.n] = null;
       continue;
     }
@@ -182,17 +189,26 @@ export function gradeSheet(
 }
 
 /**
- * Phiếu trả lời mặc định theo cấu trúc đề HSK 2.0, dùng khi AI không đọc được file.
- * Người dùng vẫn sửa được số câu sau khi lưu.
- */
-/**
- * Với HSK 3.0 chưa có cấu trúc cố định ở đây, nên dùng phiếu chung 40 câu A–D.
+ * Phiếu trả lời mặc định. HSK 3.0 cấp 1–3 theo đề mẫu phần thi viết của CTI:
+ * https://www.chinesetest.cn/HSK (Sample Questions). Không kèm đáp án.
+ * Các cấp HSK 3.0 chưa có mẫu trong ứng dụng dùng phiếu chung.
  */
 export function defaultRowsForLevel(level: PersonalLevel, version: HskVersion = ''): SheetRow[] {
   const j = (from: number, to: number): SheetRow => ({ from, to, type: 'judge', options: 0 });
   const c = (from: number, to: number, options: number): SheetRow => ({ from, to, type: 'choice', options });
   const t = (from: number, to: number): SheetRow => ({ from, to, type: 'text', options: 0 });
-  if (version === '3.0' || level >= 7) return [c(1, 40, 4)];
+  if (version === '3.0' || level >= 7) {
+    switch (level) {
+      case 1:
+        return [c(1, 10, 3), c(11, 15, 6), c(16, 20, 3), c(21, 35, 6), c(36, 40, 3)];
+      case 2:
+        return [c(1, 5, 3), c(6, 15, 6), c(16, 25, 3), c(26, 45, 6), c(46, 50, 3), c(51, 55, 6), t(56, 60)];
+      case 3:
+        return [c(1, 10, 6), c(11, 30, 3), c(31, 50, 6), c(51, 60, 3), t(61, 65), { ...t(66, 70), reviewOnly: true }];
+      default:
+        return [c(1, 40, 4)];
+    }
+  }
   switch (level) {
     case 1:
       return [j(1, 5), c(6, 10, 3), c(11, 15, 6), c(16, 20, 3), j(21, 25), c(26, 30, 6), c(31, 35, 6), c(36, 40, 6)];
@@ -238,7 +254,7 @@ export function sanitizeAnalysis(raw: unknown, pageCount = 999): AnalyzedTest[] 
       })
       .filter((r) => r.to >= r.from);
     const finalRows = rows.length ? rows : defaultRowsForLevel(level, version);
-    const questions = expandRows(finalRows);
+    const questions = expandRows(finalRows, { level, version });
     const tokens = String(t.answers ?? '')
       .trim()
       .split(/\s+/)
