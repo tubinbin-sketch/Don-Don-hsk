@@ -100,3 +100,17 @@ test('gọi cùng lúc hai lần chỉ tra mạng một lượt', async () => {
   assert.deepEqual(a, b);
   assert.equal(counter.calls, 2, 'một lần tìm ảnh, một lần lấy giấy phép');
 });
+
+test('mạng phục hồi thì thử lại và dùng máy chủ ảnh Wikimedia đã có trong CSP', async () => {
+  mockFetch(() => null);
+  assert.equal(await fetchWordImage('交通'), null);
+  mockFetch(url => url.includes('commons.wikimedia.org') ? CREDIT : {
+    query: { pages: [{
+      thumbnail: { source: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Road.jpg/640px-Road.jpg' },
+      pageimage: 'Road.jpg',
+    }] },
+  });
+  const image = await fetchWordImage('交通');
+  assert.equal(image?.url, 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Road.jpg/640px-Road.jpg');
+  assert.equal(image?.license, 'CC BY-SA 4.0');
+});

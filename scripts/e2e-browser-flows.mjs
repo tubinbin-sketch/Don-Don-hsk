@@ -538,6 +538,28 @@ async function runE2EFlows() {
     await page.getByTestId('lesson-single-viewport-tabs').waitFor({ state: 'visible' });
     await page.getByTestId('viewport-tab-cau-vi-du').click();
     await page.getByTestId('scene-example-card').waitFor({ state: 'visible' });
+    // Illustration links must respect the deployed CSP. A local file stays out of the shared deck.
+    const illustration = page.getByTestId('inline-slide-illustration');
+    const editImage = illustration.getByTestId('open-custom-image-url-btn');
+    const imageLink = illustration.getByTestId('custom-vocab-image-input');
+    const saveImage = illustration.getByTestId('apply-custom-vocab-image-btn');
+    await editImage.click();
+    await imageLink.fill('https://outside.example/image.png');
+    await saveImage.click();
+    await illustration.getByRole('alert').waitFor({ state: 'visible' });
+    await illustration.getByTestId('custom-vocab-image-file').setInputFiles('public/og-image.png');
+    const localPhoto = illustration.locator('img[src^="data:image/webp"].is-loaded');
+    await localPhoto.waitFor({ state: 'visible' });
+    assert.equal(await localPhoto.evaluate(img => Math.max(img.naturalWidth, img.naturalHeight)), 800);
+    assert.ok(await localPhoto.evaluate(img =>
+      localStorage.getItem('hanu_vocab_custom_images_v1')?.includes(img.src) &&
+      !localStorage.getItem('hanu_full_slides_deck_v3')?.includes(img.src)
+    ));
+    await editImage.click();
+    assert.equal(await imageLink.inputValue(), '');
+    await saveImage.click();
+    await localPhoto.waitFor({ state: 'detached' });
+    console.log('   ✓ Ảnh bài học: cảnh báo link ngoài CSP, nén WebP 800px, lưu cục bộ và khôi phục ảnh mặc định.');
     // Trên máy tính khung luyện viết đã nằm ở cột phải, nên tab trùng lặp bị ẩn.
     assert.equal(await page.getByTestId('viewport-tab-luyen-viet').isVisible(), false);
     await page.getByTestId('viewport-tab-chiet-tu').click();

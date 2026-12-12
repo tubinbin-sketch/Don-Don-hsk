@@ -8,7 +8,8 @@ export function SheepLogo({ className = 'h-9 w-9', alt = '' }: { className?: str
       src="/brand/sheep-logo-96.png"
       srcSet="/brand/sheep-logo-96.png 1x, /brand/sheep-logo.png 3x"
       alt={alt}
-      loading="lazy"
+      loading="eager"
+      fetchPriority="high"
       aria-hidden={alt ? undefined : true}
       width={96}
       height={96}

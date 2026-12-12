@@ -87,7 +87,7 @@ export const PICTURE_TOPICS = [
   { name: 'Thiên nhiên', cards: [
     picture('illustrations/warm-sun', '温暖', 'wēnnuǎn', 'ấm áp', 'Cừu trắng trong nắng xuân',
       '春天的阳光很温暖。', 'Chūntiān de yángguāng hěn wēnnuǎn.', 'Ánh nắng mùa xuân thật ấm áp.'),
-    picture('brand/study-landscape', '山水', 'shānshuǐ', 'non nước, sơn thủy', 'Dòng sông uốn quanh núi',
+    picture('illustrations/study-landscape', '山水', 'shānshuǐ', 'non nước, sơn thủy', 'Dòng sông uốn quanh núi',
       '这里的山水真美！', 'Zhèlǐ de shānshuǐ zhēn měi!', 'Non nước nơi đây đẹp quá!'),
     picture('illustrations/nature_garden', '花园', 'huāyuán', 'vườn hoa', 'Lối đi giữa vườn hoa',
       '我们去花园吧。', 'Wǒmen qù huāyuán ba.', 'Mình ra vườn hoa nhé.'),

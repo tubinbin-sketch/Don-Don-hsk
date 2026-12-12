@@ -45,6 +45,7 @@ import {
 } from '../../utils/notebooksAndTopics';
 import { characterOrigins, exchanges } from '../../data/wordUsage';
 import { pictureByWord } from '../../data/pictureWords';
+import { useWordImage } from '../../hooks/useWordImage';
 import { ProgressiveImage } from '../ProgressiveImage';
 import { getAuthBearerHeaders } from '../../utils/chineseEngine';
 import { WordLearningActionBar } from '../ui/WordLearningActionBar';
@@ -128,6 +129,7 @@ export function WordDetailCard({
   const canonicalHanzi = getCanonicalHanzi(entry.hanzi);
   const lexicon = CURATED_LEXICON_ENTRIES[canonicalHanzi];
   const picture = pictureByWord.get(canonicalHanzi);
+  const wikiImage = useWordImage(picture ? '' : canonicalHanzi);
   const usage = exchanges.filter(item => item.words.includes(canonicalHanzi));
 
   const collocationPhrases = useMemo(() => {
@@ -533,6 +535,29 @@ export function WordDetailCard({
                 </button>
                 <p lang="zh-Latn-pinyin">{picture.example.pinyin}</p>
                 <p>{picture.example.meaning}</p>
+              </figcaption>
+            </figure>
+          )}
+          {!picture && wikiImage && (
+            <figure className="dictionary-picture dictionary-picture--wiki">
+              <ProgressiveImage
+                src={wikiImage.url}
+                alt={`Ảnh minh họa cho ${entry.hanzi} — ${entry.meaning}`}
+                width={640}
+                height={400}
+                referrerPolicy="no-referrer"
+                fallback={<span className="font-hanzi" lang="zh-Hans">{entry.hanzi}</span>}
+              />
+              <figcaption>
+                <p className="text-sm font-medium text-ink">
+                  Ảnh minh họa thực tế cho <span className="font-hanzi" lang="zh-Hans">{entry.hanzi}</span>
+                </p>
+                <p className="dictionary-picture-credit">
+                  Nguồn{' '}
+                  <a href={wikiImage.pageUrl} target="_blank" rel="noopener noreferrer">
+                    {wikiImage.author} ({wikiImage.license})
+                  </a>
+                </p>
               </figcaption>
             </figure>
           )}

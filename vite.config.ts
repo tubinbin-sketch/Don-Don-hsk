@@ -18,7 +18,6 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
-          'illustrations/*.svg',
         ],
         manifest: {
           id: '/',
@@ -26,7 +25,7 @@ export default defineConfig(() => {
           short_name: '汉萌羊 HSK',
           description:
             'Nền tảng học tiếng Trung HSK 1–6, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
-          theme_color: '#355B46',
+          theme_color: '#FAF7F2',
           background_color: '#FAF7F2',
           display: 'standalone',
           orientation: 'portrait',
@@ -65,9 +64,12 @@ export default defineConfig(() => {
           importScripts: ['/streak-reminder-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
           // Cache large optional resources on demand, including only pictures the learner visits.
-          globIgnores: ['**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
-            'illustrations/riverside-tram*.webp', 'illustrations/words/*.webp',
-            '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz'],
+          globIgnores: [
+            '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
+            'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
+            'illustrations/**/*.webp', 'illustrations/**/*.svg',
+            '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
+          ],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
@@ -112,12 +114,12 @@ export default defineConfig(() => {
             },
             {
               urlPattern: ({ url }) =>
-                url.origin === self.location.origin && /^\/illustrations\/(?:.+\.svg|(?:riverside-tram(?:-small)?|words\/[\w-]+)\.webp)$/i.test(url.pathname),
+                url.origin === self.location.origin && /^\/illustrations\/.+\.webp$/i.test(url.pathname),
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'vocab-illustrations-cache',
                 expiration: {
-                  maxEntries: 200,
+                  maxEntries: 250,
                   maxAgeSeconds: 60 * 60 * 24 * 60,
                 },
                 cacheableResponse: {

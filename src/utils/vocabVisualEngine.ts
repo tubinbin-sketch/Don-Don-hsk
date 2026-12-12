@@ -763,7 +763,7 @@ export function resolveSemanticVisualProfile(
   const custom = customImageUrl?.trim();
   // Older lessons persisted category art as if it were a personal choice.
   const legacyArt = custom?.match(/^\/illustrations\/(.+?)(?:_[23])?\.(?:svg|webp)$/)?.[1];
-  const isBundledDefault = legacyArt === archetype;
+  const isBundledDefault = legacyArt === archetype || custom === '/brand/study-landscape.webp';
   const mergedPhotos = new Set<string>();
   if (custom && !isBundledDefault && !custom.toLowerCase().includes('pollinations.ai')) {
     mergedPhotos.add(custom);
@@ -806,8 +806,8 @@ export function getSavedCustomVocabImage(hanzi: string): string | undefined {
   }
 }
 
-export function saveCustomVocabImage(hanzi: string, url: string | null): void {
-  if (typeof window === 'undefined' || !hanzi) return;
+export function saveCustomVocabImage(hanzi: string, url: string | null): boolean {
+  if (typeof window === 'undefined' || !hanzi.trim()) return false;
   try {
     const raw = window.localStorage.getItem(CUSTOM_VOCAB_IMAGE_STORAGE_KEY);
     const map: Record<string, string> = raw ? JSON.parse(raw) : {};
@@ -817,8 +817,9 @@ export function saveCustomVocabImage(hanzi: string, url: string | null): void {
       map[hanzi.trim()] = url.trim();
     }
     window.localStorage.setItem(CUSTOM_VOCAB_IMAGE_STORAGE_KEY, JSON.stringify(map));
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
 }
 

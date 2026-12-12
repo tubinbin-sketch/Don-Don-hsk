@@ -39,7 +39,7 @@
 5. **Bảo vệ API Gemini AI & Dữ liệu Nét chữ / Hình minh họa Nội bộ**:
    - Các endpoint `/api/hanzi/enrich`, `/api/hanzi/suggest`, `/api/binbin/chat` yêu cầu header `Authorization: Bearer <Firebase ID Token>`, được xác thực phía server bằng `firebase-admin` và giới hạn lượt gọi theo `uid` (theo phút & theo ngày qua `AI_DAILY_LIMIT`).
    - Dữ liệu nét viết chữ Hán được phục vụ trực tiếp từ gói `hanzi-writer-data` tại `/hanzi-data/:char.json` (không phụ thuộc `cdn.jsdelivr.net`).
-   - Toàn bộ 63 ảnh minh họa từ vựng được lưu cục bộ tại `public/illustrations/*.svg` (không phụ thuộc `images.unsplash.com`).
+   - Tranh từ vựng WebP trong `public/illustrations/` được lưu vào bộ nhớ đệm khi xem. Với từ chưa có tranh riêng, ứng dụng tìm thêm ảnh trên Wikipedia tiếng Trung và hiển thị nguồn Wikimedia.
 
 ---
 

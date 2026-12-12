@@ -4,7 +4,7 @@
  * Nguồn: Wikipedia tiếng Trung (API công khai, có CORS). Dùng đúng chữ Hán làm
  * tên trang nên từ cụ thể ("熊猫", "自行车") có ảnh sát nghĩa, còn từ trừu tượng
  * thường không có trang hoặc không có ảnh — khi đó trả về null để giao diện
- * dùng hình SVG tự vẽ sẵn trong máy. Ảnh Wikipedia phải ghi công, nên hàm này
+ * dùng tranh cục bộ. Ảnh Wikipedia phải ghi công, nên hàm này
  * lấy luôn tác giả và giấy phép của đúng tệp ảnh đó.
  *
  * Kết quả (kể cả "không có ảnh") được nhớ trong localStorage 30 ngày để không
@@ -114,7 +114,7 @@ interface WikiPage {
   missing?: string;
 }
 
-async function findThumbnail(word: string): Promise<{ url: string; file: string } | null> {
+async function findThumbnail(word: string): Promise<{ url: string; file: string } | null | undefined> {
   const params = new URLSearchParams({
     action: 'query',
     prop: 'pageimages',
@@ -127,10 +127,17 @@ async function findThumbnail(word: string): Promise<{ url: string; file: string 
     origin: '*',
   });
   const data = (await getJson(`${WIKI_API}?${params}`)) as { query?: { pages?: WikiPage[] } } | null;
-  const page = data?.query?.pages?.[0];
+  // Network failures and rate limits are transient, not 30-day negative results.
+  if (!data?.query?.pages) return undefined;
+  const page = data.query.pages[0];
   const url = page?.thumbnail?.source;
   if (!page || page.missing || !url) return null;
-  return { url, file: page.pageimage || '' };
+  // Wikimedia also serves thumbnail paths on thumb.wikimedia.org. Use the
+  // equivalent upload host already allowed by the site's img-src policy.
+  return {
+    url: url.replace(/^https:\/\/thumb\.wikimedia\.org\//, 'https://upload.wikimedia.org/'),
+    file: page.pageimage || '',
+  };
 }
 
 interface CommonsInfo {
@@ -168,7 +175,7 @@ async function findCredit(file: string): Promise<{ author: string; license: stri
 
 /**
  * Ảnh minh họa cho một từ, hoặc null khi không có ảnh phù hợp / đang offline.
- * Không bao giờ ném lỗi: giao diện luôn có hình SVG dự phòng.
+ * Không bao giờ ném lỗi: giao diện vẫn dùng được khi mất mạng.
  */
 export async function fetchWordImage(word: string): Promise<WordImage | null> {
   const clean = (word || '').trim();
@@ -182,6 +189,7 @@ export async function fetchWordImage(word: string): Promise<WordImage | null> {
 
   const task = (async () => {
     const found = await findThumbnail(clean);
+    if (found === undefined) return null;
     if (!found) {
       remember(clean, null);
       return null;
