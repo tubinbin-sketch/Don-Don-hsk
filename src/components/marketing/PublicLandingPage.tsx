@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   AudioLines,
@@ -7,14 +7,17 @@ import {
   BookOpenCheck,
   Check,
   ChevronDown,
+  Flame,
   GraduationCap,
   Layers,
   MessageCircle,
   PenTool,
   PlayCircle,
+  Search,
+  Sparkles,
   Users,
   Video,
-  Flame,
+  WifiOff,
 } from 'lucide-react';
 import { PictureWordCard, type PictureWordCardProps } from '../home/PictureWordCard';
 import { ProgressiveImage } from '../ProgressiveImage';
@@ -28,76 +31,125 @@ export interface PublicLandingPageProps extends PictureWordCardProps {
   isSignedIn?: boolean;
 }
 
+const QUICK_SEARCH_SUGGESTIONS = [
+  { hanzi: '你好', meaning: 'xin chào' },
+  { hanzi: '温暖', meaning: 'ấm áp' },
+  { hanzi: '咖啡', meaning: 'cà phê' },
+  { hanzi: '坚持', meaning: 'kiên trì' },
+];
+
+const CAPABILITY_HIGHLIGHTS = [
+  { icon: BookOpenCheck, text: 'Chuẩn HSK 1–6 (HSK 3.0)' },
+  { icon: Sparkles, text: 'Chiết tự bộ thủ & âm Hán Việt' },
+  { icon: PenTool, text: 'Luyện nét chữ trong ô 米字格' },
+  { icon: Video, text: 'Học qua Video phụ đề song ngữ' },
+  { icon: WifiOff, text: 'Học ngay không cần tài khoản · hỗ trợ PWA' },
+];
+
 const LEARNING_TOOLS = [
   {
     icon: BookOpenCheck,
-    title: 'Từ điển và dịch câu',
-    description: 'Tra chữ Hán, Pinyin, tiếng Việt hoặc dịch câu Trung – Việt.',
+    title: 'Từ điển Hán Việt & dịch câu',
+    description: 'Tra chữ Hán, Pinyin hoặc tiếng Việt kèm chiết tự bộ thủ, âm Hán Việt, lượng từ và dịch câu song ngữ.',
     route: '/tu-dien',
     action: 'Mở từ điển',
   },
   {
     icon: Layers,
-    title: 'Flashcard',
-    description: 'Lưu từ mới thành bộ thẻ và ôn lại theo lịch.',
+    title: 'Flashcard SRS thông minh',
+    description: 'Tự động nhắc ôn đúng lúc sắp quên, kèm hình ảnh minh họa và phát âm chuẩn ngay trên từng thẻ.',
     route: '/flashcard',
     action: 'Ôn từ vựng',
   },
   {
     icon: AudioLines,
-    title: 'Nghe và đọc theo',
-    description: 'Luyện nghe câu mẫu, đọc nhại và học qua video có phụ đề.',
+    title: 'Video song ngữ & Shadowing',
+    description: 'Học qua video YouTube có phụ đề chữ Hán – Pinyin – Việt đồng bộ, bấm từng chữ để tra và đọc nhại.',
     route: '/shadowing',
     action: 'Mở bài nghe',
   },
   {
     icon: PenTool,
-    title: 'Tập viết chữ Hán',
-    description: 'Luyện thứ tự nét và viết chữ trong ô tập viết.',
+    title: 'Tập viết chữ Hán 米字格',
+    description: 'Xem thứ tự từng nét chuẩn, tập tô theo nét mẫu và tự viết kiểm tra ngay trong ô Mễ Tự Cách.',
     route: '/viet-chu',
     action: 'Tập viết',
   },
   {
     icon: BookOpen,
-    title: 'Bài luyện HSK',
-    description: 'Làm bài theo cấp độ và xem lại những câu còn sai.',
+    title: 'Luyện đề & bài tập HSK 1–6',
+    description: 'Làm bài tập theo từng cấp độ, tải đề cá nhân lên làm trực tiếp và xem lại các câu làm sai.',
     route: '/luyen-tap',
     action: 'Chọn bài luyện',
   },
   {
     icon: PlayCircle,
-    title: 'Văn và thơ song ngữ',
-    description: 'Đọc văn, thơ song ngữ có Pinyin và tra từ ngay trong bài.',
+    title: 'Đọc hiểu, văn & thơ song ngữ',
+    description: 'Đọc truyện ngắn, đoạn văn theo cấp độ và thơ Đường có Pinyin, bấm chạm bất kỳ chữ nào để tra ngay.',
     route: '/van-hoc?muc=van-hoc',
     action: 'Đọc văn và thơ',
   },
 ];
 
 const HSK_LEVELS = [
-  { level: 'HSK 1', title: 'Giới thiệu bản thân', detail: 'Nói mình là ai, có gì và đang ở đâu với 是, 有 và 在.' },
-  { level: 'HSK 2', title: 'So sánh và kể chuyện', detail: 'So sánh với 比 và kể trải nghiệm đã qua với 过.' },
-  { level: 'HSK 3', title: 'Mở rộng câu', detail: 'Dùng 把 và 被 để diễn tả tác động của một hành động.' },
-  { level: 'HSK 4', title: 'Nối các ý', detail: 'Nêu thêm ý với 不但…而且… và đặt điều kiện với 只要…就…' },
-  { level: 'HSK 5', title: 'Trình bày quan điểm', detail: 'Giải thích nguyên nhân và cân nhắc lựa chọn với 与其…不如…' },
-  { level: 'HSK 6', title: 'Diễn đạt sắc thái', detail: 'Nhấn mạnh lập luận với 何况 và nêu hệ quả với 因此.' },
+  {
+    level: 'HSK 1',
+    target: 'Nhập môn · ~500 từ',
+    title: 'Chào hỏi & giới thiệu',
+    detail: 'Nói mình là ai, có gì và đang ở đâu với 是, 有 và 在.',
+  },
+  {
+    level: 'HSK 2',
+    target: 'Sơ cấp · ~1.270 từ',
+    title: 'So sánh & kể trải nghiệm',
+    detail: 'Giao tiếp sinh hoạt hằng ngày, so sánh với 比 và kể việc đã qua với 过.',
+  },
+  {
+    level: 'HSK 3',
+    target: 'Sơ trung · ~2.245 từ',
+    title: 'Mở rộng cấu trúc câu',
+    detail: 'Dùng câu chữ 把, 被 để diễn đạt tác động và kết quả hành động.',
+  },
+  {
+    level: 'HSK 4',
+    target: 'Trung cấp · ~3.245 từ',
+    title: 'Nối ý & lập luận mạch lạc',
+    detail: 'Trình bày điều kiện và tăng tiến với 不但…而且… và 只要…就…',
+  },
+  {
+    level: 'HSK 5',
+    target: 'Trung cao · ~4.316 từ',
+    title: 'Thảo luận & nêu quan điểm',
+    detail: 'Đọc báo, xem phim và cân nhắc lựa chọn với 与其…不如…',
+  },
+  {
+    level: 'HSK 6',
+    target: 'Cao cấp · ~5.456 từ',
+    title: 'Diễn đạt sắc thái tự nhiên',
+    detail: 'Nhấn mạnh lập luận với 何况, nêu hệ quả với 因此 và dùng thành ngữ.',
+  },
 ];
 
 const FAQ_ITEMS = [
   {
-    q: 'Có thể tự học mà chưa đăng ký lớp không?',
-    a: 'Có. Bạn có thể dùng từ điển, dịch câu, Flashcard, bài nghe, tập viết và bài luyện HSK. Đăng nhập để lưu tiến độ và dùng các tính năng lớp học.',
+    q: 'Có mất phí hay bắt buộc phải tạo tài khoản không?',
+    a: 'Bạn có thể học thử qua tranh, tra từ điển, dịch câu, tập viết chữ Hán, ôn Flashcard và luyện nghe ngay mà không cần đăng nhập. Đăng nhập giúp đồng bộ tiến độ giữa các thiết bị và tham gia lớp học.',
   },
   {
-    q: 'Trang dịch câu hỗ trợ những gì?',
-    a: 'Bạn có thể dịch câu Trung – Việt, nghe phát âm và tra từng từ trong câu để hiểu cách dùng.',
+    q: 'Nội dung bám theo chuẩn HSK 2.0 hay HSK 3.0?',
+    a: 'Kho từ vựng, bộ đề và lộ trình trên DonDon HSK được chuẩn hóa theo khung HSK 1–6 (cập nhật theo HSK 3.0), đồng thời tương thích tốt với giáo trình Hán ngữ và HSK tiêu chuẩn.',
   },
   {
-    q: 'Tôi có thể học theo cấp độ HSK không?',
-    a: 'Có. Chọn cấp độ phù hợp rồi dùng từ điển, nội dung luyện tập và công cụ ôn từ theo nhu cầu.',
+    q: 'Có dùng được trên điện thoại hoặc khi không có mạng không?',
+    a: 'Có. Bạn có thể cài DonDon HSK như một ứng dụng (PWA) trực tiếp từ trình duyệt điện thoại để mở nhanh, tra từ điển và ôn Flashcard ngay cả khi mạng yếu hoặc ngoại tuyến.',
   },
   {
-    q: 'Giáo viên có thể tạo lớp không?',
-    a: 'Giáo viên đăng nhập để tạo lớp, giao bài và xem bài nộp của học viên.',
+    q: 'Trang từ điển và dịch câu hỗ trợ những gì?',
+    a: 'Bạn có thể tra bằng chữ Hán, Pinyin hoặc nghĩa tiếng Việt; xem âm Hán Việt, phân tách bộ thủ, câu ví dụ có phát âm và dịch cả đoạn câu Trung – Việt.',
+  },
+  {
+    q: 'Giáo viên có thể tạo lớp và giao bài không?',
+    a: 'Có. Giáo viên đăng nhập để tạo lớp, mời học viên bằng mã lớp, soạn/giao bài tập tự động và xem bài nộp, chấm điểm, gửi nhận xét tập trung tại một nơi.',
   },
 ];
 
@@ -105,15 +157,26 @@ export function PublicLandingPage({
   onStartLearning,
   onOpenLogin,
   isSignedIn = false,
-  slides, onAddSlides,
+  slides,
+  onAddSlides,
 }: PublicLandingPageProps) {
+  const navigate = useNavigate();
+  const [quickQuery, setQuickQuery] = useState('');
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
   useReveal();
+
   useEffect(() => {
     if (window.location.hash === '#hoc-qua-tranh') {
       document.getElementById('hoc-qua-tranh')?.scrollIntoView({ behavior: 'instant' });
     }
   }, []);
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
+
+  const handleQuickSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = quickQuery.trim();
+    navigate(trimmed ? `/tu-dien?q=${encodeURIComponent(trimmed)}` : '/tu-dien');
+  };
 
   return (
     <PublicLayout
@@ -125,15 +188,52 @@ export function PublicLandingPage({
       <section className="academy-hero">
         <div className="academy-hero-inner">
           <div className="academy-hero-copy">
-            <h1>Học tiếng Trung<br /><span>qua hình ảnh</span></h1>
+            <h1>
+              Học tiếng Trung
+              <br />
+              <span>qua hình ảnh &amp; ngữ cảnh</span>
+            </h1>
             <p className="academy-intro">
-              Thử sức với 100 từ qua tranh, nghe câu mẫu và lưu từ để ôn lại. Bạn có thể bắt đầu ngay, không cần đăng nhập.
+              Nhìn tranh nhớ từ, tra từ điển kèm chiết tự Hán Việt, luyện nét chữ <span className="whitespace-nowrap font-hanzi" lang="zh-Hans">米字格</span> và học qua video song ngữ <span className="whitespace-nowrap">HSK 1–6</span>. Bắt đầu ngay, không cần đăng nhập.
             </p>
+
+            <form onSubmit={handleQuickSearch} className="academy-quick-search" role="search" aria-label="Tra từ điển nhanh">
+              <Search size={17} aria-hidden="true" className="academy-quick-search-icon" />
+              <input
+                type="search"
+                value={quickQuery}
+                onChange={(e) => setQuickQuery(e.target.value)}
+                placeholder="Chữ Hán, Pinyin, tiếng Việt"
+                title="Tra nhanh chữ Hán, Pinyin hoặc nghĩa Việt"
+                aria-label="Nhập từ cần tra"
+              />
+              <button type="submit">Tra từ</button>
+            </form>
+
+            <div className="academy-quick-chips" aria-label="Từ gợi ý tra nhanh">
+              <span>Thử ngay:</span>
+              {QUICK_SEARCH_SUGGESTIONS.map((item) => (
+                <Link
+                  key={item.hanzi}
+                  to={`/tu-dien?q=${encodeURIComponent(item.hanzi)}`}
+                  className="academy-quick-chip"
+                >
+                  <strong lang="zh-Hans" className="font-hanzi">{item.hanzi}</strong>
+                  <span>{item.meaning}</span>
+                </Link>
+              ))}
+            </div>
+
             <div className="academy-actions">
               <a href="#hoc-qua-tranh" className="academy-start">
                 Học thử qua tranh <ChevronDown size={17} aria-hidden="true" />
               </a>
-              <button type="button" data-testid="landing-cta-start" onClick={onStartLearning} className="public-text-link">
+              <button
+                type="button"
+                data-testid="landing-cta-start"
+                onClick={onStartLearning}
+                className="public-text-link"
+              >
                 Vào học ngay <ArrowRight size={17} aria-hidden="true" />
               </button>
             </div>
@@ -141,12 +241,28 @@ export function PublicLandingPage({
         </div>
         <picture className="academy-hero-art">
           <source media="(max-width: 760px)" srcSet="/illustrations/riverside-tram-small.webp" />
-          <ProgressiveImage src="/illustrations/riverside-tram.webp"
+          <ProgressiveImage
+            src="/illustrations/riverside-tram.webp"
             alt="Cừu DonDon vẫy chào từ chuyến tàu điện đỏ chạy dọc bờ sông qua phố cổ."
-            width={1983} height={793} loading="eager" fetchPriority="high"
-            fallback={<SheepLogo className="h-28 w-28" />} />
+            width={1983}
+            height={793}
+            loading="eager"
+            fetchPriority="high"
+            fallback={<SheepLogo className="h-28 w-28" />}
+          />
         </picture>
       </section>
+
+      <div className="public-trust-strip" aria-label="Điểm nổi bật của DonDon HSK">
+        <ul className="mx-auto max-w-6xl px-4 sm:px-6">
+          {CAPABILITY_HIGHLIGHTS.map(({ icon: Icon, text }) => (
+            <li key={text}>
+              <Icon size={16} aria-hidden="true" />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div id="hoc-qua-tranh" className="public-picture-section reveal mx-auto max-w-6xl px-4 sm:px-6">
         <PictureWordCard showcase slides={slides} onAddSlides={onAddSlides} />
@@ -154,17 +270,25 @@ export function PublicLandingPage({
 
       <section id="tinh-nang" className="public-section mx-auto max-w-6xl px-4 sm:px-6">
         <div className="public-section-heading reveal">
-          <h2>Công cụ học tập</h2>
+          <h2>Trọn bộ công cụ tự học HSK 1–6</h2>
+          <p>Kết hợp tra từ, nhớ hình, luyện viết tay, nghe nói và làm đề trong cùng một không gian gọn nhẹ.</p>
         </div>
 
         <div className="public-tools-grid">
           {LEARNING_TOOLS.map(({ icon: Icon, title, description, route, action }, index) => (
-            <article key={title} className="public-tool reveal" style={{ '--reveal-delay': `${(index % 2) * 60}ms` } as React.CSSProperties}>
-              <span className="public-tool-icon" aria-hidden="true"><Icon size={19} /></span>
+            <article
+              key={title}
+              className="public-tool reveal"
+              style={{ '--reveal-delay': `${(index % 2) * 60}ms` } as React.CSSProperties}
+            >
+              <span className="public-tool-icon" aria-hidden="true">
+                <Icon size={19} />
+              </span>
               <h3>{title}</h3>
               <p>{description}</p>
               <Link to={route} className="public-text-link">
-                {action}<ArrowRight size={15} aria-hidden="true" />
+                {action}
+                <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </article>
           ))}
@@ -174,8 +298,8 @@ export function PublicLandingPage({
       <section className="public-levels-section">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14">
           <div className="public-section-heading reveal">
-            <h2>Lộ trình HSK 1–6</h2>
-            <p>Chọn cấp độ để học mẫu câu, nghe ví dụ và tra từ ngay trong bài.</p>
+            <h2>Lộ trình HSK 1–6 rõ ràng</h2>
+            <p>Chọn đúng cấp độ hiện tại để học mẫu câu trọng tâm, nghe phát âm chuẩn và tra từ ngay trong bài.</p>
           </div>
           <ol className="public-levels-grid">
             {HSK_LEVELS.map((step, index) => (
@@ -183,6 +307,7 @@ export function PublicLandingPage({
                 <Link to={`/van-hoc?hsk=${index + 1}`}>
                   <span>{step.level}</span>
                   <div>
+                    <div className="public-level-meta">{step.target}</div>
                     <h3>{step.title}</h3>
                     <p>{step.detail}</p>
                   </div>
@@ -199,18 +324,34 @@ export function PublicLandingPage({
           <div className="public-teacher-copy">
             <GraduationCap size={23} aria-hidden="true" />
             <h2>Dành cho giáo viên</h2>
-            <p>Tạo lớp học, giao bài và theo dõi bài nộp của học viên trong một nơi.</p>
+            <p>Tạo lớp học, giao bài và theo dõi tiến độ từng học viên trong một bảng điều khiển duy nhất.</p>
             <ul className="public-teacher-list">
-              <li><Check size={17} aria-hidden="true" /> Tạo lớp và mời học viên bằng mã</li>
-              <li><Check size={17} aria-hidden="true" /> Soạn bài và giao bài tập</li>
-              <li><Check size={17} aria-hidden="true" /> Xem bài nộp, chấm và gửi nhận xét</li>
+              <li>
+                <Check size={17} aria-hidden="true" /> Tạo lớp và mời học viên tham gia bằng mã nhanh
+              </li>
+              <li>
+                <Check size={17} aria-hidden="true" /> Soạn bài giảng, chia sẻ bộ từ vựng và giao bài tập
+              </li>
+              <li>
+                <Check size={17} aria-hidden="true" /> Xem bài nộp, chấm điểm và gửi nhận xét trực tiếp
+              </li>
             </ul>
-            <button type="button" onClick={onOpenLogin} className="public-outline-button">
-              {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập khu vực giáo viên'} <ArrowRight size={16} aria-hidden="true" />
+            <button
+              type="button"
+              onClick={isSignedIn ? onStartLearning : onOpenLogin}
+              className="public-outline-button"
+            >
+              {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập khu vực giáo viên'}{' '}
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
           <div className="public-image-frame">
-            <ProgressiveImage src="/illustrations/school_study.webp" alt="Cô giáo hướng dẫn học trò đọc sách bên cửa sổ sáng." width="800" height="500" />
+            <ProgressiveImage
+              src="/illustrations/school_study.webp"
+              alt="Cô giáo hướng dẫn học trò đọc sách bên cửa sổ sáng."
+              width="800"
+              height="500"
+            />
           </div>
         </div>
       </section>
@@ -218,19 +359,48 @@ export function PublicLandingPage({
       <section className="public-study-together">
         <div className="public-together-inner mx-auto max-w-6xl px-4 sm:px-6">
           <div className="public-image-frame reveal">
-            <ProgressiveImage src="/illustrations/friends_community.webp" alt="Ba người bạn trò chuyện và học cùng nhau tại một quán cà phê nhiều cây xanh." width="800" height="500" />
+            <ProgressiveImage
+              src="/illustrations/friends_community.webp"
+              alt="Ba người bạn trò chuyện và học cùng nhau tại một quán cà phê nhiều cây xanh."
+              width="800"
+              height="500"
+            />
           </div>
           <div className="public-together-copy reveal">
             <h2>Học cùng bạn bè</h2>
-            <p>Tạo phòng học để xem video, trò chuyện và giữ lịch học cùng nhau.</p>
+            <p>Tạo phòng học chung để cùng xem video bài giảng, trao đổi và duy trì chuỗi ngày học đều đặn.</p>
             <Link to="/phong-hoc" className="public-outline-button">
               Vào phòng học <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <ul className="public-study-list">
-              <li><Video size={18} aria-hidden="true" /><span><b>Xem chung</b><small>Cùng theo dõi video bài học</small></span></li>
-              <li><MessageCircle size={18} aria-hidden="true" /><span><b>Trò chuyện</b><small>Trao đổi trong phòng học</small></span></li>
-              <li><Flame size={18} aria-hidden="true" /><span><b>Giữ lịch học</b><small>Điểm danh cùng nhóm</small></span></li>
-              <li><Users size={18} aria-hidden="true" /><span><b>Mời bạn bè</b><small>Chia sẻ mã phòng</small></span></li>
+              <li>
+                <Video size={18} aria-hidden="true" />
+                <span>
+                  <b>Xem chung</b>
+                  <small>Cùng theo dõi video bài học</small>
+                </span>
+              </li>
+              <li>
+                <MessageCircle size={18} aria-hidden="true" />
+                <span>
+                  <b>Trò chuyện</b>
+                  <small>Trao đổi ngay trong phòng học</small>
+                </span>
+              </li>
+              <li>
+                <Flame size={18} aria-hidden="true" />
+                <span>
+                  <b>Giữ lịch học</b>
+                  <small>Điểm danh duy trì chuỗi cùng nhóm</small>
+                </span>
+              </li>
+              <li>
+                <Users size={18} aria-hidden="true" />
+                <span>
+                  <b>Mời bạn bè</b>
+                  <small>Chia sẻ mã phòng chỉ với 1 chạm</small>
+                </span>
+              </li>
             </ul>
           </div>
         </div>
@@ -245,11 +415,18 @@ export function PublicLandingPage({
             const expanded = openFaqIndex === index;
             return (
               <div key={item.q}>
-                <button type="button" aria-expanded={expanded} aria-controls={`landing-faq-${index}`} onClick={() => setOpenFaqIndex(expanded ? null : index)}>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={`landing-faq-${index}`}
+                  onClick={() => setOpenFaqIndex(expanded ? null : index)}
+                >
                   <span>{item.q}</span>
                   <ChevronDown className={expanded ? 'rotate-180' : ''} size={18} aria-hidden="true" />
                 </button>
-                <p hidden={!expanded} id={`landing-faq-${index}`}>{item.a}</p>
+                <p hidden={!expanded} id={`landing-faq-${index}`}>
+                  {item.a}
+                </p>
               </div>
             );
           })}
@@ -260,11 +437,22 @@ export function PublicLandingPage({
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-9 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2>Bắt đầu học hôm nay</h2>
-            <p>Từ điển, bài nghe, Flashcard và bài luyện HSK đều sẵn sàng.</p>
+            <p>Từ điển HSK 1–6, luyện viết 米字格, Flashcard và video song ngữ đều sẵn sàng.</p>
           </div>
-          <button type="button" onClick={onStartLearning} className="academy-start">
-            Vào học ngay <ArrowRight size={17} aria-hidden="true" />
-          </button>
+          <div className="public-final-actions">
+            <button type="button" onClick={onStartLearning} className="academy-start">
+              Vào học ngay <ArrowRight size={17} aria-hidden="true" />
+            </button>
+            {isSignedIn ? (
+              <Link to="/tu-dien" className="public-outline-button">
+                Mở từ điển
+              </Link>
+            ) : (
+              <button type="button" onClick={onOpenLogin} className="public-outline-button">
+                Đăng nhập lưu tiến độ
+              </button>
+            )}
+          </div>
         </div>
       </section>
     </PublicLayout>
