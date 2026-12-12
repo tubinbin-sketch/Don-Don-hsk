@@ -9,6 +9,7 @@ import {
   resolveSemanticVisualProfile,
 } from './vocabVisualEngine';
 import { INITIAL_VOCAB_SLIDES } from '../data/chineseData';
+import { PICTURE_WORDS, pictureByWord } from '../data/pictureWords';
 
 test('Auto Semantic Vocabulary Visual Engine maps family and people words to family_home and friends_community', () => {
   const jiaTing = resolveSemanticVisualProfile('家庭', 'gia đình, mái ấm', 'jiā tíng');
@@ -111,4 +112,33 @@ test('data URL của hình dự phòng không chứa ký tự làm hỏng thuộ
   const url = buildSafeContextualSvgDataUrl('温暖', 'ấm áp', '', '');
   assert.ok(!url.includes('#'), 'dấu # sẽ bị coi là fragment');
   assert.ok(!/\s/.test(url));
+});
+
+test('Mỗi thẻ có một tranh cục bộ riêng, câu ví dụ chứa từ và trùng tranh trong bài học', () => {
+  assert.equal(pictureByWord.size, PICTURE_WORDS.length);
+  assert.equal(new Set(PICTURE_WORDS.map((card) => card.image)).size, PICTURE_WORDS.length);
+  for (const { word, image, example, alt } of PICTURE_WORDS) {
+    assert.ok(example.hanzi.includes(word), word);
+    assert.ok(alt && example.pinyin && example.meaning);
+    assert.match(image, /^\/(illustrations|brand)\/[\w-]+\.webp$/);
+    assert.ok(fs.existsSync(path.join('public', image)), image);
+    const slide = INITIAL_VOCAB_SLIDES.find((item) => item.hanzi === word);
+    if (slide) assert.equal(slide.imageUrl, image);
+    assert.equal(resolveSemanticVisualProfile(word).photoUrls[0], image);
+  }
+});
+
+test('Bài cũ nhận đúng tranh mới và vẫn ưu tiên ảnh riêng của người học', () => {
+  for (const [hanzi, legacy, image] of [
+    ['咖啡', 'food_coffee_tea.webp', 'coffee.webp'],
+    ['旅行', 'transport_city.webp', 'travel.webp'],
+    ['温暖', 'state_warm_sun.svg', 'warm-sun.webp'],
+    ['融会贯通', 'school_study_2.svg', 'learning-connections.webp'],
+  ]) {
+    const bundled = resolveSemanticVisualProfile(hanzi, '', '', '/illustrations/' + legacy);
+    assert.equal(bundled.photoUrls[0], '/illustrations/' + image);
+    const personal = resolveSemanticVisualProfile(hanzi, '', '', 'https://example.com/photo.jpg');
+    assert.deepEqual(personal.photoUrls.slice(0, 2), ['https://example.com/photo.jpg', bundled.photoUrls[0]]);
+  }
+  assert.ok(!resolveSemanticVisualProfile('咖啡').photoUrls.includes(pictureByWord.get('茶')!.image));
 });

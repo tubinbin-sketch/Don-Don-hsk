@@ -1458,7 +1458,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
               data-testid="hskk-part2-panel"
               className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch rounded-2xl bg-surface-2/75 border border-border p-4"
             >
-              <div className="md:col-span-5 aspect-[16/10] rounded-2xl overflow-hidden border border-border bg-[#edf0e8] min-h-[180px]">
+              <div className="md:col-span-5 self-start rounded-2xl overflow-hidden border border-border">
                 <SlideIllustration
                   illustrationKey={activePictureSlide.illustrationKey}
                   hanzi={activePictureSlide.hanzi}

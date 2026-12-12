@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Menu, ShieldCheck, X } from 'lucide-react';
 import { SheepLogo } from '../brand/SheepLogo';
 import { Breadcrumbs, type BreadcrumbItem } from '../ui/Breadcrumbs';
 import { cx } from '../ui/cx';
@@ -34,6 +34,28 @@ export function PublicLayout({
   className,
 }: PublicLayoutProps) {
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOutside = (event: Event) => {
+      if (!headerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuToggle.current?.focus();
+    };
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [menuOpen]);
   const isCurrentPublicLink = (to: string) => {
     const [pathname, query] = to.split('?');
     if (location.pathname !== pathname) return false;
@@ -43,97 +65,46 @@ export function PublicLayout({
     return searchParams.toString() === query;
   };
 
+  const loginLabel = isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập';
+  const login = onOpenLogin ? (
+    <button type="button" onClick={() => { setMenuOpen(false); onOpenLogin(); }}>{loginLabel}</button>
+  ) : <Link to={isSignedIn ? '/' : '/dang-nhap'}>{loginLabel}</Link>;
+  const startLabel = <>Bắt đầu học <ArrowRight size={16} aria-hidden="true" /></>;
+  const links = PUBLIC_NAV_LINKS.map(({ to, label }) => (
+    <Link key={to} to={to} aria-current={isCurrentPublicLink(to) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+      {label}
+    </Link>
+  ));
+
   return (
     <div className={cx('min-h-dvh flex flex-col bg-canvas text-ink', className)}>
       <a href="#public-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 rounded-lg bg-surface px-4 py-2 text-ink">
         Chuyển đến nội dung chính
       </a>
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link
-            to="/gioi-thieu"
-            className="inline-flex items-center gap-2.5 min-h-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-xl"
-            aria-label="DonDon HSK — Trang giới thiệu"
-          >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
-              <SheepLogo className="h-7 w-7" />
-            </span>
-            <span className="font-serif text-xl font-bold tracking-tight text-ink whitespace-nowrap">
-              DonDon HSK
-            </span>
+      <header className="public-header" ref={headerRef}>
+        <div className="public-header-row mx-auto max-w-6xl px-4 sm:px-6">
+          <Link to="/gioi-thieu" className="public-brand" aria-label="DonDon HSK — Trang giới thiệu" onClick={() => setMenuOpen(false)}>
+            <SheepLogo className="h-10 w-10" />
+            DonDon HSK
           </Link>
-
-          <nav aria-label="Điều hướng công khai" className="hidden md:flex items-center gap-6 text-sm font-medium text-ink-muted">
-            {PUBLIC_NAV_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} aria-current={isCurrentPublicLink(link.to) ? 'page' : undefined} className="hover:text-ink aria-[current=page]:text-primary-text aria-[current=page]:underline underline-offset-4 transition-colors whitespace-nowrap">
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {onOpenLogin ? (
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="hidden sm:inline-flex min-h-10 items-center justify-center rounded-xl px-3.5 text-sm font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập'}
-              </button>
-            ) : (
-              <Link
-                to={isSignedIn ? '/' : '/dang-nhap'}
-                className="hidden sm:inline-flex min-h-10 items-center justify-center rounded-xl px-3.5 text-sm font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors whitespace-nowrap shrink-0"
-              >
-                {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập'}
-              </Link>
-            )}
-
+          <nav aria-label="Điều hướng công khai" className="public-desktop-nav">{links}</nav>
+          <div className="public-header-actions">
+            <div className="public-header-login">{login}</div>
             {onStartLearning ? (
-              <button
-                type="button"
-                onClick={onStartLearning}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span className="sm:hidden">Bắt đầu học</span><span className="hidden sm:inline">Bắt đầu học miễn phí</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
+              <button type="button" className="public-header-start" onClick={onStartLearning}>{startLabel}</button>
             ) : (
-              <Link
-                to="/hoc"
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover transition-colors whitespace-nowrap shrink-0"
-              >
-                <span className="sm:hidden">Bắt đầu học</span><span className="hidden sm:inline">Bắt đầu học miễn phí</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </Link>
+              <Link to="/hoc" className="public-header-start">{startLabel}</Link>
             )}
+            <button type="button" className="public-nav-toggle" ref={menuToggle}
+              aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
+              aria-expanded={menuOpen} aria-controls="public-mobile-nav" onClick={() => setMenuOpen(!menuOpen)}>
+              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
           </div>
         </div>
-        <nav
-          aria-label="Điều hướng công khai (di động)"
-          className="md:hidden border-t border-border"
-        >
-          <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 text-sm font-medium text-ink-muted [scrollbar-width:none]">
-            {PUBLIC_NAV_LINKS.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                aria-current={isCurrentPublicLink(link.to) ? 'page' : undefined}
-                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-text"
-              >
-                {link.label}
-              </Link>
-            ))}
-            {onOpenLogin && (
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="sm:hidden inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 font-semibold text-primary-text cursor-pointer"
-              >
-                {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập'}
-              </button>
-            )}
-          </div>
+        <nav id="public-mobile-nav" aria-label="Điều hướng công khai (di động)" hidden={!menuOpen}>
+          {links}
+          <div className="public-mobile-login">{login}</div>
         </nav>
       </header>
 

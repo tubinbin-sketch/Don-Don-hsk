@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { convert } from 'pinyin-pro';
 import {
   BookMarked,
   BookmarkPlus,
@@ -42,11 +43,21 @@ import {
   type MnemonicEntry,
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
+import { pictureByWord } from '../../data/pictureWords';
+import { ProgressiveImage } from '../ProgressiveImage';
 import { getAuthBearerHeaders } from '../../utils/chineseEngine';
 import { WordLearningActionBar } from '../ui/WordLearningActionBar';
 import { getCanonicalHanzi, getCanonicalWordId, type UnifiedWordStatus } from '../../utils/unifiedVocab';
 
 import type { VocabSlide } from '../../data/chineseData';
+
+/** Some CVDICT rows include classifiers as a Vietnamese definition, e.g. LT:趟[tang4],次[ci4]. */
+function formatDefinition(value: string) {
+  if (!/^LT:/i.test(value)) return value;
+  return value.replace(/^LT:\s*/i, 'Lượng từ ')
+    .replace(/\[([A-Za-zü:]+[1-5])\]/g, (_, syllable: string) => ` (${convert(syllable)})`)
+    .replace(/[,，]\s*/g, ', ');
+}
 
 export interface WordExample {
   hanzi: string;
@@ -113,7 +124,9 @@ export function WordDetailCard({
   const [isGeneratingAiMnemonic, setIsGeneratingAiMnemonic] = useState(false);
   const [decompMap, setDecompMap] = useState<Map<string, HanziCharInfo>>(() => new Map());
 
-  const lexicon = CURATED_LEXICON_ENTRIES[getCanonicalHanzi(entry.hanzi)];
+  const canonicalHanzi = getCanonicalHanzi(entry.hanzi);
+  const lexicon = CURATED_LEXICON_ENTRIES[canonicalHanzi];
+  const picture = pictureByWord.get(canonicalHanzi);
 
   const collocationPhrases = useMemo(() => {
     const word = entry.hanzi;
@@ -171,6 +184,10 @@ export function WordDetailCard({
   const mergedExamples: WordExample[] = useMemo(() => {
     const out: WordExample[] = [...examples];
     const seen = new Set(out.map((e) => e.hanzi));
+    if (picture && !seen.has(picture.example.hanzi)) {
+      out.unshift({ ...picture.example, source: 'DonDon HSK · Học qua tranh' });
+      seen.add(picture.example.hanzi);
+    }
     if (lexicon) {
       for (const m of lexicon.meanings) {
         for (const ex of m.examples) {
@@ -187,7 +204,9 @@ export function WordDetailCard({
       }
     }
     return out;
-  }, [examples, lexicon]);
+  }, [examples, lexicon, picture]);
+
+  const otherExamples = picture ? mergedExamples.filter((example) => example.hanzi !== picture.example.hanzi) : mergedExamples;
 
   const handleSaveToNotebook = (notebookId: string) => {
     const updated = addWordToPersonalNotebook(notebookId, {
@@ -249,7 +268,7 @@ export function WordDetailCard({
             `${c.char} (Bộ ${c.radical.name} ${c.radical.char} - ${c.radical.meaning})`
         )
         .join(' + ') || entry.hanzi;
-    const fallbackStory = `Mẹo nhớ AI (${entry.hanzi} - ${entry.pinyin}, Hán Việt: ${(entry.hanViet || '').toUpperCase()}): Kết hợp chiết tự ${charHint} để ghi nhớ nghĩa "${meanings[0] || entry.meaning}" ngay trong ngữ cảnh giao tiếp HSK.`;
+    const fallbackStory = `Mẹo nhớ AI (${entry.hanzi} - ${entry.pinyin}, Hán Việt: ${(entry.hanViet || '').toUpperCase()}): Kết hợp chiết tự ${charHint} để ghi nhớ nghĩa "${formatDefinition(meanings[0] || entry.meaning)}" ngay trong ngữ cảnh giao tiếp HSK.`;
     setMnemonics(
       addMnemonicForWord({
         hanzi: entry.hanzi,
@@ -283,7 +302,7 @@ export function WordDetailCard({
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 min-w-0">
-            <div className="flex items-center gap-2" data-testid="dictionary-word-hanzi">
+            <div className="flex max-w-full flex-wrap items-center gap-2" data-testid="dictionary-word-hanzi">
               {chars.map((ch, idx) => (
                 <button
                   key={`${ch}-${idx}`}
@@ -303,7 +322,7 @@ export function WordDetailCard({
               ))}
             </div>
 
-            <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-48 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 {entry.source === 'lesson' && (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
@@ -370,7 +389,7 @@ export function WordDetailCard({
               </div>
 
               <p className="text-base sm:text-lg font-bold text-ink leading-snug">
-                {meanings[0] || entry.meaning}
+                {formatDefinition(meanings[0] || entry.meaning)}
               </p>
 
               {lexicon?.pinyinNormalized && (
@@ -500,17 +519,32 @@ export function WordDetailCard({
       {activeTab === 'vocab' && (
         <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-vocab">
           {/* Nghĩa tiếng Việt & Giải nghĩa Trung - Trung */}
+          {picture && (
+            <figure className="dictionary-picture">
+              <ProgressiveImage src={picture.image} alt={picture.alt} width={800} height={500}
+                fallback={<span className="font-hanzi" lang="zh-Hans">{entry.hanzi}</span>} />
+              <figcaption>
+                <button type="button" onClick={() => speakChinese(picture.example.hanzi)}
+                  aria-label={`Nghe câu minh họa ${picture.example.hanzi}`}>
+                  <span className="font-hanzi" lang="zh-Hans">{picture.example.hanzi}</span>
+                  <Volume2 size={17} aria-hidden="true" />
+                </button>
+                <p lang="zh-Latn-pinyin">{picture.example.pinyin}</p>
+                <p>{picture.example.meaning}</p>
+              </figcaption>
+            </figure>
+          )}
           <div className="space-y-2.5" data-testid="dictionary-word-meaning">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
               Giải thích nghĩa &amp; Cách dùng
             </h3>
             {meanings.length <= 1 ? (
-              <p className="text-lg font-semibold text-ink">{entry.meaning}</p>
+              <p className="text-lg font-semibold text-ink">{formatDefinition(meanings[0] || entry.meaning)}</p>
             ) : (
               <ol className="space-y-1.5 list-decimal list-inside text-base text-ink">
                 {meanings.map((m, i) => (
                   <li key={i} className="leading-snug font-medium">
-                    {m}
+                    {formatDefinition(m)}
                   </li>
                 ))}
               </ol>
@@ -578,13 +612,13 @@ export function WordDetailCard({
           </div>
 
           {/* Inline Example Sentences Preview (Ví dụ có Pinyin, bản dịch tiếng Việt & phát âm) */}
-          {mergedExamples.length > 0 && (
+          {otherExamples.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
-                  Câu ví dụ tiêu biểu ({mergedExamples.length} câu)
+                  {picture ? 'Ví dụ khác' : 'Câu ví dụ tiêu biểu'}
                 </h3>
-                {mergedExamples.length > 2 && (
+                {otherExamples.length > 2 && (
                   <button
                     type="button"
                     onClick={() => setActiveTab('examples')}
@@ -595,7 +629,7 @@ export function WordDetailCard({
                 )}
               </div>
               <div className="grid gap-2.5">
-                {mergedExamples.slice(0, 2).map((ex, i) => (
+                {otherExamples.slice(0, 2).map((ex, i) => (
                   <div
                     key={i}
                     className="rounded-2xl bg-surface-2/70 border border-border p-3.5 flex items-start justify-between gap-3"

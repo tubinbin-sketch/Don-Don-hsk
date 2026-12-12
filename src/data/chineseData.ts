@@ -1,3 +1,5 @@
+import { pictureByWord } from './pictureWords';
+
 export interface StrokeData {
   char: string;
   pinyin: string;
@@ -1529,7 +1531,7 @@ export const INITIAL_VOCAB_SLIDES: VocabSlide[] = [
     examplePinyin: 'Chūntiān de yángguāng fēicháng wēnnuǎn.',
     exampleMeaning: 'Ánh nắng mùa xuân vô cùng ấm áp.',
     illustrationKey: 'wennuan',
-    imageUrl: '/illustrations/state_warm_sun.webp',
+    imageUrl: pictureByWord.get('温暖')?.image,
     learned: false,
     characters: [STROKE_LIBRARY['温'], STROKE_LIBRARY['暖']],
   },
@@ -1565,7 +1567,7 @@ export const INITIAL_VOCAB_SLIDES: VocabSlide[] = [
     examplePinyin: 'Zǎoshang wǒ xǐhuan hē yī bēi rè kāfēi.',
     exampleMeaning: 'Buổi sáng tôi thích uống một tách cà phê nóng.',
     illustrationKey: 'kafei',
-    imageUrl: '/illustrations/food_coffee_tea.webp',
+    imageUrl: pictureByWord.get('咖啡')?.image,
     learned: false,
     characters: [STROKE_LIBRARY['咖'], STROKE_LIBRARY['啡']],
   },
@@ -1655,7 +1657,7 @@ export const INITIAL_VOCAB_SLIDES: VocabSlide[] = [
     examplePinyin: 'Xuéxí yǔyán yào bǎ cíhuì hé yǔfǎ rónghuì-guàntōng.',
     exampleMeaning: 'Học ngôn ngữ cần phải hiểu thấu đáo và vận dụng linh hoạt từ vựng với ngữ pháp.',
     illustrationKey: 'laoshi',
-    imageUrl: '/illustrations/school_study.webp',
+    imageUrl: pictureByWord.get('融会贯通')?.image,
     learned: false,
     characters: [STROKE_LIBRARY['融'], STROKE_LIBRARY['会'], STROKE_LIBRARY['贯'], STROKE_LIBRARY['通']],
   },
@@ -1727,7 +1729,7 @@ export const INITIAL_VOCAB_SLIDES: VocabSlide[] = [
     examplePinyin: 'Zhōumò wǒmen quánjiā dǎsuàn qù hǎibiān lǚxíng.',
     exampleMeaning: 'Cuối tuần cả nhà chúng tôi dự định đi du lịch biển.',
     illustrationKey: 'nature',
-    imageUrl: '/illustrations/transport_city.webp',
+    imageUrl: pictureByWord.get('旅行')?.image,
     learned: false,
     characters: [STROKE_LIBRARY['旅'], STROKE_LIBRARY['行']],
   },

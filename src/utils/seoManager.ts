@@ -54,9 +54,9 @@ export function isPrivateSeoRoute(pathname: string): boolean {
 export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
   if (pathname === '/gioi-thieu') {
     return {
-      title: `${SITE_NAME} — Nền tảng học tiếng Trung HSK 1–6 thông minh & quản lý lớp học`,
+      title: `DonDon HSK (${SITE_NAME}) — Học tiếng Trung qua hình ảnh`,
       description:
-        'Học tiếng Trung HSK bài bản với Flashcard SRS, luyện viết chữ Hán 米字格, Shadowing, luyện đề, trợ giảng AI 墩墩 và nền tảng quản lý lớp học cho giáo viên.',
+        'Học thử qua tranh cùng DonDon. Nghe cách đọc, xem Pinyin, tra nghĩa và luyện dùng từ trong câu. Chọn bài luyện tiếng Trung từ HSK 1 đến HSK 6.',
       canonicalPath: '/gioi-thieu',
       robots: 'index, follow',
       ogType: 'website',

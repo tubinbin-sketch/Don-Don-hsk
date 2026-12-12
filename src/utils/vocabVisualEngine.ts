@@ -1,3 +1,4 @@
+import { pictureByWord } from '../data/pictureWords';
 import { CHAR_META_DICTIONARY } from './chineseEngine';
 
 export type SemanticVisualArchetype =
@@ -228,6 +229,9 @@ const WORD_SPECIFIC_VISUAL_OVERRIDES: Record<
   string,
   Partial<Pick<SemanticVisualProfile, 'archetype' | 'englishKeyword' | 'wikiQueryEn' | 'sceneCaptionVi' | 'photoUrls'>>
 > = {
+  书: { archetype: 'school_study', sceneCaptionVi: 'Cuốn sách tranh mở bên cửa sổ' },
+  学习: { archetype: 'school_study', sceneCaptionVi: 'Hai người bạn đang học cùng nhau' },
+  山水: { archetype: 'nature_garden', sceneCaptionVi: 'Núi và sông trong tranh sơn thủy' },
   家庭: {
     archetype: 'family_home',
     englishKeyword: 'warm happy family home',
@@ -436,7 +440,6 @@ const WORD_SPECIFIC_VISUAL_OVERRIDES: Record<
     sceneCaptionVi: 'Thầy cô giáo tận tâm giảng bài trên bục giảng',
   },
   融会贯通: {
-    photoUrls: ['/illustrations/learning-connections.webp', ...getLocalArchetypeUrls('school_study')],
     archetype: 'school_study',
     englishKeyword: 'library wisdom books knowledge',
     wikiQueryEn: 'Knowledge',
@@ -456,7 +459,6 @@ const WORD_SPECIFIC_VISUAL_OVERRIDES: Record<
     photoUrls: getLocalArchetypeUrls('work_effort'),
   },
   温暖: {
-    photoUrls: ['/illustrations/warm-sun.webp', ...getLocalArchetypeUrls('state_warm_sun')],
     archetype: 'state_warm_sun',
     englishKeyword: 'warm spring sunlight cozy home',
     wikiQueryEn: 'Sunlight',
@@ -756,22 +758,20 @@ export function resolveSemanticVisualProfile(
   const radicalHint =
     charRadicals.length > 0 ? charRadicals.join(' · ') : 'Chiết tự ngữ nghĩa Hán tự';
 
-  const basePhotos = wordOverride?.photoUrls || baseDef.photoUrls;
-  const mergedPhotos: string[] = [];
-  // Older saved lessons still reference their original bundled cover.
-  const isLegacyCover = (cleanHanzi === '温暖' && ['/illustrations/state_warm_sun.svg', '/illustrations/state_warm_sun.webp'].includes(customImageUrl || ''))
-    || (cleanHanzi === '融会贯通' && ['/illustrations/school_study_2.svg', '/illustrations/school_study.webp'].includes(customImageUrl || ''));
-  if (
-    customImageUrl &&
-    customImageUrl.trim() && !isLegacyCover &&
-    !customImageUrl.toLowerCase().includes('pollinations.ai')
-  ) {
-    mergedPhotos.push(customImageUrl.trim());
+  const picture = pictureByWord.get(cleanHanzi);
+  const defaults = wordOverride?.photoUrls || baseDef.photoUrls;
+  const custom = customImageUrl?.trim();
+  // Older lessons persisted category art as if it were a personal choice.
+  const legacyArt = custom?.match(/^\/illustrations\/(.+?)(?:_[23])?\.(?:svg|webp)$/)?.[1];
+  const isBundledDefault = legacyArt === archetype;
+  const mergedPhotos = new Set<string>();
+  if (custom && !isBundledDefault && !custom.toLowerCase().includes('pollinations.ai')) {
+    mergedPhotos.add(custom);
   }
-  for (const url of basePhotos) {
-    if (!mergedPhotos.includes(url)) {
-      mergedPhotos.push(url);
-    }
+  if (picture) mergedPhotos.add(picture.image);
+  // The generic drink picture shows only tea, and the garden is not a mountain landscape.
+  if (cleanHanzi !== '咖啡' && cleanHanzi !== '山水') {
+    defaults.forEach((url) => mergedPhotos.add(url));
   }
   return {
     hanzi: cleanHanzi,
@@ -781,10 +781,11 @@ export function resolveSemanticVisualProfile(
     wikiQueryZh: cleanHanzi,
     wikiQueryEn: wordOverride?.wikiQueryEn || baseDef.wikiQueryEn,
     sceneCaptionVi:
+      picture?.alt ||
       wordOverride?.sceneCaptionVi ||
       (meaning ? `${cleanHanzi} (${meaning}) — ${baseDef.defaultCaptionVi}` : baseDef.defaultCaptionVi),
     radicalHint,
-    photoUrls: mergedPhotos,
+    photoUrls: [...mergedPhotos],
   };
 }
 
@@ -838,8 +839,7 @@ export async function fetchWikipediaImageForVocab(
     return WIKI_IMAGE_CACHE.get(cacheKey)!;
   }
 
-  const archetype = inferSemanticArchetype(cleanHanzi, wikiQueryEn || '');
-  const localUrl = `/illustrations/${archetype}.webp`;
+  const localUrl = resolveSemanticVisualProfile(cleanHanzi, wikiQueryEn).photoUrls[0];
   WIKI_IMAGE_CACHE.set(cacheKey, localUrl);
   return localUrl;
 }

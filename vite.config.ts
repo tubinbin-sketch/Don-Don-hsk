@@ -19,7 +19,6 @@ export default defineConfig(() => {
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
           'illustrations/*.svg',
-          'illustrations/*.webp',
         ],
         manifest: {
           id: '/',
@@ -67,7 +66,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
           // Kho từ điển (~1,2 MB) và dictionaryWorker (~1,2 MB): không nạp sẵn lúc cài,
           // chỉ lưu lại sau lần tra từ đầu tiên (xem runtimeCaching bên dưới).
-          globIgnores: ['**/hsk-dictionary-*.js', '**/dictionaryWorker-*.js'],
+          globIgnores: ['**/hsk-dictionary-*.js', '**/dictionaryWorker-*.js', 'illustrations/riverside-tram*.webp'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
@@ -112,7 +111,7 @@ export default defineConfig(() => {
             },
             {
               urlPattern: ({ url }) =>
-                url.origin === self.location.origin && /^\/illustrations\/.+\.svg$/i.test(url.pathname),
+                url.origin === self.location.origin && /^\/illustrations\/(?:.+\.svg|riverside-tram(?:-small)?\.webp)$/i.test(url.pathname),
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'vocab-illustrations-cache',

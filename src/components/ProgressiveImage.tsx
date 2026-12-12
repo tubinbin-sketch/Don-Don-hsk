@@ -49,7 +49,11 @@ export function ProgressiveImage({
       decoding="async"
       className={`progressive-image ${loaded ? 'is-loaded' : ''} ${className}`.trim()}
       style={style}
-      onLoad={() => {
+      onLoad={async ({ currentTarget: image }) => {
+        const loadedSrc = image.currentSrc;
+        // A new card, source breakpoint or navigation can supersede the decode.
+        await image.decode?.().catch(() => undefined);
+        if (!image.isConnected || image.currentSrc !== loadedSrc || !image.naturalWidth) return;
         setImageState({ src, status: 'loaded' });
         onImageLoaded?.();
       }}

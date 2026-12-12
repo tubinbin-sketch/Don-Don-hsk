@@ -35,7 +35,7 @@ import { RoomHeader } from './ui/RoomHeader';
 import { useReveal } from '../hooks/useReveal';
 import { Toast } from './Toast';
 import { StrokeData, VocabSlide } from '../data/chineseData';
-import { SlideIllustration, VOCAB_PHOTO_MAP } from './SlideIllustration';
+import { SlideIllustration } from './SlideIllustration';
 import {
   buildSafeContextualSvgDataUrl,
   saveCustomVocabImage,
@@ -538,20 +538,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   // Merge authentic HanziWriter CDN stroke data when loaded
   const currentChar: StrokeData = hydratedCharMap[baseChar.char] || baseChar;
-
-  // Preload all slide images for zero-delay instant switching
-  useEffect(() => {
-    slides.forEach((slide) => {
-      const url = slide.imageUrl || VOCAB_PHOTO_MAP[slide.hanzi];
-      if (url) {
-        const img = new Image();
-        img.onerror = () => {
-          // Silently fallback to SVG illustration if network image fails
-        };
-        img.src = url;
-      }
-    });
-  }, [slides]);
 
   // Cleanup any active SpeechRecognition session on unmount
   useEffect(() => {
@@ -2338,7 +2324,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 >
                   {/* Visual Illustration Card */}
                   <div
-                    className="order-1 aspect-[16/10] w-full rounded-2xl overflow-hidden border border-border bg-[#edf0e8]"
+                    className="order-1 self-start w-full rounded-2xl overflow-hidden border border-border"
                     data-testid="inline-slide-illustration"
                   >
                     <SlideIllustration
