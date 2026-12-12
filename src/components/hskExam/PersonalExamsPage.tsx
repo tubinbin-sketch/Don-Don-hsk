@@ -9,6 +9,7 @@ import {
   defaultRowsForLevel,
   expandRows,
   matchAudioFile,
+  normalizeVersion,
   personalBookKey,
   type HskVersion,
   type PersonalLevel,
@@ -26,7 +27,8 @@ import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngin
 import { extractAudioFromZip, isAudioName, isZipFile } from '../../utils/zipReader';
 import { BOOK_COLORS, BookCover, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 import { invalidateSharedExams, useSharedExams } from './SharedExams';
-import { createPdfSplitter, saveSharedExams, uploadSharedExamFile } from '../../services/sharedExamApi';
+import { saveSharedExams, uploadSharedExamFile } from '../../services/sharedExamApi';
+import { openExamPdf } from '../../utils/examPdf';
 import { SHARED_EXAM_FILE_TYPES, SHARED_EXAM_MAX_FILE_BYTES, type SharedExamInput } from '../../utils/sharedExam';
 
 /**
@@ -279,6 +281,7 @@ export function PersonalBookPage({ collectionId }: { collectionId: string }) {
 interface DraftTest extends AnalyzedTest {
   key: string;
   audioName: string;
+  manual?: boolean;
 }
 
 function readAsBase64(file: File): Promise<string> {
@@ -326,6 +329,8 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
   const [drafts, setDrafts] = useState<DraftTest[] | null>(null);
   const [collectionName, setCollectionName] = useState('');
   const [audioBusy, setAudioBusy] = useState(false);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [pdfPages, setPdfPages] = useState<number | null>(null);
   /** Tiến độ gửi file lớn lên AI (%); null khi không gửi. */
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
@@ -338,24 +343,39 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
     audioName: matchAudioFile(audioNames, t.audioFile, i),
   });
 
-  const manualDraft = () => {
-    const rows = defaultRowsForLevel(levelHint, versionHint);
-    const count = expandRows(rows).length;
-    setDrafts([
-      makeDraft(
-        {
-          title: examFile ? baseName(examFile.name) : 'Đề số 1',
+  const manualDraft = async (file: File, fallbackNotice = '') => {
+    setManualBusy(true);
+    try {
+      let pageCount = 1;
+      if (guessMime(file) === 'application/pdf') {
+        try {
+          pageCount = (await openExamPdf(file)).pageCount;
+        } catch {
+          throw new Error('Không đọc được số trang PDF. Hãy kiểm tra file hoặc lưu lại PDF không có mật khẩu rồi thử lại.');
+        }
+      }
+      const version = normalizeVersion(versionHint, levelHint);
+      const rows = defaultRowsForLevel(levelHint, version);
+      setPdfPages(pageCount);
+      setDrafts([{
+        ...makeDraft({
+          title: baseName(file.name),
           level: levelHint,
-          version: levelHint >= 7 ? '3.0' : versionHint,
+          version,
           startPage: 1,
-          endPage: 1,
+          endPage: pageCount,
           rows,
-          answers: Array.from({ length: count }, () => null),
+          answers: expandRows(rows).map(() => null),
           audioFile: '',
-        },
-        0
-      ),
-    ]);
+        }, 0),
+        manual: true,
+      }]);
+      setNotice(fallbackNotice);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Không tạo được phiếu trả lời.');
+    } finally {
+      setManualBusy(false);
+    }
   };
 
   const analyze = async () => {
@@ -363,20 +383,18 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
     setNotice('');
     setCollectionName(baseName(examFile.name));
     const mimeType = guessMime(examFile);
-    if (examFile.size > UPLOAD_MAX_BYTES) {
-      setNotice('File lớn hơn 128 MB nên AI không đọc được. Bạn vẫn lưu được đề với phiếu trả lời mặc định, hoặc tách file nhỏ hơn.');
-      manualDraft();
-      return;
-    }
-    const headers = await getAuthBearerHeaders();
-    if (!hasAiCredentials(headers)) {
-      setNotice('Cần đăng nhập để AI đọc đề. Bạn vẫn lưu được đề với phiếu trả lời mặc định.');
-      manualDraft();
-      return;
-    }
     setBusy(true);
     setUploadPercent(null);
     try {
+      if (examFile.size > UPLOAD_MAX_BYTES) {
+        await manualDraft(examFile, 'File lớn hơn 128 MB nên AI không đọc được. Bạn vẫn có thể lưu với phiếu mặc định hoặc tách file nhỏ hơn.');
+        return;
+      }
+      const headers = await getAuthBearerHeaders();
+      if (!hasAiCredentials(headers)) {
+        await manualDraft(examFile, 'Cần đăng nhập để AI đọc đề. Bạn vẫn có thể lưu với phiếu trả lời mặc định.');
+        return;
+      }
       const large = examFile.size > INLINE_MAX_BYTES;
       const fileToken = large
         ? await uploadLargeFile(examFile, mimeType, headers, setUploadPercent)
@@ -400,8 +418,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
       setDrafts(data.tests.map(makeDraft));
       if (mode === 'multi') setNotice(`AI tìm thấy ${data.tests.length} đề. Kiểm tra tên, trang và file nghe rồi lưu.`);
     } catch (e) {
-      setNotice(`${e instanceof Error ? e.message : 'AI chưa đọc được file.'} Bạn vẫn lưu được đề với phiếu trả lời mặc định.`);
-      manualDraft();
+      await manualDraft(examFile, `${e instanceof Error ? e.message : 'AI chưa đọc được file.'} Bạn vẫn có thể lưu với phiếu trả lời mặc định.`);
     } finally {
       setBusy(false);
       setUploadPercent(null);
@@ -409,7 +426,15 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
   };
 
   const updateDraft = (key: string, patch: Partial<DraftTest>) =>
-    setDrafts((list) => (list ? list.map((d) => (d.key === key ? { ...d, ...patch } : d)) : list));
+    setDrafts((list) => list?.map((draft) => {
+      if (draft.key !== key) return draft;
+      const next = { ...draft, ...patch };
+      if (next.manual && (next.level !== draft.level || next.version !== draft.version)) {
+        next.rows = defaultRowsForLevel(next.level, next.version);
+        next.answers = expandRows(next.rows).map(() => null);
+      }
+      return next;
+    }) ?? null);
 
   const saveShared = async () => {
     if (!examFile || !drafts?.length) return;
@@ -417,13 +442,14 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
     if (!SHARED_TYPES.has(examType)) throw new Error('Kho đề HSK chung chỉ nhận file đề PDF hoặc ảnh.');
     const isPdf = examType === 'application/pdf';
     setNotice(isPdf ? 'Đang tách file đề theo từng đề…' : '');
-    const split = isPdf ? await createPdfSplitter(examFile) : null;
+    const pdf = isPdf ? await openExamPdf(examFile) : null;
+    if (pdf) for (const d of drafts) pdf.validateRange(d.startPage, d.endPage);
     const audioIds = new Map<string, string>();
     const inputs: SharedExamInput[] = [];
     for (const [i, d] of drafts.entries()) {
       const name = d.title.trim() || `Đề số ${i + 1}`;
       setNotice(`Đang tải lên ${name} (${i + 1}/${drafts.length})…`);
-      const part = split ? await split(d.startPage, Math.max(d.startPage, d.endPage)) : examFile;
+      const part = pdf ? await pdf.slice(d.startPage, d.endPage) : examFile;
       if (part.size > SHARED_EXAM_MAX_FILE_BYTES) {
         throw new Error(`${name} nặng hơn 30 MB sau khi tách. Hãy kiểm tra lại khoảng trang.`);
       }
@@ -458,6 +484,13 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
 
   const save = async () => {
     if (!examFile || !drafts?.length) return;
+    if (drafts.some((d) => !Number.isInteger(d.startPage) || !Number.isInteger(d.endPage) ||
+      d.endPage < d.startPage || (pdfPages !== null && d.endPage > pdfPages))) {
+      setNotice(pdfPages
+        ? `Chọn khoảng trang trong 1–${pdfPages}, với trang cuối không nhỏ hơn trang đầu.`
+        : 'Trang cuối không được nhỏ hơn trang đầu; hãy nhập số trang nguyên.');
+      return;
+    }
     setBusy(true);
     if (shared) {
       try {
@@ -592,7 +625,12 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 type="file"
                 accept={FILE_ACCEPT}
                 data-testid="personal-exam-file"
-                onChange={(e) => setExamFile(e.target.files?.[0] || null)}
+                disabled={busy || manualBusy}
+                onChange={(e) => {
+                  setExamFile(e.target.files?.[0] || null);
+                  setPdfPages(null);
+                  setNotice('');
+                }}
                 className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
               />
               <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT. AI đọc được file đến 128 MB.</span>
@@ -604,6 +642,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 accept="audio/*,.mp3,.zip,application/zip"
                 multiple
                 data-testid="personal-audio-files"
+                disabled={busy || manualBusy}
                 onChange={(e) => pickAudio(e.target.files)}
                 className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
               />
@@ -617,7 +656,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             </label>
           </div>
 
-          <fieldset className="space-y-2">
+          <fieldset disabled={busy || manualBusy} className="space-y-2">
             <legend className="text-sm font-medium text-ink">File này có</legend>
             <div className="flex flex-wrap gap-2">
               {(
@@ -650,6 +689,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
               Dạng đề
               <select
+                disabled={busy || manualBusy}
                 value={versionHint}
                 onChange={(e) => setVersionHint(e.target.value as HskVersion)}
                 className={inputClass}
@@ -665,6 +705,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
               Cấp
               <select
+                disabled={busy || manualBusy}
                 value={levelHint}
                 onChange={(e) => setLevelHint(Number(e.target.value) as PersonalLevel)}
                 className={inputClass}
@@ -684,7 +725,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             <button
               type="button"
               data-testid="personal-analyze-btn"
-              disabled={!examFile || busy || audioBusy}
+              disabled={!examFile || busy || manualBusy || audioBusy}
               onClick={analyze}
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
@@ -699,14 +740,16 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             </button>
             <button
               type="button"
-              disabled={!examFile || busy}
+              disabled={!examFile || busy || manualBusy || audioBusy}
               onClick={() => {
-                setCollectionName(examFile ? baseName(examFile.name) : '');
-                manualDraft();
+                if (!examFile) return;
+                setNotice('');
+                setCollectionName(baseName(examFile.name));
+                void manualDraft(examFile);
               }}
               className="h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              Lưu không cần AI
+              {manualBusy ? 'Đang chuẩn bị phiếu…' : 'Lưu không cần AI'}
             </button>
           </div>
           {uploadPercent !== null && (
@@ -794,6 +837,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                       <input
                         type="number"
                         min={1}
+                        max={pdfPages ?? undefined}
                         value={d.startPage}
                         onChange={(e) => updateDraft(d.key, { startPage: Math.max(1, Number(e.target.value) || 1) })}
                         className={`${inputClass} w-20`}
@@ -804,6 +848,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                       <input
                         type="number"
                         min={1}
+                        max={pdfPages ?? undefined}
                         value={d.endPage}
                         onChange={(e) => updateDraft(d.key, { endPage: Math.max(1, Number(e.target.value) || 1) })}
                         className={`${inputClass} w-20`}
@@ -838,8 +883,12 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                     )}
                   </div>
                   <p className="mt-2 text-xs text-ink-muted">
+                    {d.manual && pdfPages !== null && examFile && guessMime(examFile) === 'application/pdf' ? `PDF ${pdfPages} trang · ` : ''}
                     {total} câu · {keyed > 0 ? `có đáp án ${keyed} câu` : shared ? 'chưa có đáp án' : 'chưa có đáp án (thêm được sau khi lưu)'}
                   </p>
+                  {d.manual && d.version === '3.0' && d.level === 3 && (
+                    <p className="mt-1 text-xs text-ink-muted">Câu 66–70 là câu viết: tự đối chiếu với đáp án tham khảo thay vì chấm đúng/sai tự động.</p>
+                  )}
                 </li>
               );
             })}
@@ -857,7 +906,12 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             </button>
             <button
               type="button"
-              onClick={() => setDrafts(null)}
+              disabled={busy}
+              onClick={() => {
+                setDrafts(null);
+                setPdfPages(null);
+                setNotice('');
+              }}
               className="h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2 cursor-pointer"
             >
               Chọn file khác

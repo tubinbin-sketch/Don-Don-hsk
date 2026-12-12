@@ -20,7 +20,8 @@ export function StudyTimeTracker() {
 
   useEffect(() => {
     let lastTickAt = Date.now();
-    let lastInteractionAt = Date.now();
+    let lastInteractionAt = lastTickAt;
+    let wasVisible = document.visibilityState === 'visible';
 
     const flush = () => {
       const now = Date.now();
@@ -28,7 +29,7 @@ export function StudyTimeTracker() {
         lastTickAt,
         now,
         lastInteractionAt,
-        visible: document.visibilityState === 'visible',
+        visible: wasVisible,
         onStudyPath: isStudyPath(pathRef.current),
         mediaPlaying: isMediaPlaying(),
       });
@@ -43,7 +44,8 @@ export function StudyTimeTracker() {
     const onVisibility = () => {
       // Rời tab: chốt phần đã học; quay lại: bắt đầu đếm từ lúc này.
       flush();
-      if (document.visibilityState === 'visible') lastInteractionAt = Date.now();
+      wasVisible = document.visibilityState === 'visible';
+      if (wasVisible) lastInteractionAt = lastTickAt;
     };
 
     const timer = window.setInterval(flush, STUDY_TICK_MS);

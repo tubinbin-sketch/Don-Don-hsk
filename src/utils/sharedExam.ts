@@ -117,6 +117,7 @@ export function sanitizeSharedExamInput(raw: unknown): SharedExamInput | null {
       to: Math.max(1, Math.min(200, Math.round(Number(row?.to) || 0))),
       type: ROW_TYPES.has(row?.type) ? row.type : 'choice',
       options: Math.max(0, Math.min(7, Math.round(Number(row?.options) || 0))),
+      ...(row?.type === 'text' && row?.reviewOnly === true ? { reviewOnly: true } : {}),
     }))
     .filter((row) => row.to >= row.from);
   const finalRows = rows.length ? rows : defaultRowsForLevel(level || 1, version);
