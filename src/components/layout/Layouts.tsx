@@ -118,7 +118,7 @@ export function PublicLayout({
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
                   <SheepLogo className="h-6 w-6" />
                 </span>
-                <span className="text-base font-extrabold text-ink">DonDon HSK</span>
+                <span className="font-dondon text-xl font-extrabold text-ink">DonDon HSK</span>
               </div>
               <p className="text-sm leading-relaxed text-ink-muted">
                 Công cụ tự học tiếng Trung và quản lý lớp HSK cho học viên, giáo viên.
