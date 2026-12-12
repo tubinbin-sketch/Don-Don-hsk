@@ -22,6 +22,7 @@ import { ProgressiveImage } from '../ProgressiveImage';
 import { SheepLogo } from '../brand/SheepLogo';
 import { useHeroParallax, usePointerFlashlight } from '../../hooks/usePointerFlashlight';
 import { useReveal } from '../../hooks/useReveal';
+import { lookupDestination } from '../../utils/lookupIntent';
 import { PublicLayout } from '../layout/Layouts';
 
 export interface PublicLandingPageProps extends PictureWordCardProps {
@@ -203,8 +204,8 @@ export function PublicLandingPage({
 
   const handleQuickSearch = (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = quickQuery.trim();
-    navigate(trimmed ? `/tu-dien?q=${encodeURIComponent(trimmed)}` : '/tu-dien');
+    const { path, state } = lookupDestination(quickQuery);
+    navigate(path, { state });
   };
 
   return (
@@ -236,7 +237,7 @@ export function PublicLandingPage({
               className="academy-quick-search"
               data-flashlight
               role="search"
-              aria-label="Tra từ điển nhanh"
+              aria-label="Tra cứu và dịch nhanh"
             >
               <span className="fl-overlay" aria-hidden="true" />
               <Search size={17} aria-hidden="true" className="academy-quick-search-icon" />
@@ -244,11 +245,11 @@ export function PublicLandingPage({
                 type="search"
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="Chữ Hán, Pinyin, tiếng Việt…"
-                title="Tra nhanh chữ Hán, Pinyin hoặc nghĩa Việt"
-                aria-label="Nhập từ cần tra"
+                placeholder="Từ, câu hoặc link video…"
+                title="Tra chữ Hán, pinyin, dịch câu hoặc dán link video"
+                aria-label="Nhập từ, câu hoặc liên kết video"
               />
-              <button type="submit">Tra từ</button>
+              <button type="submit">Tra cứu</button>
             </form>
 
             <div className="academy-quick-chips" aria-label="Từ gợi ý tra nhanh">

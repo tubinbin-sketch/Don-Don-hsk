@@ -42,10 +42,10 @@ export const SITE_PAGES: SitePage[] = [
   },
   {
     id: 'dictionary',
-    title: 'Tra từ',
-    subtitle: 'Từ điển HSK: chữ Hán, pinyin, nghĩa tiếng Việt, viết tay',
+    title: 'Tra cứu & dịch',
+    subtitle: 'Từ điển HSK, dịch Trung – Việt, học qua liên kết video',
     path: '/tu-dien',
-    keywords: ['tu dien', 'dictionary', 'tra nghia', 'viet tay', 'han viet'],
+    keywords: ['tu dien', 'dictionary', 'tra tu', 'tra nghia', 'viet tay', 'han viet', 'pinyin', 'dich cau', 'douyin', 'xiaohongshu', 'youtube'],
   },
   {
     id: 'flashcard',

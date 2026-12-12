@@ -20,8 +20,7 @@ export interface PublicLayoutProps {
  */
 const PUBLIC_NAV_LINKS = [
   { to: '/gioi-thieu', label: 'Giới thiệu' },
-  { to: '/tu-dien', label: 'Từ điển HSK' },
-  { to: '/tu-dien?dich=', label: 'Dịch câu' },
+  { to: '/tu-dien', label: 'Tra cứu & dịch' },
   { to: '/bang-gia', label: 'Gói học' },
   { to: '/huong-dan', label: 'Hướng dẫn' },
 ];
@@ -56,22 +55,13 @@ export function PublicLayout({
       document.removeEventListener('keydown', escape);
     };
   }, [menuOpen]);
-  const isCurrentPublicLink = (to: string) => {
-    const [pathname, query] = to.split('?');
-    if (location.pathname !== pathname) return false;
-    const searchParams = new URLSearchParams(location.search);
-    if (!query) return !searchParams.has('dich');
-    if (query === 'dich=') return searchParams.has('dich');
-    return searchParams.toString() === query;
-  };
-
   const loginLabel = isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập';
   const login = onOpenLogin ? (
     <button type="button" onClick={() => { setMenuOpen(false); onOpenLogin(); }}>{loginLabel}</button>
   ) : <Link to={isSignedIn ? '/' : '/dang-nhap'}>{loginLabel}</Link>;
   const startLabel = <>Bắt đầu học <ArrowRight size={16} aria-hidden="true" /></>;
   const links = PUBLIC_NAV_LINKS.map(({ to, label }) => (
-    <Link key={to} to={to} aria-current={isCurrentPublicLink(to) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+    <Link key={to} to={to} aria-current={location.pathname === to ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
       {label}
     </Link>
   ));
@@ -129,7 +119,7 @@ export function PublicLayout({
               <h2 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Học tập</h2>
               <ul className="mt-3 space-y-2 text-sm text-ink-muted">
                 <li><Link to="/" className="hover:text-ink">Bảng tổng quan</Link></li>
-                <li><Link to="/tu-dien" className="hover:text-ink">Từ điển HSK 1–6</Link></li>
+                <li><Link to="/tu-dien" className="hover:text-ink">Tra cứu &amp; dịch</Link></li>
                 <li><Link to="/flashcard" className="hover:text-ink">Flashcard SRS</Link></li>
                 <li><Link to="/shadowing" className="hover:text-ink">Shadowing &amp; Đọc hiểu</Link></li>
                 <li><Link to="/luyen-tap" className="hover:text-ink">Luyện đề HSK</Link></li>

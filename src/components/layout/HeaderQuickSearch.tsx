@@ -1,8 +1,10 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BookOpen, BookOpenCheck, FileText, Search, X } from 'lucide-react';
+import { BookOpen, BookOpenCheck, FileText, Languages, Play, Search, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { lookupSearch, prefetchDictionary } from '../../utils/dictionaryClient';
 import type { DictSearchHit } from '../../utils/dictionarySearch';
+import { lookupIntent } from '../../utils/lookupIntent';
+import { platformNames } from '../../utils/videoLinks';
 import { searchSite, type LessonWordLike, type PassageLike } from '../../utils/globalSearch';
 import { cx } from '../ui/cx';
 
@@ -60,15 +62,17 @@ export function HeaderQuickSearch({
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const query = value.trim();
+  const intent = useMemo(() => lookupIntent(query), [query]);
+  const searchQuery = intent.kind === 'video' || intent.kind === 'invalid' || intent.kind === 'paragraph' ? '' : query;
 
   const site = useMemo(
-    () => searchSite({ query, slides, passages, includeTeacher }),
-    [query, slides, passages, includeTeacher]
+    () => searchSite({ query: searchQuery, slides, passages, includeTeacher }),
+    [searchQuery, slides, passages, includeTeacher]
   );
 
   // Kho từ nạp trong worker nên tra bất đồng bộ; bỏ kết quả của câu cũ.
   useEffect(() => {
-    if (!query) {
+    if (!query || intent.kind !== 'word') {
       setDictHits([]);
       return;
     }
@@ -86,10 +90,22 @@ export function HeaderQuickSearch({
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, intent]);
 
   const options: Option[] = useMemo(() => {
     const out: Option[] = [];
+    if (intent.kind !== 'word') {
+      const video = intent.kind === 'video';
+      out.push({
+        key: 'lookup',
+        group: 'Tra cứu & dịch',
+        title: video ? 'Học qua ' + platformNames[intent.platform] : intent.kind === 'paragraph'
+          ? 'Tách từ trong đoạn văn' : intent.kind === 'invalid' ? 'Kiểm tra nội dung' : 'Dịch câu Trung – Việt',
+        subtitle: intent.kind === 'invalid' ? intent.message : video ? 'Mở liên kết trong ô tra cứu' : query.slice(0, 80),
+        icon: video ? Play : Languages,
+        target: { kind: 'dictionary', query },
+      });
+    }
     for (const p of site.pages) {
       out.push({
         key: `page-${p.id}`,
@@ -134,7 +150,7 @@ export function HeaderQuickSearch({
       });
     }
     return out;
-  }, [site, dictHits]);
+  }, [site, dictHits, intent, query]);
 
   const groups = useMemo(() => {
     const out: { name: string; items: { opt: Option; i: number }[] }[] = [];
@@ -249,7 +265,7 @@ export function HeaderQuickSearch({
         autoCapitalize="off"
         spellCheck={false}
         aria-label="Tìm trong web: từ vựng, bài học, tính năng"
-        placeholder="Tìm từ, bài học, tính năng…"
+        placeholder="Từ, câu, link video, bài học…"
         className="lg-solid w-full h-10 rounded-xl border border-border/90 bg-surface-2/55 pl-10 pr-12 text-[13.5px] text-ink placeholder:text-ink-subtle transition-colors hover:border-border-strong focus:bg-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
       {mobileOpen ? (
@@ -284,7 +300,7 @@ export function HeaderQuickSearch({
       >
         {options.length === 0 ? (
           <p className="px-3 py-2 text-sm text-ink-muted">
-            Không thấy trang hay bài học nào khớp. Bấm Enter để tra “{query}” trong từ điển.
+            Bấm Enter để tra từ, dịch câu hoặc mở liên kết video.
           </p>
         ) : (
           groups.map(({ name, items }) => (

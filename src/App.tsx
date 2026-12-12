@@ -4,6 +4,7 @@ import { SheepLogo } from './components/brand/SheepLogo';
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { lookupDestination } from './utils/lookupIntent';
 import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/HeaderQuickSearch';
 import { READING_PASSAGES } from './data/readingLibrary';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
@@ -936,7 +937,9 @@ export default function App() {
     } else if (target.kind === 'passage') {
       goStudent(`/shadowing?bai=${encodeURIComponent(target.id)}`);
     } else if (target.kind === 'dictionary') {
-      goStudent(target.query ? `/tu-dien?q=${encodeURIComponent(target.query)}` : '/tu-dien');
+      const { path, state } = lookupDestination(target.query);
+      navigate(path, { state });
+      scrollToStudio();
     } else if (target.path === '/giao-vien/soan-bai') {
       handleQuickSwitchRole('teacher', 'lesson-builder');
     } else if (target.path === '/giao-vien') {
@@ -989,7 +992,7 @@ export default function App() {
 
   const PAGE_TITLES: Record<string, string> = {
     home: 'Tổng quan',
-    dictionary: 'Tra từ',
+    dictionary: 'Tra cứu & dịch',
     lesson: 'Bài học',
     flashcard: 'Flashcard',
     homework: 'Bài tập được giao',
@@ -1106,7 +1109,7 @@ export default function App() {
   };
   const navDictionary: NavItem = {
     id: 'dictionary',
-    label: 'Tra từ',
+    label: 'Tra cứu & dịch',
     icon: BookOpenCheck,
     onSelect: () => goStudent('/tu-dien'),
     testId: 'nav-dictionary',
@@ -1793,12 +1796,12 @@ export default function App() {
           <Route
             path="/tu-dien"
             element={
-              <LazyErrorBoundary fallbackLabel="Không thể tải trang Tra từ.">
+              <LazyErrorBoundary fallbackLabel="Không thể tải trang tra cứu.">
                 <Suspense fallback={<PageSkeleton label="Đang tải kho từ…" />}>
                   <DictionaryStudio
-                    key={location.search}
-                    initialTranslation={new URLSearchParams(location.search).get('dich')?.slice(0, 260)}
-                    initialQuery={new URLSearchParams(location.search).get('q') || ''}
+                    key={location.key}
+                    initialTranslation={new URLSearchParams(location.search).get('dich')}
+                    initialQuery={typeof location.state?.lookup === 'string' ? location.state.lookup : new URLSearchParams(location.search).get('q') || ''}
                     slides={slides}
                     onAddSlides={handleAddSlides}
                     onOpenWritingModal={(slide) => setWritingModalSlide(slide)}

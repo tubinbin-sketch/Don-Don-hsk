@@ -8,9 +8,8 @@ import {
   FolderPlus,
   History,
   Layers,
-  Languages,
+  Clapperboard,
   Plus,
-  Search,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -45,12 +44,12 @@ import {
   PREBUILT_TOPIC_DECKS,
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
-import { GlassIcon } from '../ui/GlassIcon';
 import { useReveal } from '../../hooks/useReveal';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { DictionarySearchBar } from './DictionarySearchBar';
 import { SentenceTranslator } from './SentenceTranslator';
-import { HandwritingAndOcrBar } from './HandwritingAndOcrBar';
+import { lookupIntent, type TextIntent } from '../../utils/lookupIntent';
+import type { TranslationDirection } from '../../utils/sentenceTranslation';
 import { WordDetailCard, type WordExample } from './WordDetailCard';
 import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
 import { loadStoredSrsRecords, type SrsWordRecord } from '../../utils/hskStudyHelpers';
@@ -70,7 +69,16 @@ const ParagraphAnalyzerPanel = React.lazy(() =>
   import('./ParagraphAnalyzerPanel').then((m) => ({ default: m.ParagraphAnalyzerPanel }))
 );
 
-type DictionaryMode = 'translate' | 'search' | 'grammar' | 'radicals' | 'analyzer';
+const LookupVideoLesson = React.lazy(() => import('./LookupVideoLesson'));
+
+interface LookupRequest {
+  value: string;
+  preference?: TextIntent;
+  direction?: TranslationDirection;
+  submission?: number;
+}
+
+type DictionaryMode = 'search' | 'grammar' | 'radicals' | 'analyzer';
 
 /** Chờ người học gõ xong mới tra, nên ô tra từ không giật trên điện thoại. */
 const DEBOUNCE_MS = 150;
@@ -198,16 +206,22 @@ export function DictionaryStudio({
   toneColors?: boolean;
 }) {
   useReveal();
-  const [activeMode, setActiveMode] = useState<DictionaryMode>(initialTranslation != null ? 'translate' : 'search');
-  // Keep a translation session while the learner opens a word or another tool.
-  const [translationSession, setTranslationSession] = useState(
-    initialTranslation == null ? null : { id: 0, seed: initialTranslation }
-  );
-  function startTranslation(value: string) {
-    setTranslationSession(previous => ({ id: (previous?.id ?? 0) + 1, seed: value.slice(0, 260) }));
-    setActiveMode('translate');
-  }
-  const [query, setQuery] = useState(initialQuery);
+  const [activeMode, setActiveMode] = useState<DictionaryMode>('search');
+  const [lookup, setLookup] = useState<LookupRequest>(() => initialTranslation?.trim()
+    ? { value: initialTranslation, preference: 'sentence' } : { value: initialQuery });
+  const [video, setVideo] = useState('');
+  const [returnLookup, setReturnLookup] = useState<LookupRequest | null>(null);
+  const [composing, setComposing] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const query = lookup.value;
+  const term = query.trim();
+  const intent = lookupIntent(term, lookup.preference);
+  const isWord = intent.kind === 'word';
+  // Keep the current translation and player alive while a learner inspects a word.
+  const source = returnLookup ?? lookup;
+  const sentence = source.value.trim();
+  const direction = source.direction ?? (hasHanzi(sentence) ? 'zh-vi' : 'vi-zh');
+  const videoOpen = Boolean(video) && intent.kind === 'video';
   const [hits, setHits] = useState<DictSearchHit[]>([]);
   const [levels, setLevels] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -229,7 +243,8 @@ export function DictionaryStudio({
     loadStoredSrsRecords(slides)
   );
 
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const openFirst = useRef(false);
   const requestRef = useRef(0);
   const wordRequest = useRef(0);
   const notebookSection = useRef<HTMLElement>(null);
@@ -256,11 +271,18 @@ export function DictionaryStudio({
     };
   }, [slides]);
 
+  const openWord = useCallback((entry: DictEntry | null) => {
+    if (!entry) return;
+    setSelected(entry);
+    setRecent(rememberLookup(entry.hanzi));
+    setNotice(null);
+    wordRequest.current++;
+  }, []);
+
   useEffect(() => {
     const token = ++requestRef.current;
-    const term = query.trim();
     setLookupFailed(false);
-    if (!term) {
+    if (!term || !isWord || composing) {
       setHits([]);
       setBusy(false);
       return;
@@ -276,26 +298,23 @@ export function DictionaryStudio({
       lookupSearch(term, { levels, limit: 40 })
         .then((found) => {
           if (token !== requestRef.current) return;
-          setHits(levels.length === 0 ? mergeLessonSlidesFirst(term, found, slides) : found);
+          const results = levels.length === 0 ? mergeLessonSlidesFirst(term, found, slides) : found;
+          setHits(results);
+          if (openFirst.current) openWord(results[0]?.entry ?? null);
           setCursor(0);
         })
         .catch(() => {
           if (token === requestRef.current) setLookupFailed(true);
         })
         .finally(() => {
-          if (token === requestRef.current) setBusy(false);
+          if (token === requestRef.current) {
+            openFirst.current = false;
+            setBusy(false);
+          }
         });
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [query, levels, slides]);
-
-  const openWord = useCallback((entry: DictEntry | null) => {
-    if (!entry) return;
-    setSelected(entry);
-    setRecent(rememberLookup(entry.hanzi));
-    setNotice(null);
-    wordRequest.current++;
-  }, []);
+  }, [query, levels, slides, isWord, composing, term, openWord]);
 
   useEffect(() => {
     let active = true;
@@ -314,7 +333,8 @@ export function DictionaryStudio({
     const request = ++wordRequest.current;
     setActiveMode('search');
     setSelected(null);
-    setQuery(clean);
+    openFirst.current = false;
+    setLookup({ value: clean, preference: 'word' });
     lookupEntry(clean).then(entry => {
       if (wordRequest.current !== request) return;
       if (entry) openWord(entry);
@@ -325,32 +345,46 @@ export function DictionaryStudio({
   }, [openWord]);
 
   useEffect(() => {
-    if (initialQuery.trim() && initialTranslation == null) openByHanzi(initialQuery);
+    if (initialQuery.trim() && !initialTranslation?.trim() && lookupIntent(initialQuery).kind === 'word') openByHanzi(initialQuery);
     return () => { wordRequest.current++; };
   }, [initialQuery, initialTranslation, openByHanzi]);
 
-  // Automatic sentence segmentation tokens when user pastes a long Chinese phrase/sentence
-  const sentenceTokens = useMemo(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 3 || !hasHanzi(trimmed)) return [];
-    const simplified = normalizeTraditionalToSimplified(trimmed);
-    const chars = Array.from(simplified).filter((ch) => hasHanzi(ch));
-    if (chars.length < 3) return [];
-    // Group into 2-char known words or single chars for quick click
-    const out: string[] = [];
-    for (let i = 0; i < chars.length; i++) {
-      if (i + 1 < chars.length) {
-        const pair = chars[i] + chars[i + 1];
-        if (['词典', '温暖', '银行', '坚持', '春天', '阳光', '汉越', '中国', '学习', '朋友'].includes(pair)) {
-          out.push(pair);
-          i++;
-          continue;
-        }
-      }
-      out.push(chars[i]);
+  function changeLookup(next: LookupRequest, keepVideo = false) {
+    if (!keepVideo) setVideo('');
+    wordRequest.current++;
+    openFirst.current = false;
+    setSelected(null);
+    setNotice(null);
+    setReturnLookup(null);
+    setLookup(next);
+  }
+
+  function submitLookup() {
+    if (!term) {
+      inputRef.current?.focus();
+      return;
     }
-    return Array.from(new Set(out));
-  }, [query]);
+    if (composing || intent.kind === 'invalid' || videoOpen) return;
+    if (intent.kind === 'video') {
+      inputRef.current?.blur();
+      setVideo(term);
+    } else if (isWord) {
+      if (busy) openFirst.current = true;
+      else openWord(hits[cursor]?.entry || hits[0]?.entry || null);
+    } else {
+      setLookup(prev => ({ ...prev, submission: (prev.submission || 0) + 1 }));
+    }
+  }
+
+  function translate(value: string, direction?: TranslationDirection) {
+    changeLookup({ value, direction, preference: 'sentence', submission: 1 }, true);
+  }
+
+  function inspectWord(word: string) {
+    if (!videoOpen) setReturnLookup(lookup);
+    openByHanzi(word);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   const slideForEntry = useMemo(
     () => (selected ? entryToSlide(selected, slides.length + 1) : null),
@@ -532,16 +566,14 @@ export function DictionaryStudio({
   return (
     <section className="space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
       <header data-testid="dictionary-room-header" className={`dictionary-masthead ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
-        <h1 id="dictionary-heading" className="font-serif text-2xl font-semibold text-ink sm:text-3xl">
-          Từ điển Hán ngữ <span lang="zh-CN" className="font-hanzi text-sm font-normal text-ink-muted">汉语词典</span>
+        <h1 id="dictionary-heading" className="text-2xl font-bold text-ink sm:text-3xl">
+          Từ điển Trung – Việt <span lang="zh-CN" className="hidden sm:inline font-hanzi text-sm font-normal text-ink-muted">中越词典</span>
         </h1>
         <div className="flex items-center gap-4 text-sm font-semibold text-primary-text">
           <button type="button" className="dictionary-action" data-testid="dict-header-notebook-btn"
             onClick={() => {
-              wordRequest.current++;
               setActiveMode('search');
-              setSelected(null);
-              setQuery('');
+              changeLookup({ value: '' });
               window.requestAnimationFrame(() => notebookSection.current?.focus());
             }}>
             <Bookmark size={16} aria-hidden="true" /> Sổ tay
@@ -554,25 +586,15 @@ export function DictionaryStudio({
 
       <nav aria-label="Công cụ từ điển" data-testid="dictionary-mode-tabs" className={`dictionary-mode-nav ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
         {([
-          ['search', 'Tra từ'], ['translate', 'Dịch câu'], ['grammar', 'Ngữ pháp'],
+          ['search', 'Tra và dịch'], ['grammar', 'Ngữ pháp'],
           ['radicals', 'Bộ thủ'], ['analyzer', 'Đoạn văn'],
         ] as const).map(([id, label]) => (
           <button key={id} type="button" data-testid={`dict-mode-${id}`}
-            aria-pressed={activeMode === id} onClick={() => {
-              if (id === 'translate' && !translationSession) startTranslation(query);
-              else setActiveMode(id);
-            }}>
+            aria-pressed={activeMode === id} onClick={() => setActiveMode(id)}>
             {label}
           </button>
         ))}
       </nav>
-
-      {translationSession && (
-        <div hidden={activeMode !== 'translate'}>
-          <SentenceTranslator key={translationSession.id} active={activeMode === 'translate'} initialText={translationSession.seed}
-            slides={slides} onSelectWord={openByHanzi} />
-        </div>
-      )}
 
       {activeMode === 'grammar' && (
         <Suspense
@@ -615,96 +637,67 @@ export function DictionaryStudio({
 
       {activeMode === 'search' && (
       <>
-      {/* 2. Search Area: Ô tìm kiếm lớn, viết tay/OCR và lịch sử tra cứu nhanh */}
-      <div
-        data-testid="dictionary-search-area"
-        className={`glass-surface-strong rounded-3xl p-5 sm:p-6 space-y-4 ${selected ? 'hidden lg:block' : ''}`}
-      >
+      {(returnLookup || (video && !videoOpen)) && (
+        <button type="button" className="translation-link" data-testid="lookup-return"
+          onClick={() => changeLookup(returnLookup ?? { value: video }, true)}>
+          <ArrowLeft size={17} aria-hidden="true" />
+          Quay lại {returnLookup ? 'đoạn đang học' : 'video'}
+        </button>
+      )}
+      <div data-testid="dictionary-search-area" className={selected ? 'hidden lg:block' : ''}>
         <DictionarySearchBar
-          value={query}
-          onChange={value => {
-            wordRequest.current++;
-            setSelected(null);
-            setQuery(value);
-          }}
-          onSubmit={() => { if (!busy) openWord(hits[cursor]?.entry || hits[0]?.entry || null); }}
-          onMoveSelection={moveSelection}
-          onFocusInput={prefetchDictionary}
-          levels={levels}
-          onToggleLevel={toggleLevel}
-          busy={busy}
-          resultCount={query.trim() ? hits.length : null}
-          inputRef={inputRef}
+          value={query} intent={intent} onCompose={setComposing} videoOpen={videoOpen}
+          onChange={value => changeLookup({ value })}
+          onSubmit={submitLookup} onSelectWord={openByHanzi} onTranslate={translate}
+          onSwitch={() => isWord ? translate(term) : changeLookup({ value: query, preference: 'word' }, true)}
+          onMoveSelection={moveSelection} onFocusInput={prefetchDictionary}
+          levels={levels} onToggleLevel={toggleLevel} busy={busy}
+          resultCount={hits.length} inputRef={inputRef}
         />
-
-        {query.trim() && query.trim().length <= 260 && (
-          <button type="button" className="translation-link" onClick={() => startTranslation(query.trim())}>
-            <Languages size={16} aria-hidden="true" /> Dịch nội dung này
-          </button>
-        )}
-
-        {/* Quick Search History & Suggestions Pills right inside Search Area */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted mr-1">
-              <History className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              {recent.length > 0 ? 'Lịch sử tra gần đây:' : 'Từ gợi ý:'}
-            </span>
-            {(recent.length > 0
-              ? recent.slice(0, 8)
-              : suggested.length > 0
-              ? suggested.slice(0, 8).map((s) => s.hanzi)
-              : INSTANT_SUGGESTIONS.map((s) => s.hanzi)
-            ).map((word) => (
-              <button
-                key={word}
-                type="button"
-                onClick={() => openByHanzi(word)}
-                lang="zh-CN"
-                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary-text font-hanzi text-sm font-medium text-ink border border-border/70 transition-colors cursor-pointer"
-              >
-                {word}
-              </button>
-            ))}
-          </div>
-          {recent.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setRecent(clearRecentLookups())}
-              className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-ink cursor-pointer"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Xóa lịch sử
-            </button>
-          )}
-        </div>
-
-        {/* Long Chinese Sentence Segmentation Bar */}
-        {sentenceTokens.length >= 2 && (
-          <div
-            data-testid="dict-sentence-segmentation-bar"
-            className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-2/80 px-3.5 py-2 border border-border"
-          >
-            <span className="text-xs font-semibold text-ink-muted">
-              Tách từ tự động trong câu (Chạm để tra):
-            </span>
-            {sentenceTokens.map((tok) => (
-              <button
-                key={tok}
-                type="button"
-                data-testid={`segmented-token-${tok}`}
-                onClick={() => openByHanzi(tok)}
-                className="h-7 px-2.5 rounded-lg bg-surface hover:bg-primary hover:text-on-primary font-hanzi text-sm font-semibold text-ink border border-border transition cursor-pointer"
-              >
-                {tok}
-              </button>
-            ))}
+        {!term && <div className="lookup-samples" data-testid="dictionary-placeholder">
+          <span>Thử tra</span>
+          <button type="button" lang="zh-CN" onClick={() => openByHanzi('温暖')}>温暖</button>
+          <button type="button" lang="zh-CN" onClick={() => translate('我想喝茶。')}>我想喝茶。</button>
+          <button type="button" onClick={() => translate('Hẹn mai gặp!')}>Hẹn mai gặp!</button>
+        </div>}
+        {(!term || (intent.kind === 'video' && !videoOpen)) && (
+          <div className="lookup-video-hint">
+            <Clapperboard size={21} aria-hidden="true" />
+            {!term ? <span>Dán link <strong>YouTube</strong>, <strong>Douyin</strong> hoặc <strong>Xiaohongshu</strong> vào ô trên để học qua video.</span>
+              : <span><strong>Mở video</strong> để lưu bài và luyện với {intent.kind === 'video' && intent.platform === 'youtube' ? 'phụ đề YouTube' : 'nội dung chia sẻ'} hoặc lời thoại bạn dán.</span>}
           </div>
         )}
-
-        {/* Multi-modal Tools: Handwriting Canvas, Image OCR & AI Sentence Analyzer */}
-        <HandwritingAndOcrBar onSelectWord={openByHanzi} onTranslate={startTranslation} />
       </div>
+
+      {lookupIntent(sentence, source.preference).kind === 'sentence' && (
+        <div hidden={Boolean(returnLookup)}>
+          <SentenceTranslator key={direction + sentence} text={sentence} direction={direction} slides={slides}
+            onSelectWord={inspectWord} onTranslate={translate} auto={auto} onAuto={setAuto}
+            composing={composing} submission={source.submission ?? 0} />
+        </div>
+      )}
+      {video && (
+        <div hidden={!videoOpen}>
+          <Suspense fallback={<p role="status">Đang mở video…</p>}>
+            <LookupVideoLesson video={video} slides={slides}
+              onAddSlides={onAddSlides} onLookup={inspectWord}
+              onTranslate={line => {
+                translate(line);
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }}
+              onWrite={word => {
+                const slide = slides.find(s => s.hanzi === word);
+                if (slide) onOpenWritingModal(slide);
+                else inspectWord(word);
+              }} />
+          </Suspense>
+        </div>
+      )}
+      {intent.kind === 'paragraph' && Boolean(lookup.submission) && (
+        <Suspense fallback={<p role="status">Đang mở đoạn văn…</p>}>
+          <ParagraphAnalyzerPanel submittedText={term} onSelectWord={inspectWord} onQuickAddEntry={handleQuickAddToFlashcards} />
+        </Suspense>
+      )}
 
       {notice && (
         <p
@@ -716,7 +709,7 @@ export function DictionaryStudio({
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      {isWord && <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         {/* Kết quả tra */}
         <div className={`min-w-0 space-y-3 ${selected ? 'hidden lg:block' : ''}`}>
           {query.trim() ? (
@@ -1042,39 +1035,6 @@ export function DictionaryStudio({
             </>
           ) : (
             <div className="space-y-6">
-              <div
-                data-testid="dictionary-placeholder"
-                className="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-7 shadow-(--ds-shadow-card)"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                  <GlassIcon icon={Search} size="lg" tone="gold" className="shrink-0" />
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-[15px] font-semibold text-ink">
-                      Tra nhanh từ vựng, chiết tự &amp; ví dụ thực tế
-                    </p>
-                    <p className="text-xs leading-relaxed text-ink-muted">
-                      Nhập chữ Hán, pinyin không dấu, số thanh điệu hoặc nghĩa tiếng Việt vào ô tìm phía trên — hoặc chọn một từ nổi bật bên dưới.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2 pt-3 border-t border-border/75">
-                  {INSTANT_SUGGESTIONS.slice(0, 4).map((item) => (
-                    <button
-                      key={item.hanzi}
-                      type="button"
-                      onClick={() => openByHanzi(item.hanzi)}
-                      className="inline-flex items-baseline gap-1.5 rounded-xl border border-border bg-surface-2/60 px-3 py-1.5 text-left hover:border-primary/35 hover:bg-primary-soft/60 transition-colors cursor-pointer"
-                    >
-                      <span lang="zh-CN" className="font-hanzi text-[15px] font-semibold text-ink">
-                        {item.hanzi}
-                      </span>
-                      <span className="text-xs text-primary-text font-medium">{item.pinyin}</span>
-                      <span className="text-xs text-ink-muted">· {item.meaning}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* 8 Curated Topic Vocabulary Decks — single-elevation editorial cards (no nested card-in-card) */}
               <section data-testid="dictionary-topic-decks" className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
@@ -1137,11 +1097,12 @@ export function DictionaryStudio({
             </div>
           )}
         </div>
-      </div>
+      </div>}
       </>
       )}
 
-      <p className="text-xs text-ink-subtle leading-relaxed" data-testid="dictionary-license-attribution">
+      <details className="text-xs text-ink-muted leading-relaxed" data-testid="dictionary-license-attribution">
+        <summary className="cursor-pointer py-2">Nguồn dữ liệu và giấy phép từ điển</summary>
         Nguồn kho từ mở (tải lười theo phân mảnh): nghĩa tiếng Việt từ{' '}
         <span className="font-medium text-ink-muted">CVDICT</span> (CC BY-SA 4.0) · nghĩa tiếng Anh, lượng từ &amp; biến thể từ{' '}
         <span className="font-medium text-ink-muted">CC-CEDICT</span> (CC BY-SA 4.0) · danh mục HSK 2.0 &amp; 3.0 từ{' '}
@@ -1175,7 +1136,7 @@ export function DictionaryStudio({
           CC BY-SA 4.0
         </a>
         .
-      </p>
+      </details>
       {matchNotebook && (
         <NotebookMatchGame title={matchNotebook.name} words={matchNotebook.words} onClose={() => setMatchNotebook(null)} />
       )}

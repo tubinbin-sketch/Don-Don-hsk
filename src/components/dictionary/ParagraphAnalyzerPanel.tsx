@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2, Plus, Sparkles, Volume2 } from 'lucide-react';
 import type { DictEntry } from '../../utils/dictionarySearch';
 import {
@@ -14,15 +14,32 @@ const SAMPLE_PARAGRAPHS = [
 ];
 
 export function ParagraphAnalyzerPanel({
+  submittedText,
   onSelectWord,
   onQuickAddEntry,
 }: {
+  submittedText?: string;
   onSelectWord: (hanzi: string) => void;
   onQuickAddEntry?: (entry: DictEntry) => void;
 }) {
   const [text, setText] = useState(SAMPLE_PARAGRAPHS[0]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SegmentedParagraphResult | null>(null);
+
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!submittedText) return;
+    let active = true;
+    setResult(null);
+    setError(false);
+    setBusy(true);
+    segmentChineseParagraph(submittedText)
+      .then(next => { if (active) setResult(next); })
+      .catch(() => { if (active) setError(true); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [submittedText]);
 
   const handleAnalyze = async (targetText?: string) => {
     const input = (targetText ?? text).trim();
@@ -42,7 +59,9 @@ export function ParagraphAnalyzerPanel({
       aria-label="Phân tích và tách từ đoạn văn tiếng Trung"
       className="space-y-4"
     >
-      <div className="rounded-3xl bg-surface border border-border p-4 sm:p-5 space-y-3 shadow-(--ds-shadow-card)">
+      {submittedText && busy && <p role="status">Đang tách từ…</p>}
+      {error && <p role="alert">Chưa tải được từ điển. Hãy kiểm tra kết nối rồi thử lại.</p>}
+      {!submittedText && <div className="rounded-3xl bg-surface border border-border p-4 sm:p-5 space-y-3 shadow-(--ds-shadow-card)">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -112,7 +131,7 @@ export function ParagraphAnalyzerPanel({
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {result && (
         <div

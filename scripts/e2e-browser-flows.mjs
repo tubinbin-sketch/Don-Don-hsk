@@ -342,6 +342,54 @@ async function runE2EFlows() {
     assert.match(byMeaning, /[\u3400-\u9fff]/, `Expected a Chinese word, got: ${byMeaning}`);
     console.log('   ✓ Tra từ bằng nghĩa tiếng Việt không dấu.');
 
+    // One composer handles words, translation and all three video providers.
+    const unifiedField = page.getByTestId('dictionary-search-input');
+    assert.equal(await page.getByTestId('dict-mode-translate').count(), 0);
+    await unifiedField.fill('我想喝茶。');
+    const translation = page.getByTestId('dict-translator-result');
+    await translation.waitFor();
+    assert.match(await translation.innerText(), /Tôi muốn uống trà/);
+    await page.getByRole('button', { name: 'Đảo chiều dịch' }).click();
+    await translation.waitFor();
+    assert.match(await translation.innerText(), /我想喝茶/);
+    await page.getByTestId('lookup-switch').click();
+    assert.equal(await translation.count(), 0);
+    await unifiedField.fill('https://example.com/unknown');
+    await page.getByRole('alert').filter({ hasText: 'YouTube' }).waitFor();
+    assert.equal(await page.getByTestId('dict-translator-panel').count(), 0);
+
+    await unifiedField.fill('我想喝茶。 https://v.douyin.com/iYE2EDemo/');
+    assert.equal(await page.getByTestId('youtube-openquiz-hub').count(), 0);
+    await unifiedField.press('Enter');
+    const socialPlayer = page.getByTestId('openquiz-social-player-card');
+    await socialPlayer.getByText(/Douyin/).waitFor();
+    assert.equal(await page.getByTestId('openquiz-add-video-input').count(), 0);
+    await page.getByTestId('lookup-translate-cue').click();
+    await translation.waitFor();
+    assert.match(await translation.innerText(), /Tôi muốn uống trà/);
+    await page.getByRole('button', { name: 'Tra từng từ', exact: true }).click();
+    await page.getByTestId('dict-translator-panel').locator('button:has(strong)').first().click();
+    await page.getByTestId('dictionary-word-detail').waitFor();
+    await page.getByTestId('lookup-return').click();
+    await translation.waitFor();
+    await page.getByTestId('lookup-return').click();
+    await socialPlayer.getByText(/Douyin/).waitFor();
+    await unifiedField.fill('我想喝茶。 https://www.xiaohongshu.com/explore/64c9fe553000000009012345');
+    await page.getByTestId('lookup-submit').click();
+    await socialPlayer.getByText(/Xiaohongshu/).waitFor();
+    await unifiedField.fill('https://youtu.be/9bZkp7q19f0');
+    await unifiedField.press('Enter');
+    await page.getByTestId('openquiz-youtube-iframe').waitFor();
+    assert.match(await page.getByTestId('openquiz-open-youtube').getAttribute('href'), /9bZkp7q19f0/);
+    await unifiedField.fill('我想喝茶。'.repeat(55));
+    await unifiedField.press('Enter');
+    await page.getByTestId('paragraph-analyzer-result').waitFor();
+    assert.equal(await page.getByTestId('paragraph-analyzer-input').count(), 0);
+    await page.goto(`${BASE_URL}/tu-dien?dich=我想喝茶。`, { waitUntil: 'domcontentloaded' });
+    await translation.waitFor();
+    assert.equal(await unifiedField.inputValue(), '我想喝茶。');
+    console.log('   ✓ Tra từ, dịch hai chiều, đoạn văn và liên kết video dùng chung một ô.');
+
     // Shadowing: sentences for the selected level, with listen & repeat controls.
     await page.goto(`${BASE_URL}/shadowing`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('shadowing-studio').waitFor({ state: 'visible', timeout: 10_000 });

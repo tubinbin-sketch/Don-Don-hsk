@@ -1,85 +1,77 @@
-import React, { useEffect, useId, useRef } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import React, { useEffect, useId, useLayoutEffect } from 'react';
+import { ArrowRight, ArrowRightLeft, Languages, Loader2, Play, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ACTIVE_HSK_LEVELS, dictionaryLevelShortLabel } from '../../utils/hskLevels';
+import { platformNames } from '../../utils/videoLinks';
+import type { LookupIntent } from '../../utils/lookupIntent';
+import { HandwritingAndOcrBar } from './HandwritingAndOcrBar';
 
-/**
- * Chip lọc cấp chỉ còn HSK 1–6. Từ vượt cấp vẫn tra được khi gõ thẳng, nhưng
- * không có chip riêng vì đó không phải cấp ứng dụng đang dạy.
- */
 export const DICT_LEVELS = ACTIVE_HSK_LEVELS;
 
-/**
- * Ô tra từ: gõ được chữ Hán, pinyin (có dấu hay không), âm Hán Việt hoặc nghĩa
- * tiếng Việt. Phím ↑ ↓ chọn gợi ý, Enter mở từ, Esc xoá ô.
- */
 export function DictionarySearchBar({
-  value,
-  onChange,
-  onSubmit,
-  onMoveSelection,
-  onFocusInput,
-  levels,
-  onToggleLevel,
-  busy,
-  resultCount,
-  inputRef,
+  value, intent, onChange, onSubmit, onMoveSelection, onFocusInput, levels, onToggleLevel,
+  busy, resultCount, inputRef, onCompose, onSwitch, onSelectWord, onTranslate, videoOpen,
 }: {
   value: string;
+  intent: LookupIntent;
   onChange: (next: string) => void;
   onSubmit: () => void;
   onMoveSelection: (delta: number) => void;
-  onFocusInput?: () => void;
+  onFocusInput: () => void;
   levels: number[];
   onToggleLevel: (level: number | null) => void;
   busy: boolean;
-  resultCount: number | null;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
+  resultCount: number;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  onCompose: (active: boolean) => void;
+  onSwitch: () => void;
+  onSelectWord: (word: string) => void;
+  onTranslate: (text: string) => void;
+  videoOpen: boolean;
 }) {
   const hintId = useId();
-  const localRef = useRef<HTMLInputElement | null>(null);
-  const ref = inputRef || localRef;
+  const term = value.trim();
+  const isWord = intent.kind === 'word';
+  const isSentence = intent.kind === 'sentence';
+  const isVideo = intent.kind === 'video';
+  const action = isVideo ? (videoOpen ? 'Đã mở' : 'Mở video') : isSentence ? 'Dịch câu'
+    : intent.kind === 'paragraph' ? 'Tách từ' : 'Tra cứu';
+  const Icon = isVideo ? Play : isSentence ? Languages : ArrowRight;
 
-  // Gõ "/" ở bất kỳ đâu trong trang là nhảy vào ô tra từ.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (el) {
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+  }, [value, inputRef]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
+      if (target?.matches('input, textarea, select') || target?.isContentEditable) return;
       event.preventDefault();
-      ref.current?.focus();
-      ref.current?.select();
+      inputRef.current?.focus();
+      inputRef.current?.select();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ref]);
+  }, [inputRef]);
 
   return (
-    <div className="space-y-3">
-      <div className="relative">
-        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-subtle">
-          {busy ? (
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Search className="h-5 w-5" aria-hidden="true" />
-          )}
-        </span>
-        <input
-          ref={ref}
-          data-testid="dictionary-search-input"
-          type="search"
-          value={value}
-          onFocus={onFocusInput}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
+    <div className="lookup-composer" role="search" aria-label="Tra cứu và dịch" data-intent={intent.kind}>
+      <div className="lookup-input-row">
+        {busy && isWord ? <Loader2 size={21} className="animate-spin" aria-hidden="true" /> : <Search size={21} aria-hidden="true" />}
+        <textarea
+          ref={inputRef} rows={1} data-testid="dictionary-search-input"
+          value={value} onFocus={onFocusInput} onChange={e => onChange(e.target.value)}
+          onCompositionStart={() => onCompose(true)} onCompositionEnd={() => onCompose(false)}
+          onKeyDown={event => {
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-            if (event.key === 'ArrowDown') {
+            if (isWord && resultCount && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
               event.preventDefault();
-              onMoveSelection(1);
-            } else if (event.key === 'ArrowUp') {
-              event.preventDefault();
-              onMoveSelection(-1);
-            } else if (event.key === 'Enter') {
+              onMoveSelection(event.key === 'ArrowDown' ? 1 : -1);
+            } else if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               onSubmit();
             } else if (event.key === 'Escape' && value) {
@@ -87,76 +79,46 @@ export function DictionarySearchBar({
               onChange('');
             }
           }}
-          enterKeyHint="search"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          aria-label="Tra từ tiếng Trung"
-          aria-describedby={hintId}
-          placeholder="Gõ chữ Hán, pinyin, âm Hán Việt hay nghĩa tiếng Việt"
-          className="w-full min-h-14 rounded-2xl border border-border bg-surface pl-12 pr-11 text-lg text-ink placeholder:text-ink-subtle/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+          enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          aria-label="Nhập từ, câu hoặc liên kết video" aria-describedby={hintId}
+          placeholder="Nhập từ, câu hoặc link video…"
         />
         {value && (
-          <button
-            type="button"
-            data-testid="dictionary-clear-btn"
-            onClick={() => {
-              onChange('');
-              ref.current?.focus();
-            }}
-            aria-label="Xoá ô tra từ"
-            className="absolute right-2.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
-          >
-            <X className="h-4.5 w-4.5" aria-hidden="true" />
+          <button type="button" data-testid="dictionary-clear-btn" aria-label="Xóa nội dung"
+            onClick={() => { onChange(''); inputRef.current?.focus(); }}>
+            <X size={19} aria-hidden="true" />
           </button>
         )}
       </div>
-
-      <p id={hintId} className="text-xs text-ink-subtle">
-        Gõ chữ Hán, pinyin (có dấu hoặc không), âm Hán Việt hay nghĩa tiếng Việt. Bấm{' '}
-        <kbd className="rounded border border-border px-1">/</kbd> để vào ô này,{' '}
-        <kbd className="rounded border border-border px-1">↑</kbd>{' '}
-        <kbd className="rounded border border-border px-1">↓</kbd> chọn,{' '}
-        <kbd className="rounded border border-border px-1">Enter</kbd> mở từ.
-        {resultCount !== null && (
-          <span className="ml-1 tabular-nums">· {resultCount} kết quả</span>
-        )}
-      </p>
-
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo cấp HSK">
-        <button
-          type="button"
-          data-testid="dictionary-level-all"
-          aria-pressed={levels.length === 0}
-          onClick={() => onToggleLevel(null)}
-          className={`min-h-9 rounded-xl px-3 text-sm font-medium transition-colors cursor-pointer ${
-            levels.length === 0
-              ? 'bg-primary text-on-primary'
-              : 'border border-border bg-surface text-ink hover:bg-surface-2'
-          }`}
-        >
-          Tất cả
-        </button>
-        {DICT_LEVELS.map((level) => {
-          const active = levels.includes(level);
-          return (
-            <button
-              key={level}
-              type="button"
-              data-testid={`dictionary-level-${level}`}
-              aria-pressed={active}
-              onClick={() => onToggleLevel(level)}
-              className={`min-h-9 rounded-xl px-3 text-sm font-medium transition-colors cursor-pointer ${
-                active
-                  ? 'bg-primary text-on-primary'
-                  : 'border border-border bg-surface text-ink hover:bg-surface-2'
-              }`}
-            >
-              {dictionaryLevelShortLabel(level)}
-            </button>
-          );
-        })}
+      <div className="lookup-tools">
+        <HandwritingAndOcrBar onSelectWord={onSelectWord} onTranslate={onTranslate}
+          actions={<button type="button" className="lookup-submit" onClick={onSubmit}
+            data-testid={isSentence ? 'dict-translator-submit-btn' : 'lookup-submit'}
+            disabled={intent.kind === 'invalid' || videoOpen}>
+            {action} <Icon size={17} aria-hidden="true" />
+          </button>} />
+      </div>
+      <div id={hintId} className="lookup-info">
+        {!term && <span>Chữ Hán, pinyin hoặc tiếng Việt</span>}
+        {term && isWord && <span role="status">{busy ? 'Đang tra…' : resultCount + ' kết quả'}</span>}
+        {isSentence && <span>{term.length}/260 ký tự</span>}
+        {isVideo && <span role="status"><Play size={15} aria-hidden="true" /> {platformNames[intent.platform]} · {videoOpen ? 'Bài học bên dưới' : 'Sẵn sàng mở bài học'}</span>}
+        {intent.kind === 'invalid' && <span role="alert">{intent.message}</span>}
+        {intent.kind === 'paragraph' && <span>Đoạn dài hơn 260 ký tự. Tách từ để xem pinyin và nghĩa từng từ.</span>}
+        {term && (isSentence || isWord) && <button type="button" onClick={onSwitch} data-testid="lookup-switch">
+          <ArrowRightLeft size={14} aria-hidden="true" /> {isSentence ? 'Tra từ điển' : 'Dịch cả câu'}
+        </button>}
+        {isWord && <details className="lookup-levels">
+          <summary><SlidersHorizontal size={14} aria-hidden="true" /> Lọc HSK{levels.length > 0 && ' (' + levels.join(', ') + ')'}</summary>
+          <div role="group" aria-label="Lọc theo cấp HSK">
+            {[null, ...DICT_LEVELS].map(level => (
+              <button type="button" key={level ?? 'all'} data-testid={'dictionary-level-' + (level ?? 'all')}
+                aria-pressed={level === null ? !levels.length : levels.includes(level)} onClick={() => onToggleLevel(level)}>
+                {level === null ? 'Tất cả' : dictionaryLevelShortLabel(level)}
+              </button>
+            ))}
+          </div>
+        </details>}
       </div>
     </div>
   );

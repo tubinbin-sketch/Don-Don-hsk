@@ -141,6 +141,8 @@ interface YouTubeOpenQuizHubProps {
   onAddSlides?: (newSlides: VocabSlide[]) => void;
   onPracticeWriting?: (hanzi: string, context?: VideoReturnMeta) => void;
   onLookupWordInDictionary?: (word: string, context?: VideoReturnMeta) => void;
+  embeddedLookup?: boolean;
+  onTranslateCue?: (text: string) => void;
   initialVideoUrlOrId?: string | null;
   initialTimestampSec?: number | null;
   initialCueIndex?: number | null;
@@ -187,6 +189,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   onAddSlides,
   onPracticeWriting,
   onLookupWordInDictionary,
+  embeddedLookup = false,
+  onTranslateCue,
   initialVideoUrlOrId,
   initialTimestampSec,
   initialCueIndex,
@@ -222,6 +226,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [activeLesson, setActiveLesson] = useState<VideoLessonPayload>(
     () => CURATED_OPENQUIZ_LESSONS['9bZkp7q19f0'] || Object.values(CURATED_OPENQUIZ_LESSONS)[0]
   );
+  const [openingLink, setOpeningLink] = useState(embeddedLookup);
   const social = activeLesson.platform === 'douyin' || activeLesson.platform === 'xiaohongshu';
   const [learningMode, setLearningMode] = useState<VideoLearningMode>('shadowing');
   const [activeCueIdx, setActiveCueIdx] = useState(0);
@@ -1186,7 +1191,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     if (initialVideoUrlOrId && initialVideoUrlOrId.trim()) {
       restoredReturnPosRef.current = false;
       void handleLoadVideoLesson(initialVideoUrlOrId.trim(), true);
+      setOpeningLink(false);
     }
+    return () => { loadReqIdRef.current++; };
   }, [initialVideoUrlOrId]);
 
   useEffect(() => {
@@ -1700,6 +1707,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     </div>
   );
 
+  if (openingLink) return <p role="status">Đang mở video…</p>;
+
   return (
     <div className="space-y-4" data-testid="youtube-openquiz-hub">
       {/* Toast when saving word to SRS */}
@@ -1714,7 +1723,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       )}
 
       {/* Thanh trên: 3 tab và ô dán link đa nền tảng (YouTube · Shorts · Douyin · Xiaohongshu) */}
-      <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4 space-y-3">
+      <div className={embeddedLookup ? 'empty:hidden' : 'rounded-2xl border border-border bg-surface p-3.5 sm:p-4 space-y-3'}>
+        {embeddedLookup && addVideoLoading && <p role="status" className="text-sm text-ink-muted">Đang đọc lời thoại…</p>}
+        {!embeddedLookup && <>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">Học qua video</h3>
@@ -1806,6 +1817,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             placeholder="Mỗi dòng một câu tiếng Trung. Lời bạn dán sẽ được ưu tiên."/>}
         </>}
 
+        </>}
         {addVideoError && (
           <p
             role="alert"
@@ -2170,7 +2182,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       {hubTab === 'explore' && (
         <>
           {/* Gợi ý video và bộ lọc */}
-          <details className="video-catalog" open={showCatalog} onToggle={e => setShowCatalog(e.currentTarget.open)}>
+          {!embeddedLookup && <details className="video-catalog" open={showCatalog} onToggle={e => setShowCatalog(e.currentTarget.open)}>
             <summary>Khám phá video khác</summary>
           <div className="space-y-2.5">
             <div
@@ -2302,7 +2314,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             </ul>
           </div>
 
-          </details>
+          </details>}
           {/* Ba cách học trên mỗi video */}
           <div role="tablist" aria-label="Cách học video" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
@@ -2379,7 +2391,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         {activeLesson.titleVi || activeLesson.channelName}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!social && <a href={`https://www.youtube.com/watch?v=${activeLesson.videoId}`}
+                        data-testid="openquiz-open-youtube" target="_blank" rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 min-h-9 px-2 text-xs font-semibold text-primary-text">
+                        <ExternalLink size={15} aria-hidden="true" /> Mở trên YouTube
+                      </a>}
                       <button
                         type="button"
                         data-testid="openquiz-custom-transcript-btn"
@@ -2707,6 +2724,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     >
                       {realCueVietnamese(currentCue) || 'Chưa có nghĩa tiếng Việt cho câu này.'}
                     </p>
+                  )}
+                  {onTranslateCue && currentCue.text && (
+                    <button type="button" className="translation-link" data-testid="lookup-translate-cue"
+                      onClick={() => {
+                        pauseVideoPlayback();
+                        setLookupToken(null);
+                        onTranslateCue(currentCue.text);
+                      }}>
+                      Tra và dịch câu này
+                    </button>
                   )}
                 </div>
 

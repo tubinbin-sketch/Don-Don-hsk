@@ -112,7 +112,9 @@ export function recognizeHandwrittenStrokes(strokes: StrokePoint[][]): Recognize
 export function HandwritingAndOcrBar({
   onSelectWord,
   onTranslate,
+  actions,
 }: {
+  actions?: React.ReactNode;
   onTranslate: (text: string) => void;
   onSelectWord: (wordOrHanzi: string) => void;
 }) {
@@ -271,7 +273,7 @@ export function HandwritingAndOcrBar({
           text = await recognizeChinese(image, request.signal);
         }
         if (id !== ocrRequest.current) return;
-        text = text.replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '').slice(0, 260);
+        text = text.replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '');
         if (!/\p{Script=Han}/u.test(text)) { setOcrStatus('Không đọc được chữ. Hãy chọn ảnh rõ hơn.'); return; }
         const parts = await segmentChineseParagraph(text);
         if (id !== ocrRequest.current) return;
@@ -310,7 +312,7 @@ export function HandwritingAndOcrBar({
           }`}
         >
           <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-          Viết tay chữ Hán
+          Viết tay
         </button>
 
         <button
@@ -325,10 +327,9 @@ export function HandwritingAndOcrBar({
           }`}
         >
           <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-          Quét chữ từ ảnh (OCR)
+          Quét ảnh
         </button>
-
-
+        {actions}
       </div>
 
       {/* 1. Handwriting Canvas Panel */}
@@ -498,7 +499,7 @@ export function HandwritingAndOcrBar({
               </div>
               <p className="text-xs text-primary">{ocrResult.pinyin}</p>
               {ocrResult.translation && <p className="text-xs text-ink-muted">{ocrResult.translation}</p>}
-              <button type="button" className="translation-link" onClick={() => onTranslate(ocrResult.text)}>{ocrResult.text.length > 260 ? 'Dịch 260 ký tự đầu' : 'Mở trong Dịch câu'}</button>
+              <button type="button" className="translation-link" onClick={() => { setActiveTool('none'); onTranslate(ocrResult.text); }}>{ocrResult.text.length > 260 ? 'Phân tích đoạn văn' : 'Dịch câu'}</button>
               <div className="pt-1 flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-ink-subtle">
                   Chạm vào từ để tra ngay:
