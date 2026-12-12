@@ -1,174 +1,145 @@
-import React, { useState } from 'react';
-import type { PandaMood } from '../brand/pandaMood';
-import { ArrowRight, Clock, Pencil, Flame, Snowflake, Target } from 'lucide-react';
-import { formatVietnameseDate } from '../../utils/dashboardSummary';
+import React, { useRef, useState } from 'react';
+import { ArrowRight, BookOpen, Check, ChevronDown, Clock, Flame, Pencil, Snowflake, Target, Volume2 } from 'lucide-react';
+import type { VocabSlide } from '../../data/chineseData';
 import type { DailyGoalTarget } from '../../utils/hskStudyHelpers';
+import { speakChinese } from '../../utils/speech';
+import type { PandaMood } from '../brand/pandaMood';
 import { ProgressiveImage } from '../ProgressiveImage';
 
 export interface WelcomeCenterProps {
   greeting: { vi: string; zh: string; pinyin: string };
   name: string;
-  /** Lowest HSK level with unlearned words, or null when there is nothing to infer. */
   currentLevel: number | null;
   streakDays: number;
   freezeCards: number;
   reviewedToday: number;
   dailyGoal: DailyGoalTarget;
   onSelectGoal: (goal: DailyGoalTarget) => void;
-  /** Phút học thật hôm nay (đo khi đang ở màn học, không ước lượng). */
   minutesToday?: number;
-  /** Mục tiêu phút mỗi ngày chọn trong Cài đặt. */
   goalMinutes?: number;
   primaryAction?: { label: string; onClick: () => void };
-  avatarUrl?: string;
   mood?: PandaMood;
-  currentWord?: string;
+  lesson?: { slide: VocabSlide; position: number; total: number };
   onRename?: (name: string) => void;
-  onPictures?: () => void;
+  progressLink?: React.ReactNode;
 }
 
 const GOALS: DailyGoalTarget[] = [5, 10, 20];
 
-/** Welcome Center: greeting, date, level, streak and the daily goal — all from persisted progress. */
 export function WelcomeCenter({
-  greeting,
-  name,
-  currentLevel,
-  streakDays,
-  freezeCards,
-  reviewedToday,
-  dailyGoal,
-  onSelectGoal,
-  minutesToday,
-  goalMinutes,
-  avatarUrl,
-  primaryAction,
-  mood, currentWord, onRename, onPictures,
+  greeting, name, currentLevel, streakDays, freezeCards, reviewedToday, dailyGoal,
+  onSelectGoal, minutesToday, goalMinutes, primaryAction, mood, lesson, onRename, progressLink,
 }: WelcomeCenterProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [curious, setCurious] = useState(false);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const goalButton = useRef<HTMLButtonElement>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
   const showMinutes = typeof minutesToday === 'number' && typeof goalMinutes === 'number' && goalMinutes > 0;
-  const pct = Math.min(100, Math.round((reviewedToday / Math.max(1, dailyGoal)) * 100));
   const done = reviewedToday >= dailyGoal;
+  const goalLabel = done ? 'Đã đạt mục tiêu từ hôm nay' : `Mục tiêu từ ôn hôm nay · ${reviewedToday}/${dailyGoal}`;
   const pose = curious ? 'think' : done || mood === 'winning' || mood === 'cheering' ? 'cheer'
-    : reviewedToday || minutesToday ? 'study' : 'hello';
+    : reviewedToday || minutesToday || mood === 'studying' ? 'study' : 'hello';
+  const slide = lesson?.slide;
+  const level = slide?.hskLevel || (currentLevel ? 'HSK ' + currentLevel : '');
+  const stackWord = slide && (Array.from(slide.hanzi).length > 1 || slide.pinyin.length > 7 || slide.meaning.length > 16);
+  const position = lesson && `Từ ${lesson.position}/${lesson.total}`;
+  const closeRename = () => {
+    setDraft(null);
+    requestAnimationFrame(() => renameButton.current?.focus());
+  };
+  const closeGoal = () => {
+    setEditingGoal(false);
+    goalButton.current?.focus();
+  };
+
   return (
-    <section
-      data-testid="home-welcome-center"
-      aria-labelledby="welcome-center-heading"
-      className="study-cover"
-    >
-      <div className="study-cover-art">
-        <div className="study-cover-copy">
-          <p className="study-date" data-testid="home-welcome-date">{formatVietnameseDate()}</p>
+    <section data-testid="home-welcome-center" aria-labelledby="welcome-center-heading">
+      <header className="overview-heading">
+        <div className="min-w-0">
           <h1 id="welcome-center-heading">
-            {greeting.vi}{name && `, ${name}`}
-            {onRename && draft === null && (
-              <button type="button" className="study-rename" onClick={() => setDraft(name)}
-                data-testid="home-edit-name-btn" aria-label="Đổi tên hiển thị"><Pencil size={16}/></button>
+            {greeting.vi}{name && ', ' + name}
+            {onRename && (
+              <button type="button" className="overview-rename" ref={renameButton} onClick={() => setDraft(name)}
+                data-testid="home-edit-name-btn" aria-label="Đổi tên hiển thị" aria-expanded={draft !== null}>
+                <Pencil size={15} />
+              </button>
             )}
           </h1>
-          {draft !== null && <form className="study-name-form" onSubmit={event => {
-            event.preventDefault();
-            if (draft.trim()) { onRename?.(draft.trim()); setDraft(null); }
-          }}>
-            <input value={draft} autoFocus data-testid="home-name-input" aria-label="Tên hiển thị" maxLength={42}
-              onKeyDown={e => { if (e.key === 'Escape') setDraft(null); }} onChange={e => setDraft(e.target.value)} />
-            <button disabled={!draft.trim()}>Lưu</button>
-            <button type="button" onClick={() => setDraft(null)}>Hủy</button>
-          </form>}
-          <p className="study-greeting">
-            {avatarUrl && <ProgressiveImage src={avatarUrl} alt="" width="32" height="32" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" fallback={<span className="avatar-image-fallback">{name.trim().slice(0, 1).toLocaleUpperCase('vi')}</span>} />}
-            <span lang="zh-CN">{greeting.zh}</span> · {greeting.pinyin}
-          </p>
-          <div className="study-choices">
-            {primaryAction && <button type="button" data-testid="home-banner-cta-btn" onClick={primaryAction.onClick} className="study-action">
-              {primaryAction.label} {currentWord && <span lang="zh-Hans">{currentWord}</span>}
-              <ArrowRight size={17} aria-hidden="true" />
-            </button>}
-            {onPictures && <button type="button" onClick={onPictures}>Từ hôm nay</button>}
-          </div>
-          {curious && <p className="study-hint" role="status">Thử nghe câu mẫu rồi nhắc lại trước khi xem nghĩa nhé.</p>}
+          <p><span lang="zh-Hans" className="font-hanzi">{greeting.zh}</span> · {greeting.pinyin}</p>
         </div>
-        <button type="button" className="study-mascot" onClick={() => setCurious(!curious)}
-          aria-label="Gợi ý từ DonDon" aria-expanded={curious}>
-          <ProgressiveImage src={`/illustrations/words/${pose}.webp`} alt="" loading="eager" />
-        </button>
-      </div>
-      <div className="study-summary">
-        <dl className={`study-metrics grid gap-x-3 gap-y-2 ${showMinutes ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-          <div className="min-w-0">
-            <dt className="text-[11px] text-ink-muted">Cấp độ</dt>
-            <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-level">
-              {currentLevel ? `HSK ${currentLevel}` : '—'}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
-              <Flame className="h-3 w-3 text-cinnabar" aria-hidden="true" /> Chuỗi ngày
-            </dt>
-            <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-streak">
-              {streakDays > 0 ? `${streakDays} ngày` : 'Chưa có'}
-            </dd>
-            {freezeCards > 0 && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] text-ink-muted" title="Thẻ đóng băng chuỗi">
-                <Snowflake className="h-3 w-3" aria-hidden="true" /> {freezeCards}
-              </span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
-              <Target className="h-3 w-3 text-primary" aria-hidden="true" /> Hôm nay
-            </dt>
-            <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-goal">
-              {reviewedToday}/{dailyGoal} từ
-            </dd>
-          </div>
-          {showMinutes && (
-            <div className="min-w-0" title="Chỉ tính lúc đang ở màn học và có thao tác">
-              <dt className="text-[11px] text-ink-muted inline-flex items-center gap-1">
-                <Clock className="h-3 w-3 text-primary" aria-hidden="true" /> Thời gian học
-              </dt>
-              <dd className="text-base font-bold text-ink tabular-nums" data-testid="home-welcome-minutes">
-                {minutesToday}/{goalMinutes} phút
-              </dd>
-            </div>
-          )}
-        </dl>
-      </div>
+        {progressLink}
+      </header>
+      {draft !== null && (
+        <form className="overview-name" onSubmit={event => {
+          event.preventDefault();
+          if (draft.trim()) { onRename?.(draft.trim()); closeRename(); }
+        }}>
+          <input value={draft} autoFocus data-testid="home-name-input" aria-label="Tên hiển thị" maxLength={42}
+            onKeyDown={e => { if (e.key === 'Escape') closeRename(); }} onChange={e => setDraft(e.target.value)} />
+          <button disabled={!draft.trim()}>Lưu</button>
+          <button type="button" onClick={closeRename}>Hủy</button>
+        </form>
+      )}
 
-      <div className="study-goal">
-        <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-          <span>{done ? 'Đã đạt mục tiêu từ hôm nay' : `Mục tiêu từ ôn hôm nay · ${reviewedToday}/${dailyGoal}`}</span>
-          <span role="group" aria-label="Chọn mục tiêu từ mỗi ngày" className="inline-flex gap-1">
-            {GOALS.map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => onSelectGoal(g)}
-                aria-pressed={g === dailyGoal}
-                data-testid={`welcome-goal-btn-${g}`}
-                className={`min-h-8 rounded-full px-2.5 text-xs font-semibold tabular-nums cursor-pointer transition-colors ${
-                  g === dailyGoal ? 'bg-primary text-on-primary' : 'text-ink hover:bg-surface-2'
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </span>
+      <div className="overview-lesson">
+        <div className="overview-scene" data-stack={stackWord}>
+          <div className="overview-copy">
+            <h2>
+              <span className="overview-subject"><BookOpen size={18} aria-hidden="true" /> Bài học hôm nay</span>
+              {level && <span className="overview-level" data-testid="home-welcome-level">{level}</span>}
+              {position && <span className="overview-position">{position}</span>}
+            </h2>
+            {slide && lesson ? (
+              <div className="overview-word" data-testid="home-lesson-word">
+                <span className="font-hanzi" lang="zh-Hans">{slide.hanzi}</span>
+                <div>
+                  <div className="overview-reading">
+                    <span lang="zh-Latn-pinyin">{slide.pinyin}</span>
+                    <button type="button" onClick={() => speakChinese(slide.hanzi)} aria-label={'Nghe phát âm ' + slide.hanzi}>
+                      <Volume2 size={19}/>
+                    </button>
+                  </div>
+                  <p>{slide.meaning}</p>
+                </div>
+              </div>
+            ) : <p className="my-5">Thêm từ đầu tiên vào bộ từ của bạn.</p>}
+            <div className="overview-start">
+              {primaryAction && <button type="button" data-testid="home-banner-cta-btn" onClick={primaryAction.onClick}>
+                {primaryAction.label} <ArrowRight size={18} aria-hidden="true"/>
+              </button>}
+              {position && <span>{position}</span>}
+            </div>
+          </div>
+          <button type="button" className="overview-mascot" onClick={() => setCurious(!curious)}
+            aria-label="Gợi ý từ DonDon" aria-expanded={curious}>
+            <ProgressiveImage src={`/illustrations/words/${pose}.webp`} alt="" loading="eager" fetchPriority="high" />
+          </button>
         </div>
-        <div
-          className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"
-          role="progressbar"
-          aria-label="Tiến độ mục tiêu từ ôn hôm nay"
-          aria-valuemin={0}
-          aria-valuemax={dailyGoal}
-          aria-valuenow={Math.min(reviewedToday, dailyGoal)}
-        >
-          <div
-            className={`h-full rounded-full transition-transform duration-300 origin-left ${done ? 'bg-success' : 'bg-primary'}`}
-            style={{ transform: `scaleX(${pct / 100})` }}
-          />
+        {curious && <p className="overview-tip" role="status">Thử nghe câu mẫu rồi nhắc lại trước khi xem nghĩa nhé.</p>}
+        <div className="overview-goals" onKeyDown={event => { if (editingGoal && event.key === 'Escape') closeGoal(); }}>
+          <div className="overview-metrics">
+            <button type="button" ref={goalButton} aria-expanded={editingGoal} data-testid="home-edit-goal"
+              aria-label={`${goalLabel}. Đổi mục tiêu từ ôn`} onClick={() => setEditingGoal(!editingGoal)}>
+              {done ? <Check size={18}/> : <Target size={18}/>}
+              <span className="overview-goal-full" data-testid="home-welcome-goal">{goalLabel}</span>
+              <span className="overview-goal-short">{done ? 'Đạt mục tiêu' : `Mục tiêu ${reviewedToday}/${dailyGoal} từ`}</span>
+              <ChevronDown size={16} />
+            </button>
+            <div role="progressbar" aria-label="Tiến độ mục tiêu từ ôn hôm nay" aria-valuemin={0}
+              aria-valuemax={dailyGoal} aria-valuenow={Math.min(reviewedToday, dailyGoal)}>
+              <div style={{ transform: `scaleX(${Math.min(1, reviewedToday / dailyGoal)})` }} />
+            </div>
+            {showMinutes && <span title="Thời gian học hôm nay"><Clock size={16}/><span data-testid="home-welcome-minutes">{minutesToday}/{goalMinutes} phút</span></span>}
+            {streakDays > 0 && <span data-testid="home-welcome-streak"><Flame size={17}/> {streakDays} ngày liên tiếp</span>}
+            {freezeCards > 0 && <span title="Thẻ giữ chuỗi"><Snowflake size={16}/> {freezeCards}</span>}
+          </div>
+          {editingGoal && <div className="overview-goal-picker" role="group" aria-label="Chọn mục tiêu từ mỗi ngày">
+            {GOALS.map(g => (
+              <button key={g} type="button" onClick={() => { onSelectGoal(g); closeGoal(); }}
+                aria-pressed={g === dailyGoal} data-testid={`welcome-goal-btn-${g}`}>{g} từ</button>
+            ))}
+          </div>}
         </div>
       </div>
     </section>

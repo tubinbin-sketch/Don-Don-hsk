@@ -1,31 +1,12 @@
-import { HSK_DICTIONARY_WORD_COUNT } from '../data/dictionary/meta';
-import { useSearchParams } from 'react-router-dom';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  BellRing,
-  CalendarCheck,
-  CalendarClock,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  ClipboardList,
-  Layers,
-  LogIn,
-  PenTool,
-  Search,
-  Star,
-  Target,
-  Trophy,
-  Users,
-  X,
-} from 'lucide-react';
-import type { SkillKey } from './brand/skillAccent';
-
-/** Nhiệm vụ → màu kỹ năng (mục không có trong bảng dùng màu nghe-nói). */
-const QUEST_SKILL: Record<string, SkillKey> = { flashcard_10: 'vocab', writing_3: 'write' };
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, BookOpen, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Search, Trophy, Users, Volume2 } from 'lucide-react';
+import { dailyPictureIndex, PICTURE_WORDS } from '../data/pictureWords';
+import { speakChinese } from '../utils/speech';
+import { ProgressiveImage } from './ProgressiveImage';
+import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
-import { GlassIcon } from './ui/GlassIcon';
 import { pickDashboardMood } from './brand/pandaMood';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
@@ -33,10 +14,10 @@ import { WelcomeCenter } from './home/WelcomeCenter';
 import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
 import { PictureWordCard } from './home/PictureWordCard';
-import { TodayPlanCard } from './home/TodayPlanCard';
+import { StudyWeek, TodayPlanCard } from './home/TodayPlanCard';
 import { DailyTipCard } from './home/DailyTipCard';
 import { StreakMilestoneCard } from './home/StreakMilestoneCard';
-import { buildLearningPath, buildTodayPlan, findNextUnlearned } from '../utils/dashboardSummary';
+import { buildLearningPath, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
 import { loadUserLearningProfile } from '../utils/learningRecommendationEngine';
 import { STUDY_TIME_EVENT, studyMinutesToday } from '../utils/studyTime';
@@ -57,7 +38,6 @@ import {
   getStoredAssignment,
   hasAssignmentQuestions,
 } from '../utils/assignmentParser';
-import { Button, IconButton } from './ui';
 import {
   countDueReviewWords,
   DailyGoalTarget,
@@ -70,7 +50,6 @@ import {
 } from '../utils/hskStudyHelpers';
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { DailyHanziCard } from './home/DailyHanziCard';
-import { MiZiGeBackdrop } from './ui/MiZiGe';
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -86,17 +65,13 @@ interface HomeDashboardProps {
   onOpenLeaderboard: () => void;
   onOpenShadowing: () => void;
   onOpenDictionary: () => void;
-  onOpenLessonBuilder: () => void;
-  onOpenClassroom: () => void;
   onPickSlide: (index: number) => void;
-  onToggleLearned?: (slideId: string) => void;
   /** Not signed in to a class: show "Tự học cá nhân" and allow a quick rename. */
   isSelfStudy?: boolean;
   /** Đã đăng nhập tài khoản (email, Google hoặc lớp học): chào theo tên. */
   isSignedIn?: boolean;
   onRenameSelf?: (name: string) => void;
   onJoinClass?: () => void;
-  onNavigatePath?: (path: string) => void;
 }
 
 /** Lời chào theo buổi, tiếng Việt và tiếng Trung. */
@@ -143,7 +118,6 @@ export function HomeDashboard({
   isSignedIn = false,
   onRenameSelf,
   onJoinClass,
-  onNavigatePath,
 }: HomeDashboardProps) {
   const greetingName = displayGreetingName(userProfile.name, isSelfStudy);
   const greeting = useMemo(() => greetingForNow(), []);
@@ -156,10 +130,18 @@ export function HomeDashboard({
   const assignedCount = countAssignmentQuestions(activeAssignment);
   const assignedTitle = activeAssignment.sessionTitle || 'Bài tập được giao';
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
-  const pendingAssignmentCount = hasRealAssignment && !assignmentSubmitted ? 1 : 0;
 
-  const [params, setParams] = useSearchParams();
-  const [pictureSession, setPictureSession] = useState(0);
+  const [params] = useSearchParams();
+  const view = params.has('tranh') ? 'pictures' : params.get('muc') === 'tien-do' ? 'progress' : 'today';
+  const previousView = React.useRef(view);
+  // These views share a route. Changing cards inside the reader must not reset scroll.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (previousView.current !== view) {
+      document.getElementById('studio')?.focus({ preventScroll: true });
+      previousView.current = view;
+    }
+  }, [view]);
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)
   );
@@ -255,7 +237,8 @@ export function HomeDashboard({
     };
   }, [userProfile.uid, userProfile.studentCode]);
 
-  const current = slides[activeSlideIndex] || slides[0];
+  const currentIndex = slides[activeSlideIndex] ? activeSlideIndex : 0;
+  const current = slides[currentIndex];
 
   const learnedCount = slides.filter((s) => s.learned).length;
   const mistakeList = useMemo(() => getMistakeNotebookList(srsRecords), [srsRecords]);
@@ -264,10 +247,9 @@ export function HomeDashboard({
     [srsRecords]
   );
   const learningPath = useMemo(() => buildLearningPath(slides), [slides]);
-  const firstLesson = activeSlideIndex === 0 && learnedCount === 0 && dailyProgress.reviewedCountToday === 0;
+  const firstLesson = currentIndex === 0 && learnedCount === 0 && dailyProgress.reviewedCountToday === 0;
   const nextLesson = useMemo(() => findNextUnlearned(slides, activeSlideIndex), [slides, activeSlideIndex]);
 
-  const [dismissedDueBanner, setDismissedDueBanner] = useState(false);
   const effectiveDueReviewCount = useMemo(
     () =>
       typeof dueReviewCount === 'number'
@@ -276,16 +258,6 @@ export function HomeDashboard({
     [dueReviewCount, slides, srsRecords]
   );
 
-  const todayPlan = useMemo(
-    () =>
-      buildTodayPlan({
-        reviewedToday: dailyProgress.reviewedCountToday,
-        dailyGoal: dailyProgress.dailyGoal,
-        dueCount: effectiveDueReviewCount,
-        completedActivityTypes: (dailyProgress.completedActivitiesToday ?? []).map((a) => a.type),
-      }),
-    [dailyProgress, effectiveDueReviewCount]
-  );
   const handleSelectDailyGoal = (goal: DailyGoalTarget) => {
     setDailyProgress(setDailyStudyGoal(goal, slides));
   };
@@ -311,78 +283,90 @@ export function HomeDashboard({
     questsTotal: questItems.length,
   };
 
-  /**
-   * 2. Study Overview — 4 Stat Cards (dữ liệu thật 100%):
-   *    - Số từ cần ôn hôm nay
-   *    - Số từ đã thuộc
-   *    - Chuỗi ngày học
-   *    - Bài tập chưa hoàn thành
-   */
-  const statCards = [
-    {
-      testId: 'home-stat-today',
-      icon: CalendarCheck,
-      tint: 'bg-tint-blue text-tint-blue-fg',
-      hoverShadow: 'stat-card-blue',
-      label: 'Cần ôn hôm nay',
-      hint: `Đã ôn ${dailyProgress.reviewedCountToday}/${dailyProgress.dailyGoal} từ mục tiêu hôm nay`,
-      value: `${effectiveDueReviewCount} từ`,
-      onClick: onOpenFlashcard,
-    },
-    {
-      testId: 'home-stat-learned',
-      icon: Star,
-      tint: 'bg-tint-green text-tint-green-fg',
-      hoverShadow: 'stat-card-green',
-      label: 'Số từ đã thuộc',
-      hint: 'Số từ đã đánh dấu thuộc trong bộ từ hiện tại',
-      value: `${learnedCount}/${slides.length} từ`,
-      onClick: onContinueLesson,
-    },
-    {
-      testId: 'home-stat-streak',
-      desktopHidden: true,
-      icon: Target,
-      tint: 'bg-tint-violet text-tint-violet-fg',
-      hoverShadow: 'stat-card-violet',
-      label: 'Chuỗi ngày học',
-      hint: 'Số ngày học liên tiếp',
-      value: streakDaysCount > 0 ? `${streakDaysCount} ngày` : 'Chưa có',
-      onClick: onContinueLesson,
-    },
-    {
-      testId: 'home-stat-level',
-      icon: ClipboardList,
-      tint: 'bg-tint-amber text-tint-amber-fg',
-      hoverShadow: 'stat-card-amber',
-      label: 'Bài tập chưa xong',
-      hint: hasRealAssignment ? assignedTitle : 'Chưa có bài tập mới từ giáo viên',
-      value: pendingAssignmentCount > 0 ? `${pendingAssignmentCount} bài (${assignedCount} câu)` : '0 bài',
-      onClick: onOpenHomework,
-    },
-  ];
+  const resume = current && !current.learned
+    ? { slide: current, index: currentIndex }
+    : nextLesson;
+  const back = (
+    <Link to="/" replace className="overview-back" data-testid="home-back">
+      <ArrowLeft size={18} aria-hidden="true"/> Về tổng quan
+    </Link>
+  );
+
+  if (view === 'pictures') {
+    return (
+      <div className="overview overview-secondary" data-testid="home-dashboard">
+        {back}
+        <div id="home-pictures">
+          <PictureWordCard wide slides={slides} onAddSlides={onAddSlides} />
+        </div>
+        <details className="overview-more">
+          <summary>Chữ Hán và mẹo học hôm nay</summary>
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <DailyHanziCard />
+            <DailyTipCard />
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  if (view === 'progress') {
+    return (
+      <div className="overview overview-secondary" data-testid="home-dashboard">
+        {back}
+        <div className="overview-heading">
+          <h1>Tiến độ học tập</h1>
+          <p>{dailyQuests.totalXp} XP tích lũy</p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2" data-testid="home-progress-card">
+          <LearningPathCard path={learningPath} next={resume} onPickSlide={onPickSlide} onOpenDictionary={onOpenDictionary}/>
+          <SmartReviewCard dueCount={effectiveDueReviewCount} mistakes={mistakeList}
+            reviewedRecords={reviewedRecordCount} onReview={onOpenFlashcard} />
+          <StudyWeek activeDates={dailyProgress.activeDates} />
+          <div className="min-w-0 lg:col-span-2">
+            <HskMasteryHeatmap
+              slides={slides}
+              studentId={userProfile.studentCode || userProfile.name}
+              srsRecords={srsRecords}
+              onPracticeWriting={onPracticeWriting}
+              onOpenFlashcard={onOpenFlashcard}
+              onPickSlide={onPickSlide}
+            />
+          </div>
+          <StudyCalendar
+            activeDates={dailyProgress.activeDates}
+            frozenDates={dailyProgress.frozenDates}
+            todayKey={dailyProgress.todayDate}
+            footer={<StreakMilestoneCard streakDays={streakDaysCount} embedded />}
+          />
+          <AchievementShelf
+            stats={achievementStats}
+            studiedToday={(dailyProgress.activeDates ?? []).includes(dailyProgress.todayDate)}
+            reminderHour={streakReminderHour}
+            freezeCards={dailyProgress.freezeCards}
+            onAction={a => a.id === 'daily-goal' ? onOpenFlashcard() : onContinueLesson()}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const word = PICTURE_WORDS[dailyPictureIndex()];
+  const picturePath = '/?tranh=' + encodeURIComponent(word.word);
+  const lesson = resume || (current ? { slide: current, index: currentIndex } : null);
+  const primaryAction = !lesson ? { label: 'Thêm từ mới', onClick: onOpenDictionary }
+    : !resume ? { label: 'Ôn lại bộ từ', onClick: onOpenFlashcard }
+    : { label: firstLesson ? 'Bắt đầu học' : 'Học tiếp', onClick: () => onPickSlide(lesson.index) };
 
   return (
-    <div className="flex flex-col gap-6 lg:pb-6" data-testid="home-dashboard">
-      {/* Thứ tự hiển thị: Lời chào → Học hôm nay (CTA + bản đồ HSK) → phần còn lại. */}
-      <div className="-order-2">
+    <div className="overview" data-testid="home-dashboard">
       <WelcomeCenter
-        primaryAction={{
-          label: firstLesson ? 'Bắt đầu học' : current ? 'Tiếp tục bài học' : 'Vào bài học',
-          onClick: onContinueLesson,
-        }}
+        primaryAction={primaryAction}
         greeting={greeting}
         name={isSignedIn || userProfile.name !== DEFAULT_SELF_STUDY_NAME ? greetingName : ''}
         onRename={isSelfStudy ? onRenameSelf : undefined}
         mood={pandaMood}
-        currentWord={current?.hanzi}
-        onPictures={() => {
-          const next = new URLSearchParams(params);
-          for (const field of ['tranh', 'chu-de', 'nghia']) next.delete(field);
-          setParams(next, { replace: true, preventScrollReset: true });
-          setPictureSession(n => n + 1);
-          requestAnimationFrame(() => document.getElementById('home-pictures')?.scrollIntoView({ block: 'start' }));
-        }}
+        lesson={lesson ? { slide: lesson.slide, position: lesson.index + 1, total: slides.length } : undefined}
         currentLevel={learningPath.currentLevel}
         streakDays={streakDaysCount}
         freezeCards={dailyProgress.freezeCards}
@@ -391,431 +375,70 @@ export function HomeDashboard({
         onSelectGoal={handleSelectDailyGoal}
         minutesToday={minutesToday}
         goalMinutes={learningProfile.dailyGoalMinutes}
+        progressLink={
+          <Link to="/?muc=tien-do" className="overview-progress" data-testid="home-progress-link">
+            <ChartNoAxesColumn size={18} aria-hidden="true"/> Tiến độ <ChevronRight size={15} aria-hidden="true"/>
+          </Link>
+        }
       />
-      </div>
-      <nav aria-label="Công cụ học nhanh" className="-order-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        {[
-          { label: 'Tra từ điển', hanzi: '词', skill: 'vocab', open: onOpenDictionary },
-          { label: 'Ôn flashcard', hanzi: '记', skill: 'read', open: onOpenFlashcard },
-          { label: 'Luyện nghe', hanzi: '听', skill: 'listen', open: onOpenShadowing },
-          { label: 'Làm bài tập', hanzi: '练', skill: 'exam', open: onOpenHomework },
-        ].map(({ label, hanzi, skill, open }) => (
-          <button key={skill} type="button" data-skill={skill} className="study-tool" onClick={open}>
-            <span lang="zh-CN" aria-hidden="true" className="study-tool-glyph">{hanzi}</span>
-            <span>{label}</span>
-            <ChevronRight size={15} aria-hidden="true" />
+
+      {hasRealAssignment && (
+        <section data-testid="home-assignment-overview" className="overview-assignment" aria-label="Bài tập được giao">
+          <button type="button" onClick={onOpenHomework} data-testid="home-homework-btn">
+            <ClipboardList size={21}/>
+            <span>
+              <strong>{assignedTitle}</strong>
+              <small>{activeAssignment.teacherName && activeAssignment.teacherName + ' · '}{assignedCount} câu · {assignmentSubmitted
+                ? 'Đã nộp' : activeAssignment.dueDate ? 'Hạn ' + formatDueDateVi(activeAssignment.dueDate) : 'Chưa nộp'}</small>
+            </span>
+            <span>{assignmentSubmitted ? 'Xem kết quả' : 'Làm bài'}</span><ChevronRight size={17}/>
           </button>
-        ))}
-      </nav>
-
-      <section className="-order-2 sm:hidden" data-testid="home-mobile-intro">
-        <MobileDictSearch />
-      </section>
-      {/* =====================================================================
-          2. STUDY OVERVIEW — 4 STAT CARDS
-          ===================================================================== */}
-      <section aria-label="Tổng quan chỉ số học tập" className="space-y-3">
-        <div className="hidden sm:grid lg:hidden grid-cols-2 gap-2.5 sm:gap-3" data-testid="home-stat-cards">
-          {statCards.map(({ desktopHidden, testId, icon: StatIcon, tint, hoverShadow, label, value, hint, onClick }, statIdx) => (
-            <button
-              key={testId}
-              type="button"
-              data-testid={testId}
-              title={hint}
-              onClick={onClick}
-              style={{ '--stagger': statIdx + 1 } as React.CSSProperties}
-              className={`${desktopHidden ? 'lg:hidden ' : ''}animate-rise-in group stat-card-interactive ${hoverShadow} flex items-center gap-2.5 sm:gap-3.5 rounded-2xl bg-surface border border-border p-3.5 sm:p-4 text-left shadow-(--ds-shadow-card) cursor-pointer`}
-            >
-              <span
-                className={`grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-xl sm:rounded-2xl ${tint} shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}
-              >
-                <StatIcon className="h-5 w-5 sm:h-5.5 sm:w-5.5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-semibold leading-tight text-ink-muted">
-                  {label}
-                </span>
-                <span className="block truncate text-lg sm:text-xl font-extrabold tracking-tight leading-tight text-ink tabular-nums mt-0.5">
-                  {value}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Due Review Reminder Banner when dueReviewCount > 20 */}
-        {effectiveDueReviewCount > 20 && !dismissedDueBanner && (
-          <div
-            role="status"
-            aria-live="polite"
-            data-testid="home-due-review-banner"
-            className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-rise-in"
-          >
-            <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <GlassIcon icon={BellRing} tone="gold" filled size="md" />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">
-                  Bạn đang có{' '}
-                  <span
-                    data-testid="home-due-review-banner-count"
-                    className="text-primary font-bold tabular-nums"
-                  >
-                    {effectiveDueReviewCount} từ
-                  </span>{' '}
-                  đến hạn cần ôn tập!
-                </p>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Số từ cần ôn đã vượt mốc 20 từ — hãy thực hiện ngay một phiên Flashcard để tránh quên từ.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-              <Button
-                variant="primary"
-                icon={Layers}
-                data-testid="home-due-review-banner-cta"
-                onClick={onOpenFlashcard}
-              >
-                Ôn Flashcard ngay
-              </Button>
-              <IconButton
-                label="Ẩn thông báo nhắc ôn tập"
-                icon={X}
-                data-testid="home-due-review-banner-dismiss"
-                onClick={() => setDismissedDueBanner(true)}
-              />
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* =====================================================================
-          3. KHU LÀM VIỆC — hai cột.
-          Trước đây mọi khối đều chiếm trọn chiều ngang, nên trên màn hình lớn
-          phải cuộn rất dài trong khi hai bên bỏ trống. Giờ chia theo vai trò:
-          cột trái là việc cần làm hôm nay, cột phải là tiến độ để liếc qua.
-          Dưới 1280px vẫn xếp chồng một cột như cũ.
-          ===================================================================== */}
-      <div className="-order-1 grid gap-4 lg:grid-cols-12 lg:gap-5 lg:items-stretch" data-testid="home-today-zone" data-layout="bento">
-        {/* Hàng 1 — Học hôm nay + nhiệm vụ (trái) · Ôn tập, kho từ & chuỗi ngày (phải) */}
-          <div className="min-w-0 flex flex-col gap-4 lg:col-span-7" data-bento="today-col">
-          <div className="min-w-0 [&>*]:h-full" data-bento="today-plan">
-          <TodayPlanCard
-            items={todayPlan}
-            resume={
-              current && !firstLesson
-                ? {
-                    hanzi: current.hanzi,
-                    pinyin: current.pinyin,
-                    meaning: current.meaning,
-                    position: Math.min(activeSlideIndex, slides.length - 1) + 1,
-                    total: slides.length,
-                  }
-                : null
-            }
-            next={firstLesson && current ? { index: 0, slide: current } : nextLesson}
-            activeDates={dailyProgress.activeDates}
-            onContinue={onContinueLesson}
-            onPickSlide={onPickSlide}
-            onOpen={(id) => {
-              if (id === 'srs') onOpenFlashcard();
-              else if (id === 'writing' && current) onPracticeWriting(current);
-              else if (id === 'shadowing') onOpenShadowing();
-              else onContinueLesson();
-            }}
-          />
-          </div>
-          <div className="min-w-0" data-bento="path">
-          <LearningPathCard
-            path={learningPath}
-            next={nextLesson}
-            onPickSlide={onPickSlide}
-            onOpenDictionary={onOpenDictionary}
-          />
-          </div>
-
-        <section
-          aria-labelledby="daily-quests-heading"
-          data-testid="home-daily-quests-card"
-          data-skill="exam"
-          className="skill-card overflow-hidden rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
-          style={{ '--stagger': 6 } as React.CSSProperties}
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <h3 id="daily-quests-heading" className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
-              <span className="skill-chip skill-card-icon h-7 w-7 !rounded-lg" aria-hidden="true">
-                <Target className="h-4 w-4" />
-              </span>
-              Nhiệm vụ hôm nay
-            </h3>
-            <p data-testid="home-daily-quests-xp" className="text-xs text-ink-muted tabular-nums">
-              {completedQuestsCount}/{questItems.length} xong · +{dailyQuests.xpEarnedToday} XP hôm nay · tổng {dailyQuests.totalXp} XP
-            </p>
-          </div>
-
-          <ul className="mt-3 divide-y divide-border">
-            {questItems.map((quest) => {
-              const pct = Math.min(100, Math.round((quest.current / quest.target) * 100));
-              const handleQuestAction = () => {
-                if (quest.id === 'flashcard_10') onOpenFlashcard();
-                else if (quest.id === 'writing_3') {
-                  if (current) onPracticeWriting(current);
-                  else onContinueLesson();
-                } else {
-                  onOpenShadowing();
-                }
-              };
-              return (
-                <li key={quest.id} data-skill={QUEST_SKILL[quest.id] ?? 'listen'}>
-                  <button
-                    type="button"
-                    data-testid={`daily-quest-${quest.id}`}
-                    onClick={handleQuestAction}
-                    className="group flex w-full items-center gap-3 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-lg"
-                  >
-                    <span
-                      data-testid={`daily-quest-check-${quest.id}`}
-                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors ${
-                        quest.completed
-                          ? 'border-success bg-success text-surface'
-                          : 'border-border-strong text-transparent group-hover:border-(--skill-fg)'
-                      }`}
-                    >
-                      <Check className="h-3.5 w-3.5 stroke-[2.6]" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block text-sm font-medium ${
-                          quest.completed ? 'text-ink-muted line-through decoration-border-strong' : 'text-ink'
-                        }`}
-                      >
-                        {quest.title}
-                      </span>
-                      <span className="block truncate text-xs text-ink-muted">{quest.subtitle}</span>
-                    </span>
-                    <span className="hidden w-20 shrink-0 sm:block" aria-hidden="true">
-                      <span className="block h-1 overflow-hidden rounded-full bg-surface-2">
-                        <span
-                          className={`block h-full rounded-full ${quest.completed ? 'bg-success' : 'bg-(--skill-fg)'}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </span>
-                    </span>
-                    <span className="w-12 shrink-0 text-right text-xs tabular-nums text-ink-muted">
-                      {quest.current}/{quest.target}
-                    </span>
-                    <span className="hidden w-14 shrink-0 text-right text-xs font-medium tabular-nums text-gold sm:block">
-                      +{quest.xpReward} XP
-                    </span>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-
         </section>
-          </div>
-          <div className="min-w-0 flex flex-col gap-4 lg:col-span-5" data-bento="review">
-          <div id="home-pictures" className="scroll-mt-20">
-            <PictureWordCard key={pictureSession} slides={slides} onAddSlides={onAddSlides} />
-          </div>
-          <SmartReviewCard
-            dueCount={effectiveDueReviewCount}
-            mistakes={mistakeList}
-            reviewedRecords={reviewedRecordCount}
-            onReview={onOpenFlashcard}
-          />
-          <section
-            className="rounded-2xl bg-surface border border-border p-5 sm:p-6 flex flex-col gap-3 shadow-(--ds-shadow-card) animate-rise-in"
-            style={{ '--stagger': 6 } as React.CSSProperties}
-            data-bento="progress"
-            aria-labelledby="progress-heading"
-            data-testid="home-progress-card"
-          >
-            <h3 id="progress-heading" className="text-sm font-bold text-ink">
-              Kho từ &amp; lớp học
-            </h3>
+      )}
 
-            <dl className="grid grid-cols-2 divide-x divide-border text-sm">
-              <div className="pr-3">
-                <dt className="text-ink-muted text-xs">Kho từ HSK 1–6</dt>
-                <dd className="mt-1">
-                  <button
-                    type="button"
-                    data-testid="home-dictionary-count-btn"
-                    onClick={onOpenDictionary}
-                    className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline cursor-pointer tabular-nums"
-                  >
-                    <Search className="w-4 h-4" aria-hidden="true" />
-                    {HSK_DICTIONARY_WORD_COUNT.toLocaleString('vi-VN')} từ
-                  </button>
-                </dd>
+      <MobileDictSearch />
+      <div className="overview-today" data-testid="home-today-zone">
+        <TodayPlanCard quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
+          onOpen={id => {
+            if (id === 'flashcard_10') onOpenFlashcard();
+            else if (id === 'writing_3') lesson ? onPracticeWriting(lesson.slide) : onContinueLesson();
+            else onOpenShadowing();
+          }}
+        />
+        <section className="overview-picture" aria-labelledby="overview-picture-heading">
+          <header>
+            <h2 id="overview-picture-heading">Học qua tranh</h2>
+            <Link to={picturePath} data-testid="home-picture-link">Xem bộ tranh <ArrowRight size={16}/></Link>
+          </header>
+          <div className="overview-postcard">
+            <Link to={picturePath} aria-label={'Mở thẻ tranh ' + word.word}>
+              <ProgressiveImage src={word.image} alt={word.alt} width="800" height="500" />
+            </Link>
+            <div>
+              <div className="overview-reading">
+                <span lang="zh-Hans" className="font-hanzi">{word.word}</span>
+                <button type="button" onClick={() => speakChinese(word.word)} aria-label={'Nghe phát âm ' + word.word}>
+                  <Volume2 size={18}/>
+                </button>
               </div>
-              <div className="pl-3 min-w-0">
-                {isSelfStudy ? (
-                  <>
-                    <dt className="text-ink-muted text-xs">Tự học cá nhân</dt>
-                    <dd className="mt-1">
-                      <button
-                        type="button"
-                        data-testid="home-join-class-btn"
-                        onClick={onJoinClass}
-                        className="inline-flex items-center gap-1 min-h-8 text-sm font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
-                      >
-                        <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        Tham gia lớp
-                      </button>
-                    </dd>
-                  </>
-                ) : (
-                  <>
-                    <dt className="text-ink-muted text-xs truncate">
-                      Lớp {userProfile.classCode || 'của bạn'}
-                    </dt>
-                    <dd className="font-semibold text-ink tabular-nums mt-1 inline-flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
-                      {classroomStudentCount > 0 ? `${classroomStudentCount} học viên` : 'Đang đồng bộ'}
-                    </dd>
-                  </>
-                )}
-              </div>
-            </dl>
-          </section>
-          </div>
-
-        {/* Hàng 2 — Bài tập giáo viên giao (chỉ khi có) */}
-        {hasRealAssignment && (
-        <section
-          aria-labelledby="assignment-overview-heading"
-          data-testid="home-assignment-overview"
-          className="lg:col-span-12 rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-4 animate-rise-in"
-          style={{ '--stagger': 7 } as React.CSSProperties}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-tint-rose text-tint-rose-fg shrink-0">
-                <PenTool className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 id="assignment-overview-heading" className="text-base sm:text-lg font-bold text-ink">
-                  Bài tập được giao
-                </h3>
-                <p className="text-xs text-ink-muted">
-                  Theo dõi bài tập mới từ giáo viên, hạn nộp và trạng thái hoàn thành
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-testid="home-leaderboard-btn"
-                onClick={onOpenLeaderboard}
-                className="inline-flex lg:hidden min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-2/70 hover:bg-surface-2 px-3 text-xs font-semibold text-ink transition-colors cursor-pointer"
-              >
-                <Trophy className="w-3.5 h-3.5 text-gold" aria-hidden="true" />
-                Bảng xếp hạng
-              </button>
-              <button
-                type="button"
-                data-testid="home-homework-btn"
-                onClick={onOpenHomework}
-                className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-primary hover:bg-primary-hover px-3.5 text-xs font-semibold text-on-primary transition-colors cursor-pointer"
-              >
-                <span>Xem tất cả</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <p lang="zh-Latn-pinyin">{word.pinyin}</p>
+              <p>{word.meaning}</p>
             </div>
           </div>
-
-            <div className="rounded-2xl border border-border bg-surface-2/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                      assignmentSubmitted
-                        ? 'bg-success-soft text-success'
-                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    {assignmentSubmitted ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Đã nộp bài
-                      </>
-                    ) : (
-                      'Chưa làm'
-                    )}
-                  </span>
-                  <span className="text-xs font-medium text-ink-muted">
-                    Giáo viên: <strong className="text-ink">{activeAssignment.teacherName || 'Giáo viên lớp'}</strong>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-                    <CalendarClock className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                    Hạn nộp: {formatDueDateVi(activeAssignment.dueDate)}
-                  </span>
-                </div>
-                <h4 className="text-base font-bold text-ink truncate">{assignedTitle}</h4>
-                <p className="text-xs text-ink-muted">
-                  Tổng cộng <strong className="text-ink tabular-nums">{assignedCount} câu hỏi</strong> (Trắc nghiệm, sắp xếp câu &amp; đặt câu HSK)
-                </p>
-              </div>
-
-              <Button
-                variant={assignmentSubmitted ? 'secondary' : 'primary'}
-                icon={PenTool}
-                onClick={onOpenHomework}
-                className="shrink-0"
-              >
-                {assignmentSubmitted ? 'Xem kết quả bài làm' : 'Bắt đầu làm bài'}
-              </Button>
-            </div>
         </section>
-        )}
-
-        {/* Hàng 4 — Bản đồ thành thạo HSK (toàn chiều ngang) */}
-          <div className="animate-rise-in lg:col-span-12" data-bento="mastery" style={{ '--stagger': 8 } as React.CSSProperties}>
-          <HskMasteryHeatmap
-            slides={slides}
-            studentId={userProfile.studentCode || userProfile.name}
-            srsRecords={srsRecords}
-            onPracticeWriting={onPracticeWriting}
-            onOpenFlashcard={onOpenFlashcard}
-            onPickSlide={onPickSlide}
-          />
-          </div>
-
-        {/* Hàng 5 — Lịch học · Thành tích */}
-          <StudyCalendar
-            activeDates={dailyProgress.activeDates}
-            frozenDates={dailyProgress.frozenDates}
-            todayKey={dailyProgress.todayDate}
-            footer={<StreakMilestoneCard streakDays={streakDaysCount} embedded />}
-            className="animate-rise-in [--stagger:7] lg:col-span-6"
-          />
-          <AchievementShelf
-            stats={achievementStats}
-            studiedToday={(dailyProgress.activeDates ?? []).includes(dailyProgress.todayDate)}
-            reminderHour={streakReminderHour}
-            freezeCards={dailyProgress.freezeCards}
-            onAction={(a) => (a.id === 'daily-goal' ? onOpenFlashcard() : onContinueLesson())}
-            className="animate-rise-in [--stagger:8] lg:col-span-6"
-          />
-
-        {/* Hàng 6 — Cảm hứng mỗi ngày */}
-          <div className="min-w-0 grid gap-4 sm:grid-cols-2 lg:col-span-12" data-bento="daily">
-            <DailyHanziCard />
-            <DailyTipCard />
-          </div>
       </div>
-
+      <nav className="overview-links" aria-label="Công cụ học tập">
+        <button type="button" className="overview-dictionary" onClick={onOpenDictionary}><Search size={17}/>Từ điển</button>
+        <Link to="/doc"><BookOpen size={17}/>Phòng đọc</Link>
+        {!hasRealAssignment && <button type="button" onClick={onOpenHomework}><ClipboardList size={17}/>Bài tập</button>}
+        {!isSelfStudy && <button type="button" onClick={onOpenLeaderboard}><Trophy size={17}/>Xếp hạng</button>}
+        {isSelfStudy && onJoinClass && <button type="button" onClick={onJoinClass} data-testid="home-join-class-btn">
+          <LogIn size={17}/>Tham gia lớp
+        </button>}
+        {!isSelfStudy && <span><Users size={17}/>Lớp {userProfile.classCode || 'của bạn'}
+          {classroomStudentCount > 0 && ' · ' + classroomStudentCount + ' học viên'}
+        </span>}
+      </nav>
     </div>
   );
 }
-export default HomeDashboard;

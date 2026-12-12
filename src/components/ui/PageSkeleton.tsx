@@ -26,7 +26,7 @@ export function PageSkeleton({ label = 'Đang tải…' }: { label?: string }) {
 }
 
 /**
- * Home placeholder shaped like the bento grid, shown while the signed-in
+ * Home placeholder shaped like the lesson and practice sections, shown while the signed-in
  * session is still being restored so the cards don't pop in one by one.
  */
 export function HomeSkeleton({ label = 'Đang tải trang chủ…' }: { label?: string }) {
@@ -39,18 +39,11 @@ export function HomeSkeleton({ label = 'Đang tải trang chủ…' }: { label?:
       className="flex flex-col gap-6 animate-fade-in"
     >
       <span className="sr-only">{label}</span>
-      <div className="skeleton skeleton-shimmer h-28 rounded-[28px]" />
-      <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
-        <div className="skeleton skeleton-shimmer h-64 rounded-2xl lg:col-span-7" />
-        <div className="flex flex-col gap-4 lg:col-span-5">
-          <div className="skeleton skeleton-shimmer h-30 rounded-2xl" />
-          <div className="skeleton skeleton-shimmer h-30 rounded-2xl" />
-        </div>
-        <div className="skeleton skeleton-shimmer h-40 rounded-2xl lg:col-span-12" />
-        <div className="skeleton skeleton-shimmer h-36 rounded-2xl lg:col-span-4" />
-        <div className="skeleton skeleton-shimmer h-36 rounded-2xl lg:col-span-8" />
-        <div className="skeleton skeleton-shimmer h-44 rounded-2xl lg:col-span-5" />
-        <div className="skeleton skeleton-shimmer h-44 rounded-2xl lg:col-span-7" />
+      <div className="skeleton skeleton-shimmer h-14 w-56" />
+      <div className="skeleton skeleton-shimmer h-72 rounded-2xl sm:h-80" />
+      <div className="grid gap-5 md:grid-cols-2">
+        <div className="skeleton skeleton-shimmer h-64 rounded-2xl" />
+        <div className="skeleton skeleton-shimmer h-64 rounded-2xl" />
       </div>
     </div>
   );

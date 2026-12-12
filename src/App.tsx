@@ -1626,18 +1626,14 @@ export default function App() {
                 onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
                 onOpenShadowing={() => goStudent('/shadowing')}
                 onOpenDictionary={() => goStudent('/tu-dien')}
-                onOpenLessonBuilder={() => handleQuickSwitchRole('teacher', 'lesson-builder')}
-                onOpenClassroom={() => handleQuickSwitchRole('teacher', 'class-manager')}
                 onPickSlide={(index) => {
                   setActiveSlideIndex(index);
                   goStudent('/hoc');
                 }}
-                onToggleLearned={handleToggleLearnedSlide}
                 isSelfStudy={isSelfStudy}
                 isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}
                 onRenameSelf={handleRenameSelf}
                 onJoinClass={() => setAuthModalOpen(true)}
-                onNavigatePath={(targetPath) => goStudent(targetPath)}
               />
             }
           />

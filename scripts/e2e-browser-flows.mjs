@@ -600,7 +600,17 @@ async function runE2EFlows() {
     await page.getByTestId('daily-quest-writing_3').waitFor({ state: 'visible' });
     await page.getByTestId('daily-quest-shadowing_2').waitFor({ state: 'visible' });
     await page.getByTestId('home-daily-quests-xp').waitFor({ state: 'visible' });
-    console.log('   ✓ Trang chủ: Thẻ "Chuỗi ngày học 🔥" & 3 Nhiệm vụ hàng ngày (Daily Quests + XP) hiển thị đầy đủ.');
+    assert.equal(await page.getByTestId('home-banner-cta-btn').count(), 1);
+    assert.equal(await page.getByTestId('hsk-mastery-heatmap').count(), 0);
+    await page.getByTestId('home-edit-goal').click();
+    await page.getByTestId('welcome-goal-btn-5').click();
+    assert.equal(await page.getByRole('progressbar', { name: 'Tiến độ mục tiêu từ ôn hôm nay' }).getAttribute('aria-valuemax'), '5');
+    await page.getByTestId('home-picture-link').click();
+    await page.getByRole('button', { name: 'Xem tranh tiếp theo' }).click();
+    await page.getByRole('button', { name: 'Xem nghĩa', exact: true }).click();
+    await page.getByTestId('home-back').click();
+    await page.getByTestId('home-progress-link').click();
+    console.log('   ✓ Tổng quan: 3 bài luyện, sửa mục tiêu, mở thẻ tranh và xem tiến độ.');
 
     // HskMasteryHeatmap: 6-level Overview + Character Grid Heatmap + 1-Tap Liquid Glass Popover
     await page.getByTestId('hsk-mastery-heatmap').waitFor({ state: 'visible', timeout: 10_000 });

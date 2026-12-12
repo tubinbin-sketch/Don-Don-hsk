@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Mic, Search, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, Mic, Search, X } from 'lucide-react';
 import { lookupSearch } from '../../utils/dictionaryClient';
 import type { DictSearchHit } from '../../utils/dictionarySearch';
 
@@ -69,7 +70,7 @@ export function MobileDictSearch() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tra chữ Hán, pinyin hoặc nghĩa…"
+          placeholder="Tra từ hoặc pinyin…"
           aria-label="Tra từ"
           data-testid="home-mobile-dict-input"
           className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-subtle"
@@ -109,15 +110,20 @@ export function MobileDictSearch() {
             <li className="px-4 py-3 text-sm text-ink-muted">{loading ? 'Đang tra…' : 'Không tìm thấy từ phù hợp.'}</li>
           ) : (
             hits.map(({ entry }) => (
-              <li key={`${entry.hanzi}-${entry.pinyin}`} className="flex items-baseline gap-3 px-4 py-3">
-                <span className="font-hanzi text-2xl text-ink">{entry.hanzi}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-primary">{entry.pinyin}</span>
-                  <span className="block truncate text-sm text-ink-muted">{entry.meaning}</span>
-                </span>
+              <li key={`${entry.hanzi}-${entry.pinyin}`}>
+                <Link to={`/tu-dien?q=${encodeURIComponent(entry.hanzi)}`} className="flex items-center gap-3 px-4 py-3">
+                  <span lang="zh-Hans" className="font-hanzi text-2xl text-ink">{entry.hanzi}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-primary">{entry.pinyin}</span>
+                    <span className="block truncate text-sm text-ink-muted">{entry.meaning}</span>
+                  </span>
+                  <ChevronRight size={16}/>
+                </Link>
               </li>
             ))
           )}
+          <li><Link className="flex min-h-11 items-center px-4 text-sm font-semibold text-primary-text"
+            to={`/tu-dien?q=${encodeURIComponent(q)}`}>Mở từ điển</Link></li>
         </ul>
       )}
     </section>

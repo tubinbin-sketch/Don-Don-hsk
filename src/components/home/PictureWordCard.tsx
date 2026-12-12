@@ -12,6 +12,7 @@ import { ProgressiveImage } from '../ProgressiveImage';
 
 export interface PictureWordCardProps {
   showcase?: boolean;
+  wide?: boolean;
   slides?: VocabSlide[];
   onAddSlides?: (slides: VocabSlide[]) => void;
 }
@@ -22,7 +23,7 @@ const modes = [
   { id: 'listen', label: 'Nghe và chọn' },
 ] as const;
 
-export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: PictureWordCardProps) {
+export function PictureWordCard({ showcase = false, wide = false, slides = [], onAddSlides }: PictureWordCardProps) {
   const [mode, setMode] = useState<typeof modes[number]['id']>('read');
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,7 +33,7 @@ export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: 
   const cards = PICTURE_TOPICS.find(t => t.name === topic)?.cards ?? PICTURE_WORDS;
   const selectedIndex = cards.findIndex(c => c.word === params.get('tranh'));
   const index = selectedIndex >= 0 ? selectedIndex : showcase || topic ? 0 : dailyPictureIndex();
-  const [restorePosition] = useState(selectedIndex >= 0);
+  const [restorePosition] = useState(showcase && selectedIndex >= 0);
   useEffect(() => {
     if (!restorePosition) return;
     const frame = requestAnimationFrame(() => reader.current?.scrollIntoView({ block: 'start', behavior: 'instant' }));
@@ -82,7 +83,7 @@ export function PictureWordCard({ showcase = false, slides = [], onAddSlides }: 
 
   return (
     <section
-      className={showcase ? 'picture-reader picture-reader--wide' : 'picture-reader'}
+      className={showcase || wide ? 'picture-reader picture-reader--wide' : 'picture-reader'}
       ref={reader}
       aria-label="Học từ qua tranh"
       aria-roledescription="bộ thẻ"
