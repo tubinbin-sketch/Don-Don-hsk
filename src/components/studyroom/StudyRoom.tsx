@@ -1,196 +1,250 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   addDoc, arrayUnion, collection, doc, getDoc, limit, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc,
+  runTransaction, serverTimestamp, setDoc, updateDoc,
 } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Flame, Send, Users, Video, Plus, LogIn, Copy } from 'lucide-react';
+import { Flame, Send, Users, Video, Plus, ArrowRight, Copy, Trophy, Swords, ExternalLink, LogOut } from 'lucide-react';
 import { auth, db } from '../../firebase';
+import { parseVideoUrl, platformNames } from '../../utils/videoLinks';
+import { leaderboard, studyDay, type RoomResult } from '../../utils/roomQuiz';
+import { ProgressiveImage } from '../ProgressiveImage';
+import RoomQuiz from './RoomQuiz';
 
 type Room = {
   name: string;
-  ownerUid: string;
   members: string[];
   memberNames?: Record<string, string>;
   videoId?: string;
   streak?: { count: number; lastDate: string; checkins?: Record<string, string> };
 };
-type Msg = { id: string; uid: string; name: string; text: string };
+type Msg = RoomResult & { id: string; text: string };
 
-const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
-const yesterdayKey = () => dayKey(new Date(Date.now() - 86_400_000));
-
-/** Lấy videoId từ link YouTube (watch, youtu.be, shorts, embed) hoặc chính id. */
 export function parseYouTubeId(input: string): string | null {
-  const s = input.trim();
-  if (/^[\w-]{11}$/.test(s)) return s;
-  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
-  return m ? m[1] : null;
+  const link = parseVideoUrl(input);
+  return link?.platform === 'youtube' ? link.videoId : null;
 }
 
-/** Chuỗi tăng 1 nếu hôm qua đã học, giữ nguyên nếu hôm nay đã tính, ngược lại về 1. */
 export function nextStreak(prev: { count: number; lastDate: string } | undefined, today: string, yesterday: string) {
   if (!prev) return { count: 1, lastDate: today };
   if (prev.lastDate === today) return prev;
   return { count: prev.lastDate === yesterday ? prev.count + 1 : 1, lastDate: today };
 }
 
-const makeCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+const validCode = (code: string) => /^[A-Z0-9]{6}$/.test(code);
+const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => (v % 36).toString(36)).join('').toUpperCase();
 
-export default function StudyRoom() {
+export default function StudyRoom({ onOpenLogin }: { onOpenLogin: () => void }) {
   const [user, setUser] = useState<User | null>(auth.currentUser);
-  const [roomId, setRoomId] = useState<string | null>(() => localStorage.getItem('studyRoomId'));
-  const [room, setRoom] = useState<Room | null>(null);
+  const [params, setParams] = useSearchParams();
+  const invite = params.get('ma')?.toUpperCase() || '';
+  const [code, setCode] = useState(invite);
+  const [name, setName] = useState('');
+  const [localGame, setLocalGame] = useState(false);
+  const [active, setActive] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const key = 'studyRoomId:' + user?.uid;
+
+  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => {
+    let previous: string | null = null;
+    try { if (user) previous = localStorage.getItem(key); } catch { /* private browsing */ }
+    setActive(!invite && previous && validCode(previous) ? previous : '');
+    setCode(invite);
+  }, [invite, key, user]);
+
+  const enter = async (join: boolean) => {
+    if (!user) return onOpenLogin();
+    const id = join ? code.trim().toUpperCase() : makeCode();
+    if (!validCode(id)) return setError('Mã phòng gồm 6 chữ cái hoặc số.');
+    setError(''); setBusy(true);
+    const ref = doc(db, 'studyRooms', id);
+    const displayName = (user.displayName || user.email?.split('@')[0] || 'Bạn học').slice(0, 80);
+    try {
+      if (join) {
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return setError('Chưa tìm thấy phòng. Bạn kiểm tra lại mã nhé.');
+        if (!snap.data().members.includes(user.uid)) {
+          await updateDoc(ref, { members: arrayUnion(user.uid), ['memberNames.' + user.uid]: displayName });
+        }
+      } else {
+        await setDoc(ref, {
+          name: (name.trim() || 'Phòng của ' + displayName).slice(0, 80), ownerUid: user.uid,
+          members: [user.uid], memberNames: { [user.uid]: displayName }, createdAt: serverTimestamp(),
+        });
+      }
+      try { localStorage.setItem(key, id); } catch { /* session only */ }
+      if (invite) setParams({}, { replace: true });
+      setActive(id);
+    } catch { setError('Chưa thể vào phòng. Hãy kiểm tra kết nối và thử lại.'); }
+    finally { setBusy(false); }
+  };
+
+  if (user && active) return <LiveRoom key={user.uid + active} user={user} id={active} leave={() => {
+    try { localStorage.removeItem(key); } catch { /* session only */ }
+    setActive(''); setError('');
+  }} />;
+
+  return (
+    <div className="study-shell room-lobby">
+      <section className="room-invite study-panel">
+        <div>
+          <span className="study-eyebrow"><Users size={17}/> Phòng học cùng bạn</span>
+          <h1>Hẹn nhau học <br/>tiếng Trung</h1>
+          <p>Mỗi ngày đấu 6 từ, chia sẻ video yêu thích và rủ nhau đọc theo từng câu.</p>
+        </div>
+        <ProgressiveImage src="/illustrations/friends_community.webp" width={800} height={500} alt="Những người bạn cùng trò chuyện" loading="eager" />
+      </section>
+      <div className="room-lanes">
+        <section className="study-panel room-block">
+          <h2><Users/> Học từ xa</h2>
+          <p>{user ? 'Gửi mã phòng cho bạn bè sau khi tạo.' : 'Đăng nhập để tạo phòng riêng hoặc vào phòng của bạn.'}</p>
+          <form onSubmit={e => { e.preventDefault(); void enter(true); }}>
+            <input aria-label="Mã phòng" value={code} maxLength={6} autoCapitalize="characters" autoComplete="off" placeholder="Mã phòng" onChange={e => setCode(e.target.value.toUpperCase())}/>
+            <button className="study-btn primary" disabled={busy}>Vào phòng <ArrowRight size={16}/></button>
+          </form>
+          <form onSubmit={e => { e.preventDefault(); void enter(false); }}>
+            {user && <input value={name} maxLength={80} aria-label="Tên phòng" placeholder="Đặt tên phòng" onChange={e => setName(e.target.value)}/>}
+            <button className="study-btn grow" disabled={busy}><Plus size={17}/>{user ? 'Tạo phòng' : 'Đăng nhập để tạo phòng'}</button>
+          </form>
+          {error && <p role="alert">{error}</p>}
+        </section>
+        {localGame ? <RoomQuiz seed={studyDay()} onClose={() => setLocalGame(false)} /> :
+          <section className="study-panel room-block room-offline">
+            <h2><Swords/> Đấu nhanh 6 từ</h2>
+            <p>Hai người, một điện thoại. Chọn đúng nghĩa rồi chuyền máy cho đội bạn.</p>
+            <div className="room-teams"><span>Đội Cam</span> vs <span>Đội Lá</span></div>
+            <button className="study-btn" onClick={() => setLocalGame(true)}>Chơi ngay trên máy này <ArrowRight size={17}/></button>
+          </section>}
+      </div>
+    </div>
+  );
+}
+
+function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => void }) {
+  const [room, setRoom] = useState<Room>();
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [codeInput, setCodeInput] = useState('');
-  const [nameInput, setNameInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const chatEnd = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Bạn học';
+  const [playing, setPlaying] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [today, setToday] = useState(studyDay);
+  const chat = useRef<HTMLDivElement>(null);
+  const reference = () => doc(db, 'studyRooms', id);
+  useEffect(() => {
+    const clock = setInterval(() => setToday(studyDay()), 15000);
+    const unsubRoom = onSnapshot(doc(db, 'studyRooms', id), snap => {
+      if (snap.exists() && snap.data().members?.includes(user.uid)) setRoom(snap.data() as Room);
+      else { setRoom(undefined); setError('Phòng không còn khả dụng.'); }
+    }, () => setError('Chưa kết nối được với phòng.'));
+    const q = query(collection(db, 'studyRooms', id, 'messages'), orderBy('createdAt', 'desc'), limit(200));
+    const unsubMessages = onSnapshot(q, snap => {
+      setMessages(snap.docs.reverse().map(d => ({ id: d.id, ...d.data() } as Msg)));
+    }, () => setError('Không đọc được tin nhắn của phòng.'));
+    return () => { unsubRoom(); unsubMessages(); clearInterval(clock); };
+  }, [id, user.uid]);
 
   useEffect(() => {
-    if (!roomId || !user) return;
-    localStorage.setItem('studyRoomId', roomId);
-    const unsubRoom = onSnapshot(doc(db, 'studyRooms', roomId), (snap) => {
-      if (!snap.exists()) { setError('Không tìm thấy phòng.'); setRoomId(null); localStorage.removeItem('studyRoomId'); return; }
-      setRoom(snap.data() as Room);
-    }, () => setError('Không có quyền vào phòng này.'));
-    const q = query(collection(db, 'studyRooms', roomId, 'messages'), orderBy('createdAt', 'asc'), limit(200));
-    const unsubMsg = onSnapshot(q, (snap) => setMessages(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>) }))));
-    return () => { unsubRoom(); unsubMsg(); };
-  }, [roomId, user]);
+    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
+  }, [messages, !!room]);
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages.length]);
-
-  const createRoom = async () => {
-    if (!user) return;
-    const id = makeCode();
-    await setDoc(doc(db, 'studyRooms', id), {
-      name: nameInput.trim() || `Phòng của ${displayName}`,
-      ownerUid: user.uid,
-      members: [user.uid],
-      memberNames: { [user.uid]: displayName },
-      createdAt: serverTimestamp(),
-    });
-    setRoomId(id);
-  };
-
-  const joinRoom = async () => {
-    if (!user) return;
-    const id = codeInput.trim().toUpperCase();
-    setError('');
-    try {
-      const ref = doc(db, 'studyRooms', id);
-      if (!(await getDoc(ref)).exists()) { setError('Mã phòng không đúng.'); return; }
-      await updateDoc(ref, { members: arrayUnion(user.uid), [`memberNames.${user.uid}`]: displayName });
-      setRoomId(id);
-    } catch { setError('Không vào được phòng.'); }
-  };
-
-  const send = async () => {
-    if (!user || !roomId || !text.trim()) return;
-    const t = text.trim().slice(0, 500);
-    setText('');
-    await addDoc(collection(db, 'studyRooms', roomId, 'messages'), { uid: user.uid, name: displayName, text: t, createdAt: serverTimestamp() });
-  };
+  const send = (message: string, score?: number) => addDoc(collection(reference(), 'messages'), {
+    uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Bạn học').slice(0, 80),
+    text: message, createdAt: serverTimestamp(), ...(score == null ? {} : { score, quizDay: today }),
+  });
 
   const setVideo = async () => {
-    const id = parseYouTubeId(videoInput);
-    if (!id || !roomId) { setError('Link YouTube không hợp lệ.'); return; }
+    const link = parseVideoUrl(videoInput);
+    if (!link) return setError('Dán đường dẫn bài đăng từ Douyin, Xiaohongshu hoặc YouTube.');
     setError('');
-    setVideoInput('');
-    await updateDoc(doc(db, 'studyRooms', roomId), { videoId: id });
+    try {
+      await updateDoc(reference(), { videoId: link.platform === 'youtube' ? link.videoId : link.normalizedUrl });
+      setVideoInput('');
+    } catch { setError('Chưa chia sẻ được video.'); }
   };
 
   const checkIn = async () => {
-    if (!user || !roomId || !room) return;
-    const today = dayKey();
-    const s = nextStreak(room.streak, today, yesterdayKey());
-    await updateDoc(doc(db, 'studyRooms', roomId), {
-      'streak.count': s.count, 'streak.lastDate': s.lastDate, [`streak.checkins.${user.uid}`]: today,
-    });
+    setError('');
+    try {
+      await runTransaction(db, async transaction => {
+        const ref = reference();
+        const docSnap = await transaction.get(ref);
+        const streak = nextStreak(docSnap.data()?.streak, today, studyDay(Date.now() - 86400000));
+        transaction.update(ref, {
+          'streak.count': streak.count, 'streak.lastDate': streak.lastDate, ['streak.checkins.' + user.uid]: today,
+        });
+      });
+    } catch { setError('Chưa điểm danh được. Hãy kiểm tra kết nối.'); }
   };
 
-  const leave = () => { setRoomId(null); setRoom(null); setMessages([]); localStorage.removeItem('studyRoomId'); };
-
-  const checkedToday = useMemo(() => Object.entries(room?.streak?.checkins || {}).filter(([, d]) => d === dayKey()).map(([u]) => u), [room]);
-
-  if (!user) {
-    return <div className="mx-auto max-w-lg p-6 text-center text-ink-subtle">Hãy đăng nhập để học cùng bạn bè.</div>;
-  }
-
-  if (!roomId || !room) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4 p-4" data-testid="studyroom-lobby">
-        <h1 className="text-2xl font-bold">Phòng học cùng bạn bè</h1>
-        <p className="text-sm text-ink-subtle">Cùng xem video, chat và giữ chuỗi học mỗi ngày.</p>
-        <div className="space-y-2 rounded-3xl border border-border bg-surface p-4">
-          <input value={nameInput} onChange={(e) => setNameInput(e.target.value)} placeholder="Tên phòng (tuỳ chọn)" className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2" />
-          <button onClick={createRoom} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 font-semibold text-white"><Plus className="h-4 w-4" />Tạo phòng mới</button>
+  const source = typeof room?.videoId === 'string' ? parseVideoUrl(room.videoId) : null;
+  const checked = room?.members.filter(uid => room.streak?.checkins?.[uid] === today) || [];
+  const scores = leaderboard(messages, today);
+  return <div className="study-shell room-live">
+    <header className="room-heading">
+      <div><span className="study-eyebrow">Mã phòng · {id}</span><h1>{room?.name || 'Phòng học'}</h1></div>
+      <button className="study-btn" onClick={async () => {
+        try { await navigator.clipboard.writeText(location.origin + '/phong-hoc?ma=' + id); setCopied(true); }
+        catch { setError('Gửi mã ' + id + ' cho bạn để vào phòng.'); }
+      }}><Copy size={17}/>{copied ? 'Đã sao chép' : 'Mời bạn'}</button>
+      <button className="study-icon" onClick={leave} aria-label="Về sảnh" title="Về sảnh"><LogOut size={18}/></button>
+    </header>
+    {error && <p role="alert">{error}</p>}
+    {room && <>
+      <div className="room-roll study-panel">
+        <Flame className="text-primary"/>
+        <div className="grow"><strong>{room.streak && [today, studyDay(Date.now() - 86400000)].includes(room.streak.lastDate) ? room.streak.count : 0} ngày liên tiếp</strong>
+          <p>{checked.length}/{room.members.length} đã điểm danh · {room.members.map(uid => room.memberNames?.[uid] || 'Bạn học').join(', ')}</p>
         </div>
-        <div className="flex gap-2 rounded-3xl border border-border bg-surface p-4">
-          <input value={codeInput} onChange={(e) => setCodeInput(e.target.value)} placeholder="Nhập mã phòng" maxLength={6} className="min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 py-2 uppercase" />
-          <button onClick={joinRoom} className="flex items-center gap-1 rounded-xl bg-surface-2 px-4 font-semibold"><LogIn className="h-4 w-4" />Vào</button>
-        </div>
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        <button className="study-btn primary" disabled={checked.includes(user.uid)} onClick={checkIn}>{checked.includes(user.uid) ? 'Đã điểm danh' : 'Điểm danh'}</button>
       </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto grid max-w-5xl gap-4 p-3 lg:grid-cols-[1fr_340px]" data-testid="studyroom">
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold">{room.name}</h1>
-          <button onClick={() => navigator.clipboard?.writeText(roomId)} className="flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-xs font-mono"><Copy className="h-3 w-3" />{roomId}</button>
-          <span className="flex items-center gap-1 text-xs text-ink-subtle"><Users className="h-3.5 w-3.5" />{room.members.length}</span>
-          <button onClick={leave} className="ml-auto text-xs text-ink-subtle underline">Rời phòng</button>
+      <div className="room-lanes">
+        <div className="space-y-4">
+          {playing ? <RoomQuiz key={today} seed={today + id} onClose={() => setPlaying(false)}
+            onFinish={async score => { await send('Đấu nhanh · ' + score + '/6 câu đúng', score); }}/> :
+            <section className="study-panel room-block">
+              <h2><Trophy/> Đấu nhanh 6 từ</h2>
+              <p>Cùng một đề mỗi ngày. Mỗi người giữ điểm cao nhất.</p>
+              {messages.length >= 200 && <small>Tính trong 200 tin nhắn gần nhất.</small>}
+              {scores.map(({ uid, name, score }, i) => <div key={uid} className="flex justify-between"><strong>{i + 1}. {name}</strong><span>{score}/6</span></div>)}
+              <button className="study-btn primary" onClick={() => setPlaying(true)}><Swords size={17}/> Bắt đầu đấu</button>
+            </section>}
+          <section className="study-panel room-block">
+            <h2><Video/> Video của phòng</h2>
+            {source?.platform === 'youtube' && <iframe title="Video của phòng" className="aspect-video w-full rounded-xl" src={'https://www.youtube-nocookie.com/embed/' + source.videoId} allowFullScreen/>}
+            {source && <div className="flex flex-wrap gap-2">
+              <a href={source.normalizedUrl} target="_blank" rel="noopener noreferrer" className="study-btn"><ExternalLink size={16}/> {platformNames[source.platform]}</a>
+              <Link className="study-btn primary" to={'/shadowing?che-do=video&video=' + encodeURIComponent(source.normalizedUrl)}>Luyện đọc theo</Link>
+            </div>}
+            <p>Chia sẻ liên kết công khai từ Douyin, Xiaohongshu hoặc YouTube với cả phòng.</p>
+            <form onSubmit={e => { e.preventDefault(); void setVideo(); }}>
+              <input aria-label="Liên kết video" placeholder="Dán liên kết" maxLength={2000} value={videoInput} onChange={e => setVideoInput(e.target.value)}/>
+              <button className="study-btn">Chia sẻ</button>
+            </form>
+          </section>
         </div>
-        <div className="aspect-video overflow-hidden rounded-3xl bg-black">
-          {room.videoId ? (
-            <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${room.videoId}`} title="Video học chung" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70"><Video className="h-10 w-10" />Dán link YouTube để cả phòng cùng xem</div>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <input value={videoInput} onChange={(e) => setVideoInput(e.target.value)} placeholder="Link video / phim YouTube" className="min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 py-2" />
-          <button onClick={setVideo} className="rounded-xl bg-primary px-4 font-semibold text-white">Chiếu</button>
-        </div>
-        <div className="flex items-center gap-3 rounded-3xl border border-border bg-surface p-4" data-testid="studyroom-streak">
-          <Flame className="h-9 w-9 text-orange-500" />
-          <div className="flex-1">
-            <div className="text-lg font-bold">Chuỗi {room.streak?.count || 0} ngày</div>
-            <div className="text-xs text-ink-subtle">Hôm nay: {checkedToday.map((u) => room.memberNames?.[u] || 'bạn').join(', ') || 'chưa ai điểm danh'}</div>
+        <section className="study-panel room-block room-chat">
+          <h2>Trò chuyện</h2>
+          <div role="log" ref={chat} aria-label="Tin nhắn trong phòng">
+            {!messages.length && <p>Gửi lời chào đầu tiên bằng tiếng Trung nhé!</p>}
+            {messages.map(m => <div key={m.id} className={m.uid === user.uid ? 'mine' : ''}><small>{m.name}</small><span>{m.text}</span></div>)}
           </div>
-          <button onClick={checkIn} disabled={checkedToday.includes(user.uid)} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white disabled:opacity-50">
-            {checkedToday.includes(user.uid) ? 'Đã học ✓' : 'Điểm danh'}
-          </button>
-        </div>
-        {error && <p className="text-sm text-red-500">{error}</p>}
-      </section>
-      <aside className="flex h-[60vh] flex-col rounded-3xl border border-border bg-surface lg:h-[calc(100dvh-140px)]">
-        <div className="border-b border-border px-4 py-3 font-semibold">Trò chuyện</div>
-        <div className="flex-1 space-y-2 overflow-y-auto p-3">
-          {messages.map((m) => (
-            <div key={m.id} className={`flex ${m.uid === user.uid ? 'justify-end' : ''}`}>
-              <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.uid === user.uid ? 'bg-primary text-white' : 'bg-surface-2'}`}>
-                {m.uid !== user.uid && <div className="text-[11px] font-semibold opacity-70">{m.name}</div>}
-                {m.text}
-              </div>
-            </div>
-          ))}
-          <div ref={chatEnd} />
-        </div>
-        <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex gap-2 border-t border-border p-2">
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Nhắn tin…" className="min-w-0 flex-1 rounded-full bg-surface-2 px-4 py-2" />
-          <button type="submit" aria-label="Gửi" className="rounded-full bg-primary p-2.5 text-white"><Send className="h-4 w-4" /></button>
-        </form>
-      </aside>
-    </div>
-  );
+          <form onSubmit={async e => {
+            e.preventDefault();
+            const message = text.trim();
+            if (!message) return;
+            setText(''); setError('');
+            try { await send(message); }
+            catch { setError('Tin nhắn chưa gửi được.'); setText(draft => draft || message); }
+          }}>
+            <input aria-label="Tin nhắn" maxLength={500} value={text} placeholder="Nhắn cho nhóm…" onChange={e => setText(e.target.value)}/>
+            <button aria-label="Gửi" className="study-btn primary" disabled={!text.trim()}><Send size={16}/></button>
+          </form>
+        </section>
+      </div>
+    </>}
+  </div>;
 }

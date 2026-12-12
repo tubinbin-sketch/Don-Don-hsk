@@ -279,7 +279,7 @@ export function isAllowedSocialMetadataUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:') return false;
-    if (parsed.username || parsed.password) return false;
+    if (parsed.username || parsed.password || parsed.port) return false;
     const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
     if (!host) return false;
     // Block IP literals, localhost, and internal metadata endpoints
@@ -918,7 +918,7 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
       }
 
       // 2. Check Firestore / Memory Cache (unless customTranscript is passed)
-      if (!customTranscriptText) {
+      if (parsedUrl.platform === 'youtube' && !customTranscriptText) {
         const cached = await loadCachedVideoLessonFromFirestore(videoId);
         if (cached) {
           res.json(cached);
@@ -933,7 +933,7 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
         rawLesson = buildSocialVideoLessonFallback({
           platform: parsedUrl.platform,
           videoId: parsedUrl.videoId,
-          sourceUrl: meta.resolvedUrl || parsedUrl.normalizedUrl,
+          sourceUrl: parsedUrl.normalizedUrl,
           title: meta.title || parsedUrl.extractedCaptionText,
           description: [parsedUrl.extractedCaptionText, meta.description].filter(Boolean).join('\n'),
           author: meta.author,
@@ -1104,9 +1104,10 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
               ],
       };
 
-      if (canUseAiEnrichment && finalLesson.cues.length > 0) {
+      const cacheable = parsedUrl.platform === 'youtube' && !customTranscriptText && finalLesson.cues.length > 0;
+      if (canUseAiEnrichment && cacheable) {
         await saveVideoLessonToFirestoreCache(finalLesson);
-      } else if (finalLesson.cues.length > 0) {
+      } else if (cacheable) {
         setVideoLessonMemoryCache(finalLesson.videoId, finalLesson);
       }
       res.json(finalLesson);
@@ -1430,62 +1431,33 @@ export function registerYouTubeOpenQuizRoutes(app: Express): void {
           hskLevel,
           topicTag,
         });
-        setVideoLessonMemoryCache(ytLesson.videoId, ytLesson);
+        if (!customTranscriptText) setVideoLessonMemoryCache(ytLesson.videoId, ytLesson);
         res.json(ytLesson);
         return;
       }
 
       // Check memory cache if no custom transcript override
-      if (!customTranscriptText) {
-        const cached = await loadCachedVideoLessonFromFirestore(parsed.videoId);
-        if (cached) {
-          res.json(cached);
-          return;
-        }
-      }
-
-      const meta = await fetchSocialPageMetadata(parsed.normalizedUrl);
-      const combinedCaption = [
-        customTranscriptText,
-        parsed.extractedCaptionText,
-        meta.description,
-        meta.title,
-      ]
-        .filter(Boolean)
+      // Share text and hand-entered lines are personal to the request.
+      res.set('Cache-Control', 'private, no-store');
+      const supplied = customTranscriptText || parsed.extractedCaptionText;
+      const meta: ScrapedSocialMetadata = supplied ? { resolvedUrl: parsed.normalizedUrl }
+        : await fetchSocialPageMetadata(parsed.normalizedUrl);
+      const combinedCaption = supplied || [meta.description, meta.title]
+        .filter(line => line && !/登录|安全验证|验证码|访问受限|记录美好生活|你的生活指南|安全中心|请在.*打开/.test(line))
         .join('\n');
-
       const durationSec = Math.max(15, Number(bodyOrQuery.durationSec) || 36);
-      const canUseAi = await checkOptionalAiPermission(req);
-      let aiResult: Awaited<ReturnType<typeof generateSocialLessonCuesWithAi>> = null;
-      if (canUseAi) {
-        aiResult = await generateSocialLessonCuesWithAi({
-          platform: parsed.platform,
-          title: meta.title || parsed.extractedCaptionText,
-          description: combinedCaption,
-          channelName: meta.author,
-          customTranscriptText: customTranscriptText || undefined,
-          durationSec,
-          hskLevel,
-        });
-      }
-
       const lesson = buildSocialVideoLessonFallback({
         platform: parsed.platform,
         videoId: parsed.videoId,
-        sourceUrl: meta.resolvedUrl || parsed.normalizedUrl,
-        title: aiResult?.titleZh || meta.title || parsed.extractedCaptionText,
-        titleVi: aiResult?.titleVi,
+        sourceUrl: parsed.normalizedUrl,
+        title: parsed.extractedCaptionText || (meta.title && combinedCaption.includes(meta.title) ? meta.title : undefined),
         description: combinedCaption,
         author: meta.author,
         durationSec,
-        thumbnailUrl: meta.thumbnailUrl,
         customTranscriptText: customTranscriptText || undefined,
         hskLevel,
         topicTag,
-        aiCues: aiResult?.cues,
       });
-
-      setVideoLessonMemoryCache(lesson.videoId, lesson);
       res.json(lesson);
     } catch {
       res.status(500).json({

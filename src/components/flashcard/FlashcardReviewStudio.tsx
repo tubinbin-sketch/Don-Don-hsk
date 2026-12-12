@@ -15,7 +15,6 @@ import {
   Volume2,
   Layers,
 } from 'lucide-react';
-import { useReveal } from '../../hooks/useReveal';
 import type { VocabSlide } from '../../data/chineseData';
 import { buildFlashcardMemoryTip, FlashcardGrade } from '../../utils/flashcardPhysics';
 import {
@@ -29,7 +28,9 @@ import { cancelChineseSpeech, speakChinese, subscribeSpeakingState } from '../..
 import { EqualizerBars, MiZiGeBackdrop } from '../ui/MiZiGe';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { PronunciationResultBanner, usePronunciationPractice } from '../PronunciationPracticeWidget';
-import { useSingleViewportHeight } from '../../hooks/useSingleViewportHeight';
+import { pictureByWord } from '../../data/pictureWords';
+import { ProgressiveImage } from '../ProgressiveImage';
+import { LessonVoicePicker } from '../lesson/LessonVoicePicker';
 import { PandaMascot } from '../brand/PandaMascot';
 import { pickFlashcardMood, type PandaMood } from '../brand/pandaMood';
 
@@ -182,7 +183,6 @@ export function FlashcardReviewStudio({
   onSwitchToHomework?: () => void;
   onSwitchToWriting?: () => void;
 }) {
-  useReveal();
   const slideById = useMemo(() => new Map(slides.map((s) => [s.id, s])), [slides]);
   const now = Date.now();
   const counts = useMemo(
@@ -249,6 +249,7 @@ export function FlashcardReviewStudio({
 
   const [undoHistory, setUndoHistory] = useState<UndoSnapshot[]>([]);
 
+  const [prompt, setPrompt] = useState<'hanzi' | 'meaning' | 'audio'>('hanzi');
   const currentId = session.queue[session.pos];
   const current = currentId ? slideById.get(currentId) : undefined;
   const finished = session.pos >= session.queue.length;
@@ -276,16 +277,13 @@ export function FlashcardReviewStudio({
     setSpeaking('word');
   }, [current, speechRate]);
 
+
   const flip = useCallback(() => {
     if (!current) return;
-    const next = !flipped;
-    setFlipCount((c) => c + 1);
-    setFlipped(next);
-    if (next && autoPlay) {
-      speakChinese(current.hanzi, speechRate);
-      setSpeaking('word');
-    }
-  }, [current, flipped, autoPlay, speechRate]);
+    setFlipCount(c => c + 1);
+    if (!flipped && autoPlay) speakWord();
+    setFlipped(!flipped);
+  }, [current, autoPlay, flipped, speakWord]);
 
   const setHint = (key: 'pinyin' | 'pos') =>
     setHints((h) => {
@@ -300,7 +298,7 @@ export function FlashcardReviewStudio({
 
   const gradeCard = useCallback(
     (g: Grade) => {
-      if (!current) return;
+      if (!current || !flipped) return;
       setUndoHistory((prev) => [
         ...prev,
         { prevSession: session, slide: current, prevRecord: srsRecords[current.id], wasLearned: Boolean(current.learned) },
@@ -327,7 +325,7 @@ export function FlashcardReviewStudio({
         };
       });
     },
-    [current, onRate, pronunciation, session, srsRecords]
+    [current, flipped, onRate, pronunciation, session, srsRecords]
   );
 
   const undoLastGrade = useCallback(() => {
@@ -348,9 +346,10 @@ export function FlashcardReviewStudio({
     setSession(startSession(filter));
   };
 
-  // Phím: Space lật, 1–4 hoặc ← → ↑ chấm, Z hoàn tác, R nghe lại.
+  // Phím: Space lật, 1–4 hoặc ← ↓ → ↑ chấm, Z hoàn tác, R nghe lại.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (
         t?.closest?.(
@@ -381,6 +380,9 @@ export function FlashcardReviewStudio({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         gradeCard('forgot');
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        gradeCard('hard');
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         gradeCard('good');
@@ -430,9 +432,6 @@ export function FlashcardReviewStudio({
   const progressDone = finished ? session.queue.length : session.pos;
   const progressPct = Math.round((progressDone / Math.max(1, session.queue.length)) * 100);
 
-  // Đang ôn thẻ: khóa cả phiên trong 1 khung nhìn trên điện thoại, không cuộn dọc.
-  const isSessionLocked = !finished && Boolean(current);
-
   // Tâm trạng linh vật sau mỗi lần chấm thẻ; tự tắt để không treo animation.
   const [gradeMood, setGradeMood] = useState<PandaMood | null>(null);
   useEffect(() => {
@@ -440,10 +439,6 @@ export function FlashcardReviewStudio({
     const timer = window.setTimeout(() => setGradeMood(null), 1600);
     return () => window.clearTimeout(timer);
   }, [gradeMood]);
-
-  // Khóa phiên ôn vừa đúng khoảng trống còn lại của khung nhìn (chỉ dưới lg).
-  const { ref: sessionColumnRef, height: lockedHeight } =
-    useSingleViewportHeight<HTMLElement>(isSessionLocked, 'page-tail');
 
   const toggleRow = (
     label: string,
@@ -464,7 +459,7 @@ export function FlashcardReviewStudio({
       {label}
       <span
         aria-hidden="true"
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-primary' : 'bg-surface-2 ring-1 ring-inset ring-border-strong'}`}
+        className={`relative h-5 w-9 shrink-0 rounded-full ${on ? 'bg-primary' : 'bg-surface-2 ring-1 ring-inset ring-border-strong'}`}
       >
         <span
           className={`absolute left-0 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`}
@@ -473,35 +468,31 @@ export function FlashcardReviewStudio({
     </button>
   );
 
-  return (
-    <div
-      data-testid="student-srs-flashcard-workspace"
-      data-focus-mode={focusMode ? 'true' : 'false'}
-      className={`grid grid-cols-1 gap-5 items-start ${
-        focusMode
-          ? 'mx-auto w-full max-w-2xl'
-          : 'lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_18rem]'
-      }`}
-    >
-      {/* ---------------- Bộ thẻ: chọn bộ, tiến độ, tùy chọn ---------------- */}
-      <aside aria-label="Bộ thẻ và tùy chọn" hidden={focusMode} className={`min-w-0 space-y-4 lg:sticky lg:top-4 ${session.singleWord && !finished ? 'srs-quick-options' : ''}`}>
-        <div data-testid="flashcard-studio-header" data-skill="vocab" className="reveal hidden lg:flex items-start gap-2.5">
-          <span className="skill-chip h-9 w-9 shrink-0 !rounded-xl" aria-hidden="true">
-            <Layers className="h-4.5 w-4.5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-ink">
-              Flashcard <span lang="zh-CN" className="skill-text font-hanzi text-xs font-medium">卡片</span>
-            </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Ôn theo lịch nhắc lại: từ sắp quên được hỏi trước.</p>
-          </div>
-        </div>
 
+  const focused = focusMode && !!current;
+  const artwork = current && (pictureByWord.get(current.hanzi)?.image || current.imageUrl);
+  const image = artwork && <ProgressiveImage className="review-art" src={artwork} alt="" width={320} height={200} />;
+  return (
+    <div data-testid="student-srs-flashcard-workspace" data-focus-mode={focused} className="study-shell review-layout">
+      <header className="review-header" data-testid="flashcard-studio-header">
+        <h1><Layers size={23}/> <span className="lg:hidden">Flashcard</span><span className="hidden lg:inline">Lật thẻ ôn từ</span></h1>
+        {current && <div className="study-segments" role="group" aria-label="Mặt trước của thẻ">
+          {([['hanzi', 'Chữ Hán'], ['meaning', 'Nghĩa Việt'], ['audio', 'Nghe']] as const).map(([id, label]) =>
+            <button type="button" key={id} aria-pressed={id === prompt} onClick={() => {
+              setPrompt(id); setFlipCount(0); setFlipped(false);
+              if (id === 'audio') speakWord();
+              else cancelChineseSpeech();
+            }}>{label}</button>
+          )}
+        </div>}
+      </header>
+      <aside aria-label="Bộ thẻ" hidden={focused} className="review-decks study-panel">
+        <h2>Chọn bộ thẻ</h2>
         <div
           role="radiogroup"
           aria-label="Bộ thẻ"
           data-testid="srs-filter-rail"
-          className="chip-rail -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:block lg:space-y-0.5 lg:overflow-visible lg:p-0 lg:[mask-image:none] lg:[-webkit-mask-image:none]"
+          className="review-filters"
         >
           {FILTERS.map((f) => {
             const Icon = f.icon;
@@ -514,68 +505,23 @@ export function FlashcardReviewStudio({
                 aria-checked={active}
                 data-testid={`srs-filter-${f.id}`}
                 onClick={() => chooseFilter(f.id)}
-                className={`flex h-10 shrink-0 items-center gap-2.5 rounded-lg px-3 text-[13px] transition-colors cursor-pointer lg:w-full ${
-                  active
-                    ? 'bg-primary-soft font-semibold text-primary'
-                    : 'border border-border text-ink hover:bg-surface-2 lg:border-transparent'
-                }`}
+                aria-label={f.label + ' · ' + counts[f.id]}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap lg:flex-1 lg:text-left">{f.label}</span>
-                <span className={`text-xs tabular-nums ${active ? 'text-primary' : 'text-ink-muted'}`}>{counts[f.id]}</span>
+                <Icon size={17} aria-hidden="true" />
+                <span>{f.label}</span><small>{f.short}</small>
+                <b>{counts[f.id]}</b>
               </button>
             );
           })}
         </div>
 
-        <div className="hidden space-y-2 border-t border-border pt-4 lg:block">
-          <div className="flex items-baseline justify-between text-xs">
-            <span className="text-ink-muted">Lượt này</span>
-            <span className="font-semibold text-ink tabular-nums">
-              {progressDone}/{session.queue.length} thẻ
-            </span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-            <div
-              data-testid="flashcard-session-progress-bar"
-              className="h-full rounded-full bg-primary transition-[width] duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
           <p data-testid="flashcard-due-today-badge" className="text-xs text-ink-muted tabular-nums">
             {counts.due > 0 ? `Còn ${counts.due} từ đến hạn ôn hôm nay` : 'Hôm nay đã ôn hết từ đến hạn'}
           </p>
-        </div>
-
-        <div className="hidden border-t border-border pt-3 lg:block">
-          <p className="px-2 pb-1 text-xs text-ink-muted">Gợi ý ở mặt trước</p>
-          {toggleRow('Pinyin', hints.pinyin, () => setHint('pinyin'), 'flashcard-hint-pinyin')}
-          {toggleRow('Từ loại', hints.pos, () => setHint('pos'), 'flashcard-hint-pos')}
-          {toggleRow(
-            'Tự phát âm khi lật',
-            autoPlay,
-            () =>
-              setAutoPlay((v) => {
-                writeBool(AUTOPLAY_KEY, !v);
-                return !v;
-              }),
-            'flashcard-autoplay-switch',
-            'switch'
-          )}
-        </div>
       </aside>
-
-      {/* ---------------- Thẻ đang ôn ---------------- */}
-      <section
-        ref={sessionColumnRef}
-        data-testid="srs-session-column"
-        data-session-locked={isSessionLocked ? 'true' : 'false'}
-        style={isSessionLocked && lockedHeight ? { height: `${lockedHeight}px` } : undefined}
-        className={`relative min-w-0 ${isSessionLocked ? 'single-viewport-session gap-3' : 'space-y-4'}`}
-        aria-label="Thẻ ôn tập"
-      >
+      <section data-testid="srs-session-column" className="review-main relative min-w-0" aria-label="Thẻ ôn tập">
         {gradeMood && (
-          <span data-testid="flashcard-panda-feedback" className="pointer-events-none absolute -top-2 right-0 z-10 animate-pop-in">
+          <span data-testid="flashcard-panda-feedback" className="pointer-events-none absolute top-16 right-4 z-10 animate-pop-in">
             <PandaMascot mood={gradeMood} animated className="h-14 w-14 sm:h-16 sm:w-16" />
           </span>
         )}
@@ -695,12 +641,13 @@ export function FlashcardReviewStudio({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Hoàn tác
+                <span className="hidden sm:inline">Hoàn tác</span>
                 <kbd className="hidden rounded border border-border px-1 text-[10px] sm:inline">Z</kbd>
               </button>
               </div>
             </div>
 
+            <progress className="study-progress" data-testid="flashcard-session-progress-bar" max={100} value={progressPct} aria-label="Tiến độ ôn thẻ"/>
             {/* Thẻ: bấm vào thẻ để lật, chỉ là lối tắt cho chuột và màn hình chạm.
                 Bàn phím dùng nút "Lật thẻ" bên dưới hoặc phím Space. Thẻ không phải
                 <button> vì mặt sau có nút nghe; nút bên trong thẻ không lật thẻ. */}
@@ -711,18 +658,13 @@ export function FlashcardReviewStudio({
                 flip();
               }}
               data-flipped={flipped ? 'true' : 'false'}
-              className={`flashcard-3d relative flex flex-col overflow-hidden rounded-3xl border bg-surface shadow-(--ds-shadow-card) transition-all duration-200 cursor-pointer ${
-                flipped ? 'border-primary/40 shadow-(--ds-shadow-raised)' : 'border-border hover:border-border-strong hover:shadow-(--ds-shadow-raised)'
-              } ${isSessionLocked ? 'min-h-0 flex-1 lg:min-h-[23rem] lg:flex-none' : 'min-h-[23rem]'}`}
+              className="study-panel review-card" data-animated={flipCount > 0}
             >
               {!flipped ? (
-                <div
-                  key="front"
-                  data-testid="flashcard-front"
-                  className={`flashcard-face flashcard-face-front ${flipCount > 0 ? 'flashcard-face-animated' : ''} relative flex flex-1 flex-col items-center justify-center gap-4 p-6 sm:p-8`}
-                >
-                  <div className="relative grid place-items-center rounded-2xl px-6 py-4 sm:px-9 sm:py-6">
-                    <MiZiGeBackdrop className="text-primary/20" frame={false} lineWidth={0.7} />
+                <div key={current.id + prompt} data-testid="flashcard-front" className="review-face review-front">
+                  {prompt === 'hanzi' ? <>
+                  <div className="relative grid place-items-center review-glyph">
+                    <MiZiGeBackdrop className="text-primary/20" frame={current.hanzi.length === 1} lineWidth={0.7} />
                     <span
                       lang="zh-CN"
                       data-testid="flashcard-front-hanzi"
@@ -732,36 +674,46 @@ export function FlashcardReviewStudio({
                       {current.hanzi}
                     </span>
                   </div>
-                  <div className="min-h-7 space-y-1 text-center">
+                  <p>Chạm thẻ để xem nghĩa và phát âm</p>
+                  </> : prompt === 'meaning' ? <>
+                    {image}
+                    <h2>{current.meaning}</h2>
+                    <p>Từ này nói thế nào trong tiếng Trung?</p>
+                  </> : <>
+                    <button type="button" className="study-icon review-play" onClick={speakWord} aria-label="Nghe từ cần đoán">
+                      {speaking === 'word' ? <EqualizerBars className="h-9"/> : <Volume2 size={42}/>}
+                    </button>
+                    <p>Nghe và đoán từ tiếng Trung</p>
+                  </>}
+                  {(hints.pinyin || hints.pos) && <div className="space-y-1 text-center">
                     {hints.pinyin && <PinyinText pinyin={current.pinyin} toneColors className="text-lg font-semibold" />}
                     {hints.pos && current.partOfSpeech && <p className="text-xs text-ink-muted">{current.partOfSpeech}</p>}
-                  </div>
-                  <span className="mt-auto text-[11.5px] font-medium text-ink-subtle/85">
-                    Chạm thẻ để xem nghĩa &amp; phát âm
-                  </span>
+                  </div>}
                 </div>
               ) : (
-                <div
-                  key="back"
-                  data-testid="flashcard-back"
-                  className={`flashcard-face flashcard-face-back ${flipCount > 0 ? 'flashcard-face-animated' : ''} flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-7`}
-                >
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div key="back" data-testid="flashcard-back" className="review-face review-back">
+                  <div className="review-word">
+                    {image}
+                    <div>
                     <span lang="zh-CN" className="font-hanzi text-4xl leading-none text-ink sm:text-6xl">
                       {current.hanzi}
                     </span>
-                    <div className="min-w-[9rem] flex-1">
+                    <div className="mt-1">
                       <PinyinText pinyin={current.pinyin} toneColors className="block text-xl font-semibold" testId="flashcard-back-pinyin" />
+                  <p className="text-lg font-semibold text-ink" data-testid="flashcard-back-meaning">
+                    {current.meaning}
+                  </p>
                       <p className="mt-0.5 text-xs text-ink-muted">
                         {[current.hanViet && `Hán Việt: ${current.hanViet}`, current.partOfSpeech].filter(Boolean).join(' · ')}
                       </p>
+                    </div>
                     </div>
                     <button
                       type="button"
                       onClick={speakWord}
                       aria-label={`Nghe ${current.hanzi} (phím R)`}
                       data-testid="flashcard-speak-btn"
-                      className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors cursor-pointer ${
+                      className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full cursor-pointer ${
                         speaking === 'word' ? 'bg-primary text-on-primary' : 'bg-primary-soft text-primary hover:bg-primary hover:text-on-primary'
                       }`}
                     >
@@ -770,14 +722,10 @@ export function FlashcardReviewStudio({
                     </button>
                   </div>
 
-                  <p className="text-lg font-semibold text-ink" data-testid="flashcard-back-meaning">
-                    {current.meaning}
-                  </p>
-
                   {current.exampleHanzi && (
                     <div className="border-l-2 border-primary/40 pl-3">
                       <div className="flex items-start gap-2">
-                        <p lang="zh-CN" className="flex-1 font-hanzi text-base leading-snug text-ink">
+                        <p lang="zh-CN" className="flex-1 font-hanzi text-xl leading-relaxed text-ink">
                           <HighlightedExample text={current.exampleHanzi} word={current.hanzi} />
                         </p>
                         <button
@@ -792,7 +740,7 @@ export function FlashcardReviewStudio({
                           <Volume2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
-                      {current.examplePinyin && <p className="text-xs text-primary">{current.examplePinyin}</p>}
+                      {current.examplePinyin && <p className="text-sm text-ink-muted">{current.examplePinyin}</p>}
                       {current.exampleMeaning && <p className="text-[13px] text-ink-muted">{current.exampleMeaning}</p>}
                     </div>
                   )}
@@ -807,17 +755,13 @@ export function FlashcardReviewStudio({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="review-actions">
               <button
                 type="button"
                 data-testid="flashcard-flip-toggle-btn"
                 aria-pressed={flipped}
                 onClick={flip}
-                className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold cursor-pointer ${
-                  flipped
-                    ? 'border border-border bg-surface text-ink hover:bg-surface-2'
-                    : 'flex-1 bg-primary text-on-primary hover:bg-primary-hover'
-                }`}
+                className={flipped ? 'study-btn' : 'study-btn primary flex-1'}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 {flipped ? 'Mặt trước' : 'Lật thẻ'}
@@ -825,46 +769,8 @@ export function FlashcardReviewStudio({
                   Space
                 </kbd>
               </button>
-              {!flipped && (
-                <>
-                  <button
-                    type="button"
-                    data-testid="flashcard-hints-mobile-btn"
-                    aria-pressed={hints.pinyin || hints.pos}
-                    onClick={() => {
-                      const next = !(hints.pinyin || hints.pos);
-                      const n = { pinyin: next, pos: next };
-                      setHints(n);
-                      try {
-                        localStorage.setItem(HINT_KEY, JSON.stringify(n));
-                      } catch {
-                        /* ignore */
-                      }
-                    }}
-                    className={`inline-flex h-10 items-center rounded-lg border px-3 text-sm font-medium cursor-pointer lg:hidden ${
-                      hints.pinyin || hints.pos ? 'border-primary bg-primary-soft text-primary' : 'border-border bg-surface text-ink'
-                    }`}
-                  >
-                    Gợi ý
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="flashcard-autoplay-mobile-btn"
-                    aria-pressed={autoPlay}
-                    aria-label="Tự phát âm khi lật"
-                    onClick={() =>
-                      setAutoPlay((v) => {
-                        writeBool(AUTOPLAY_KEY, !v);
-                        return !v;
-                      })
-                    }
-                    className={`grid h-10 w-10 place-items-center rounded-lg border cursor-pointer lg:hidden ${
-                      autoPlay ? 'border-primary bg-primary-soft text-primary' : 'border-border bg-surface text-ink-muted'
-                    }`}
-                  >
-                    <Volume2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </>
+              {!flipped && prompt === 'hanzi' && (
+                <button className="study-btn" type="button" onClick={speakWord}><Volume2 size={17}/> Nghe</button>
               )}
               {flipped && (
                 <button
@@ -875,7 +781,7 @@ export function FlashcardReviewStudio({
                     cancelChineseSpeech();
                     pronunciation.startOrStopPractice();
                   }}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
+                  className="study-btn"
                 >
                   {pronunciation.isRecording ? <EqualizerBars className="h-4 text-primary" /> : <Mic className="h-4 w-4 text-primary" aria-hidden="true" />}
                   {pronunciation.isRecording ? 'Đang nghe…' : 'Đọc thử'}
@@ -897,7 +803,7 @@ export function FlashcardReviewStudio({
                 role="group"
                 aria-label="Bạn nhớ từ này thế nào?"
                 data-testid="srs-grade-row"
-                className="glass-surface-strong grid grid-cols-4 overflow-hidden divide-x divide-border shrink-0 [&>button]:min-h-14"
+                className="review-grades"
               >
                 {GRADES.map((g) => (
                   <button
@@ -907,7 +813,7 @@ export function FlashcardReviewStudio({
                     data-grade={g.id}
                     onClick={() => gradeCard(g.id)}
                     aria-label={`${g.label}, ôn lại sau ${intervals[g.id]} (phím ${g.key})`}
-                    className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 transition-colors hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                    className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                   >
                     <span className={`text-xs min-[360px]:text-sm font-semibold ${GRADE_TONE[g.id].text}`}>{g.label}</span>
                     <span className="text-[11px] text-ink-muted tabular-nums">{intervals[g.id]}</span>
@@ -920,13 +826,28 @@ export function FlashcardReviewStudio({
         ) : null}
       </section>
 
-      {/* ---------------- Sổ từ hay quên ---------------- */}
+      <div className="review-rail" hidden={focused}>
+        <section className="study-panel review-options">
+          <h2>Gợi ý và âm thanh</h2>
+          {toggleRow('Pinyin', hints.pinyin, () => setHint('pinyin'), 'flashcard-hint-pinyin')}
+          {toggleRow('Từ loại', hints.pos, () => setHint('pos'), 'flashcard-hint-pos')}
+          {toggleRow(
+            'Tự phát âm khi lật',
+            autoPlay,
+            () =>
+              setAutoPlay((v) => {
+                writeBool(AUTOPLAY_KEY, !v);
+                return !v;
+              }),
+            'flashcard-autoplay-switch',
+            'switch'
+          )}
+          {current && <LessonVoicePicker word={current.hanzi}/>}
+        </section>
       <aside
         data-testid="student-mistake-notebook-panel"
-        hidden={focusMode}
-        className={`min-w-0 space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card) lg:col-span-2 xl:col-span-1 ${
-          isSessionLocked ? 'hidden lg:block' : ''
-        }`}
+        hidden={focused}
+        className="study-panel review-notes space-y-3"
         aria-labelledby="mistake-notebook-title"
       >
         <div className="flex items-baseline justify-between gap-2">
@@ -996,6 +917,7 @@ export function FlashcardReviewStudio({
           )}
         </div>
       </aside>
+      </div>
     </div>
   );
 }

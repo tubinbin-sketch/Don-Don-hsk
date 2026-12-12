@@ -635,6 +635,12 @@ export default function App() {
     }
     isFirstThemeApply.current = false;
     root.setAttribute('data-theme', selectedTheme.id);
+    const canvas = getComputedStyle(root).getPropertyValue('--token-canvas').trim();
+    if (canvas) {
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
+        meta.content = canvas;
+      });
+    }
     try {
       localStorage.setItem(STORAGE_KEY_UI_THEME, selectedTheme.id);
     } catch {
@@ -2052,7 +2058,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được Phòng học.">
                 <Suspense fallback={<PageSkeleton label="Đang tải phòng học…" />}>
-                  <StudyRoom />
+                  <StudyRoom onOpenLogin={() => setAuthModalOpen(true)} />
                 </Suspense>
               </LazyErrorBoundary>
             }

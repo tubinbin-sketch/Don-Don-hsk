@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: '汉萌羊 HSK',
           description:
             'Nền tảng học tiếng Trung HSK 1–6, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
-          theme_color: '#FAF7F2',
-          background_color: '#FAF7F2',
+          theme_color: '#F8F3E8',
+          background_color: '#F8F3E8',
           display: 'standalone',
           orientation: 'portrait',
           scope: '/',

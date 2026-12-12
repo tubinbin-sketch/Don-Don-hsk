@@ -168,6 +168,14 @@ async function runE2EFlows() {
     assert.equal(initialMistakeCount, 0, 'A new learner has no mistakes');
     assert.equal(await page.getByTestId('flashcard-front-hanzi').innerText(), '水');
 
+    const prompts = flashcardWorkspace.getByRole('group', { name: 'Mặt trước của thẻ' });
+    await prompts.getByText('Nghĩa Việt').click();
+    assert.match(await page.getByTestId('flashcard-front').innerText(), /nước/i);
+    await prompts.getByText('Nghe').click();
+    await page.getByRole('button', { name: 'Nghe từ cần đoán' }).waitFor();
+    assert.equal(await page.getByTestId('flashcard-front-hanzi').count(), 0);
+    await prompts.getByText('Chữ Hán').click();
+
     // Flip the flashcard to view Pinyin + Vietnamese meaning
     await flipBtn.click();
     assert.equal(await flipBtn.getAttribute('aria-pressed'), 'true');
@@ -500,7 +508,15 @@ async function runE2EFlows() {
     await page.getByTestId('shorts-dictation-panel').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('openquiz-tab-saved').click();
     await page.getByTestId('openquiz-list-saved').waitFor({ state: 'visible', timeout: 5_000 });
-    console.log('   ✓ Video & Shorts Hub (Trancy + OpenQuiz): Phụ đề song ngữ nổi trên video, lời thật chuẩn xác (không câu mẫu bịa), Tra từ 1-chạm trên từng từ Hán, Điền từ Cloze & Pinyin-pro 100% chuẩn ngữ cảnh.');
+    // A short Xiaohongshu post can be opened again from the library, including the /o/ slug.
+    const postUrl = 'https://xhslink.com/o/book9876';
+    await page.getByTestId('openquiz-add-video-input').fill('我们一起喝茶。 ' + postUrl);
+    await page.getByTestId('openquiz-add-video-btn').click();
+    await page.getByTestId('openquiz-social-player-card').getByText(/一起喝茶/).waitFor();
+    await page.getByTestId('openquiz-tab-saved').click();
+    await page.getByTestId('openquiz-list-saved').getByRole('button').filter({ hasText: '一起喝茶' }).click();
+    assert.equal(await page.getByTestId('openquiz-open-original-social-link').getAttribute('href'), postUrl);
+    console.log('   ✓ Học qua video, dịch lời thoại Douyin và mở lại bài Xiaohongshu từ thư viện.');
 
     // Lesson: character pop-up, the three insight tabs, writing modes, shortcuts.
     await page.goto(`${BASE_URL}/hoc`, { waitUntil: 'domcontentloaded' });
@@ -604,7 +620,7 @@ async function runE2EFlows() {
     await page.goto(`${BASE_URL}/giao-vien/lop/lop-e2e`, { waitUntil: 'domcontentloaded' });
     for (const [tab, testId, skill] of [
       ['Giao bài tập', 'assign-room-header', 'write'],
-      ['Chấm bài AI', 'grading-room-header', 'write'],
+      ['Chấm bài', 'grading-room-header', 'write'],
       ['Báo cáo', 'report-room-header', 'class'],
     ]) {
       await page.getByText(tab, { exact: true }).last().click({ timeout: 15_000 });
@@ -694,6 +710,21 @@ async function runE2EFlows() {
     await readingCheck.getByText(/Bài tiếp theo/).click();
     await passage.getByText('Làm quen bạn mới', { exact: true }).waitFor();
     console.log('   ✓ Tra từ, trở về bài đọc, thử lại câu hỏi và chuyển bài theo cấp độ.');
+
+    // Pass-and-play works without login or a write to a real study room.
+    await page.goto(`${BASE_URL}/phong-hoc`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Chơi ngay trên máy này' }).click();
+    const game = page.getByTestId('room-quiz');
+    for (let i = 0; i < 6; i++) {
+      await game.getByText((i % 2 ? 'Đội Lá' : 'Đội Cam') + ' · Câu ' + (i + 1) + '/6').waitFor();
+      const choices = game.locator('.room-answers button');
+      assert.equal(await choices.count(), 4);
+      await choices.first().click();
+      assert.equal(await choices.last().isDisabled(), true);
+      await game.locator('.room-next button').click();
+    }
+    await page.getByRole('button', { name: 'Chơi ván mới' }).waitFor();
+    console.log('   ✓ Hai đội luân phiên trả lời đủ sáu câu trên cùng thiết bị.');
 
     // =========================================================================
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime

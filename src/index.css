@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "./components/studyroom/study.css";
+@import "./components/flashcard/review.css";
+@import "./components/shadowing.css";
 
 @font-face {
   font-family: 'Be Vietnam Pro';
@@ -196,7 +199,7 @@ html[data-theme="classic"] {
   --token-primary-hover: #F26E61;
   --token-primary-text: #FF958A;
   --token-primary-soft: rgba(234, 90, 76, 0.2);
-  --token-on-primary: #FFFFFF;
+  --token-on-primary: var(--token-canvas);
 
   --token-inverse: #2A231E;
   --token-inverse-hover: #382E27;
@@ -451,7 +454,7 @@ html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]):not([data
 html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]):not([data-theme="sakura-pearl"]):not([data-theme="sky-pearl"]):not([data-theme="burgundy-pearl"]) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--token-success); }
 html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]):not([data-theme="sakura-pearl"]):not([data-theme="sky-pearl"]):not([data-theme="burgundy-pearl"]) :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: var(--token-gold); }
 html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]):not([data-theme="sakura-pearl"]):not([data-theme="sky-pearl"]):not([data-theme="burgundy-pearl"]) :is(.border-stone-200, .border-stone-300, .border-gray-200, .border-gray-300) { border-color: var(--token-border); }
-html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]):not([data-theme="sakura-pearl"]):not([data-theme="sky-pearl"]):not([data-theme="burgundy-pearl"]) :is(input, select, textarea) {
+html:not([data-theme="daylight-pearl"]):not([data-theme="jade-pearl"]):not([data-theme="sakura-pearl"]):not([data-theme="sky-pearl"]):not([data-theme="burgundy-pearl"]) :is(input, select, textarea):not(.academy-quick-search input) {
   background-color: var(--token-surface-2);
   border-color: var(--token-border-strong);
   color: var(--token-ink);
@@ -3291,54 +3294,17 @@ body::before, body::after { content: none; }
 .academy-start {
   display: inline-flex; align-items: center; justify-content: center; gap: .75rem;
   min-height: 44px; border-radius: 999px; padding: .62rem 1.25rem;
-  background: #214c3f; color: #fffdf3; font-weight: 650; cursor: pointer;
+  background: var(--token-primary); color: var(--token-on-primary); font-weight: 650; cursor: pointer;
 }
 
-.academy-start:hover { background: #14392f; }
+.academy-start:hover { background: var(--token-primary-hover); }
 .flashcard-face-front {
   border-top: 2px solid color-mix(in oklab, var(--token-primary) 75%, transparent);
   background-image: radial-gradient(ellipse at 50% 45%, transparent 48%, color-mix(in oklab, var(--token-primary-soft) 55%, transparent) 145%);
 }
-/* Keep the illustrated paper palette in light mode. Classic inherits the app's dark surfaces. */
-html:not([data-theme="classic"]) .public-landing {
-  --landing-hero-bg: #fcf8ef;
-  --token-canvas: #faf9f6;
-  --token-surface: #fff;
-  --token-surface-2: #f3f5ef;
-  --token-ink: #1c1917;
-  --token-ink-muted: #64655d;
-  --token-ink-subtle: #6f7068;
-  --token-border: #e7e5e0;
-  --token-border-strong: #d2d8ce;
-  --token-primary: #285b47;
-  --token-primary-hover: #1b4333;
-  --token-primary-text: #285b47;
-  --token-primary-soft: #edf3e9;
-  --token-on-primary: #fff;
-}
-html[data-theme="classic"] .public-landing {
-  --landing-hero-bg: var(--token-surface);
-  --token-primary: #9ad9b9;
-  --token-primary-hover: #b1e6cc;
-  --token-primary-text: #9ad9b9;
-  --token-primary-soft: #20382f;
-  --token-on-primary: #10271e;
-}
+/* Marketing and study pages inherit the selected palette from the document. */
 .public-landing {
   --illustration-radius: clamp(1.5rem, 3vw, 2.25rem);
-  --color-canvas: var(--token-canvas);
-  --color-surface: var(--token-surface);
-  --color-surface-2: var(--token-surface-2);
-  --color-ink: var(--token-ink);
-  --color-ink-muted: var(--token-ink-muted);
-  --color-ink-subtle: var(--token-ink-subtle);
-  --color-border: var(--token-border);
-  --color-border-strong: var(--token-border-strong);
-  --color-primary: var(--token-primary);
-  --color-primary-hover: var(--token-primary-hover);
-  --color-primary-text: var(--token-primary-text);
-  --color-primary-soft: var(--token-primary-soft);
-  --color-on-primary: var(--token-on-primary);
 }
 .public-header {
   position: sticky;
@@ -3361,7 +3327,7 @@ html[data-theme="classic"] .public-landing {
 .public-header nav a:hover, .public-header-login :hover { color: var(--token-primary-text); }
 .public-header nav [aria-current] { color: var(--token-primary-text); text-decoration: underline; text-underline-offset: .5rem; text-decoration-thickness: 2px; }
 .public-header-actions { gap: 1.25rem; }
-.public-header-start { background: var(--token-primary); color: var(--token-on-primary); padding: .5rem 1.25rem; border-radius: 999px; transition: background-color 160ms ease, transform 180ms ease; }
+.public-header-start { background: var(--token-primary); color: var(--token-on-primary); padding: .5rem 1.25rem; border-radius: 999px; }
 .public-header-start:hover { background: var(--token-primary-hover); }
 .public-header .public-nav-toggle, #public-mobile-nav { display: none; }
 @media (width < 70rem) {
@@ -3390,7 +3356,7 @@ html[data-theme="classic"] .public-landing {
   width: min(96%, 94rem); margin: 1.5rem auto 1.25rem;
   border-radius: var(--illustration-radius);
   border: 1px solid var(--token-border);
-  background: var(--landing-hero-bg); color: var(--token-ink);
+  background: var(--token-surface); color: var(--token-ink);
   box-shadow: var(--ds-shadow-card);
 }
 .academy-hero-inner {
@@ -3404,7 +3370,7 @@ html[data-theme="classic"] .public-landing {
   font-size: clamp(1.875rem, 3.4vw, 2.75rem); font-weight: 700; letter-spacing: -.02em;
   color: var(--token-primary-text);
 }
-.academy-intro { max-width: 29rem; margin: 1.15rem 0 1.5rem; color: var(--token-ink-muted, #45493f); font-size: clamp(.95rem, 1.15vw, 1.05rem); line-height: 1.75; text-wrap: pretty; }
+.academy-intro { max-width: 29rem; margin: 1.15rem 0 1.5rem; color: var(--token-ink-muted); font-size: clamp(.95rem, 1.15vw, 1.05rem); line-height: 1.75; text-wrap: pretty; }
 .academy-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1.35rem; margin-bottom: 1.75rem; }
 .academy-actions .academy-start { min-height: 3.05rem; padding-inline: 1.45rem; font-size: .95rem; }
 .academy-actions .public-text-link { margin: 0; cursor: pointer; color: var(--token-ink); }
@@ -3446,14 +3412,6 @@ html[data-theme="classic"] .public-landing {
 /* Làm dịu tranh Hero trong Dark Mode để chữ luôn nổi rõ */
 html[data-theme="classic"] .academy-hero-art > img {
   filter: brightness(0.72) contrast(1.06);
-}
-
-html[data-theme="classic"] .public-landing .academy-start {
-  background: var(--token-primary);
-  color: var(--token-on-primary);
-}
-html[data-theme="classic"] .public-landing .academy-start:hover {
-  background: var(--token-primary-hover);
 }
 
 /* Hero: nhãn giới thiệu không đóng khung viên thuốc + số liệu rõ ràng */
@@ -3524,7 +3482,6 @@ html[data-theme="classic"] .public-landing .academy-start:hover {
   color: var(--token-ink-muted);
 }
 .academy-quick-search input {
-  --token-surface-2: transparent;
   flex: 1;
   min-width: 0;
   min-height: 2.35rem;
@@ -3549,7 +3506,6 @@ html[data-theme="classic"] .public-landing .academy-start:hover {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease;
 }
 .academy-quick-search button:hover {
   background: var(--token-primary-hover);

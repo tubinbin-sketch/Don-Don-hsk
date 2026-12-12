@@ -12,13 +12,6 @@
   container-type: inline-size;
   padding-bottom: 1rem;
 }
-html[data-theme="daylight-pearl"] .overview {
-  --leaf: var(--token-primary-text);
-  --paper: var(--token-surface);
-  --line: var(--token-border);
-  --quiet: var(--token-ink-muted);
-  color: var(--token-ink);
-}
 .overview :is(button, summary) { cursor: pointer; }
 .overview :is(button, a):focus-visible { outline: 3px solid var(--token-focus); outline-offset: 2px; }
 .overview svg { flex-shrink: 0; }
@@ -93,11 +86,7 @@ html[data-theme="daylight-pearl"] .overview {
   align-items: center;
   min-height: clamp(15rem, 25cqi, 17.75rem);
   color: var(--token-ink);
-  background: linear-gradient(112deg, var(--token-surface) 0%, color-mix(in oklab, var(--token-surface) 72%, #f1f5ea) 54%, #eef3e5 100%);
-}
-html[data-theme="classic"] .overview-scene {
-  background: linear-gradient(115deg, var(--token-surface) 0%, #24211d 55%, #1e2c26 100%);
-  color: var(--token-ink);
+  background: var(--token-surface);
 }
 .overview-mascot {
   width: 45%;

@@ -1,0 +1,70 @@
+/* Shared study controls */
+.study-shell { width:min(100%, 69rem); margin-inline:auto; padding-bottom:2rem; color:var(--token-ink); font-size:.93rem; line-height:1.6; }
+.study-panel { min-width:0; border:1px solid var(--token-border); border-radius:1.6rem; background:var(--token-surface); box-shadow:0 4px 16px #59290e06; }
+.study-btn,.study-icon { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:44px; border:1px solid var(--token-border); border-radius:1rem; padding:.55rem 1rem; background:var(--token-surface); color:var(--token-ink); font-size:.875rem; font-weight:600; line-height:1.4; cursor:pointer; }
+.study-icon { width:44px; padding:0; border-radius:50%; flex:none; }
+.study-btn.primary { background:var(--token-primary); color:var(--token-on-primary); border-color:transparent; }
+:is(.study-btn,.study-icon):disabled { opacity:.58; cursor:default; }
+.study-progress { display:block; border:0; border-radius:1rem; overflow:hidden; height:.44rem; width:100%; background:var(--token-surface-2); accent-color:var(--token-primary); }
+.study-progress::-webkit-progress-bar { background:var(--token-surface-2); }
+.study-progress::-webkit-progress-value { background:var(--token-primary); border-radius:1rem; }
+.study-eyebrow { display:inline-flex; gap:.45rem; align-items:center; font-weight:650; font-size:.875rem; color:var(--token-primary-text); }
+.study-shell [role=alert] { color:var(--token-primary-text); font-weight:600; }
+@media (prefers-reduced-motion:no-preference) {
+  :is(.study-btn,.study-icon,.room-answers button,.study-segments button) { transition:transform 180ms cubic-bezier(.22,1,.36,1); }
+  @media (hover:hover) {
+    :is(.study-btn,.study-icon,.room-answers button,.study-segments button):enabled:hover { transform:translateY(-2px); }
+  }
+  :is(.study-btn,.study-icon,.room-answers button,.study-segments button):enabled:active { transform:scale(.98); }
+}
+.room-lobby,.room-live { display:grid; gap:1.25rem; overflow-wrap:anywhere; }
+.study-shell h1,.study-shell h2 { font-family:var(--font-dondon); font-weight:750; line-height:1.2; letter-spacing:-.02em; }
+.room-invite { display:grid; grid-template-columns:1fr 1.1fr; align-items:center; overflow:hidden; }
+.room-invite>div { padding:clamp(1.4rem,3vw,3rem); }
+.room-invite h1 { font-size:clamp(2.25rem,4.1vw,3.6rem); margin:.8rem 0; line-height:1.04; }
+.room-invite>img { width:100%; height:100%; object-fit:cover; aspect-ratio:1.6; }
+.room-lanes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem; align-items:start; }
+.room-block,.room-game { display:flex; flex-direction:column; padding:clamp(1rem,2.4vw,1.75rem); gap:.85rem; }
+.room-block h2,.room-result h2 { display:flex; gap:.5rem; align-items:center; font-size:1.55rem; }
+.room-block h2 svg { color:var(--token-primary-text); }
+.room-lobby p,.room-live p,.room-next { color:var(--token-ink-muted); font-size:.91rem; }
+.room-lanes form,.room-roll,.room-heading,.room-next { display:flex; align-items:center; gap:.65rem; }
+.room-lanes input { flex:1; min-width:0; padding:.6rem .9rem; min-height:44px; width:100%; font-size:1rem; background:var(--token-surface-2); border:1px solid var(--token-border); border-radius:1rem; }
+.room-offline { background:color-mix(in srgb,var(--token-success-soft) 65%,var(--token-surface)); }
+.room-teams { display:flex; gap:.8rem; justify-content:center; align-items:center; color:var(--token-ink-muted); font-family:var(--font-dondon); font-weight:700; }
+.room-teams span { padding:.5rem 1rem; background:var(--token-primary-soft); color:var(--token-primary-text); border-radius:2rem; }
+.room-teams span:last-child { background:var(--token-surface); color:var(--token-success); }
+.room-word { display:flex; align-items:center; justify-content:center; gap:1rem; margin-top:1rem; font-size:clamp(2rem,5vw,3.5rem); line-height:1.25; }
+.room-answers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+.room-answers button { display:flex; align-items:center; gap:.4rem; justify-content:center; border:1px solid var(--token-border); border-radius:1rem; min-height:4rem; padding:.7rem; background:var(--token-surface-2); }
+.room-answers button:enabled { cursor:pointer; }
+.room-answers .correct { background:var(--token-success-soft); color:var(--token-success); border-color:currentColor; }
+.room-answers .incorrect { background:var(--token-primary-soft); color:var(--token-primary-text); border-color:currentColor; }
+.room-answers svg { flex:none; }
+.room-next { justify-content:space-between; flex-wrap:wrap; }
+.room-result { text-align:center; align-items:center; }
+.room-result>.study-icon { align-self:flex-end; }
+.room-roll { padding:1rem; }
+.room-heading,.room-roll { flex-wrap:wrap; }
+.room-heading>div { margin-right:auto; }
+.room-heading h1 { font-size:2rem; }
+.room-chat [role=log] { height:clamp(16rem,45vh,30rem); overflow-y:auto; padding:.3rem; }
+.room-chat [role=log] div { display:grid; justify-items:start; margin:.6rem 0; gap:.25rem; }
+.room-chat small { color:var(--token-ink-muted); }
+.room-chat [role=log] span { padding:.5rem .8rem; background:var(--token-surface-2); border-radius:.25rem 1rem 1rem; }
+.room-chat [role=log] .mine { justify-items:end; }
+.room-chat [role=log] .mine span { background:var(--token-primary-soft); border-radius:1rem .25rem 1rem 1rem; }
+@media (max-width:760px) {
+  .room-lanes,.room-invite { grid-template-columns:minmax(0,1fr); }
+  .room-lobby,.room-lanes,.room-live { gap:.9rem; }
+  .room-invite>div { padding:1.1rem; }
+  .room-invite>img { max-height:11rem; object-position:center 44%; }
+  .room-invite h1 { font-size:1.9rem; margin:.55rem 0; }
+  .room-invite br { display:none; }
+  .room-lanes .study-btn { padding-inline:.75rem; }
+  .room-teams { gap:.45rem; }
+}
+.room-game { scroll-margin-block:calc(var(--app-topbar-height,4rem) + .5rem) 6rem; }
+.room-recap { display:grid; gap:.4rem; text-align:left; width:100%; font-size:.85rem; }
+.room-recap button { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:.6rem; text-align:left; color:var(--token-ink-muted); background:var(--token-surface-2); padding:.7rem; border-radius:1rem; cursor:pointer; }
+.room-recap .font-hanzi { font-size:1.2rem; color:var(--token-ink); }

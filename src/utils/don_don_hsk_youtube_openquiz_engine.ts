@@ -143,15 +143,8 @@ export interface AiSpeakingPromptItem {
   sampleAnswerVi: string;
 }
 
-export type VideoPlatform = 'youtube' | 'douyin' | 'xiaohongshu';
-
-export interface ParsedVideoUrlResult {
-  platform: VideoPlatform;
-  videoId: string;
-  normalizedUrl: string;
-  isShort: boolean;
-  extractedCaptionText?: string;
-}
+import { parseVideoUrl, type VideoPlatform } from './videoLinks';
+export { parseVideoUrl, type VideoPlatform, type ParsedVideoUrlResult } from './videoLinks';
 
 export interface VideoLessonPayload {
   videoId: string;
@@ -270,131 +263,6 @@ export function sha256HexPrefix4(ascii: string): string {
 // 2. MULTI-PLATFORM URL & VIDEO ID EXTRACTOR (YOUTUBE / DOUYIN / XIAOHONGSHU)
 // ============================================================================
 
-function cleanMobileShareCaption(rawInput: string, matchedUrl: string): string {
-  const withoutUrl = rawInput.replace(matchedUrl, ' ');
-  return withoutUrl
-    .replace(/\b\d+\.\d+\s*[A-Za-z@#*:/]+/g, ' ')
-    .replace(
-      /复制打开抖音[，,、\s]*看看|复制此链接[，,、\s]*打开[^\s，。！？]*|打开抖音搜索|直接打开|长按复制此条消息|打开小红书|小红书分享|来自小红书|发布了一篇小红书笔记|快来看吧/g,
-      ' '
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
- * Chuẩn hóa bộ phân tích URL đa nền tảng (`parseVideoUrl`):
- * - Hỗ trợ mọi định dạng link YouTube (watch, youtu.be, shorts, embed, live, ?si=..., hoặc ID 11 ký tự).
- * - Hỗ trợ Douyin (v.douyin.com/..., douyin.com/video/..., iesdouyin.com/...) &
- *   Xiaohongshu (xiaohongshu.com/explore/..., xiaohongshu.com/discovery/item/..., xhslink.com/...).
- * - Tự động bóc tách URL nằm lẫn trong đoạn văn bản chia sẻ (share text) từ ứng dụng điện thoại.
- */
-export function parseVideoUrl(rawInput: string): ParsedVideoUrlResult | null {
-  const trimmed = (rawInput || '').trim();
-  if (!trimmed) return null;
-
-  // 1. Bare 11-char YouTube ID
-  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) {
-    return {
-      platform: 'youtube',
-      videoId: trimmed,
-      normalizedUrl: `https://www.youtube.com/watch?v=${trimmed}`,
-      isShort: false,
-    };
-  }
-
-  // 2. Bóc tách URL đầu tiên từ chuỗi (kể cả khi dán kèm chữ tiếng Trung từ Douyin / Xiaohongshu)
-  const urlMatch =
-    /(https?:\/\/[^\s"'<>]+|(?:(?:www\.|m\.|v\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|douyin\.com|iesdouyin\.com|xiaohongshu\.com|xhslink\.com)\/[^\s"'<>]+))/i.exec(
-      trimmed
-    );
-
-  const candidateRaw = urlMatch ? urlMatch[1] : trimmed;
-  // Loại bỏ dấu câu tiếng Trung/Latinh dính ở cuối link
-  const cleanedUrl = candidateRaw.replace(/[，。！？、；：.!?,;:)】》"'`]+$/g, '');
-  const withProtocol = /^https?:\/\//i.test(cleanedUrl) ? cleanedUrl : `https://${cleanedUrl}`;
-  const extractedCaptionText = urlMatch ? cleanMobileShareCaption(trimmed, urlMatch[1]) : '';
-
-  // 2A. Kiểm tra YouTube (watch?v=, youtu.be/, /shorts/, /embed/, /live/, ?si=...)
-  const ytQueryMatch = /[?&]v=([A-Za-z0-9_-]{11})/.exec(withProtocol);
-  if (ytQueryMatch?.[1]) {
-    const videoId = ytQueryMatch[1];
-    return {
-      platform: 'youtube',
-      videoId,
-      normalizedUrl: `https://www.youtube.com/watch?v=${videoId}`,
-      isShort: /\/shorts\//i.test(withProtocol),
-      extractedCaptionText: extractedCaptionText || undefined,
-    };
-  }
-
-  const ytPathMatch = /\/(shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/.exec(withProtocol);
-  if (ytPathMatch?.[2]) {
-    const kind = ytPathMatch[1].toLowerCase();
-    const videoId = ytPathMatch[2];
-    const isShort = kind === 'shorts';
-    return {
-      platform: 'youtube',
-      videoId,
-      normalizedUrl: isShort
-        ? `https://www.youtube.com/shorts/${videoId}`
-        : `https://www.youtube.com/watch?v=${videoId}`,
-      isShort,
-      extractedCaptionText: extractedCaptionText || undefined,
-    };
-  }
-
-  const ytShortLinkMatch = /youtu\.be\/([A-Za-z0-9_-]{11})/.exec(withProtocol);
-  if (ytShortLinkMatch?.[1]) {
-    const videoId = ytShortLinkMatch[1];
-    return {
-      platform: 'youtube',
-      videoId,
-      normalizedUrl: `https://www.youtube.com/watch?v=${videoId}`,
-      isShort: false,
-      extractedCaptionText: extractedCaptionText || undefined,
-    };
-  }
-
-  // 2B. Kiểm tra Douyin (v.douyin.com/..., www.douyin.com/video/..., iesdouyin.com/...)
-  if (/(?:^|\/\/|\.)(?:v\.douyin\.com|douyin\.com|iesdouyin\.com)\//i.test(withProtocol)) {
-    const videoNumMatch =
-      /\/(?:video|note)\/(\d{8,24})/i.exec(withProtocol) ||
-      /[?&]modal_id=(\d{8,24})/i.exec(withProtocol);
-    const shortSlugMatch = /v\.douyin\.com\/([A-Za-z0-9_-]+)/i.exec(withProtocol);
-    const rawId =
-      videoNumMatch?.[1] ||
-      shortSlugMatch?.[1] ||
-      sha256HexPrefix4(withProtocol) + Math.abs(withProtocol.length);
-    return {
-      platform: 'douyin',
-      videoId: `dy_${rawId}`,
-      normalizedUrl: withProtocol,
-      isShort: true,
-      extractedCaptionText: extractedCaptionText || undefined,
-    };
-  }
-
-  // 2C. Kiểm tra Xiaohongshu (xiaohongshu.com/explore/..., discovery/item/..., xhslink.com/...)
-  if (/(?:^|\/\/|\.)(?:xiaohongshu\.com|xhslink\.com)\//i.test(withProtocol)) {
-    const exploreMatch =
-      /\/(?:explore|discovery\/item|items)\/([A-Za-z0-9_-]{6,32})/i.exec(withProtocol);
-    const xhsShortMatch = /xhslink\.com\/(?:a\/)?([A-Za-z0-9_-]+)/i.exec(withProtocol);
-    const rawId =
-      exploreMatch?.[1] ||
-      xhsShortMatch?.[1] ||
-      sha256HexPrefix4(withProtocol) + Math.abs(withProtocol.length);
-    return {
-      platform: 'xiaohongshu',
-      videoId: `xhs_${rawId}`,
-      normalizedUrl: withProtocol,
-      isShort: true,
-      extractedCaptionText: extractedCaptionText || undefined,
-    };
-  }
-
-  return null;
-}
 
 export function extractYouTubeVideoId(inputUrlOrId: string): string | null {
   const parsed = parseVideoUrl(inputUrlOrId);
@@ -2623,13 +2491,8 @@ export function buildSocialVideoLessonFallback(params: {
       ? 'Xiaohongshu 小红书'
       : 'YouTube';
 
-  const combinedSourceText = [
-    params.customTranscriptText,
-    params.description,
-    params.title,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const combinedSourceText = params.customTranscriptText?.trim() ||
+    [...new Set([params.description?.trim(), params.title?.trim()].filter(Boolean))].join('\n');
 
   const estimatedDurationSec =
     typeof params.durationSec === 'number' && params.durationSec > 4
@@ -2706,7 +2569,7 @@ export function buildSocialVideoLessonFallback(params: {
       params.titleVi ||
       (requiresManualTranscript
         ? 'Video này chưa có lời thoại/CC tự động — Hãy dán lời bài hát hoặc lời thoại gốc'
-        : `Phụ đề song ngữ theo nội dung thực của video (${platformLabel})`),
+        : `Luyện từ nội dung chia sẻ trên ${platformLabel}`),
     description: params.description,
     channelName: params.author || `${platformLabel} Creator`,
     durationSec,
@@ -2716,14 +2579,14 @@ export function buildSocialVideoLessonFallback(params: {
     platform: params.platform,
     sourceUrl: params.sourceUrl,
     thumbnailUrl: params.thumbnailUrl,
-    isAiGeneratedScript: true,
+    isAiGeneratedScript: validAiCues.length > 0,
     requiresManualTranscript,
     availableTracks:
       cues.length > 0
         ? [
             {
               languageTag: 'zh-CN',
-              label: `中文 (${platformLabel} 真实歌词/台词)`,
+              label: `中文 (${platformLabel} 练习)`,
               url: `social://${params.platform}/${params.videoId}`,
               autoGenerated: true,
             },
@@ -2733,7 +2596,7 @@ export function buildSocialVideoLessonFallback(params: {
       cues.length > 0
         ? {
             languageTag: 'zh-CN',
-            label: `中文 (${platformLabel} 真实歌词/台词)`,
+            label: `中文 (${platformLabel} 练习)`,
             url: `social://${params.platform}/${params.videoId}`,
             autoGenerated: true,
           }

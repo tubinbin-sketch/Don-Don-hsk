@@ -95,3 +95,15 @@ test('public/theme-init.js dùng cùng bảng quy đổi và được nạp trư
   const html = fs.readFileSync(path.resolve(root, 'index.html'), 'utf8');
   assert.ok(html.indexOf('/theme-init.js') > 0 && html.indexOf('/theme-init.js') < html.indexOf('/src/main.tsx'));
 });
+
+test('trang giới thiệu kế thừa bảng màu chính và dùng chung màu nút học', () => {
+  const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+  for (const match of css.matchAll(/(?:\.public-landing|\.academy-[\w-]+)[^{]*\{([^{}]*)\}/g)) {
+    assert.doesNotMatch(match[1], /--(?:token|color)-(?:canvas|surface|ink|primary|on-primary|border)[\w-]*\s*:/);
+  }
+  for (const selector of ['.academy-start', '.public-header-start', '.academy-quick-search button']) {
+    const declarations = css.split(selector + ' {')[1]?.split('}')[0] || '';
+    assert.match(declarations, /background: var\(--token-primary\)/);
+    assert.match(declarations, /color: var\(--token-on-primary\)/);
+  }
+});

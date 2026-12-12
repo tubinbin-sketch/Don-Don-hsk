@@ -90,6 +90,15 @@ import { PinyinText } from '../lesson/LessonWordHero';
 import { currentFirebaseUid, loadFirebase } from '../../firebaseClient';
 import type { UserVideoLibraryDoc } from '../../firebase';
 
+import { platformNames, type VideoPlatform } from '../../utils/videoLinks';
+
+type VideoRecord = UserVideoLibraryDoc & { socialUrl?: string; transcript?: string };
+const COVER = '/illustrations/learning-connections.webp';
+const sourceHints = {
+  douyin: '抖音 · Chọn Chia sẻ → Sao chép liên kết, rồi dán cả mô tả và link.',
+  xiaohongshu: '小红书 · Sao chép liên kết của bài đăng hoặc video, kèm phần chữ muốn học.',
+  youtube: 'Dán liên kết video hoặc Shorts để luyện theo phụ đề.',
+};
 const STORAGE_KEY_VIDEO_LIBRARY = 'hanu_openquiz_video_library_v1';
 
 const PASTE_HINT =
@@ -138,9 +147,9 @@ interface YouTubeOpenQuizHubProps {
   initialHubTab?: OpenQuizHubTab;
 }
 
-function loadLocalVideoLibrary(): Record<string, UserVideoLibraryDoc> {
+function loadLocalVideoLibrary(key: string): Record<string, VideoRecord> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_VIDEO_LIBRARY);
+    const raw = localStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -149,9 +158,9 @@ function loadLocalVideoLibrary(): Record<string, UserVideoLibraryDoc> {
   }
 }
 
-function saveLocalVideoLibrary(map: Record<string, UserVideoLibraryDoc>): void {
+function saveLocalVideoLibrary(key: string, map: Record<string, VideoRecord>): void {
   try {
-    localStorage.setItem(STORAGE_KEY_VIDEO_LIBRARY, JSON.stringify(map));
+    localStorage.setItem(key, JSON.stringify(map));
   } catch {
     // ignore quota errors
   }
@@ -191,10 +200,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [feedLoading, setFeedLoading] = useState<boolean>(false);
   const [customAddedVideos, setCustomAddedVideos] = useState<YouTubeVideoItem[]>([]);
   const [videoCatalog, setVideoCatalog] = useState<YouTubeVideoItem[]>(CURATED_OPENQUIZ_VIDEOS);
-  const [libraryMap, setLibraryMap] = useState<Record<string, UserVideoLibraryDoc>>(() =>
-    loadLocalVideoLibrary()
-  );
-
+  const [owner, setOwner] = useState(currentFirebaseUid);
+  const libraryKey = owner ? STORAGE_KEY_VIDEO_LIBRARY + ':' + owner : STORAGE_KEY_VIDEO_LIBRARY;
+  const [libraryMap, setLibraryMap] = useState<Record<string, VideoRecord>>(() => loadLocalVideoLibrary(libraryKey));
+  const [source, setSource] = useState<VideoPlatform>('douyin');
+  const [manualInput, setManualInput] = useState('');
+  const [showManual, setShowManual] = useState(false);
+  const [showCatalog, setShowCatalog] = useState(!initialVideoUrlOrId);
+  const playerContainer = useRef<HTMLDivElement>(null);
   // "+ Add Video" bar state (YouTube / Shorts / Douyin / Xiaohongshu)
   const [addUrlInput, setAddUrlInput] = useState('');
   const [addVideoLoading, setAddVideoLoading] = useState(false);
@@ -209,6 +222,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [activeLesson, setActiveLesson] = useState<VideoLessonPayload>(
     () => CURATED_OPENQUIZ_LESSONS['9bZkp7q19f0'] || Object.values(CURATED_OPENQUIZ_LESSONS)[0]
   );
+  const social = activeLesson.platform === 'douyin' || activeLesson.platform === 'xiaohongshu';
   const [learningMode, setLearningMode] = useState<VideoLearningMode>('shadowing');
   const [activeCueIdx, setActiveCueIdx] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -277,7 +291,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   // Mode 3: Word Set & AI Active Speaking state
   const shortsList = useMemo(
-    () => videoCatalog.filter((v) => v.isShort),
+    () => videoCatalog.filter((v) => v.isShort && !!CURATED_OPENQUIZ_LESSONS[v.id]),
     [videoCatalog]
   );
   const [activeShortIdx, setActiveShortIdx] = useState(0);
@@ -288,9 +302,18 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  // Sync Firestore videoLibrary when signed in
+
   useEffect(() => {
-    if (!currentFirebaseUid()) return;
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    void loadFirebase().then(fb => {
+      if (!disposed) unsubscribe = fb.onAuthStateChanged(fb.auth, user => setOwner(user?.uid || null));
+    }).catch(() => {});
+    return () => { disposed = true; unsubscribe?.(); };
+  }, []);
+  useEffect(() => {
+    setLibraryMap(loadLocalVideoLibrary(libraryKey));
+    if (!owner) return;
     let cancelled = false;
     void loadFirebase()
       .then((fb) => fb.fetchUserVideoLibraryFirestore())
@@ -299,9 +322,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         setLibraryMap((prev) => {
           const next = { ...prev };
           for (const item of remoteItems) {
-            next[item.videoId] = item;
+            if (!/^(dy|xhs)_/.test(item.videoId)) next[item.videoId] = item;
           }
-          saveLocalVideoLibrary(next);
+          saveLocalVideoLibrary(libraryKey, next);
           return next;
         });
       })
@@ -309,7 +332,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [owner, libraryKey]);
 
   // Tự động tải danh sách đề xuất video theo chủ đề & cấp độ HSK (kèm hỗ trợ nút "Làm mới đề xuất")
   useEffect(() => {
@@ -372,16 +395,21 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   const persistVideoProgress = (
     lesson: VideoLessonPayload,
-    updates: Partial<UserVideoLibraryDoc>
+    updates: Partial<UserVideoLibraryDoc>,
+    transcript?: string
   ) => {
     setLibraryMap((prev) => {
       const existing = prev[lesson.videoId];
-      const record: UserVideoLibraryDoc = {
+      const isSocial = lesson.platform === 'douyin' || lesson.platform === 'xiaohongshu';
+      const record: VideoRecord = {
+        ...(isSocial ? {
+          socialUrl: lesson.sourceUrl,
+          transcript: (transcript ?? existing?.transcript ?? lesson.cues.map(c => c.text).join('\n')).slice(0, 10000),
+        } : {}),
         videoId: lesson.videoId,
         title: lesson.title,
         channelName: lesson.channelName,
-        thumbnail:
-          lesson.thumbnailUrl ||
+        thumbnail: isSocial ? COVER : lesson.thumbnailUrl ||
           `https://i.ytimg.com/vi/${lesson.videoId}/hqdefault.jpg`,
         durationSec: lesson.durationSec || 45,
         isShort: Boolean(lesson.isShort),
@@ -400,10 +428,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         updatedAt: new Date().toISOString(),
       };
       const next = { ...prev, [lesson.videoId]: record };
-      saveLocalVideoLibrary(next);
-      if (currentFirebaseUid()) {
+      saveLocalVideoLibrary(libraryKey, next);
+      if (owner && !isSocial && owner === currentFirebaseUid()) {
         void loadFirebase()
-          .then((fb) => fb.upsertUserVideoLibraryFirestore(record))
+          .then((fb) => fb.auth.currentUser?.uid === owner ? fb.upsertUserVideoLibraryFirestore(record) : undefined)
           .catch(() => {});
       }
       return next;
@@ -550,7 +578,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   // Đồng bộ thời gian thực mỗi 150ms (real-time highlight & duration sync) khi phát video qua YouTube IFrame
   useEffect(() => {
     const handleYouTubeMessage = (event: MessageEvent) => {
-      if (typeof event.data !== 'string') return;
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== 'https://www.youtube-nocookie.com' || typeof event.data !== 'string') return;
       try {
         const data = JSON.parse(event.data);
         if (data?.event === 'infoDelivery' && data?.info) {
@@ -654,13 +682,19 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     activeLesson.cues,
   ]);
 
+
+  const playGeneration = useRef(0);
+  useEffect(() => () => { playGeneration.current++; cancelChineseSpeech(); }, []);
   const pauseVideoPlayback = () => {
     setIsVideoPlaying(false);
+    playGeneration.current++;
     cancelChineseSpeech();
     sendYouTubePlayerCommand('pauseVideo');
   };
 
   const playCueSegment = (cue: ParsedSubtitleCue, autoPauseForDictation = false) => {
+    if (!cue?.text) return;
+    const generation = ++playGeneration.current;
     cancelChineseSpeech();
     currentPlayMsRef.current = cue.startMs;
     setCurrentPlayMs(cue.startMs);
@@ -691,8 +725,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     // Also speak via contextual TTS so headless/offline/social learners hear crisp Mandarin audio synchronized with the cue
     void speakChineseAsync(
       cue.text,
-      Math.min(1.2, Math.max(0.5, playbackSpeed * 0.92))
+      Math.min(1.2, Math.max(0.5, playbackSpeed * 0.92)),
+      { onUnavailable: () => {
+        if (generation !== playGeneration.current || !social) return;
+        pauseVideoPlayback();
+        setAddVideoError('Thiết bị chưa phát được câu này. Hãy cài giọng tiếng Trung hoặc mở bài gốc.');
+      } }
     ).then(() => {
+      if (generation !== playGeneration.current) return;
       if (autoPauseForDictation) {
         pauseVideoPlayback();
       } else if (loopCurrentCue) {
@@ -710,6 +750,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     markSaved = false,
     customTranscriptOverride?: string
   ) => {
+    const saved = libraryMap[rawUrlOrId];
+    if (saved?.socialUrl || (/^(dy|xhs)_/.test(rawUrlOrId) && (saved || rawUrlOrId.length !== 11))) {
+      const stored = parseVideoUrl(saved?.socialUrl || '');
+      if (!stored || stored.platform === 'youtube' || stored.videoId !== rawUrlOrId) {
+        setAddVideoError('Bài cũ chưa lưu liên kết trên máy này. Hãy dán lại liên kết gốc.');
+        return;
+      }
+      rawUrlOrId = stored.normalizedUrl;
+      customTranscriptOverride = saved.transcript;
+    }
     const parsed = parseVideoUrl(rawUrlOrId);
     if (!parsed) {
       setAddVideoError(
@@ -718,6 +768,12 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       return;
     }
 
+    setSource(parsed.platform);
+    setHubTab('explore');
+    setShowCatalog(parsed.platform === 'youtube');
+    setShowCustomTranscriptEditor(false);
+    setManualInput('');
+    setShowManual(false);
     const reqId = ++loadReqIdRef.current;
     setAddVideoError(null);
     setAddVideoNotice(null);
@@ -768,11 +824,13 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       let loadedLesson: VideoLessonPayload | null = null;
       let cameFromServer = false;
 
-      if (parsed.platform === 'douyin' || parsed.platform === 'xiaohongshu') {
+      if (parsed.platform !== 'youtube' && (customTranscriptOverride || parsed.extractedCaptionText)) {
+        loadedLesson = optimisticLesson;
+      } else if (parsed.platform !== 'youtube') {
         try {
           const authHeaders = await getAuthBearerHeaders();
           const res = await fetch('/api/video/extract-social', {
-            method: 'POST',
+            method: 'POST', signal: AbortSignal.timeout(8500),
             headers: {
               'Content-Type': 'application/json',
               ...authHeaders,
@@ -872,6 +930,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           (c) => c.isAutoTranslatedLocally || isPlaceholderOrMissingTranslationVi(c.translationVi)
         );
       const needsAiScriptGeneration =
+        parsed.platform === 'youtube' &&
         !cameFromServer &&
         (loadedLesson.isAiGeneratedScript ||
           loadedLesson.requiresManualTranscript ||
@@ -880,7 +939,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
       // Khi video chưa có phụ đề CC, hoặc có CC gốc tiếng Việt/Anh cần dịch sang tiếng Trung,
       // hoặc cần dịch nghĩa tiếng Việt chuẩn xác: gọi /api/ai/generate-video-script
-      if (hasSourceTrackToTranslate || needsAiScriptGeneration || needsAiVietnameseTranslation) {
+      if (parsed.platform === 'youtube' && (hasSourceTrackToTranslate || needsAiScriptGeneration || needsAiVietnameseTranslation)) {
         try {
           const authHeaders = await getAuthBearerHeaders();
           const hasExistingCcCues = loadedLesson.cues.length > 0;
@@ -946,8 +1005,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       if (reqId !== loadReqIdRef.current) return;
 
       currentPlayMsRef.current = 0;
+      const resumeIndex = Math.min(saved?.lastCueIndex || 0, Math.max(0, loadedLesson.cues.length - 1));
+      if (parsed.platform !== 'youtube') {
+        loadedLesson.sourceUrl = parsed.normalizedUrl;
+        loadedLesson.thumbnailUrl = COVER;
+      }
       setActiveLesson(loadedLesson);
-      setActiveCueIdx(0);
+      setActiveCueIdx(resumeIndex);
+      if (parsed.platform !== 'youtube' && window.innerWidth < 768) {
+        playerContainer.current?.scrollIntoView({ block: 'start' });
+      }
       setShadowScore(null);
       setDictationInput('');
       setDictationResult(null);
@@ -957,12 +1024,11 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
       if (loadedLesson.cues.length === 0 || loadedLesson.requiresManualTranscript) {
         setShowCustomTranscriptEditor(true);
-        setAddVideoNotice(manualTranscriptNotice(loadedLesson.manualTranscriptReason));
-      } else if (loadedLesson.platform === 'douyin' || loadedLesson.platform === 'xiaohongshu') {
-        const pName = loadedLesson.platform === 'douyin' ? 'Douyin (抖音)' : 'Xiaohongshu (小红书)';
-        setAddVideoNotice(
-          `Đã tách và dịch phụ đề tiếng Trung, Pinyin và nghĩa tiếng Việt sát với nội dung thực của video ${pName}!`
-        );
+        setAddVideoNotice(parsed.platform === 'youtube' ? manualTranscriptNotice(loadedLesson.manualTranscriptReason) :
+          'Chưa đọc được nội dung công khai. Mở bài gốc rồi dán lời bạn muốn luyện.');
+      } else if (parsed.platform !== 'youtube') {
+        setAddVideoNotice('Đã tạo ' + loadedLesson.cues.length + ' câu luyện. Bài được lưu trên thiết bị này.');
+        if (needsAiVietnameseTranslation || hasSourceTrackToTranslate) translateLines(loadedLesson, reqId);
       } else if (loadedLesson.transcribedFromAudio) {
         setAddVideoNotice(
           'Video không có phụ đề. Hệ thống đã nghe và chép lời kèm chữ Hán, pinyin, nghĩa tiếng Việt — nếu có chỗ chưa khớp, bấm "Nhập/dán lời thoại" để sửa.'
@@ -1008,8 +1074,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
       persistVideoProgress(loadedLesson, {
         status: markSaved ? 'saved' : 'practicing',
-        lastCueIndex: 0,
-      });
+        lastCueIndex: resumeIndex,
+      }, customTranscriptOverride ?? loadedLesson.cues.map(c => c.text).join('\n'));
     } catch (err: any) {
       if (reqId === loadReqIdRef.current) {
         setAddVideoError(err?.message || 'Không thể tạo bài học từ đường dẫn này.');
@@ -1034,6 +1100,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       durationSec: targetDuration,
       exactUserLinesOnly: true,
     });
+    if (!newCues.length) {
+      setAddVideoError('Chưa đọc được lời thoại. Hãy dán mỗi câu tiếng Trung trên một dòng.');
+      return;
+    }
+    const request = ++loadReqIdRef.current;
+    pauseVideoPlayback();
+    setAddVideoError(null);
+    setAddVideoLoading(false);
     const hasNonChineseLines = newCues.some((c) => Boolean(c.sourceText));
     const updatedLesson: VideoLessonPayload = {
       ...activeLesson,
@@ -1045,11 +1119,15 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     setActiveLesson(updatedLesson);
     setActiveCueIdx(0);
     setShowCustomTranscriptEditor(false);
-    setAddVideoNotice(
-      'Đã cập nhật phụ đề song ngữ, Pinyin chuẩn ngữ cảnh và nghĩa tiếng Việt từ lời thoại/lời bài hát bạn nhập!'
-    );
+    setAddVideoNotice('Đã cập nhật ' + newCues.length + ' câu luyện.');
+    persistVideoProgress(updatedLesson, { lastCueIndex: 0 }, trimmed);
+    translateLines(updatedLesson, request);
+  };
 
-    // Tự động gọi AI dịch chuẩn xác sang tiếng Trung + Pinyin + nghĩa tiếng Việt cho các câu vừa nhập nếu có kết nối
+  // Translate only the lines already displayed. Keep the local reading usable while offline.
+  const translateLines = (updatedLesson: VideoLessonPayload, request: number) => {
+    const newCues = updatedLesson.cues;
+    const hasNonChineseLines = newCues.some(c => Boolean(c.sourceText));
     void (async () => {
       try {
         const authHeaders = await getAuthBearerHeaders();
@@ -1064,7 +1142,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             platform: updatedLesson.platform || 'youtube',
             title: updatedLesson.title,
             channelName: updatedLesson.channelName,
-            durationSec: targetDuration,
+            durationSec: updatedLesson.durationSec,
             hskLevel: updatedLesson.estimatedHskLevel || defaultHskLevel,
             requiresSourceTrackTranslation: hasNonChineseLines,
             // Lời người dùng tự nhập: giữ đúng các câu này, không thay bằng lời bài hát tra từ LRCLIB.
@@ -1074,6 +1152,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         });
         if (res.ok) {
           const data = (await res.json()) as { cues?: ParsedSubtitleCue[] };
+          if (request !== loadReqIdRef.current) return;
           if (Array.isArray(data?.cues) && data.cues.length > 0) {
             setActiveLesson((prev) =>
               prev.videoId === updatedLesson.videoId
@@ -1118,7 +1197,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     if (!hasCue && !hasTs) return;
     if (
       initialVideoUrlOrId &&
-      activeLesson.videoId !== initialVideoUrlOrId
+      activeLesson.videoId !== initialVideoUrlOrId && activeLesson.sourceUrl !== initialVideoUrlOrId
     ) {
       return;
     }
@@ -1370,14 +1449,18 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     playCueSegment(activeLesson.cues[clamped], learningMode === 'dictation');
   };
 
-  // Transcript tự cuộn mượt (scrollIntoView center) để câu đang phát luôn nằm giữa khung nhìn của bảng.
+
+  // Keep the playing cue visible without moving the document.
   useEffect(() => {
     setClozeSelectedWord(null);
     const list = transcriptListRef.current;
     if (!list) return;
     const row = list.querySelector(`[data-testid="openquiz-cue-item-${activeCueIdx}"]`);
     if (row instanceof HTMLElement) {
-      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      if (offset < 0 || offset + row.offsetHeight > list.clientHeight) {
+        list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
+      }
     }
   }, [activeCueIdx]);
 
@@ -1634,10 +1717,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-semibold text-ink">Học qua video</h3>
-            <span className="text-[11px] font-medium text-ink-muted bg-surface-2 px-2 py-0.5 rounded-md">
-              YouTube · Shorts · Douyin 抖音 · Xiaohongshu 小红书
-            </span>
+            <h3 className="font-semibold">Học qua video</h3>
           </div>
           <div role="tablist" aria-label="Video và Shorts" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
@@ -1668,11 +1748,20 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           </div>
         </div>
 
-        {/* Ô dán link đa nền tảng: YouTube / Shorts / Douyin / Xiaohongshu */}
+
+        <div className="video-sources">
+          <div role="group" aria-label="Hướng dẫn lấy liên kết" className="study-segments">
+            {(['douyin','xiaohongshu','youtube'] as const).map(id =>
+              <button type="button" key={id} aria-pressed={source === id} onClick={() => setSource(id)}>
+                {platformNames[id]}
+              </button>)}
+          </div>
+          <p>{sourceHints[source]}</p>
+        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void handleLoadVideoLesson(addUrlInput, true);
+            void handleLoadVideoLesson(addUrlInput, true, showManual && source !== 'youtube' ? manualInput.trim() || undefined : undefined);
           }}
           className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
         >
@@ -1684,10 +1773,16 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             <input
               type="text"
               value={addUrlInput}
-              onChange={(e) => setAddUrlInput(e.target.value)}
+              onChange={e => {
+                setAddUrlInput(e.target.value);
+                const detected = parseVideoUrl(e.target.value);
+                if (detected) setSource(detected.platform);
+                setAddVideoError(null);
+              }}
               data-testid="openquiz-add-video-input"
               aria-label="Link video YouTube, Douyin hoặc Xiaohongshu"
-              placeholder="Dán link YouTube, Shorts, Douyin (抖音) hoặc Xiaohongshu (小红书)..."
+              placeholder={'Dán liên kết ' + platformNames[source]}
+              maxLength={4000}
               className="w-full min-h-10 rounded-xl border border-border bg-surface/90 pl-9 pr-3 text-xs sm:text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary"
             />
           </div>
@@ -1698,9 +1793,18 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl bg-primary px-4 text-xs sm:text-sm font-semibold text-on-primary hover:opacity-95 transition cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            {addVideoLoading ? 'Đang tách phụ đề…' : 'Tạo bài học'}
+            {addVideoLoading ? 'Đang đọc bài…' : 'Tạo bài học'}
           </button>
         </form>
+
+        {source !== 'youtube' && <>
+          <button className="video-manual" type="button" aria-expanded={showManual} onClick={() => setShowManual(v => !v)}>
+            <FileText size={16}/> {showManual ? 'Ẩn lời thoại' : 'Thêm lời thoại của bạn'} <ChevronDown size={15}/>
+          </button>
+          {showManual && <textarea aria-label="Lời thoại bài đăng" maxLength={10000} value={manualInput}
+            onChange={e => setManualInput(e.target.value)} rows={3} className="w-full p-3 rounded-xl bg-surface-2"
+            placeholder="Mỗi dòng một câu tiếng Trung. Lời bạn dán sẽ được ưu tiên."/>}
+        </>}
 
         {addVideoError && (
           <p
@@ -2033,7 +2137,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   type="button"
                   onClick={() => {
                     void handleLoadVideoLesson(item.videoId, false);
-                    setActiveCueIdx(item.lastCueIndex || 0);
                     setHubTab('explore');
                   }}
                   className="rounded-2xl border border-border bg-surface/80 p-3 text-left hover:border-primary transition cursor-pointer space-y-1.5"
@@ -2066,7 +2169,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       {/* ===================================================================== */}
       {hubTab === 'explore' && (
         <>
-          {/* 16 OpenQuiz Topic Filter Strip + HSK 1-6 Level Filter + Refresh Recommendations */}
+          {/* Gợi ý video và bộ lọc */}
+          <details className="video-catalog" open={showCatalog} onToggle={e => setShowCatalog(e.currentTarget.open)}>
+            <summary>Khám phá video khác</summary>
           <div className="space-y-2.5">
             <div
               role="group"
@@ -2197,6 +2302,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             </ul>
           </div>
 
+          </details>
           {/* Ba cách học trên mỗi video */}
           <div role="tablist" aria-label="Cách học video" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
@@ -2230,47 +2336,21 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Cột trái: trình phát + câu đang học + các chế độ luyện */}
             <div className="lg:col-span-8 space-y-3">
-              <div className="rounded-2xl overflow-hidden border border-border bg-slate-950 shadow-md">
-                <div
-                  data-testid="openquiz-player-frame"
-                  className="relative w-full aspect-video"
-                >
-                  {activeLesson.platform === 'douyin' || activeLesson.platform === 'xiaohongshu' ? (
-                    <div
-                      data-testid="openquiz-social-player-card"
-                      className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white space-y-3"
-                    >
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
-                        {activeLesson.platform === 'douyin' ? 'Douyin · 抖音短视频' : 'Xiaohongshu · 小红书笔记'}
-                      </span>
-                      <h4 lang="zh-CN" className="font-hanzi text-lg sm:text-xl font-bold max-w-lg line-clamp-2">
-                        {scriptMode === 'traditional'
-                          ? toTraditionalHanzi(activeLesson.title)
-                          : activeLesson.title}
-                      </h4>
-                      <p className="text-xs text-slate-300 max-w-md">
-                        {activeLesson.titleVi || 'Đã tách kịch bản tiếng Trung + Pinyin + Từ vựng HSK. Bấm Phát câu này bên dưới để nghe giọng chuẩn và nhại theo!'}
-                      </p>
-                      <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => playCueSegment(currentCue, false)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary cursor-pointer"
-                        >
-                          <Volume2 className="h-4 w-4" aria-hidden="true" />
-                          Nghe câu đang chọn ({activeCueIdx + 1}/{activeLesson.cues.length})
-                        </button>
+              <div className="study-panel overflow-hidden">
+                <div ref={playerContainer} data-testid="openquiz-player-frame" className={social ? 'relative social-frame' : 'relative aspect-video bg-slate-950'}>
+                  {social ? (
+                    <div data-testid="openquiz-social-player-card" className="social-player">
+                      <strong>{activeLesson.platform === 'douyin' ? 'Douyin · 抖音' : 'Xiaohongshu · 小红书'}</strong>
+                      <h4 className={currentCue.text ? 'font-hanzi' : undefined} lang={currentCue.text ? 'zh-Hans' : 'vi'}>{currentCue.text || 'Chưa có lời thoại'}</h4>
+                      <p>{activeLesson.cues.length ? 'Luyện từ văn bản bằng giọng đọc tiếng Trung. Mở bài gốc để nghe tác giả.' :
+                        'Dán lời thoại để luyện từng câu.'}</p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {currentCue.text && <button className="study-btn primary" type="button" onClick={() => playCueSegment(currentCue)}>
+                          <Volume2 size={17}/> Nghe câu {activeCueIdx + 1}/{activeLesson.cues.length}
+                        </button>}
                         {activeLesson.sourceUrl && (
-                          <a
-                            href={activeLesson.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            data-testid="openquiz-open-original-social-link"
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-semibold text-white transition"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            Mở video gốc
-                          </a>
+                          <a className="study-btn" href={activeLesson.sourceUrl} target="_blank" rel="noopener noreferrer"
+                            data-testid="openquiz-open-original-social-link"><ExternalLink size={16}/> Mở bài gốc</a>
                         )}
                       </div>
                     </div>
@@ -2287,7 +2367,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   )}
 
                 </div>
-                <div className="p-3 bg-surface/95 border-t border-border space-y-2">
+                <div className="p-3 bg-surface border-t border-border space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-ink truncate">
@@ -2306,7 +2386,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         aria-expanded={showCustomTranscriptEditor}
                         onClick={() => {
                           setCustomTranscriptDraft(
-                            activeLesson.cues.map((c) => c.text).join('\n')
+                            libraryMap[activeLesson.videoId]?.transcript || activeLesson.cues.map((c) => c.text).join('\n')
                           );
                           setShowCustomTranscriptEditor((v) => !v);
                         }}
@@ -2352,7 +2432,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       </div>
                       <textarea
                         rows={4}
-                        value={customTranscriptDraft}
+                        aria-label="Lời thoại gốc" maxLength={10000} value={customTranscriptDraft}
                         onChange={(e) => setCustomTranscriptDraft(e.target.value)}
                         data-testid="openquiz-custom-transcript-textarea"
                         placeholder="Ví dụ: Có ai hẹn hò cùng em chưa... hoặc dán lời tiếng Trung / LRC vào đây..."
