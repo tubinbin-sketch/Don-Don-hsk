@@ -1,3 +1,4 @@
+import { WordModel } from '../toys/WordModel';
 import { useSearchParams } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -99,6 +100,11 @@ export function buildReviewQueue(
     }
   }
   return picked.slice(0, SESSION_SIZE).map((s) => s.id);
+}
+
+function resetTilt(event: React.PointerEvent<HTMLDivElement>) {
+  event.currentTarget.style.removeProperty('--tilt-x');
+  event.currentTarget.style.removeProperty('--tilt-y');
 }
 
 function readBool(key: string, fallback: boolean): boolean {
@@ -225,7 +231,6 @@ export function FlashcardReviewStudio({
     return startSession(counts.due > 0 ? 'due' : counts.new > 0 ? 'new' : 'random');
   });
   const [flipped, setFlipped] = useState(false);
-  const [flipCount, setFlipCount] = useState(0);
 
   const [autoPlay, setAutoPlay] = useState(() => readBool(AUTOPLAY_KEY, true));
   // Focus mode hides the deck picker and mistake notebook so only the card remains.
@@ -265,7 +270,6 @@ export function FlashcardReviewStudio({
   useEffect(() => {
     if (current) onCardChange?.(current.id);
     setFlipped(false);
-    setFlipCount(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, session.pos]);
 
@@ -280,7 +284,6 @@ export function FlashcardReviewStudio({
 
   const flip = useCallback(() => {
     if (!current) return;
-    setFlipCount(c => c + 1);
     if (!flipped && autoPlay) speakWord();
     setFlipped(!flipped);
   }, [current, autoPlay, flipped, speakWord]);
@@ -350,6 +353,7 @@ export function FlashcardReviewStudio({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement | null;
       if (
         t?.closest?.(
@@ -479,7 +483,7 @@ export function FlashcardReviewStudio({
         {current && <div className="study-segments" role="group" aria-label="Mặt trước của thẻ">
           {([['hanzi', 'Chữ Hán'], ['meaning', 'Nghĩa Việt'], ['audio', 'Nghe']] as const).map(([id, label]) =>
             <button type="button" key={id} aria-pressed={id === prompt} onClick={() => {
-              setPrompt(id); setFlipCount(0); setFlipped(false);
+              setPrompt(id); setFlipped(false);
               if (id === 'audio') speakWord();
               else cancelChineseSpeech();
             }}>{label}</button>
@@ -658,10 +662,20 @@ export function FlashcardReviewStudio({
                 flip();
               }}
               data-flipped={flipped ? 'true' : 'false'}
-              className="study-panel review-card" data-animated={flipCount > 0}
+              key={current.id + prompt}
+              className="review-card"
+              onPointerMove={e => {
+                if (e.pointerType !== 'mouse' && !e.buttons) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const angle = (p: number) => Math.max(-4, Math.min(4, p * 8 - 4)) + 'deg';
+                e.currentTarget.style.setProperty('--tilt-x', angle((rect.bottom - e.clientY) / rect.height));
+                e.currentTarget.style.setProperty('--tilt-y', angle((e.clientX - rect.left) / rect.width));
+              }}
+              onPointerLeave={resetTilt} onPointerCancel={resetTilt} onPointerUp={resetTilt}
             >
-              {!flipped ? (
-                <div key={current.id + prompt} data-testid="flashcard-front" className="review-face review-front">
+              <div className="review-tilt">
+              <div className="review-turn">
+                <div inert={flipped} aria-hidden={flipped} data-testid="flashcard-front" className="study-panel review-face review-front">
                   {prompt === 'hanzi' ? <>
                   <div className="relative grid place-items-center review-glyph">
                     <MiZiGeBackdrop className="text-primary/20" frame={current.hanzi.length === 1} lineWidth={0.7} />
@@ -690,8 +704,8 @@ export function FlashcardReviewStudio({
                     {hints.pos && current.partOfSpeech && <p className="text-xs text-ink-muted">{current.partOfSpeech}</p>}
                   </div>}
                 </div>
-              ) : (
-                <div key="back" data-testid="flashcard-back" className="review-face review-back">
+                <div inert={!flipped} aria-hidden={!flipped} data-testid="flashcard-back" className="study-panel review-face review-back">
+                  <WordModel word={current.hanzi}/>
                   <div className="review-word">
                     {image}
                     <div>
@@ -752,7 +766,8 @@ export function FlashcardReviewStudio({
                     </p>
                   )}
                 </div>
-              )}
+              </div>
+              </div>
             </div>
 
             <div className="review-actions">

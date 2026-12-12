@@ -1,3 +1,4 @@
+import { WordModel } from '../toys/WordModel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { convert } from 'pinyin-pro';
 import {
@@ -535,6 +536,7 @@ export function WordDetailCard({
                 </button>
                 <p lang="zh-Latn-pinyin">{picture.example.pinyin}</p>
                 <p>{picture.example.meaning}</p>
+                <WordModel word={canonicalHanzi}/>
               </figcaption>
             </figure>
           )}

@@ -22,7 +22,11 @@
 .review-main { grid-area:main; }
 .review-main .study-progress { margin:0 0 1rem; }
 .review-main>div:first-of-type button { min-height:40px; }
-.review-card { container-type:inline-size; cursor:pointer; display:flex; text-align:left; overflow-wrap:anywhere; border-radius:1.8rem; box-shadow:0 4px var(--token-border), 0 10px 22px #59290e08; }
+.review-card { container-type:inline-size; cursor:pointer; text-align:left; overflow-wrap:anywhere; perspective:1500px; }
+.review-tilt,.review-turn { transform-style:preserve-3d; }
+.review-turn { display:grid; }
+.review-card[data-flipped=true] .review-turn,.review-back { transform:rotateY(180deg); }
+.review-face { grid-area:1 / 1; backface-visibility:hidden; border-radius:1.8rem; box-shadow:0 4px var(--token-border), 0 10px 22px #59290e08; }
 .review-face { width:100%; display:flex; flex-direction:column; justify-content:center; min-height:clamp(21rem,45vh,29rem); padding:clamp(1.1rem,4cqw,2rem); gap:1rem; }
 .review-front { align-items:center; text-align:center; color:var(--token-ink-muted); }
 .review-front h2 { font-size:clamp(1.4rem,8cqw,2.5rem); color:var(--token-ink); }
@@ -40,8 +44,8 @@
 .review-grades button:first-child { background:color-mix(in srgb,var(--token-primary-soft) 60%,var(--token-surface)); }
 .review-grades button:last-child { background:var(--token-success-soft); }
 @media (prefers-reduced-motion:no-preference) {
-  .review-card[data-animated=true] .review-face { animation:study-arrive 240ms cubic-bezier(.22,1,.36,1) both; }
-  @keyframes study-arrive { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .review-tilt { transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)); transition:transform .23s cubic-bezier(.22,1,.36,1); }
+  .review-turn { transition:transform .49s cubic-bezier(.22,1,.36,1); }
 }
 @media (max-width:1023px) {
   .review-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; grid-template-areas:"head" "decks" "main" "rail"; max-width:44rem; gap:.7rem; }

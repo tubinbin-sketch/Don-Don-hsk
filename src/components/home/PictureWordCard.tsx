@@ -1,3 +1,4 @@
+import { WordModel } from '../toys/WordModel';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, BookmarkPlus, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Volume2 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -155,6 +156,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
             onImageError={() => setReady(card)}
             fallback={<span lang="zh-Hans" className="font-hanzi">{card.word}</span>}
           />
+          <WordModel word={card.word} library />
         </div>
         <figcaption>
           <div className="picture-word-copy" aria-live="polite" aria-atomic="true">

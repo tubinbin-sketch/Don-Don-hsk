@@ -9,7 +9,7 @@ import { Flame, Send, Users, Video, Plus, ArrowRight, Copy, Trophy, Swords, Exte
 import { auth, db } from '../../firebase';
 import { parseVideoUrl, platformNames } from '../../utils/videoLinks';
 import { leaderboard, studyDay, type RoomResult } from '../../utils/roomQuiz';
-import { ProgressiveImage } from '../ProgressiveImage';
+import { StudyCorner } from '../toys/StudyCorner';
 import RoomQuiz from './RoomQuiz';
 
 type Room = {
@@ -95,7 +95,7 @@ export default function StudyRoom({ onOpenLogin }: { onOpenLogin: () => void }) 
           <h1>Hẹn nhau học <br/>tiếng Trung</h1>
           <p>Mỗi ngày đấu 6 từ, chia sẻ video yêu thích và rủ nhau đọc theo từng câu.</p>
         </div>
-        <ProgressiveImage src="/illustrations/friends_community.webp" width={800} height={500} alt="Những người bạn cùng trò chuyện" loading="eager" />
+        <StudyCorner key={user?.uid} owner={user?.uid} />
       </section>
       <div className="room-lanes">
         <section className="study-panel room-block">
@@ -194,6 +194,10 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
     </header>
     {error && <p role="alert">{error}</p>}
     {room && <>
+      <details className="room-corner study-panel">
+        <summary>Góc học 3D của bạn</summary>
+        <StudyCorner owner={user.uid}/>
+      </details>
       <div className="room-roll study-panel">
         <Flame className="text-primary"/>
         <div className="grow"><strong>{room.streak && [today, studyDay(Date.now() - 86400000)].includes(room.streak.lastDate) ? room.streak.count : 0} ngày liên tiếp</strong>

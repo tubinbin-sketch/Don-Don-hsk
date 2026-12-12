@@ -1,3 +1,5 @@
+import { CityTour } from './toys/CityTour';
+import { cities } from './toys/collection';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
@@ -702,9 +704,10 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
         data-testid="hsk-mastery-6level-overview"
         role="group"
         aria-label="Chọn cấp HSK"
-        className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-6"
+        className="city-route"
       >
         {levelSummaries.map((summary) => {
+          const city = cities[summary.level - 1];
           const isSelected = selectedLevel === summary.level;
           const total = Math.max(1, summary.totalCount);
           const segments: Array<{ lvl: MasteryLevel; pct: number }> = ([4, 3, 2, 1] as MasteryLevel[]).map(
@@ -724,6 +727,8 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
                 isSelected ? 'bg-primary-soft' : 'bg-surface hover:bg-surface-2'
               }`}
             >
+              <img src={'/models/' + city.model + '.webp'} width="136" height="128" alt="" loading="lazy"/>
+              <strong>{city.name}</strong>
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <span className={`whitespace-nowrap text-[13px] font-semibold ${isSelected ? 'text-primary' : 'text-ink'}`}>
                   HSK {summary.level}
@@ -755,6 +760,7 @@ export const HskMasteryHeatmap: React.FC<HskMasteryHeatmapProps> = ({
         })}
       </div>
 
+      <CityTour level={selectedLevel} study={level => { setSelectedLevel(level); setExpanded(true); }}/>
       {expanded ? (
       <>
       {/* Bản đồ chữ của cấp đang chọn */}

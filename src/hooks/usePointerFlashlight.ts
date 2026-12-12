@@ -118,7 +118,7 @@ export function usePointerFlashlight(selector = '[data-flashlight]', radius = FL
 }
 
 // Share one scroll frame for the illustration and the brush underline.
-export function useHeroParallax(selector = '.academy-hero-art') {
+export function useHeroParallax(selector: string) {
   useEffect(() => whileEnabled(POINTER_MOTION + ' and (min-width: 761px)', () => {
     const art = document.querySelector<HTMLElement>(selector);
     const stroke = document.querySelector<SVGPathElement>('.ink-stroke-accent path');

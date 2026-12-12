@@ -1,3 +1,4 @@
+import { TrophyCase } from '../toys/TrophyCase';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Award, Check, Flame, Lock, Target } from 'lucide-react';
 import {
@@ -101,6 +102,7 @@ export function AchievementShelf({
         </span>
       </div>
 
+      <TrophyCase achievements={achievements} />
       {warning ? (
         <StreakWarningCard message={warning} timeLeft={timeLeftLabel(current)} freezeHint={freezeCardHint(freezeCards ?? 0)} onAction={onAction && next ? () => onAction(next) : undefined} />
       ) : (

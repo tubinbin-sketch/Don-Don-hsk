@@ -1,3 +1,4 @@
+import { WordModel } from '../toys/WordModel';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MessageCircle, Mic, Snail, Square, Volume2 } from 'lucide-react';
@@ -134,6 +135,7 @@ export function LessonExample({ slide, showPinyin, showMeaning, rate, onUpdateIm
           <PronunciationResultBanner result={practice.result} error={practice.error} targetHanzi={sentence}
             onClose={practice.clearResult} onRetry={togglePractice} testId="speech-eval-result-card" />
           {sentence && <div className="lesson-example-links">
+            <WordModel word={slide.hanzi} library />
             <button type="button" data-testid="toggle-contextual-dialogue-btn" onClick={toggleMode} disabled={practice.isRecording}>
               <MessageCircle size={16} /> Hội thoại
             </button>

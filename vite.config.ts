@@ -68,6 +68,7 @@ export default defineConfig(() => {
             '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
             'illustrations/**/*.webp', 'illustrations/**/*.svg',
+            'models/**/*.webp', '**/stage-*.js', '**/vendor-three-*.js',
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
           navigateFallback: '/index.html',
@@ -110,6 +111,18 @@ export default defineConfig(() => {
                 cacheName: 'hsk-dictionary-cache',
                 expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 180 },
                 cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // Only install the 3D viewer and scenes the learner actually visits.
+              urlPattern: ({ url }) =>
+                url.origin === self.location.origin &&
+                /^\/(?:models\/[\w-]+\.(?:webp|glb)|assets\/(?:stage|vendor-three)-[\w-]+\.js)$/i.test(url.pathname),
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'dondon-3d',
+                expiration: { maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [200] },
               },
             },
             {
@@ -199,6 +212,7 @@ export default defineConfig(() => {
             : 'assets/[name]-[hash][extname]',
           manualChunks(moduleId) {
             if (moduleId.includes('node_modules')) {
+              if (moduleId.endsWith('/three/build/three.core.js')) return 'vendor-three';
               if (
                 moduleId.includes('@firebase/firestore') ||
                 moduleId.includes('firebase/firestore')

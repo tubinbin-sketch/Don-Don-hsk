@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { PictureWordCard, type PictureWordCardProps } from '../home/PictureWordCard';
 import { ProgressiveImage } from '../ProgressiveImage';
-import { SheepLogo } from '../brand/SheepLogo';
+import { WelcomeSheep } from '../toys/WelcomeSheep';
 import { useHeroParallax, usePointerFlashlight } from '../../hooks/usePointerFlashlight';
 import { useReveal } from '../../hooks/useReveal';
 import { lookupDestination } from '../../utils/lookupIntent';
@@ -194,7 +194,7 @@ export function PublicLandingPage({
 
   useReveal();
   usePointerFlashlight();
-  useHeroParallax();
+  useHeroParallax('.don-welcome');
 
   useEffect(() => {
     if (window.location.hash === '#hoc-qua-tranh') {
@@ -298,18 +298,7 @@ export function PublicLandingPage({
             </ul>
           </div>
         </div>
-        <picture className="academy-hero-art">
-          <source media="(max-width: 760px)" srcSet="/illustrations/riverside-tram-small.webp" />
-          <ProgressiveImage
-            src="/illustrations/riverside-tram.webp"
-            alt="Cừu DonDon vẫy chào từ chuyến tàu điện đỏ chạy dọc bờ sông qua phố cổ."
-            width={1983}
-            height={793}
-            loading="eager"
-            fetchPriority="high"
-            fallback={<SheepLogo className="h-28 w-28" />}
-          />
-        </picture>
+        <WelcomeSheep />
       </section>
 
       <div id="hoc-qua-tranh" className="public-picture-section reveal mx-auto max-w-6xl px-4 sm:px-6">

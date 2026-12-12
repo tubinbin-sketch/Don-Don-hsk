@@ -179,6 +179,18 @@ async function runE2EFlows() {
     // Flip the flashcard to view Pinyin + Vietnamese meaning
     await flipBtn.click();
     assert.equal(await flipBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByTestId('flashcard-front').getAttribute('aria-hidden'), 'true');
+    const back = page.getByTestId('flashcard-back');
+    assert.equal(await back.getAttribute('aria-hidden'), 'false');
+    await back.getByTestId('open-word-model').click();
+    const viewer = page.locator('dialog.model-dialog');
+    await viewer.locator('.toy-objects[data-model="water"]').waitFor();
+    await viewer.getByRole('button', { name: 'Vật mẫu tiếp theo' }).click();
+    assert.notEqual(await viewer.locator('.toy-objects').getAttribute('data-model'), 'water');
+    await page.keyboard.press('3');
+    await page.keyboard.press('Escape');
+    await viewer.waitFor({ state: 'detached' });
+    assert.equal(await flipBtn.getAttribute('aria-pressed'), 'true', '3D controls must not grade the card');
 
     await page.getByTestId('flashcard-speak-btn').click();
 
@@ -707,6 +719,12 @@ async function runE2EFlows() {
     }
     // Sáu thẻ cấp là chỗ chọn cấp duy nhất (đã bỏ dãy tab trùng trong khung bản đồ).
     assert.equal(await page.getByTestId('heatmap-level-tab-3').count(), 0);
+    await page.getByTestId('hsk-overview-card-3').click();
+    await page.getByTestId('tour-open').click();
+    await viewer.locator('.toy-cities[data-model="chengdu"]').waitFor();
+    await viewer.getByRole('button', { name: 'Trạm sau' }).click();
+    await viewer.getByRole('button', { name: 'Xem từ HSK 4' }).click();
+    assert.equal(await page.getByTestId('hsk-overview-card-4').getAttribute('aria-pressed'), 'true');
     await page.getByTestId('hsk-overview-card-3').click();
     assert.equal(await page.getByTestId('hsk-overview-card-3').getAttribute('aria-pressed'), 'true');
     assert.match((await page.getByTestId('heatmap-selected-level').textContent()) || '', /HSK 3/);
