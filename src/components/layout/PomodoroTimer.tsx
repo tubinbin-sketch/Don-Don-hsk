@@ -235,11 +235,11 @@ export function PomodoroTimer() {
         }
         title="Đồng hồ Pomodoro"
         onClick={() => setOpen((v) => !v)}
-        className={`relative inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 rounded-xl px-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-          active ? 'bg-surface-2 lg-solid sm:pr-2.5' : 'hover:bg-surface-2'
+        className={`relative inline-flex items-center justify-center gap-1.5 h-10 min-w-10 rounded-xl px-2 border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+          active ? 'border-border bg-surface-2 lg-solid sm:pr-2.5' : 'border-transparent hover:border-border hover:bg-surface-2'
         }`}
       >
-        <TomatoIcon className="h-7 w-7" />
+        <TomatoIcon className="h-6 w-6" />
         {active && (
           // Màn hình hẹp: chỉ hiện chấm báo đang chạy để thanh trên không chật.
           <span

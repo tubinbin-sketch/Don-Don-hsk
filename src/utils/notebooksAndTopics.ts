@@ -309,7 +309,7 @@ export function addMnemonicForWord(params: {
   const nextEntry: MnemonicEntry = {
     id: `mn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     hanzi: cleanHanzi,
-    authorName: params.authorName || (params.isAiGenerated ? 'Trợ giảng AI HSK' : 'Học viên HANU'),
+    authorName: params.authorName || (params.isAiGenerated ? 'Trợ giảng 墩墩' : 'Học viên'),
     isAiGenerated: Boolean(params.isAiGenerated),
     content: cleanContent,
     upvotes: params.isAiGenerated ? 12 : 1,

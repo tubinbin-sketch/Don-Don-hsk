@@ -1186,7 +1186,7 @@ export default function App() {
     id: 'literature',
     label: 'Ngữ pháp & Văn học',
     shortLabel: 'Văn học',
-    icon: Sparkles,
+    icon: BookOpen,
     onSelect: () => goStudent('/van-hoc'),
     testId: 'nav-literature',
     hanzi: '语法',
@@ -1430,10 +1430,13 @@ export default function App() {
           >
             <Avatar name={userProfile.name} size={32} />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block text-sm font-semibold text-ink">{displayName}</span>
-              <span className="block text-[11px] text-ink-muted mt-0.5 whitespace-nowrap">
-                {roleLabel}
-                {userProfile.classCode ? ` · Lớp ${userProfile.classCode}` : ''}
+              <span className="block truncate text-[13.5px] font-semibold text-ink">{displayName}</span>
+              <span className="block truncate text-[11px] text-ink-subtle mt-0.5">
+                {userProfile.classCode
+                  ? `${roleLabel} · Lớp ${userProfile.classCode}`
+                  : displayName === roleLabel && !userProfile.email
+                  ? 'Đăng nhập · Đồng bộ'
+                  : roleLabel}
               </span>
             </span>
             <LogIn className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
@@ -1511,10 +1514,10 @@ export default function App() {
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
-              className="interactive-spring-pill hidden lg:inline-flex items-center justify-center gap-2 min-h-11 min-w-11 pl-1.5 pr-1.5 sm:pr-3 rounded-xl liquid-glass-bar hover:brightness-110 active:scale-[0.96] text-sm font-medium text-ink transition cursor-pointer shrink-0"
+              className="hidden lg:inline-flex items-center justify-center gap-2 h-10 pl-1.5 pr-3.5 rounded-xl border border-border bg-surface hover:border-border-strong hover:bg-surface-2/70 active:scale-[0.98] text-[13.5px] font-semibold text-ink shadow-[0_1px_2px_rgb(35_26_20/0.04)] transition-all cursor-pointer shrink-0"
               title="Hỏi trợ giảng 墩墩"
             >
-              <GlassIcon icon={Drum} size="sm" tone="solid" className="companion-idle-breathe" />
+              <GlassIcon icon={Drum} size="sm" tone="solid" className="!h-7 !w-7 !rounded-lg companion-idle-breathe" />
               <span className="hidden sm:inline">Hỏi 墩墩</span>
               <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
             </button>
@@ -1529,19 +1532,9 @@ export default function App() {
                 aria-label="Cài đặt, giao diện và tài khoản"
                 title="Cài đặt"
                 onClick={() => setSettingsMenuOpen((v) => !v)}
-                className="relative hidden lg:inline-flex items-center justify-center min-w-11 min-h-11 rounded-xl cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus transition-colors"
+                className="relative hidden lg:inline-flex items-center justify-center h-10 w-10 rounded-xl border border-transparent hover:border-border cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus transition-colors"
               >
-                <Settings className="h-5 w-5" aria-hidden="true" />
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full border-2 border-surface ${
-                    syncStatus === 'offline'
-                      ? 'bg-ink-subtle'
-                      : syncStatus === 'syncing'
-                      ? 'bg-highlight'
-                      : 'bg-success'
-                  }`}
-                />
+                <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
 
               {settingsMenuOpen && (

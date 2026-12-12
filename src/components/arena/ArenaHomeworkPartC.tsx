@@ -80,8 +80,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
               </h2>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-              <Sparkles className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-              AI hỗ trợ chấm câu sau khi nộp
+              Tự động chấm nháp câu viết sau khi nộp
             </span>
           </div>
 
@@ -187,7 +186,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                             ) : (
                               <X className="h-4 w-4 shrink-0" aria-hidden="true" />
                             )}
-                            <span>{aiResult.isCorrect ? 'Đúng (AI chấm)' : 'Chưa đúng (AI chấm)'}</span>
+                            <span>{aiResult.isCorrect ? 'Đạt yêu cầu' : 'Cần sửa lại'}</span>
                           </div>
                           <span className="rounded-lg bg-surface/80 px-2.5 py-0.5 text-xs font-bold text-ink tabular-nums">
                             {aiResult.score}/100 điểm
@@ -199,7 +198,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                           className="flex items-center gap-2 rounded-xl bg-primary-soft p-3 text-sm text-primary"
                         >
                           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                          <span>AI đang chấm câu này…</span>
+                          <span>Đang kiểm tra câu viết…</span>
                         </div>
                       ) : aiGradingStatus === 'failed' ? (
                         <div
@@ -209,7 +208,7 @@ export const ArenaHomeworkPartC: React.FC<ArenaHomeworkPartCProps> = ({
                         >
                           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                           <span>
-                            <strong>AI chưa chấm được.</strong>{' '}
+                            <strong>Chưa chấm tự động được câu này.</strong>{' '}
                             {userText.trim()
                               ? 'Bài làm của bạn vẫn đã được lưu để giáo viên xem.'
                               : 'Bạn chưa trả lời câu này.'}

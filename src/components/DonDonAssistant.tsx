@@ -514,7 +514,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                     fallbackNotice: enriched.fallbackNotice,
                     aiError:
                       enriched.fallbackNotice ||
-                      'Kết nối AI Trợ giảng 墩墩 bị gián đoạn hoặc quá thời gian chờ.',
+                      'Kết nối trợ giảng 墩墩 bị gián đoạn hoặc quá thời gian chờ.',
                     retryPayload: { actionType, queryText },
                   }
                 : m
@@ -557,7 +557,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                 aiError:
                   err instanceof Error
                     ? err.message
-                    : 'Không thể kết nối AI Trợ giảng 墩墩 lúc này.',
+                    : 'Không thể kết nối trợ giảng 墩墩 lúc này.',
                 retryPayload: { actionType, queryText },
               }
             : m
@@ -791,12 +791,11 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         >
           <span className="relative w-8 h-8 rounded-xl bg-primary text-on-primary inline-flex items-center justify-center shadow-sm">
             <Drum className="w-4 h-4" aria-hidden="true" />
-            <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-surface" />
           </span>
           <span className="hidden sm:flex flex-col items-start leading-tight">
             <span className="text-xs font-bold text-ink">Trợ giảng 墩墩</span>
             <span className="text-[10px] text-ink-muted font-medium">
-              {activeSlide?.hanzi ? `Từ: ${activeSlide.hanzi}` : 'Hỏi nhanh AI'}
+              {activeSlide?.hanzi ? `Từ: ${activeSlide.hanzi}` : 'Hỏi nhanh 墩墩'}
             </span>
           </span>
           <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-2 border border-border text-[10px] font-mono font-semibold text-ink-muted">
@@ -1389,7 +1388,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         </form>
 
         <p data-testid="binbin-footer-label" className="text-[11px] text-ink-subtle text-center">
-          墩墩 dùng AI và có thể nhầm — hãy kiểm tra lại với giáo viên khi cần.
+          Gợi ý từ 墩墩 mang tính tham khảo — hãy đối chiếu lại với giáo viên khi cần.
         </p>
       </div>
     </div>

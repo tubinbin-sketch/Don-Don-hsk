@@ -118,11 +118,11 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 font-semibold text-warning">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                Điểm AI chấm nháp phần tự luận
+                <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
+                Bản chấm nháp phần tự luận
               </span>
               <span className="font-bold text-ink tabular-nums">
-                TB AI: {aiGrading.averageScore ?? 0}/100 ({aiGrading.correctCount}/{aiGrading.totalCount} câu đạt)
+                Điểm nháp: {aiGrading.averageScore ?? 0}/100 ({aiGrading.correctCount}/{aiGrading.totalCount} câu đạt)
               </span>
             </div>
             <div
@@ -131,7 +131,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
             >
               <div className="hidden lg:grid grid-cols-2 gap-3 px-1 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
                 <span>Bài làm của học viên</span>
-                <span>Gợi ý của AI</span>
+                <span>Gợi ý sửa câu</span>
               </div>
               {aiGrading.results.map((item, idx) => {
                 const matchedQ = (activeAssignment?.essayList || []).find(
@@ -159,8 +159,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                     <div className="rounded-lg border border-warning/30 bg-surface/90 p-3 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 font-semibold text-warning">
-                          <Sparkles className="w-3 h-3" aria-hidden="true" />
-                          AI
+                          Gợi ý
                         </span>
                         <span className="font-semibold tabular-nums text-primary">
                           {item.score}/100

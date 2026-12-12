@@ -32,16 +32,22 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-2.5 min-h-11 rounded-xl cursor-pointer"
+      className="group inline-flex items-center gap-2.5 min-h-10 rounded-xl cursor-pointer text-left"
       aria-label="DonDon HSK — về trang tổng quan"
     >
-      <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-tint-amber ring-1 ring-border" aria-hidden="true">
-        <SheepLogo className="h-10 w-10" />
-        <span lang="zh-CN" className="cn-seal absolute -right-1.5 -bottom-1.5 h-5 w-5 text-[11px] !rounded-md">学</span>
+      <span
+        className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 ring-1 ring-border-strong/70 transition-transform duration-200 group-hover:scale-[1.03]"
+        aria-hidden="true"
+      >
+        <SheepLogo className="h-9 w-9" />
       </span>
-      <span className="leading-tight text-left">
-        <span className="block whitespace-nowrap font-dondon text-xl font-bold tracking-tight text-ink">DonDon HSK</span>
-        <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-text">汉萌羊 · 中文</span>
+      <span className="leading-tight">
+        <span className="block whitespace-nowrap font-dondon text-[1.15rem] font-bold tracking-tight text-ink">
+          DonDon HSK
+        </span>
+        <span className="block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary-text/90">
+          汉萌羊 · 中文
+        </span>
       </span>
     </button>
   );
@@ -160,7 +166,7 @@ export function AppSidebar({
         }`}
         aria-label="Điều hướng chính"
       >
-        <div className="px-4 pt-4 pb-3 shrink-0 flex items-start justify-between gap-2">
+        <div className="px-3.5 pt-3.5 pb-3 shrink-0 flex items-center justify-between gap-2">
           <BrandMark onClick={onHome} />
           {onTogglePinned && (
             <button
@@ -170,7 +176,7 @@ export function AppSidebar({
               aria-pressed={pinned}
               aria-label={pinned ? 'Bỏ ghim: tự ẩn thanh bên' : 'Ghim thanh bên'}
               title={pinned ? 'Bỏ ghim (tự ẩn thanh bên)' : 'Ghim thanh bên'}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink-muted hover:text-ink hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               {pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
             </button>
@@ -179,14 +185,14 @@ export function AppSidebar({
 
         <nav
           ref={navRef}
-          className="relative flex-1 overflow-y-auto px-3 pb-4 space-y-4"
+          className="relative flex-1 overflow-y-auto px-3 pb-3 space-y-2.5"
           aria-label="Mục chính"
         >
           {pillRect && (
             <span
               aria-hidden="true"
               data-testid="app-sidebar-active-pill"
-              className="pointer-events-none absolute left-3 right-3 rounded-xl bg-primary-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--token-primary)_32%,transparent),0_8px_20px_-10px_color-mix(in_oklab,var(--token-primary)_50%,transparent)] transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              className="pointer-events-none absolute left-3 right-3 rounded-xl bg-primary-soft/90 ring-1 ring-inset ring-primary/15 transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               style={{
                 top: 0,
                 height: `${pillRect.height}px`,
@@ -199,11 +205,10 @@ export function AppSidebar({
               {section.label && (
                 <div
                   data-skill={SKILL_BY_SECTION_ID[section.id]}
-                  className="flex items-baseline gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle"
+                  className="flex items-baseline gap-1.5 px-3 pt-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-ink-subtle"
                 >
-                  {SKILL_BY_SECTION_ID[section.id] && <span aria-hidden="true" className="nav-skill-dot" />}
                   {section.hanzi && (
-                    <span lang="zh-CN" className={`font-hanzi text-[13px] font-bold normal-case tracking-[0.15em] ${SKILL_BY_SECTION_ID[section.id] ? 'skill-text' : 'text-primary-text'}`}>
+                    <span lang="zh-CN" className="font-hanzi text-[12px] font-semibold normal-case tracking-[0.08em] text-ink-muted/85">
                       {section.hanzi}
                     </span>
                   )}
@@ -242,7 +247,7 @@ export function AppSidebar({
                           <Lock className="!w-3.5 !h-3.5 text-ink-subtle" aria-label="Cần đăng nhập giáo viên" />
                         )}
                         {item.badge !== undefined && !item.locked && (
-                          <span className="min-w-6 px-1.5 py-0.5 rounded-md bg-surface-2 text-ink-muted text-xs font-medium tabular-nums text-center">
+                          <span className="min-w-5 px-1.5 py-0.5 rounded-md bg-surface-2 text-ink-muted text-[11px] font-medium tabular-nums text-center">
                             {item.badge}
                           </span>
                         )}
@@ -255,8 +260,7 @@ export function AppSidebar({
           ))}
         </nav>
 
-        <div aria-hidden="true" className="cn-fret mx-4 shrink-0" />
-        <div className="shrink-0 p-3">{footer}</div>
+        <div className="shrink-0 border-t border-border/80 px-3 py-2.5">{footer}</div>
       </aside>
     </>
   );

@@ -647,13 +647,13 @@ export const BinBinAiShadowingGenerator: React.FC<{
         if (Array.isArray(data.lines) && data.lines.length > 0) {
           const built: GradedShadowArticle = {
             id: `ai-custom-${Date.now()}`,
-            title: data.title || `AI ${SHADOWING_TOPIC_LABELS[topic]}`,
-            titleVi: data.titleVi || `Bài luyện AI (${SHADOWING_TOPIC_LABELS[topic]})`,
+            title: data.title || SHADOWING_TOPIC_LABELS[topic],
+            titleVi: data.titleVi || `Bài luyện nghe (${SHADOWING_TOPIC_LABELS[topic]})`,
             topic,
             hskLevel,
             format,
             durationSec: data.lines.length * 6,
-            summaryVi: data.summaryVi || 'Được tạo tự động bởi BinBin AI Shadowing Studio.',
+            summaryVi: data.summaryVi || 'Biên soạn riêng theo chủ đề và từ vựng của bạn.',
             grammarNote: data.grammarNote || 'Chú ý biến điệu thanh 3 và ngắt nhịp tự nhiên.',
             keyVocab: targetWords,
             lines: data.lines.map((l: any, idx: number) => ({
@@ -692,9 +692,8 @@ export const BinBinAiShadowingGenerator: React.FC<{
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-ink">
-            BinBin AI Shadowing Studio — Tạo bản tin & Hội thoại phân vai A/B
+            Biên soạn bài nghe — Tạo bản tin &amp; Hội thoại phân vai A/B
           </h3>
         </div>
         <span className="text-xs text-ink-muted">
@@ -706,7 +705,7 @@ export const BinBinAiShadowingGenerator: React.FC<{
         <label className="space-y-1 text-xs text-ink-muted">
           <span>Cấp độ mục tiêu</span>
           <select
-            aria-label="Cấp độ HSK bài đọc AI"
+            aria-label="Cấp độ HSK bài đọc"
             value={hskLevel}
             onChange={(e) => setHskLevel(Number(e.target.value))}
             className="w-full h-9 rounded-xl border border-border bg-surface px-2.5 text-sm text-ink"
@@ -722,7 +721,7 @@ export const BinBinAiShadowingGenerator: React.FC<{
         <label className="space-y-1 text-xs text-ink-muted">
           <span>Chủ đề thực tế</span>
           <select
-            aria-label="Chủ đề bài đọc AI"
+            aria-label="Chủ đề bài đọc"
             value={topic}
             onChange={(e) => setTopic(e.target.value as Exclude<ShadowingTopicCategory, 'all'>)}
             className="w-full h-9 rounded-xl border border-border bg-surface px-2.5 text-sm text-ink"
@@ -740,7 +739,7 @@ export const BinBinAiShadowingGenerator: React.FC<{
         <label className="space-y-1 text-xs text-ink-muted">
           <span>Định dạng luyện nói</span>
           <select
-            aria-label="Định dạng bài đọc AI"
+            aria-label="Định dạng bài đọc"
             value={format}
             onChange={(e) => setFormat(e.target.value as 'dialogue' | 'news')}
             className="w-full h-9 rounded-xl border border-border bg-surface px-2.5 text-sm text-ink"
@@ -774,7 +773,6 @@ export const BinBinAiShadowingGenerator: React.FC<{
           onClick={handleGenerate}
           className="inline-flex items-center gap-1.5 min-h-9 rounded-xl bg-primary text-on-primary px-4 text-xs font-semibold cursor-pointer hover:opacity-95 disabled:opacity-50"
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           {loading ? 'Đang biên soạn…' : 'Tạo bài luyện Shadowing ngay'}
         </button>
       </div>

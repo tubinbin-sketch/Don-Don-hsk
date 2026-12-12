@@ -455,24 +455,27 @@ export const StrokeWritingStudio = forwardRef<
         })}
       </div>
 
-      {/* Character facts */}
-      <dl className="grid grid-cols-3 gap-2 text-center" data-testid="writing-char-stats">
-        <div className="rounded-2xl liquid-glass-bar px-2 py-2">
-          <dt className="text-[11px] text-ink-subtle">Tổng số nét</dt>
+      {/* Character facts — unified hairline-divided strip */}
+      <dl
+        className="grid grid-cols-3 divide-x divide-border/80 rounded-2xl border border-border/80 bg-surface-2/45 py-2 text-center"
+        data-testid="writing-char-stats"
+      >
+        <div className="px-2">
+          <dt className="text-[11px] font-medium text-ink-subtle">Tổng số nét</dt>
           <dd className="text-lg font-semibold text-ink tabular-nums" data-testid="inline-stroke-counter">
             <span key={`cnt-${counter}`} className="text-primary animate-counter-pop">{counter}</span>
             <span className="text-ink-subtle text-sm">/{total}</span>
           </dd>
         </div>
-        <div className="rounded-2xl liquid-glass-bar px-2 py-2">
-          <dt className="text-[11px] text-ink-subtle">Bộ thủ chính</dt>
+        <div className="px-2">
+          <dt className="text-[11px] font-medium text-ink-subtle">Bộ thủ chính</dt>
           <dd className="text-sm font-semibold text-ink leading-tight">
             <span lang="zh-CN" className="font-hanzi text-lg">{info.radicalGlyph || '—'}</span>{' '}
             <span className="block truncate text-[11px] font-normal text-ink-muted">{info.radicalName}</span>
           </dd>
         </div>
-        <div className="rounded-2xl liquid-glass-bar px-2 py-2">
-          <dt className="text-[11px] text-ink-subtle">Cấu trúc</dt>
+        <div className="px-2">
+          <dt className="text-[11px] font-medium text-ink-subtle">Cấu trúc</dt>
           <dd className="text-sm font-semibold text-ink leading-tight">
             {info.structure ? STRUCTURE_LABELS[info.structure].label : '—'}
             {info.structure && (

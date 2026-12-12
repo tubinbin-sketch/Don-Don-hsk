@@ -91,7 +91,7 @@ type SubmissionFilter = 'all' | 'unsubmitted' | 'pending' | 'graded';
 const TEACHER_SECTIONS: { id: TeacherSection; label: string; icon: typeof Users }[] = [
   { id: 'lop', label: 'Quản lý lớp', icon: Users },
   { id: 'giao-bai', label: 'Giao bài tập', icon: ClipboardList },
-  { id: 'cham-bai', label: 'Chấm bài AI', icon: Sparkles },
+  { id: 'cham-bai', label: 'Chấm bài', icon: ClipboardCheck },
   { id: 'bao-cao', label: 'Báo cáo', icon: BarChart3 },
 ];
 
@@ -961,13 +961,13 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       )}
 
       {activeTab === 'cham-bai' && (
-        <div className="space-y-4" role="tabpanel" aria-label="Chấm bài AI">
+        <div className="space-y-4" role="tabpanel" aria-label="Chấm bài">
           <RoomHeader
             skill="write"
             icon={ClipboardCheck}
-            title="Chấm bài AI"
+            title="Chấm bài"
             hanzi="批改作业"
-            description="Xem bài nộp, chấm bằng AI và gửi nhận xét"
+            description="Xem bài nộp, rà soát chấm nháp và gửi nhận xét"
             badge={submissionCounts.pending > 0 ? `${submissionCounts.pending} chờ chấm` : undefined}
             testId="grading-room-header"
           />

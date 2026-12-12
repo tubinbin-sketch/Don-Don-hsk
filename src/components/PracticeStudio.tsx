@@ -71,7 +71,7 @@ const TABS: { id: PracticeTab; label: string; icon: typeof Puzzle }[] = [
   { id: 'dien-tu', label: 'Điền từ (Cloze)', icon: HelpCircle },
   { id: 'phan-xa-thanh', label: 'Phản xạ Thanh điệu', icon: Music2 },
   { id: 'viet-chu-mu', label: 'Viết chữ mù & 2 chiều', icon: EyeOff },
-  { id: 'cham-viet-ai', label: 'Chấm viết HSK AI', icon: FileCheck2 },
+  { id: 'cham-viet-ai', label: 'Chấm bài viết HSK', icon: FileCheck2 },
   { id: 'luyen-thi-hskk', label: 'Luyện thi HSKK & Phản xạ 60s', icon: Mic },
 ];
 
@@ -710,7 +710,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
     },
     {
       id: 'cham-viet-ai',
-      title: 'Chấm viết AI',
+      title: 'Chấm bài viết',
       subtitle: 'Đặt câu với từ khóa HSK và nhận góp ý ngữ pháp',
       badge: 'Tự luận',
       tintClass: 'bg-tint-teal text-tint-teal-fg',
@@ -1232,7 +1232,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         >
           <div>
             <h3 className="text-lg font-semibold text-ink">
-              Chấm bài viết HSK bằng AI (HSK Writing Rubric Grader)
+              Chấm bài viết HSK theo tiêu chí chấm thi
             </h3>
             <p className="text-xs text-ink-muted">
               Đặt câu hoặc viết đoạn văn ngắn có sử dụng các từ khóa mục tiêu:{' '}
@@ -1269,7 +1269,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
               onClick={handleGradeWriting}
               className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-hover cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" />
+              <FileCheck2 className="w-4 h-4" />
               {isGradingWriting ? 'Đang chấm bài...' : 'Chấm điểm bài viết'}
             </button>
           </div>

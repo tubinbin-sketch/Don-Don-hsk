@@ -145,7 +145,7 @@ export const TeacherControlOverview: React.FC<TeacherControlOverviewProps> = ({
                 Giao nhanh từ đề HSK có sẵn
               </span>
               <span className="text-[11px] text-ink-muted">
-                Gồm Trắc nghiệm, Sắp xếp &amp; Tự luận AI chấm nháp
+                Gồm Trắc nghiệm, Sắp xếp &amp; Tự luận có gợi ý chấm nháp
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

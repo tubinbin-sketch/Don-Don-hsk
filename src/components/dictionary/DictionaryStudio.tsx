@@ -75,6 +75,18 @@ type DictionaryMode = 'translate' | 'search' | 'grammar' | 'radicals' | 'analyze
 /** Chờ người học gõ xong mới tra, nên ô tra từ không giật trên điện thoại. */
 const DEBOUNCE_MS = 150;
 
+/** Từ gợi ý sẵn để thanh gợi ý không bao giờ trống khi kho từ điển đang tải nền. */
+const INSTANT_SUGGESTIONS: { hanzi: string; pinyin: string; meaning: string }[] = [
+  { hanzi: '你好', pinyin: 'nǐ hǎo', meaning: 'xin chào' },
+  { hanzi: '学习', pinyin: 'xuéxí', meaning: 'học tập' },
+  { hanzi: '谢谢', pinyin: 'xièxie', meaning: 'cảm ơn' },
+  { hanzi: '中国', pinyin: 'Zhōngguó', meaning: 'Trung Quốc' },
+  { hanzi: '朋友', pinyin: 'péngyou', meaning: 'bạn bè' },
+  { hanzi: '工作', pinyin: 'gōngzuò', meaning: 'công việc' },
+  { hanzi: '时间', pinyin: 'shíjiān', meaning: 'thời gian' },
+  { hanzi: '喜欢', pinyin: 'xǐhuan', meaning: 'thích' },
+];
+
 function entryToSlide(entry: DictEntry, index: number): VocabSlide | null {
   return createCustomVocabSlide(
     {
@@ -638,13 +650,18 @@ export function DictionaryStudio({
               <History className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
               {recent.length > 0 ? 'Lịch sử tra gần đây:' : 'Từ gợi ý:'}
             </span>
-            {(recent.length > 0 ? recent.slice(0, 8) : suggested.slice(0, 8).map((s) => s.hanzi)).map((word) => (
+            {(recent.length > 0
+              ? recent.slice(0, 8)
+              : suggested.length > 0
+              ? suggested.slice(0, 8).map((s) => s.hanzi)
+              : INSTANT_SUGGESTIONS.map((s) => s.hanzi)
+            ).map((word) => (
               <button
                 key={word}
                 type="button"
                 onClick={() => openByHanzi(word)}
                 lang="zh-CN"
-                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary font-hanzi text-sm font-medium text-ink border border-border/70 transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary-text font-hanzi text-sm font-medium text-ink border border-border/70 transition-colors cursor-pointer"
               >
                 {word}
               </button>
@@ -838,25 +855,39 @@ export function DictionaryStudio({
                 </section>
               )}
 
-              <section className="rounded-2xl border border-border bg-surface p-4">
+              <section className="rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card)">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <Sparkles className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-primary-text" aria-hidden="true" />
                   Gợi ý tra thử
                 </h3>
                 <ul className="mt-2.5 flex flex-wrap gap-1.5" data-testid="dictionary-suggested">
-                  {suggested.map((entry) => (
-                    <li key={entry.hanzi}>
-                      <button
-                        type="button"
-                        onClick={() => openWord(entry)}
-                        lang="zh-CN"
-                        title={`${entry.pinyin} — ${entry.meaning}`}
-                        className="min-h-9 rounded-lg bg-surface-2 px-2.5 font-hanzi text-base text-ink hover:bg-primary-soft hover:text-primary cursor-pointer"
-                      >
-                        {entry.hanzi}
-                      </button>
-                    </li>
-                  ))}
+                  {suggested.length > 0
+                    ? suggested.map((entry) => (
+                        <li key={entry.hanzi}>
+                          <button
+                            type="button"
+                            onClick={() => openWord(entry)}
+                            lang="zh-CN"
+                            title={`${entry.pinyin} — ${entry.meaning}`}
+                            className="min-h-9 rounded-xl bg-surface-2/85 border border-border/70 px-3 font-hanzi text-[15px] text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
+                          >
+                            {entry.hanzi}
+                          </button>
+                        </li>
+                      ))
+                    : INSTANT_SUGGESTIONS.map((item) => (
+                        <li key={item.hanzi}>
+                          <button
+                            type="button"
+                            onClick={() => openByHanzi(item.hanzi)}
+                            lang="zh-CN"
+                            title={`${item.pinyin} — ${item.meaning}`}
+                            className="min-h-9 rounded-xl bg-surface-2/85 border border-border/70 px-3 font-hanzi text-[15px] text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
+                          >
+                            {item.hanzi}
+                          </button>
+                        </li>
+                      ))}
                 </ul>
               </section>
 
@@ -1010,65 +1041,81 @@ export function DictionaryStudio({
               />
             </>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div
                 data-testid="dictionary-placeholder"
-                className="grid min-h-48 place-items-center rounded-3xl border border-dashed border-border bg-surface/60 p-6 text-center"
+                className="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-7 shadow-(--ds-shadow-card)"
               >
-                <div className="space-y-2 max-w-md">
-                  <GlassIcon icon={Search} size="lg" tone="gold" className="mx-auto" />
-                  <p className="text-sm font-semibold text-ink">
-                    Chưa chọn từ nào
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    Gõ vào ô tìm phía trên hoặc chọn một từ gợi ý để xem nghĩa, âm Hán Việt, bộ thủ,
-                    chiết tự, câu ví dụ và mẹo nhớ.
-                  </p>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <GlassIcon icon={Search} size="lg" tone="gold" className="shrink-0" />
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-[15px] font-semibold text-ink">
+                      Tra nhanh từ vựng, chiết tự &amp; ví dụ thực tế
+                    </p>
+                    <p className="text-xs leading-relaxed text-ink-muted">
+                      Nhập chữ Hán, pinyin không dấu, số thanh điệu hoặc nghĩa tiếng Việt vào ô tìm phía trên — hoặc chọn một từ nổi bật bên dưới.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2 pt-3 border-t border-border/75">
+                  {INSTANT_SUGGESTIONS.slice(0, 4).map((item) => (
+                    <button
+                      key={item.hanzi}
+                      type="button"
+                      onClick={() => openByHanzi(item.hanzi)}
+                      className="inline-flex items-baseline gap-1.5 rounded-xl border border-border bg-surface-2/60 px-3 py-1.5 text-left hover:border-primary/35 hover:bg-primary-soft/60 transition-colors cursor-pointer"
+                    >
+                      <span lang="zh-CN" className="font-hanzi text-[15px] font-semibold text-ink">
+                        {item.hanzi}
+                      </span>
+                      <span className="text-xs text-primary-text font-medium">{item.pinyin}</span>
+                      <span className="text-xs text-ink-muted">· {item.meaning}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* 8 Curated Topic Vocabulary Decks */}
-              <section
-                data-testid="dictionary-topic-decks"
-                className="rounded-3xl bg-surface border border-border p-5 space-y-3"
-              >
-                <div>
-                  <h3 className="text-sm font-semibold text-ink">
-                    Bộ từ vựng theo Chủ đề chuyên sâu (8 Chủ đề HSK 1–6)
-                  </h3>
-                  <p className="text-xs text-ink-muted">
-                    Chọn chủ đề để tra nhanh hoặc bấm “Ôn tập bộ này” trong Flashcard 3D SRS
-                  </p>
+              {/* 8 Curated Topic Vocabulary Decks — single-elevation editorial cards (no nested card-in-card) */}
+              <section data-testid="dictionary-topic-decks" className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+                  <div>
+                    <h3 className="text-[15px] font-semibold text-ink">
+                      Bộ từ vựng theo chủ đề <span className="font-normal text-ink-muted">· HSK 1–6</span>
+                    </h3>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      Chọn từng từ để tra nghĩa chi tiết hoặc mở toàn bộ chủ đề trong Flashcard SRS
+                    </p>
+                  </div>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   {PREBUILT_TOPIC_DECKS.map((deck) => (
                     <div
                       key={deck.id}
                       data-testid={`topic-deck-${deck.id}`}
-                      className="rounded-2xl bg-surface-2/80 border border-border p-3.5 flex flex-col justify-between gap-2"
+                      className="rounded-2xl bg-surface border border-border p-4 shadow-(--ds-shadow-card) hover:border-border-strong transition-colors flex flex-col justify-between gap-3"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-ink">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-[13.5px] font-semibold text-ink leading-snug">
                             {deck.name}{' '}
-                            <span lang="zh-CN" className="font-hanzi text-primary">
-                              ({deck.chineseTitle})
+                            <span lang="zh-CN" className="font-hanzi font-medium text-primary-text/90">
+                              {deck.chineseTitle}
                             </span>
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-surface text-[10px] font-semibold text-ink-muted">
+                          <span className="shrink-0 text-[11px] font-semibold text-ink-subtle tabular-nums">
                             {deck.badge}
                           </span>
                         </div>
-                        <p className="text-[11px] text-ink-muted mt-0.5">{deck.description}</p>
+                        <p className="text-xs text-ink-muted mt-1 leading-relaxed">{deck.description}</p>
                       </div>
-                      <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex items-end justify-between gap-2 pt-2 border-t border-border/60">
                         <div className="flex flex-wrap gap-1">
                           {deck.words.map((w) => (
                             <button
                               key={w.hanzi}
                               type="button"
                               onClick={() => openByHanzi(w.hanzi)}
-                              className="px-2 py-0.5 rounded-md bg-surface text-xs font-hanzi font-semibold text-ink hover:text-primary border border-border cursor-pointer"
+                              className="px-2 py-0.5 rounded-lg bg-surface-2/80 text-xs font-hanzi font-medium text-ink hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
                             >
                               {w.hanzi}
                             </button>
@@ -1078,7 +1125,7 @@ export function DictionaryStudio({
                           type="button"
                           data-testid={`topic-deck-review-${deck.id}`}
                           onClick={() => handleReviewDeckInFlashcards(deck.name, deck.words)}
-                          className="h-7 px-2.5 rounded-lg bg-primary text-on-primary text-[11px] font-semibold shrink-0 cursor-pointer"
+                          className="h-7 px-2.5 rounded-lg bg-primary-soft text-primary-text hover:bg-primary hover:text-on-primary text-[11.5px] font-semibold shrink-0 transition-colors cursor-pointer"
                         >
                           Ôn tập
                         </button>

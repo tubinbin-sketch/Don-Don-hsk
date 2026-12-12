@@ -220,7 +220,7 @@ export function HeaderQuickSearch({
       }}
     >
       <Search
-        className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-ink-subtle"
+        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle"
         aria-hidden="true"
       />
       <input
@@ -250,21 +250,21 @@ export function HeaderQuickSearch({
         spellCheck={false}
         aria-label="Tìm trong web: từ vựng, bài học, tính năng"
         placeholder="Tìm từ, bài học, tính năng…"
-        className="lg-solid w-full min-h-12 rounded-full border border-border bg-surface pl-11 pr-14 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+        className="lg-solid w-full h-10 rounded-xl border border-border/90 bg-surface-2/55 pl-10 pr-12 text-[13.5px] text-ink placeholder:text-ink-subtle transition-colors hover:border-border-strong focus:bg-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
       {mobileOpen ? (
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Đóng ô tìm kiếm"
-          className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink-muted hover:bg-surface-2 cursor-pointer"
+          className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-ink-muted hover:bg-surface-2 cursor-pointer"
         >
-          <X className="h-4.5 w-4.5" aria-hidden="true" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : (
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-ink-muted"
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border-strong/70 bg-surface px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-subtle"
         >
           /
         </kbd>

@@ -236,14 +236,13 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                           data-testid={`teacher-ai-review-badge-${cardKey}`}
                           className="inline-flex items-center gap-1 rounded-md bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning"
                         >
-                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          <span>AI chấm, giáo viên duyệt lại</span>
+                          <span>Đã chấm nháp · chờ giáo viên duyệt</span>
                         </span>
                         <span
                           data-testid={`teacher-ai-avg-score-${cardKey}`}
                           className="font-bold text-ink tabular-nums"
                         >
-                          Điểm AI TB: {aiGrading.averageScore ?? 0}/100
+                          Điểm nháp TB: {aiGrading.averageScore ?? 0}/100
                         </span>
                       </div>
 
@@ -258,7 +257,7 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                         className="group rounded-lg border border-border bg-surface/90"
                       >
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold text-ink select-none hover:bg-surface-2/70 rounded-lg">
-                          <span>Xem giải thích AI từng câu ({aiGrading.results.length} câu)</span>
+                          <span>Xem nhận xét từng câu ({aiGrading.results.length} câu)</span>
                           <ChevronDown
                             className="h-3.5 w-3.5 text-ink-muted transition-transform group-open:rotate-180 shrink-0"
                             aria-hidden="true"
@@ -334,7 +333,7 @@ export const ClassroomGradingGrid: React.FC<ClassroomGradingGridProps> = ({
                     >
                       <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-subtle" aria-hidden="true" />
                       <span className="leading-snug">
-                        AI chưa xác thực — chưa lưu điểm AI, giáo viên tự duyệt phần tự luận.
+                        Chưa có bản chấm nháp — giáo viên tự duyệt phần tự luận.
                       </span>
                     </div>
                   )}

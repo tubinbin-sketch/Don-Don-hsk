@@ -438,6 +438,7 @@ export function HomeDashboard({
         {!isSelfStudy && <span><Users size={17}/>Lớp {userProfile.classCode || 'của bạn'}
           {classroomStudentCount > 0 && ' · ' + classroomStudentCount + ' học viên'}
         </span>}
+        <Link to="/gioi-thieu">Giới thiệu</Link>
       </nav>
     </div>
   );

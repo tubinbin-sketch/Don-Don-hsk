@@ -180,8 +180,7 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
                     <ScoreSeal score={st.totalPoints} empty={isUnsubmitted} />
                     {hasAiDraft && (
                       <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-medium text-warning">
-                        <Sparkles className="w-3 h-3" aria-hidden="true" />
-                        AI nháp {latestSub.aiGrading?.averageScore ?? 0}đ
+                        Chấm nháp {latestSub.aiGrading?.averageScore ?? 0}đ
                       </span>
                     )}
                   </div>
@@ -269,8 +268,7 @@ export const StudentProgressTable: React.FC<StudentProgressTableProps> = ({
                       />
                       {hasAiDraft && (
                         <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-medium text-warning">
-                          <Sparkles className="w-3 h-3" aria-hidden="true" />
-                          AI nháp: {latestSub.aiGrading?.averageScore ?? 0}đ
+                          Chấm nháp: {latestSub.aiGrading?.averageScore ?? 0}đ
                         </span>
                       )}
                     </td>

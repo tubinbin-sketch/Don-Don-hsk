@@ -20,7 +20,7 @@ export const PRESET_HSK_ASSIGNMENTS: PresetAssignmentOption[] = [
     id: 'preset-hsk1-greetings',
     level: 'HSK 1',
     title: 'HSK 1 · Chào hỏi & Sinh hoạt hằng ngày',
-    description: '2 câu trắc nghiệm, 1 câu sắp xếp, 1 câu đặt câu tự luận (AI chấm nháp).',
+    description: '2 câu trắc nghiệm, 1 câu sắp xếp, 1 câu đặt câu tự luận (có gợi ý chấm nháp).',
     questionSummary: '4 câu · MC + Sắp xếp + Tự luận',
     build: (options = {}) => ({
       id: `preset-hsk1-greetings-${Date.now()}`,

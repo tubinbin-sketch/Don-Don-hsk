@@ -41,7 +41,7 @@ const FALLBACK_PUBLIC_PLANS: ServerPlanInfo[] = [
     maxClasses: 0,
     maxStudentsPerClass: 0,
     highlights: [
-      'Hạn mức trợ giảng AI 墩墩 và chữa bài viết mở rộng',
+      'Lượt hỏi đáp cùng trợ giảng 墩墩 và chữa bài viết mở rộng',
       'Lưu trữ không giới hạn bộ đề cá nhân & phân tích điểm yếu',
       'Ưu tiên tốc độ xử lý đề tải lên và đồng bộ đám mây',
     ],
@@ -57,7 +57,7 @@ const FALLBACK_PUBLIC_PLANS: ServerPlanInfo[] = [
     maxStudentsPerClass: 60,
     highlights: [
       'Tối đa 10 lớp học hoạt động, mỗi lớp tối đa 60 học viên',
-      'Studio soạn giảng, giao bài tập và AI chấm nháp có duyệt điểm',
+      'Không gian soạn giảng, giao bài tập và gợi ý chấm nháp tự luận',
       'Báo cáo tỷ lệ nộp bài và phân tích câu sai chung của lớp',
     ],
   },
@@ -131,7 +131,7 @@ export function PricingPage({
             Chọn gói phù hợp cho tự học, giáo viên hoặc trung tâm
           </h1>
           <p className="text-sm sm:text-base text-ink-muted">
-            Mọi hạn mức AI và quyền sử dụng gói được kiểm soát hoàn toàn ở phía máy chủ.
+            Mọi hạn mức học tập và quyền sử dụng gói được đồng bộ rõ ràng theo tài khoản của bạn.
           </p>
         </div>
 
@@ -161,7 +161,7 @@ export function PricingPage({
 
                 <dl className="mt-4 space-y-1.5 border-y border-border py-3 text-xs">
                   <div className="flex justify-between gap-2">
-                    <dt className="text-ink-muted">Hạn mức AI / ngày</dt>
+                    <dt className="text-ink-muted">Lượt hỏi 墩墩 &amp; chữa bài / ngày</dt>
                     <dd className="font-bold tabular-nums text-ink">{plan.aiDailyQuota} lượt</dd>
                   </div>
                   <div className="flex justify-between gap-2">

@@ -98,13 +98,13 @@ const PASTE_HINT =
 /** Lý do không tự tạo được phụ đề, kèm cách xử lý. */
 function manualTranscriptNotice(reason: VideoLessonPayload['manualTranscriptReason']): string {
   if (reason === 'too_long') {
-    return `Video không có phụ đề và dài hơn 10 phút, nên AI không tự chép lời. ${PASTE_HINT}`;
+    return `Video không có phụ đề và dài hơn 10 phút, nên hệ thống không tự chép lời. ${PASTE_HINT}`;
   }
   if (reason === 'ai_unavailable') {
-    return `Video không có phụ đề, và máy chủ chưa bật AI (thiếu GEMINI_API_KEY hoặc đã hết lượt AI hôm nay). ${PASTE_HINT}`;
+    return `Video không có phụ đề, và tính năng tự chép lời tạm chưa sẵn sàng lúc này. ${PASTE_HINT}`;
   }
   if (reason === 'ai_failed') {
-    return `Video không có phụ đề, và AI không nghe được video này (video riêng tư, giới hạn độ tuổi, không có lời nói, hoặc AI quá thời gian chờ). Thử lại sau ít phút, hoặc: ${PASTE_HINT}`;
+    return `Video không có phụ đề và chưa thể nhận diện giọng nói từ video này (video riêng tư, giới hạn độ tuổi hoặc không có lời thoại rõ). Thử lại sau ít phút, hoặc: ${PASTE_HINT}`;
   }
   return `Video này chưa có phụ đề. ${PASTE_HINT}`;
 }
@@ -965,7 +965,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         );
       } else if (loadedLesson.transcribedFromAudio) {
         setAddVideoNotice(
-          'Video không có phụ đề. AI đã nghe video và chép lời kèm chữ Hán, pinyin, nghĩa tiếng Việt. AI có thể nghe sai: nếu thấy sai, bấm "Nhập/dán lời thoại" để sửa.'
+          'Video không có phụ đề. Hệ thống đã nghe và chép lời kèm chữ Hán, pinyin, nghĩa tiếng Việt — nếu có chỗ chưa khớp, bấm "Nhập/dán lời thoại" để sửa.'
         );
       } else if (loadedLesson.isAiGeneratedScript) {
         setAddVideoNotice(
@@ -1463,8 +1463,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           data-testid={`${prefix}-missing-vi-notice`}
           className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[11px] leading-snug text-ink-muted"
         >
-          Chưa có nghĩa tiếng Việt cho {missingVietnameseCount}/{activeLesson.cues.length} câu: dịch vụ dịch AI
-          đang tạm lỗi. Chữ Hán và pinyin vẫn đúng.
+          Chưa có nghĩa tiếng Việt cho {missingVietnameseCount}/{activeLesson.cues.length} câu: dịch vụ dịch tự động
+          đang tạm gián đoạn. Chữ Hán và pinyin vẫn đúng.
         </p>
       )}
       {(activeLesson.cues.length === 0 || activeLesson.requiresManualTranscript) && (

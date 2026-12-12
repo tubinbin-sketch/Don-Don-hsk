@@ -281,7 +281,7 @@ export const ArenaResultCard: React.FC<{
           className="flex items-center gap-2 rounded-xl bg-primary-soft px-3.5 py-2.5 text-sm text-primary"
         >
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-          <span>AI đang chấm các câu tự luận, bài làm của bạn đang được lưu…</span>
+          <span>Đang kiểm tra các câu tự luận, bài làm của bạn đang được lưu…</span>
         </div>
       )}
 
@@ -291,10 +291,9 @@ export const ArenaResultCard: React.FC<{
           role="status"
           className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm text-success"
         >
-          <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             {result.aiGradingNote ||
-              'AI đã chấm xong câu tự luận. Mở "Xem giải thích" ở từng câu để xem câu sửa đúng và nhận xét.'}
+              'Đã kiểm tra xong phần tự luận. Mở "Xem giải thích" ở từng câu để xem gợi ý sửa và nhận xét.'}
           </span>
         </div>
       )}
@@ -307,7 +306,7 @@ export const ArenaResultCard: React.FC<{
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            <strong>AI chưa chấm được</strong>
+            <strong>Chưa chấm tự động được</strong>
             {' — '}
             {result.aiGradingNote ||
               'Bài làm của bạn vẫn đã được lưu. Các câu trắc nghiệm và sắp xếp câu đã được chấm ngay trên máy.'}

@@ -139,7 +139,7 @@ export function PersonalShelfSection() {
     <section aria-labelledby="personal-exams-heading" className="space-y-2" data-testid="personal-shelf">
       <div>
         <h2 id="personal-exams-heading" className="text-lg font-bold text-ink">Đề cá nhân</h2>
-        <p className="text-sm text-ink-muted">Bộ đề và file nghe bạn tự tải lên, AI xếp theo dạng HSK 2.0 hoặc HSK 3.0. Chỉ lưu trên máy này.</p>
+        <p className="text-sm text-ink-muted">Bộ đề và file nghe bạn tự tải lên, tự động xếp theo dạng HSK 2.0 hoặc HSK 3.0. Chỉ lưu trên máy này.</p>
       </div>
       {VERSION_SHELVES.map(({ version, title }) => {
         const books = groups.filter((g) => g.version === version);
@@ -386,12 +386,12 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
     setUploadPercent(null);
     try {
       if (examFile.size > UPLOAD_MAX_BYTES) {
-        await manualDraft(examFile, 'File lớn hơn 128 MB nên AI không đọc được. Bạn vẫn có thể lưu với phiếu mặc định hoặc tách file nhỏ hơn.');
+        await manualDraft(examFile, 'File lớn hơn 128 MB nên hệ thống không tự đọc được. Bạn vẫn có thể lưu với phiếu mặc định hoặc tách file nhỏ hơn.');
         return;
       }
       const headers = await getAuthBearerHeaders();
       if (!hasAiCredentials(headers)) {
-        await manualDraft(examFile, 'Cần đăng nhập để AI đọc đề. Bạn vẫn có thể lưu với phiếu trả lời mặc định.');
+        await manualDraft(examFile, 'Cần đăng nhập để đọc đề tự động. Bạn vẫn có thể lưu với phiếu trả lời mặc định.');
         return;
       }
       const large = examFile.size > INLINE_MAX_BYTES;
@@ -413,11 +413,11 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { tests?: AnalyzedTest[]; error?: string };
-      if (!res.ok || !data.tests?.length) throw new Error(data.error || 'AI chưa đọc được file đề lúc này.');
+      if (!res.ok || !data.tests?.length) throw new Error(data.error || 'Chưa đọc được file đề lúc này.');
       setDrafts(data.tests.map(makeDraft));
-      if (mode === 'multi') setNotice(`AI tìm thấy ${data.tests.length} đề. Kiểm tra tên, trang và file nghe rồi lưu.`);
+      if (mode === 'multi') setNotice(`Tìm thấy ${data.tests.length} đề. Kiểm tra tên, trang và file nghe rồi lưu.`);
     } catch (e) {
-      await manualDraft(examFile, `${e instanceof Error ? e.message : 'AI chưa đọc được file.'} Bạn vẫn có thể lưu với phiếu trả lời mặc định.`);
+      await manualDraft(examFile, `${e instanceof Error ? e.message : 'Chưa đọc được file.'} Bạn vẫn có thể lưu với phiếu trả lời mặc định.`);
     } finally {
       setBusy(false);
       setUploadPercent(null);
@@ -601,8 +601,8 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
         />
         <p className="text-sm text-ink-muted">
           {shared
-            ? 'Đề đăng lên kho đề HSK chung: mọi người dùng thấy trong cuốn sách đúng cấp. Tải file đề (PDF hoặc ảnh, có thể cả cuốn sách) và file nghe (MP3 hoặc ZIP). AI tách đề, đọc đáp án và ghép file nghe; mỗi đề được lưu thành một file riêng. Chỉ đăng tài liệu bạn có quyền chia sẻ.'
-            : 'Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; AI chỉ đọc file đề để tách đề và lấy đáp án.'}
+            ? 'Đề đăng lên kho đề HSK chung: mọi người dùng thấy trong cuốn sách đúng cấp. Tải file đề (PDF hoặc ảnh, có thể cả cuốn sách) và file nghe (MP3 hoặc ZIP). Hệ thống tự tách đề, đọc đáp án và ghép file nghe; mỗi đề được lưu thành một file riêng. Chỉ đăng tài liệu bạn có quyền chia sẻ.'
+            : 'Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; hệ thống chỉ đọc file để tách đề và lấy đáp án.'}
         </p>
       </div>
 
@@ -632,7 +632,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 }}
                 className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
               />
-              <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT. AI đọc được file đến 128 MB.</span>
+              <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT (tối đa 128 MB).</span>
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
               File nghe (MP3 hoặc ZIP, không bắt buộc)
@@ -661,7 +661,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
               {(
                 [
                   ['single', 'Một đề'],
-                  ['multi', 'Nhiều đề (AI tách và phân loại)'],
+                  ['multi', 'Nhiều đề (tự tách và phân loại)'],
                 ] as const
               ).map(([value, label]) => (
                 <label
@@ -693,7 +693,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 onChange={(e) => setVersionHint(e.target.value as HskVersion)}
                 className={inputClass}
               >
-                <option value="">Để AI nhận ra</option>
+                <option value="">Tự nhận diện</option>
                 {HSK_VERSIONS.map((v) => (
                   <option key={v} value={v}>
                     HSK {v}
@@ -709,7 +709,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 onChange={(e) => setLevelHint(Number(e.target.value) as PersonalLevel)}
                 className={inputClass}
               >
-                <option value={0}>Để AI nhận ra</option>
+                <option value={0}>Tự nhận diện</option>
                 {PERSONAL_LEVELS.map((l) => (
                   <option key={l} value={l}>
                     Cấp {l}
@@ -728,14 +728,14 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
               onClick={analyze}
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="h-4 w-4" aria-hidden="true" />}
               {busy
                 ? uploadPercent !== null
-                  ? `Đang gửi file cho AI… ${uploadPercent}%`
-                  : 'AI đang đọc đề…'
+                  ? `Đang tải file lên… ${uploadPercent}%`
+                  : 'Đang phân tích đề…'
                 : mode === 'multi'
-                  ? 'Đọc và tách đề bằng AI'
-                  : 'Đọc đề bằng AI'}
+                  ? 'Đọc và tách đề tự động'
+                  : 'Đọc đề tự động'}
             </button>
             <button
               type="button"
@@ -748,13 +748,13 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
               }}
               className="h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              {manualBusy ? 'Đang chuẩn bị phiếu…' : 'Lưu không cần AI'}
+              {manualBusy ? 'Đang chuẩn bị phiếu…' : 'Lưu phiếu trả lời thủ công'}
             </button>
           </div>
           {uploadPercent !== null && (
             <div
               role="progressbar"
-              aria-label="Tiến độ gửi file cho AI"
+              aria-label="Tiến độ tải file lên"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={uploadPercent}

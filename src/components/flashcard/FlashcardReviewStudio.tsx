@@ -225,6 +225,7 @@ export function FlashcardReviewStudio({
     return startSession(counts.due > 0 ? 'due' : counts.new > 0 ? 'new' : 'random');
   });
   const [flipped, setFlipped] = useState(false);
+  const [flipCount, setFlipCount] = useState(0);
 
   const [autoPlay, setAutoPlay] = useState(() => readBool(AUTOPLAY_KEY, true));
   // Focus mode hides the deck picker and mistake notebook so only the card remains.
@@ -263,6 +264,7 @@ export function FlashcardReviewStudio({
   useEffect(() => {
     if (current) onCardChange?.(current.id);
     setFlipped(false);
+    setFlipCount(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, session.pos]);
 
@@ -276,15 +278,14 @@ export function FlashcardReviewStudio({
 
   const flip = useCallback(() => {
     if (!current) return;
-    setFlipped((f) => {
-      const next = !f;
-      if (next && autoPlay) {
-        speakChinese(current.hanzi, speechRate);
-        setSpeaking('word');
-      }
-      return next;
-    });
-  }, [current, autoPlay, speechRate]);
+    const next = !flipped;
+    setFlipCount((c) => c + 1);
+    setFlipped(next);
+    if (next && autoPlay) {
+      speakChinese(current.hanzi, speechRate);
+      setSpeaking('word');
+    }
+  }, [current, flipped, autoPlay, speechRate]);
 
   const setHint = (key: 'pinyin' | 'pos') =>
     setHints((h) => {
@@ -710,13 +711,17 @@ export function FlashcardReviewStudio({
                 flip();
               }}
               data-flipped={flipped ? 'true' : 'false'}
-              className={`flashcard-3d relative flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-(--ds-shadow-card) transition-colors cursor-pointer ${
-                flipped ? 'border-primary/40' : 'border-border hover:border-border-strong'
-              } ${isSessionLocked ? 'min-h-0 flex-1 lg:min-h-[22rem] lg:flex-none' : 'min-h-[22rem]'}`}
+              className={`flashcard-3d relative flex flex-col overflow-hidden rounded-3xl border bg-surface shadow-(--ds-shadow-card) transition-all duration-200 cursor-pointer ${
+                flipped ? 'border-primary/40 shadow-(--ds-shadow-raised)' : 'border-border hover:border-border-strong hover:shadow-(--ds-shadow-raised)'
+              } ${isSessionLocked ? 'min-h-0 flex-1 lg:min-h-[23rem] lg:flex-none' : 'min-h-[23rem]'}`}
             >
               {!flipped ? (
-                <div key="front" data-testid="flashcard-front" className="flashcard-face flashcard-face-front flex flex-1 flex-col items-center justify-center gap-4 p-6">
-                  <div className="relative grid place-items-center px-3 py-1 lg:px-6 lg:py-4">
+                <div
+                  key="front"
+                  data-testid="flashcard-front"
+                  className={`flashcard-face flashcard-face-front ${flipCount > 0 ? 'flashcard-face-animated' : ''} relative flex flex-1 flex-col items-center justify-center gap-4 p-6 sm:p-8`}
+                >
+                  <div className="relative grid place-items-center rounded-2xl px-6 py-4 sm:px-9 sm:py-6">
                     <MiZiGeBackdrop className="text-primary/20" frame={false} lineWidth={0.7} />
                     <span
                       lang="zh-CN"
@@ -731,9 +736,16 @@ export function FlashcardReviewStudio({
                     {hints.pinyin && <PinyinText pinyin={current.pinyin} toneColors className="text-lg font-semibold" />}
                     {hints.pos && current.partOfSpeech && <p className="text-xs text-ink-muted">{current.partOfSpeech}</p>}
                   </div>
+                  <span className="mt-auto text-[11.5px] font-medium text-ink-subtle/85">
+                    Chạm thẻ để xem nghĩa &amp; phát âm
+                  </span>
                 </div>
               ) : (
-                <div key="back" data-testid="flashcard-back" className="flashcard-face flashcard-face-back flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-7">
+                <div
+                  key="back"
+                  data-testid="flashcard-back"
+                  className={`flashcard-face flashcard-face-back ${flipCount > 0 ? 'flashcard-face-animated' : ''} flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-7`}
+                >
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <span lang="zh-CN" className="font-hanzi text-4xl leading-none text-ink sm:text-6xl">
                       {current.hanzi}

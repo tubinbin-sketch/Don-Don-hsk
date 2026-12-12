@@ -365,7 +365,7 @@ export const StudentAssignmentArena: React.FC<StudentAssignmentArenaProps> = ({
         gradingTokenForServer = aiRes.gradingToken || aiRes.data.gradingToken;
         aiNote =
           essays.length > MAX_AI_GRADE_QUESTIONS
-            ? `AI đã chấm ${MAX_AI_GRADE_QUESTIONS}/${essays.length} câu tự luận đầu tiên. Mở "Xem giải thích" ở từng câu để xem nhận xét.`
+            ? `Đã kiểm tra tự động ${MAX_AI_GRADE_QUESTIONS}/${essays.length} câu tự luận đầu tiên. Mở "Xem giải thích" ở từng câu để xem nhận xét.`
             : undefined;
       } else {
         nextAiStatus = 'failed';

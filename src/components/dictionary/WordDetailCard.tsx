@@ -272,7 +272,7 @@ export function WordDetailCard({
             `${c.char} (Bộ ${c.radical.name} ${c.radical.char} - ${c.radical.meaning})`
         )
         .join(' + ') || entry.hanzi;
-    const fallbackStory = `Mẹo nhớ AI (${entry.hanzi} - ${entry.pinyin}, Hán Việt: ${(entry.hanViet || '').toUpperCase()}): Kết hợp chiết tự ${charHint} để ghi nhớ nghĩa "${formatDefinition(meanings[0] || entry.meaning)}" ngay trong ngữ cảnh giao tiếp HSK.`;
+    const fallbackStory = `Mẹo nhớ chiết tự (${entry.hanzi} - ${entry.pinyin}, Hán Việt: ${(entry.hanViet || '').toUpperCase()}): Kết hợp chiết tự ${charHint} để ghi nhớ nghĩa "${formatDefinition(meanings[0] || entry.meaning)}" ngay trong ngữ cảnh giao tiếp HSK.`;
     setMnemonics(
       addMnemonicForWord({
         hanzi: entry.hanzi,
@@ -1365,7 +1365,7 @@ export function WordDetailCard({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
-                Mẹo nhớ Cộng đồng & Trợ giảng AI
+                Mẹo nhớ chữ Hán
               </h3>
               <button
                 type="button"
@@ -1374,8 +1374,7 @@ export function WordDetailCard({
                 onClick={handleGenerateAiMnemonic}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                {isGeneratingAiMnemonic ? 'Đang tạo mẹo nhớ...' : 'Tạo mẹo nhớ bằng AI'}
+                {isGeneratingAiMnemonic ? 'Đang tạo mẹo nhớ...' : 'Gợi ý mẹo nhớ'}
               </button>
             </div>
 
@@ -1399,8 +1398,8 @@ export function WordDetailCard({
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-ink">{mn.authorName}</span>
                       {mn.isAiGenerated && (
-                        <span className="px-2 py-0.5 rounded-full bg-primary-soft text-primary text-[10px] font-semibold">
-                          AI Chiết tự
+                        <span className="text-[11px] font-medium text-primary-text">
+                          · Chiết tự
                         </span>
                       )}
                     </div>
