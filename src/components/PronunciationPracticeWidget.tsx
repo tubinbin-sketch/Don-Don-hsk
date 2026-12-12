@@ -12,14 +12,17 @@ import { recordDailyWordReview } from '../utils/hskStudyHelpers';
 export function usePronunciationPractice(
   targetHanzi: string,
   targetPinyin: string,
-  wordIdForStreak?: string
+  wordIdForStreak?: string,
+  onEvaluated?: (result: PronunciationEvaluationResult) => void
 ) {
   const [isRecording, setIsRecording] = useState(false);
   const [result, setResult] = useState<PronunciationEvaluationResult | null>(null);
   const [error, setError] = useState<SpeechFailureReason | null>(null);
+  const attempt = useRef(0);
   const stopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    attempt.current++;
     setIsRecording(false);
     setResult(null);
     setError(null);
@@ -31,6 +34,7 @@ export function usePronunciationPractice(
 
   useEffect(() => {
     return () => {
+      attempt.current++;
       if (stopRef.current) {
         stopRef.current();
         stopRef.current = null;
@@ -51,16 +55,20 @@ export function usePronunciationPractice(
     setResult(null);
     setError(null);
     setIsRecording(true);
+    const id = ++attempt.current;
     stopRef.current = practiceChinesePronunciationWithMic({
       targetHanzi,
       targetPinyin,
       onResult: (evalRes) => {
+        if (id !== attempt.current) return;
         setIsRecording(false);
         setResult(evalRes);
+        onEvaluated?.(evalRes);
         // Only a real attempt counts towards today's study goal.
         recordDailyWordReview(wordIdForStreak || targetHanzi);
       },
       onUnavailable: (reason) => {
+        if (id !== attempt.current) return;
         setIsRecording(false);
         stopRef.current = null;
         if (reason !== 'aborted') setError(reason);

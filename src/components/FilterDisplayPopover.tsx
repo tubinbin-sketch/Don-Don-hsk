@@ -15,6 +15,8 @@ interface FilterDisplayPopoverProps {
   totalSlidesCount: number;
   hsk3LevelFilter: Hsk3LevelFilter;
   hsk3StageFilter: Hsk3StageId;
+  toneColors: boolean;
+  onToggleToneColors: () => void;
   showPinyin: boolean;
   showMeaning: boolean;
   strokeSpeedMs: number;
@@ -33,6 +35,8 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
   totalSlidesCount,
   hsk3LevelFilter,
   hsk3StageFilter,
+  toneColors,
+  onToggleToneColors,
   showPinyin,
   showMeaning,
   strokeSpeedMs,
@@ -57,7 +61,17 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
       }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+        containerRef.current?.querySelector('button')?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [isOpen]);
 
   const activeFilterSummary =
@@ -76,6 +90,8 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
       <button
         type="button"
         data-testid="filter-display-popover-btn"
+        aria-label={`Bộ lọc và hiển thị, ${activeFilterSummary}`}
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((v) => !v)}
         className={`interactive-spring-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap border ${
           isOpen || hsk3LevelFilter !== 'all' || hsk3StageFilter !== 'all' || isDueTodayFilterActive
@@ -174,6 +190,7 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
               <button
                 type="button"
                 data-testid="toggle-pinyin-btn"
+                aria-pressed={showPinyin}
                 onClick={onTogglePinyin}
                 className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-bold transition-colors cursor-pointer ${
                   showPinyin
@@ -182,12 +199,13 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
                 }`}
               >
                 {showPinyin ? <Check className="w-4 h-4 text-primary" /> : <EyeOff className="w-4 h-4" />}
-                <span>Hiện Pinyin</span>
+                <span>Pinyin</span>
               </button>
 
               <button
                 type="button"
                 data-testid="toggle-meaning-btn"
+                aria-pressed={showMeaning}
                 onClick={onToggleMeaning}
                 className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-bold transition-colors cursor-pointer ${
                   showMeaning
@@ -196,9 +214,15 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
                 }`}
               >
                 {showMeaning ? <Check className="w-4 h-4 text-primary" /> : <Eye className="w-4 h-4" />}
-                <span>Hiện Nghĩa TV</span>
+                <span>Nghĩa Việt</span>
               </button>
             </div>
+            <button type="button" data-testid="toggle-tone-colors-btn" aria-pressed={toneColors}
+              className="flex w-full items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5"
+              onClick={onToggleToneColors}>
+              Màu theo thanh điệu
+              {toneColors ? <Check size={17} className="text-primary" /> : <EyeOff size={17} />}
+            </button>
           </div>
 
           {/* 3. Stroke & Voice Speed Controls */}

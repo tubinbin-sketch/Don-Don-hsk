@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Mic, Palette, PenLine, Snail, Volume2, X } from 'lucide-react';
+import { Mic, PenLine, Snail, Volume2, X } from 'lucide-react';
 import type { StrokeData, VocabSlide } from '../../data/chineseData';
 import {
   alignHanVietToChars,
@@ -27,17 +27,19 @@ export function PinyinText({
   className?: string;
   testId?: string;
 }) {
+  // Normalize before splitting so combining marks are never repeated as punctuation.
+  const normalized = (pinyin || '').normalize('NFC');
   if (!toneColors) {
     return (
-      <span className={`text-primary ${className}`} data-testid={testId}>
-        {pinyin}
+      <span className={`font-dondon text-primary ${className}`} data-testid={testId}>
+        {normalized}
       </span>
     );
   }
   // Keep the original spacing; colour each syllable inside every word.
-  const words = pinyin.split(/(\s+)/);
+  const words = normalized.split(/(\s+)/);
   return (
-    <span className={className} data-testid={testId} data-tone-colors="on">
+    <span className={`font-dondon ${className}`} data-testid={testId} data-tone-colors="on">
       {words.map((word, wi) =>
         /^\s+$/.test(word) ? (
           word
@@ -210,7 +212,7 @@ export function LessonWordHero({
   showPinyin,
   showMeaning,
   toneColors,
-  onToggleToneColors,
+  level,
   speechRate,
   onPracticeChar,
   isSpeaking = false,
@@ -220,7 +222,7 @@ export function LessonWordHero({
   showPinyin: boolean;
   showMeaning: boolean;
   toneColors: boolean;
-  onToggleToneColors: () => void;
+  level: string;
   speechRate: number;
   onPracticeChar: (index: number) => void;
   isSpeaking?: boolean;
@@ -235,6 +237,7 @@ export function LessonWordHero({
   const bounceTimerRef = useRef<number | null>(null);
 
   const chars = characters.length > 0 ? characters : slide.characters;
+  const partOfSpeech = slide.partOfSpeech?.normalize('NFC').toLocaleLowerCase('vi') || '';
   const perCharPinyin = alignPinyinToChars(slide.pinyin, chars.length);
   const perCharHanViet = alignHanVietToChars(slide.hanViet, chars.length);
   const tileSize = chars.length >= 4 ? 'h-[72px] w-[72px] sm:h-[84px] sm:w-[84px] text-[48px] sm:text-[56px]' : chars.length === 3 ? 'h-[84px] w-[84px] sm:h-24 sm:w-24 text-[56px] sm:text-[64px]' : 'h-24 w-24 sm:h-28 sm:w-28 text-[64px] sm:text-[76px]';
@@ -315,9 +318,9 @@ export function LessonWordHero({
   }, []);
 
   return (
-    <div className="space-y-3 py-1 text-center">
-      <div ref={rowRef} className="relative inline-flex flex-col items-center">
-        <div className="flex items-end justify-center gap-2 sm:gap-3" data-testid="active-slide-hanzi-tiles">
+    <div className="lesson-word">
+      <div ref={rowRef} className="lesson-tiles relative inline-flex flex-col items-center">
+        <div className="flex max-w-full flex-wrap items-end justify-center gap-2" data-testid="active-slide-hanzi-tiles">
           {chars.map((ch, idx) => {
             const isTileBouncing = bouncingIdx === 'all' || bouncingIdx === idx || isSpeaking;
             return (
@@ -326,7 +329,7 @@ export function LessonWordHero({
                   <PinyinText
                     pinyin={perCharPinyin[idx]}
                     toneColors={toneColors}
-                    className="text-base sm:text-lg font-semibold leading-none"
+                    className="text-xl font-semibold leading-normal"
                   />
                 )}
                 <div className="relative">
@@ -399,53 +402,18 @@ export function LessonWordHero({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5">
-        {showPinyin && (
-          <PinyinText
-            pinyin={slide.pinyin}
-            toneColors={toneColors}
-            className={`text-xl font-semibold ${perCharPinyin ? 'sr-only' : ''}`}
-            testId="active-slide-pinyin"
-          />
-        )}
-        {slide.hanViet && (
-          <span className="glass-pill px-3 py-1" data-testid="active-slide-hanviet">
-            <span className="text-[11px] font-medium text-ink-subtle">Hán Việt</span>
-            <span className="text-sm font-semibold uppercase tracking-wide text-gold">{slide.hanViet}</span>
-          </span>
-        )}
-        {showPinyin && (
-          <button
-            type="button"
-            onClick={onToggleToneColors}
-            aria-pressed={toneColors}
-            data-testid="toggle-tone-colors-btn"
-            title={toneColors ? 'Tắt màu thanh điệu' : 'Tô màu theo thanh điệu (1–4, thanh nhẹ)'}
-            className={`glass-pill interactive-spring-pill h-8 px-2.5 text-xs font-medium cursor-pointer transition-colors ${
-              toneColors ? 'text-ink' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Màu thanh</span>
-            {toneColors && (
-              <span className="inline-flex gap-0.5" aria-hidden="true">
-                {[1, 2, 3, 4].map((t) => (
-                  <span key={t} className={`tone-${t} h-1.5 w-1.5 rounded-full bg-current`} />
-                ))}
-              </span>
-            )}
-          </button>
+      {showPinyin && (
+        <PinyinText pinyin={slide.pinyin} toneColors={toneColors}
+          className={perCharPinyin ? 'sr-only' : 'block text-xl font-semibold'} testId="active-slide-pinyin" />
+      )}
+      {showMeaning && <p className="lesson-meaning" data-testid="active-slide-meaning">{slide.meaning.normalize('NFC')}</p>}
+      <div className="lesson-meta">
+        <span>{level}</span>
+        {showMeaning && partOfSpeech && <span>{partOfSpeech[0].toLocaleUpperCase('vi') + partOfSpeech.slice(1)}</span>}
+        {showMeaning && slide.hanViet && (
+          <span data-testid="active-slide-hanviet">Hán Việt <b>{slide.hanViet.toLocaleLowerCase('vi')}</b></span>
         )}
       </div>
-
-      {showMeaning && (
-        <div className="mx-auto max-w-xl space-y-1">
-          <div className="text-lg font-semibold text-ink" data-testid="active-slide-meaning">
-            {slide.meaning}
-          </div>
-          {slide.usageNote && <p className="text-sm text-ink-muted leading-relaxed">{slide.usageNote}</p>}
-        </div>
-      )}
     </div>
   );
 }
@@ -467,59 +435,22 @@ export function LessonAudioControls({
   isRecording: boolean;
   onTogglePractice: () => void;
 }) {
-  const base =
-    'relative inline-flex min-h-11 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-2xl px-2 py-2 text-[13px] sm:text-sm font-semibold transition-[transform,background-color,box-shadow] hover:-translate-y-0.5 active:scale-[0.96] cursor-pointer';
   return (
-    <div data-testid="col1-card-controls-row" className="grid grid-cols-3 gap-2">
-      <button
-        type="button"
-        data-testid="pronounce-active-word-btn"
-        aria-pressed={playing === 'normal'}
-        onClick={() => onPlay('normal')}
-        className={`${base} bg-primary text-on-primary shadow-[0_10px_22px_-12px_var(--token-primary)] hover:bg-primary-hover ${
-          playing === 'normal' ? 'audio-wave' : ''
-        }`}
-      >
-        {playing === 'normal' ? (
-          <EqualizerBars className="h-4" />
-        ) : (
-          <Volume2 className="h-4 w-4" aria-hidden="true" />
-        )}
-        <span>Phát âm chuẩn</span>
-        {playing === 'normal' && <span className="sr-only" data-testid="tts-speaking-wave">Đang phát</span>}
+    <div data-testid="col1-card-controls-row" className="lesson-listen">
+      <button type="button" data-testid="pronounce-active-word-btn" aria-pressed={playing === 'normal'}
+        onClick={() => onPlay('normal')} disabled={isRecording}>
+        {playing === 'normal' ? <EqualizerBars className="h-4" /> : <Volume2 size={18} />}
+        <span>{playing === 'normal' ? 'Dừng' : 'Nghe'}</span>
       </button>
-      <button
-        type="button"
-        data-testid="pronounce-slow-btn"
-        aria-pressed={playing === 'slow'}
-        onClick={() => onPlay('slow')}
-        className={`${base} liquid-glass-bar text-ink ${playing === 'slow' ? 'audio-wave' : ''}`}
-      >
-        {playing === 'slow' ? (
-          <EqualizerBars className="h-4 text-primary" />
-        ) : (
-          <Snail className="h-4 w-4 text-primary" aria-hidden="true" />
-        )}
-        <span>
-          Đọc chậm <span className="tabular-nums text-ink-muted font-medium">0.7×</span>
-        </span>
+      <button type="button" data-testid="pronounce-slow-btn" aria-pressed={playing === 'slow'}
+        onClick={() => onPlay('slow')} disabled={isRecording}>
+        {playing === 'slow' ? <EqualizerBars className="h-4" /> : <Snail size={17} />}
+        <span>{playing === 'slow' ? 'Dừng' : 'Chậm'}</span>
       </button>
-      <button
-        type="button"
-        data-testid="lesson-pronounce-practice-btn"
-        aria-pressed={isRecording}
-        onClick={onTogglePractice}
-        title="Đọc to từ này, Đôn Đôn sẽ chấm điểm phát âm"
-        className={`${base} ${
-          isRecording ? 'bg-accent-soft text-accent ring-1 ring-accent/40' : 'liquid-glass-bar text-ink'
-        }`}
-      >
-        {isRecording ? (
-          <EqualizerBars className="h-4" />
-        ) : (
-          <Mic className="h-4 w-4 text-primary" aria-hidden="true" />
-        )}
-        <span>{isRecording ? 'Đang nghe…' : 'Đọc thử & chấm'}</span>
+      <button type="button" data-testid="lesson-pronounce-practice-btn" aria-pressed={isRecording}
+        onClick={onTogglePractice}>
+        <Mic size={17} />
+        <span>{isRecording ? 'Dừng thu' : 'Đọc thử'}</span>
       </button>
     </div>
   );

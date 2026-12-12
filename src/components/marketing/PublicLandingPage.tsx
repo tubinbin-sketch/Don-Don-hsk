@@ -17,11 +17,11 @@ import {
   Sparkles,
   Users,
   Video,
-  WifiOff,
 } from 'lucide-react';
 import { PictureWordCard, type PictureWordCardProps } from '../home/PictureWordCard';
 import { ProgressiveImage } from '../ProgressiveImage';
 import { SheepLogo } from '../brand/SheepLogo';
+import { useHeroParallax, usePointerFlashlight } from '../../hooks/usePointerFlashlight';
 import { useReveal } from '../../hooks/useReveal';
 import { PublicLayout } from '../layout/Layouts';
 
@@ -36,14 +36,6 @@ const QUICK_SEARCH_SUGGESTIONS = [
   { hanzi: '温暖', meaning: 'ấm áp' },
   { hanzi: '咖啡', meaning: 'cà phê' },
   { hanzi: '坚持', meaning: 'kiên trì' },
-];
-
-const CAPABILITY_HIGHLIGHTS = [
-  { icon: BookOpenCheck, text: 'Chuẩn HSK 1–6 (HSK 3.0)' },
-  { icon: Sparkles, text: 'Chiết tự bộ thủ & âm Hán Việt' },
-  { icon: PenTool, text: 'Luyện nét chữ trong ô 米字格' },
-  { icon: Video, text: 'Học qua Video phụ đề song ngữ' },
-  { icon: WifiOff, text: 'Học ngay không cần tài khoản · hỗ trợ PWA' },
 ];
 
 const LEARNING_TOOLS = [
@@ -165,6 +157,8 @@ export function PublicLandingPage({
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   useReveal();
+  usePointerFlashlight();
+  useHeroParallax();
 
   useEffect(() => {
     if (window.location.hash === '#hoc-qua-tranh') {
@@ -197,6 +191,10 @@ export function PublicLandingPage({
               <br />
               <span>nhớ lâu hơn nhờ hình ảnh &amp; ngữ cảnh</span>
             </h1>
+            <svg className="ink-stroke-accent" viewBox="0 0 220 14" fill="none" aria-hidden="true">
+              <path d="M3 10.5C48 4.2 128 2.8 217 7.8" pathLength="1"
+                stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+            </svg>
             <p className="academy-intro">
               Nhìn tranh nhớ từ, tra từ điển kèm chiết tự và âm Hán Việt, luyện nét chữ <span className="whitespace-nowrap font-hanzi" lang="zh-Hans">米字格</span> và học qua video song ngữ. Mở ra là học được ngay.
             </p>
@@ -207,7 +205,8 @@ export function PublicLandingPage({
               <li><strong>0đ</strong><span>để bắt đầu</span></li>
             </ul>
 
-            <form onSubmit={handleQuickSearch} className="academy-quick-search" role="search" aria-label="Tra từ điển nhanh">
+            <form onSubmit={handleQuickSearch} className="academy-quick-search" data-flashlight role="search" aria-label="Tra từ điển nhanh">
+              <span className="fl-overlay" aria-hidden="true" />
               <Search size={17} aria-hidden="true" className="academy-quick-search-icon" />
               <input
                 type="search"
@@ -263,17 +262,6 @@ export function PublicLandingPage({
         </picture>
       </section>
 
-      <div className="public-trust-strip" aria-label="Điểm nổi bật của DonDon HSK">
-        <ul className="mx-auto max-w-6xl px-4 sm:px-6">
-          {CAPABILITY_HIGHLIGHTS.map(({ icon: Icon, text }) => (
-            <li key={text}>
-              <Icon size={16} aria-hidden="true" />
-              <span>{text}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
       <div id="hoc-qua-tranh" className="public-picture-section reveal mx-auto max-w-6xl px-4 sm:px-6">
         <PictureWordCard showcase slides={slides} onAddSlides={onAddSlides} />
       </div>
@@ -288,9 +276,10 @@ export function PublicLandingPage({
           {LEARNING_TOOLS.map(({ icon: Icon, title, description, route, action }, index) => (
             <article
               key={title}
-              className="public-tool reveal"
+              className="public-tool depth-card reveal" data-flashlight
               style={{ '--reveal-delay': `${(index % 2) * 60}ms` } as React.CSSProperties}
             >
+              <span className="fl-overlay" aria-hidden="true" />
               <span className="public-tool-icon" aria-hidden="true">
                 <Icon size={19} />
               </span>
@@ -313,7 +302,8 @@ export function PublicLandingPage({
           </div>
           <ol className="public-levels-grid">
             {HSK_LEVELS.map((step, index) => (
-              <li key={step.level} className="public-level reveal">
+              <li key={step.level} className="public-level depth-card reveal" data-flashlight>
+                <span className="fl-overlay" aria-hidden="true" />
                 <Link to={`/van-hoc?hsk=${index + 1}`}>
                   <span>{step.level}</span>
                   <div>
@@ -355,7 +345,8 @@ export function PublicLandingPage({
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
-          <div className="public-image-frame">
+          <div className="public-image-frame depth-frame reveal" data-flashlight>
+            <span className="fl-overlay" aria-hidden="true" />
             <ProgressiveImage
               src="/illustrations/school_study.webp"
               alt="Cô giáo hướng dẫn học trò đọc sách bên cửa sổ sáng."
@@ -368,7 +359,8 @@ export function PublicLandingPage({
 
       <section className="public-study-together">
         <div className="public-together-inner mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="public-image-frame reveal">
+          <div className="public-image-frame depth-frame reveal" data-flashlight>
+            <span className="fl-overlay" aria-hidden="true" />
             <ProgressiveImage
               src="/illustrations/friends_community.webp"
               alt="Ba người bạn trò chuyện và học cùng nhau tại một quán cà phê nhiều cây xanh."

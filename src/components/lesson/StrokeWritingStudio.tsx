@@ -111,7 +111,7 @@ export const StrokeWritingStudio = forwardRef<
   const [mode, setMode] = useState<WritingMode>('demo');
   const [animIndex, setAnimIndex] = useState(1);
   const [subProgress, setSubProgress] = useState(100);
-  const [isAnimating, setIsAnimating] = useState(true);
+  const [isAnimating, setIsAnimating] = useState(false);
   const [doneCount, setDoneCount] = useState(0);
   const [accuracies, setAccuracies] = useState<number[]>([]);
   const [currentStroke, setCurrentStroke] = useState<Pt[]>([]);
@@ -169,7 +169,7 @@ export const StrokeWritingStudio = forwardRef<
   useEffect(() => {
     resetPractice();
     setMode('demo');
-    setIsAnimating(true);
+    setIsAnimating(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [word, safeIndex, char?.char, resetPractice]);
 
   useEffect(() => () => {
@@ -226,7 +226,8 @@ export const StrokeWritingStudio = forwardRef<
 
   useImperativeHandle(ref, () => ({
     openAndPlay: () => {
-      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      panelRef.current?.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'nearest' });
       panelRef.current?.focus({ preventScroll: true });
       switchMode('demo');
     },
@@ -442,7 +443,7 @@ export const StrokeWritingStudio = forwardRef<
               aria-checked={active}
               data-testid={m.testId}
               onClick={() => switchMode(m.id)}
-              className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-all active:scale-[0.96] cursor-pointer ${
+              className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-transform active:scale-[0.96] cursor-pointer ${
                 active ? 'font-semibold text-on-primary' : 'font-medium text-ink-muted hover:text-ink'
               }`}
             >
@@ -813,7 +814,7 @@ export const StrokeWritingStudio = forwardRef<
             })}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div className="stroke-actions grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           <button
             type="button"
             data-testid="writing-undo-stroke-btn"

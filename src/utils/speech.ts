@@ -1,7 +1,37 @@
-let preferredSpeechRate = 0.8;
+import lessonTracks from '../data/lessonAudio.json';
+
+export const LESSON_VOICES = [
+  { id: 'xiaoxiao', label: 'Xiaoxiao · Nữ' },
+  { id: 'yunxi', label: 'Yunxi · Nam' },
+] as const;
+export type LessonVoice = (typeof LESSON_VOICES)[number]['id'];
+const PACK_KEY = 'hanu_lesson_voice_v1';
+const RATE_KEY = 'hanu_voice_speed_v1';
+
+function readSetting(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+let pack: LessonVoice = readSetting(PACK_KEY) === 'yunxi' ? 'yunxi' : 'xiaoxiao';
+export function getLessonVoice(): LessonVoice { return pack; }
+export function setLessonVoice(value: LessonVoice): void {
+  pack = value;
+  try { localStorage.setItem(PACK_KEY, value); } catch { /* session only */ }
+  setPreferredChineseVoice(null);
+}
+
+// Only match an exact built-in phrase. A teacher's edited sentence must never play old audio.
+export function lessonRecording(text: string, voice: LessonVoice = pack): string | null {
+  const key = text.normalize('NFC').replace(/\s+/g, '');
+  if (!Object.hasOwn(lessonTracks, key)) return null;
+  return `/voices/${voice}/${lessonTracks[key as keyof typeof lessonTracks]}.mp3`;
+}
+
+const storedRate = Number(readSetting(RATE_KEY));
+let preferredSpeechRate = storedRate >= 0.5 && storedRate <= 1.5 ? storedRate : 1;
 let preferredStrokeSpeedMs = 660;
 let isCurrentlySpeakingState = false;
-let speakingResetTimer: ReturnType<typeof setTimeout> | null = null;
+let stopActiveAudio: (() => void) | null = null;
 const settingsListeners = new Set<() => void>();
 const speakingListeners = new Set<(speaking: boolean) => void>();
 let sharedAudioCtx: AudioContext | null = null;
@@ -25,18 +55,15 @@ export function subscribeSpeakingState(
   };
 }
 
+function isMandarin(voice: SpeechSynthesisVoice): boolean {
+  return /^(zh|cmn)(?:[-_]|$)/i.test(voice.lang) && !/hk|yue|mo/i.test(voice.lang) && !/cantonese|粤语|粵語/i.test(voice.name);
+}
+
 export function selectBestChineseVoice(
   voices: SpeechSynthesisVoice[]
 ): SpeechSynthesisVoice | null {
   if (!Array.isArray(voices) || voices.length === 0) return null;
-  const zhVoices = voices.filter(
-    (v) =>
-      v.lang &&
-      (v.lang.toLowerCase().startsWith('zh-cn') ||
-        v.lang.toLowerCase().startsWith('zh_cn') ||
-        v.lang.toLowerCase().startsWith('cmn') ||
-        v.lang.toLowerCase().startsWith('zh'))
-  );
+  const zhVoices = voices.filter(isMandarin);
   if (zhVoices.length === 0) return null;
 
   const chosen = getPreferredChineseVoiceName();
@@ -105,8 +132,8 @@ const MALE_HINTS = ['yunxi', 'yunyang', 'yunjian', 'yunye', 'yunfeng', 'yunhao',
 
 export function guessVoiceGender(name: string): VoiceGender {
   const n = (name || '').toLowerCase();
-  if (MALE_HINTS.some((h) => n.includes(h))) return 'male';
   if (FEMALE_HINTS.some((h) => n.includes(h))) return 'female';
+  if (MALE_HINTS.some((h) => n.includes(h))) return 'male';
   return 'unknown';
 }
 
@@ -122,7 +149,7 @@ export function listChineseVoices(): ChineseVoiceOption[] {
   if (typeof window === 'undefined' || !window.speechSynthesis?.getVoices) return [];
   return window.speechSynthesis
     .getVoices()
-    .filter((v) => /^(zh|cmn)/i.test(v.lang || '') && !/hk|yue|tw/i.test(v.lang || ''))
+    .filter(isMandarin)
     .map((v) => ({ name: v.name, lang: v.lang, gender: guessVoiceGender(v.name), local: v.localService }))
     .sort((a, b) => Number(/cn/i.test(b.lang)) - Number(/cn/i.test(a.lang)));
 }
@@ -142,6 +169,7 @@ export function getPreferredSpeechRate(): number {
 export function setPreferredSpeechRate(rate: number): void {
   const clamped = Math.max(0.5, Math.min(1.5, Math.round(rate * 100) / 100));
   preferredSpeechRate = clamped;
+  try { localStorage.setItem(RATE_KEY, String(clamped)); } catch { /* session only */ }
   settingsListeners.forEach((fn) => fn());
 }
 
@@ -170,69 +198,12 @@ export function subscribeSlideSettings(listener: () => void): () => void {
  */
 let speechGeneration = 0;
 
-function clearSpeakingTimer(): void {
-  if (speakingResetTimer) {
-    clearTimeout(speakingResetTimer);
-    speakingResetTimer = null;
-  }
-}
-
 export function getSpeechGeneration(): number {
   return speechGeneration;
 }
 
 export function speakChinese(text: string, customRate?: number): void {
-  if (typeof window === 'undefined' || !text) return;
-
-  const effectiveRate =
-    typeof customRate === 'number'
-      ? Math.max(0.45, Math.min(1.5, customRate))
-      : preferredSpeechRate;
-
-  const generation = ++speechGeneration;
-  clearSpeakingTimer();
-  notifySpeakingState(true);
-  const estimatedMs = Math.max(
-    650,
-    Math.min(4500, Math.round((text.length * 360) / effectiveRate))
-  );
-  speakingResetTimer = setTimeout(() => {
-    if (generation === speechGeneration) notifySpeakingState(false);
-  }, estimatedMs);
-
-  try {
-    if ('speechSynthesis' in window && window.speechSynthesis) {
-      // Always cancel: `speaking`/`pending` are unreliable in some browsers and a
-      // queued utterance would otherwise play on top of (or after) this one.
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = effectiveRate;
-      utterance.pitch = 1.0;
-
-      const availableVoices = window.speechSynthesis.getVoices?.() || [];
-      const bestVoice = selectBestChineseVoice(availableVoices);
-      if (bestVoice) {
-        utterance.voice = bestVoice;
-      }
-
-      const finish = () => {
-        if (generation !== speechGeneration) return;
-        clearSpeakingTimer();
-        notifySpeakingState(false);
-      };
-      utterance.onstart = () => {
-        if (generation === speechGeneration) notifySpeakingState(true);
-      };
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      window.speechSynthesis.speak(utterance);
-    }
-  } catch {
-    // Fallback silently if speechSynthesis is restricted
-  }
-
-  playGentleChime(528, 0.12);
+  void speakChineseAsync(text, customRate);
 }
 
 /** Rough duration of a Chinese utterance, used for shadowing pauses and fallbacks. */
@@ -244,77 +215,110 @@ export function estimateChineseSpeechMs(text: string, rate = 1): number {
 /** Stop any sentence that is being read aloud. */
 export function cancelChineseSpeech(): void {
   speechGeneration++;
-  clearSpeakingTimer();
-  try {
-    window.speechSynthesis?.cancel();
-  } catch {
-    // ignore
-  }
+  stopActiveAudio?.();
+  stopActiveAudio = null;
+  try { window.speechSynthesis?.cancel(); } catch { /* unavailable */ }
   notifySpeakingState(false);
 }
 
-/**
- * Read a sentence aloud (no chime) and resolve when it has finished, so
- * callers can chain listen → repeat steps. Resolves after an estimated
- * duration if the browser has no Chinese voice or never fires `onend`.
- */
-export interface SpeakProgressOptions {
-  /** Fired when audio actually starts. */
-  onStart?: () => void;
-  /** Character index from the engine's boundary events, when it sends them. */
-  onBoundary?: (charIndex: number) => void;
+const playbackErrors = new Set<() => void>();
+export function subscribeSpeechUnavailable(listener: () => void) {
+  playbackErrors.add(listener);
+  return () => { playbackErrors.delete(listener); };
 }
 
+export interface SpeakProgressOptions {
+  onStart?: () => void;
+  onBoundary?: (charIndex: number) => void;
+  onUnavailable?: () => void;
+}
+
+/** Shared playback for single words, sentences and interruptible dialogue. */
 export function speakChineseAsync(
   text: string,
   rate = preferredSpeechRate,
   opts: SpeakProgressOptions = {}
 ): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined' || !text) {
-      resolve();
-      return;
-    }
-    const clampedRate = Math.max(0.45, Math.min(1.5, rate));
-    const generation = ++speechGeneration;
-    clearSpeakingTimer();
+  if (typeof window === 'undefined' || !text.trim()) return Promise.resolve();
+  cancelChineseSpeech();
+  const generation = speechGeneration;
+  const speed = Math.max(0.45, Math.min(1.5, rate));
+  const url = lessonRecording(text);
+  const synth = window.speechSynthesis;
+  const voices = synth?.getVoices?.() ?? [];
+  const voice = selectBestChineseVoice(voices);
+  const useDevice = voice && voice.name === getPreferredChineseVoiceName();
+
+  return new Promise<void>((resolve) => {
     let done = false;
-    const finish = () => {
+    let player: HTMLAudioElement | null = null;
+    const live = () => !done && generation === speechGeneration;
+    const timer = setTimeout(() => {
+      if (live()) {
+        unavailable();
+        synth?.cancel();
+      }
+    }, Math.max(10000, estimateChineseSpeechMs(text, speed) * 3 + 3500));
+
+    function stopClip() {
+      if (!player) return;
+      player.onended = player.onplaying = player.onerror = null;
+      player.pause();
+      player = null;
+    }
+    function finish() {
       if (done) return;
       done = true;
-      window.clearTimeout(fallback);
-      // A newer sentence owns the speaking indicator; still resolve so chains continue.
-      if (generation === speechGeneration) notifySpeakingState(false);
-      resolve();
-    };
-    const fallback = window.setTimeout(finish, estimateChineseSpeechMs(text, clampedRate) * 2 + 1500);
-    try {
-      if (!('speechSynthesis' in window) || !window.speechSynthesis) {
-        window.clearTimeout(fallback);
-        window.setTimeout(finish, estimateChineseSpeechMs(text, clampedRate));
-        return;
+      clearTimeout(timer);
+      stopClip();
+      if (generation === speechGeneration) {
+        stopActiveAudio = null;
+        notifySpeakingState(false);
       }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = clampedRate;
-      const voice = selectBestChineseVoice(window.speechSynthesis.getVoices?.() || []);
-      if (voice) utterance.voice = voice;
-      utterance.onstart = () => {
-        if (generation !== speechGeneration) return;
-        notifySpeakingState(true);
-        opts.onStart?.();
-      };
-      utterance.onboundary = (e: SpeechSynthesisEvent) => {
-        if (generation === speechGeneration && typeof e.charIndex === 'number') opts.onBoundary?.(e.charIndex);
-      };
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      notifySpeakingState(true);
-      window.speechSynthesis.speak(utterance);
-    } catch {
+      resolve();
+    }
+    function unavailable() {
+      if (!live()) return;
+      opts.onUnavailable?.();
+      playbackErrors.forEach((listener) => listener());
       finish();
     }
+    function device(fallback: () => void) {
+      if (!live()) return;
+      if (!synth || (!voice && voices.length > 0)) return fallback();
+      try {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = voice?.lang || 'zh-CN';
+        utterance.rate = speed;
+        if (voice) utterance.voice = voice;
+        utterance.onstart = () => { if (live()) opts.onStart?.(); };
+        utterance.onboundary = (event) => { if (live()) opts.onBoundary?.(event.charIndex); };
+        utterance.onend = finish;
+        utterance.onerror = () => { if (live()) fallback(); };
+        synth.speak(utterance);
+      } catch { fallback(); }
+    }
+    function clip(fallback: () => void) {
+      if (!live()) return;
+      if (!url || typeof Audio === 'undefined') return fallback();
+      const failed = () => {
+        if (!player || !live()) return;
+        stopClip();
+        fallback();
+      };
+      try {
+        player = new Audio(url);
+        player.playbackRate = speed;
+        player.onended = finish;
+        player.onplaying = () => { if (live()) opts.onStart?.(); };
+        player.onerror = failed;
+        void player.play().catch(failed);
+      } catch { if (player) failed(); else fallback(); }
+    }
+    stopActiveAudio = finish;
+    notifySpeakingState(true);
+    if (useDevice) device(() => clip(unavailable));
+    else clip(() => device(unavailable));
   });
 }
 
@@ -468,7 +472,7 @@ export function evaluateChinesePronunciation(
       score,
       tier: 'excellent',
       badgeLabel: 'Chuẩn xác',
-      feedback: `Phát âm "${cleanTargetText}" (${targetPinyin}) rất chuẩn xác! Thanh điệu và âm đầu rõ ràng.`,
+      feedback: `Phát âm "${cleanTargetText}" (${targetPinyin}) khớp với lời đọc đã nhận diện.`,
       charMatches: charMatches.map((c) => ({ ...c, isMatched: true })),
     };
   }
@@ -486,7 +490,7 @@ export function evaluateChinesePronunciation(
       feedback:
         missed.length > 0
           ? `Gần đúng! Hãy chú ý phát âm rõ hơn âm của chữ "${missed.join(', ')}" (${targetPinyin}).`
-          : `Gần đúng! Hãy giữ nhịp thanh điệu đều hơn cho "${cleanTargetText}" (${targetPinyin}).`,
+          : `Gần đúng! Hãy nghe lại và đọc rõ từng tiếng trong "${cleanTargetText}" (${targetPinyin}).`,
       charMatches,
     };
   }

@@ -40,7 +40,7 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
         <span lang="zh-CN" className="cn-seal absolute -right-1.5 -bottom-1.5 h-5 w-5 text-[11px] !rounded-md">学</span>
       </span>
       <span className="leading-tight text-left">
-        <span className="block whitespace-nowrap font-serif text-lg font-bold tracking-tight text-ink">DonDon HSK</span>
+        <span className="block whitespace-nowrap font-dondon text-xl font-bold tracking-tight text-ink">DonDon HSK</span>
         <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-text">汉萌羊 · 中文</span>
       </span>
     </button>

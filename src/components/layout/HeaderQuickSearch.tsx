@@ -187,6 +187,7 @@ export function HeaderQuickSearch({
   const activeOption = activeIdx >= 0 ? options[activeIdx] : undefined;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'ArrowDown' && options.length > 0) {
       e.preventDefault();
       setOpen(true);

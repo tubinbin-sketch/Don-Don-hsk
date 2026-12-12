@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   Check,
-  Compass,
   CornerDownRight,
   Lightbulb,
   Plus,
-  Puzzle,
   Volume2,
   X,
 } from 'lucide-react';
@@ -31,14 +28,32 @@ import { PinyinText } from './LessonWordHero';
 
 export type InsightTabId = 'radical' | 'grammar' | 'collocations';
 
-const TABS: { id: InsightTabId; testId: string; icon: typeof Puzzle; label: string; full: string }[] = [
-  { id: 'radical', testId: 'col1-tab-radical', icon: Puzzle, label: 'Chiết tự', full: 'Chiết tự & Mẹo nhớ' },
-  { id: 'grammar', testId: 'col1-tab-grammar', icon: Compass, label: 'Ngữ pháp', full: 'Ngữ pháp & Cấu trúc' },
-  { id: 'collocations', testId: 'col1-tab-collocations', icon: BookOpen, label: 'Từ đi kèm', full: 'Từ đi kèm & Mở rộng' },
-];
+export type LessonPanel = InsightTabId | 'example' | 'writing';
+
+const PANELS = [
+  ['example', 'Ví dụ', 'viewport-tab-cau-vi-du'],
+  ['radical', 'Chiết tự', 'viewport-tab-chiet-tu'],
+  ['grammar', 'Ngữ pháp', 'col1-tab-grammar'],
+  ['collocations', 'Cụm từ', 'col1-tab-collocations'],
+  ['writing', 'Viết', 'viewport-tab-luyen-viet'],
+] as const;
+
+export function LessonPanels({ active, onSelect }: { active: LessonPanel; onSelect: (id: LessonPanel) => void }) {
+  return (
+    <div className="lesson-panels" data-testid="lesson-single-viewport-tabs" role="group" aria-label="Nội dung từ vựng">
+      {PANELS.map(([id, label, testId]) => (
+        <button key={id} type="button" data-testid={testId} aria-pressed={active === id}
+          className={id === 'writing' ? 'lesson-writing-tab' : undefined}
+          onClick={() => onSelect(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Highlights every occurrence of `word` inside a Chinese sentence. */
-function HighlightWord({ text, word }: { text: string; word: string }) {
+export function HighlightWord({ text, word }: { text: string; word: string }) {
   if (!word || !text.includes(word)) return <>{text}</>;
   const parts = text.split(word);
   return (
@@ -307,7 +322,7 @@ function WordChip({
         <span lang="zh-CN" className="font-hanzi text-base text-ink">
           {word ? <HighlightWord text={item.hanzi} word={word} /> : item.hanzi}
         </span>
-        <span className="ml-1.5 text-xs text-primary">{item.pinyin}</span>
+        <span className="ml-1.5 font-dondon text-sm text-primary">{item.pinyin}</span>
         <span className="block text-xs text-ink-muted leading-snug">{item.meaning}</span>
       </span>
       <Volume2 className="h-4 w-4 shrink-0 text-ink-subtle group-hover:text-primary" aria-hidden="true" />
@@ -444,7 +459,7 @@ function CollocationsPanel({
             <span lang="zh-CN" className="font-hanzi text-2xl leading-none text-ink">{lookup.hanzi}</span>
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-primary">{lookup.pinyin}</div>
+            <div className="font-dondon text-base font-semibold text-primary">{lookup.pinyin}</div>
             <div className="text-sm text-ink">{lookup.meaning}</div>
             <div className="text-xs text-ink-subtle">Chưa có trong bài học này</div>
           </div>
@@ -481,11 +496,10 @@ function CollocationsPanel({
 /* Tabs                                                                        */
 /* -------------------------------------------------------------------------- */
 
-export function WordInsightTabs({
+export function WordInsightContent({
   slide,
   characters,
   activeTab,
-  onTabChange,
   speechRate,
   toneColors,
   findSlideIndex,
@@ -495,7 +509,6 @@ export function WordInsightTabs({
   slide: VocabSlide;
   characters: StrokeData[];
   activeTab: InsightTabId;
-  onTabChange: (tab: InsightTabId) => void;
   speechRate: number;
   toneColors: boolean;
   findSlideIndex: (hanzi: string) => number;
@@ -503,116 +516,24 @@ export function WordInsightTabs({
   onAddWord?: (hanzi: string) => void;
 }) {
   const insight = useMemo(() => getWordInsight(slide), [slide]);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const panelContentRef = useRef<HTMLDivElement | null>(null);
-  // Giữ chiều cao khung bằng panel cao nhất đã xem của từ này, để đổi tab
-  // Chiết tự · Ngữ pháp · Từ đi kèm không làm nhảy chiều cao trang.
-  const [reservedPanelHeight, setReservedPanelHeight] = useState(0);
-  const activeIndex = TABS.findIndex((t) => t.id === activeTab);
-  const panelId = `word-insight-panel-${activeTab}`;
   const chars = characters.length > 0 ? characters : slide.characters;
-
-  // Từ mới thì đo lại từ đầu: nội dung mỗi từ dài ngắn khác nhau.
-  useEffect(() => {
-    setReservedPanelHeight(0);
-  }, [slide.id]);
-
-  useEffect(() => {
-    const node = panelContentRef.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      const height = entries[0]?.contentRect.height ?? 0;
-      if (height > 0) setReservedPanelHeight((prev) => (height > prev ? height : prev));
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [activeTab, slide.id]);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    let next = activeIndex;
-    if (e.key === 'ArrowRight') next = (activeIndex + 1) % TABS.length;
-    else if (e.key === 'ArrowLeft') next = (activeIndex - 1 + TABS.length) % TABS.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = TABS.length - 1;
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-    onTabChange(TABS[next].id);
-    tabRefs.current[next]?.focus();
-  };
-
   return (
-    <div className="pt-1">
-      <div
-        role="tablist"
-        aria-label="Chiết tự · Ngữ pháp · Từ đi kèm"
-        onKeyDown={onKeyDown}
-        className="relative grid grid-cols-3 gap-1 rounded-2xl liquid-glass-bar p-1"
-      >
-        <span
-          aria-hidden="true"
-          data-testid="word-insight-sliding-pill"
-          className="pointer-events-none absolute bottom-1 top-1 left-1 rounded-xl bg-surface shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18),0_6px_16px_-10px_rgb(0_0_0/0.6)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ width: 'calc((100% - 16px) / 3)', transform: `translateX(calc(${activeIndex} * (100% + 4px)))` }}
+    <div data-testid="word-insight-panel-frame" className="lesson-insight">
+      {activeTab === 'radical' && slide.usageNote && <p className="lesson-usage">{slide.usageNote}</p>}
+      {activeTab === 'radical' ? (
+        <RadicalPanel slide={slide} characters={chars} mnemonic={insight.mnemonic} />
+      ) : activeTab === 'grammar' ? (
+        <GrammarPanel slide={slide} insight={insight} speechRate={speechRate} toneColors={toneColors} />
+      ) : (
+        <CollocationsPanel
+          slide={slide}
+          insight={insight}
+          speechRate={speechRate}
+          findSlideIndex={findSlideIndex}
+          onJumpToSlide={onJumpToSlide}
+          onAddWord={onAddWord}
         />
-        {TABS.map((tab, i) => {
-          const Icon = tab.icon;
-          const isActive = tab.id === activeTab;
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                tabRefs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`word-insight-tab-${tab.id}`}
-              aria-selected={isActive}
-              aria-controls={`word-insight-panel-${tab.id}`}
-              tabIndex={isActive ? 0 : -1}
-              data-testid={tab.testId}
-              title={tab.full}
-              onClick={() => onTabChange(tab.id)}
-              className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm whitespace-nowrap transition-all active:scale-[0.96] cursor-pointer ${
-                isActive ? 'font-semibold text-primary' : 'font-medium text-ink-muted hover:text-ink'
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div
-        role="tabpanel"
-        id={panelId}
-        aria-labelledby={`word-insight-tab-${activeTab}`}
-        data-testid="word-insight-panel-frame"
-        className="max-h-[250px] overflow-y-auto pr-1 transition-[min-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-        style={
-          reservedPanelHeight
-            ? { minHeight: `${Math.min(240, Math.ceil(reservedPanelHeight))}px` }
-            : undefined
-        }
-      >
-        <div ref={panelContentRef} key={`${slide.id}-${activeTab}`} className="stagger-spring-item">
-          {activeTab === 'radical' ? (
-            <RadicalPanel slide={slide} characters={chars} mnemonic={insight.mnemonic} />
-          ) : activeTab === 'grammar' ? (
-            <GrammarPanel slide={slide} insight={insight} speechRate={speechRate} toneColors={toneColors} />
-          ) : (
-            <CollocationsPanel
-              slide={slide}
-              insight={insight}
-              speechRate={speechRate}
-              findSlideIndex={findSlideIndex}
-              onJumpToSlide={onJumpToSlide}
-              onAddWord={onAddWord}
-            />
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

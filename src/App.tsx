@@ -1443,7 +1443,7 @@ export default function App() {
 
       <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
         <header className="study-mobile-header lg:hidden">
-          <Link to="/" className="inline-flex min-h-11 items-center gap-2 font-serif text-lg font-bold">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-2 font-dondon text-xl font-bold">
             <SheepLogo className="h-8 w-8" /> DonDon HSK
           </Link>
           <button type="button" onClick={() => setAuthModalOpen(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
@@ -1643,24 +1643,26 @@ export default function App() {
             path="/hoc"
             element={
               <LazyErrorBoundary fallbackLabel="Không thể tải trang Bài học & Luyện viết.">
-                <LessonSectionTabs
-                  active="hoc"
-                  onNavigate={(nextPath) => {
-                    if (nextPath === '/viet-chu' || nextPath === '/luyen-viet' || nextPath === '/tu-dien') {
-                      const currentSlide = slides[activeSlideIndex];
-                      saveLearningReturnContext({
-                        route: '/hoc',
-                        path: currentSlide ? `/hoc?slide=${encodeURIComponent(currentSlide.id)}` : '/hoc',
-                        itemId: currentSlide?.id,
-                        label: 'Bài học đang mở',
-                        subtitle: currentSlide ? `Từ “${currentSlide.hanzi}”` : undefined,
-                      });
-                    }
-                    goStudent(nextPath);
-                  }}
-                />
                 <Suspense fallback={<PageSkeleton label="Đang tải bài học…" />}>
                   <SlideDeckStudio
+                    sectionTabs={
+                      <LessonSectionTabs
+                        active="hoc"
+                        onNavigate={(nextPath) => {
+                          if (nextPath === '/viet-chu' || nextPath === '/luyen-viet' || nextPath === '/tu-dien') {
+                            const currentSlide = slides[activeSlideIndex];
+                            saveLearningReturnContext({
+                              route: '/hoc',
+                              path: currentSlide ? `/hoc?slide=${encodeURIComponent(currentSlide.id)}` : '/hoc',
+                              itemId: currentSlide?.id,
+                              label: 'Bài học đang mở',
+                              subtitle: currentSlide ? `Từ “${currentSlide.hanzi}”` : undefined,
+                            });
+                          }
+                          goStudent(nextPath);
+                        }}
+                      />
+                    }
                     slides={slides}
                     activeSlideIndex={activeSlideIndex}
                     onSelectSlideIndex={setActiveSlideIndex}

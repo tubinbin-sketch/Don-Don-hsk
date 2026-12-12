@@ -683,6 +683,83 @@ export interface ContextualDialogueData {
   turns: ContextualDialogueTurn[];
 }
 
+// The lesson example is the middle turn, so learners hear it in context.
+type SceneLine = [hanzi: string, pinyin: string, meaning: string];
+const LESSON_SCENES: Record<string, [SceneLine, SceneLine]> = {
+  水: [
+    ['你想喝点什么？', 'Nǐ xiǎng hē diǎn shénme?', 'Bạn muốn uống gì?'],
+    ['好的，要冰水吗？', 'Hǎo de, yào bīngshuǐ ma?', 'Được, bạn muốn uống nước đá không?'],
+  ],
+  茶: [
+    ['这是我从杭州带回来的龙井。', 'Zhè shì wǒ cóng Hángzhōu dài huílai de Lóngjǐng.', 'Đây là trà Long Tỉnh mình mang từ Hàng Châu về.'],
+    ['谢谢，真香！', 'Xièxie, zhēn xiāng!', 'Cảm ơn, thơm quá!'],
+  ],
+  书: [
+    ['桌上有一本书。', 'Zhuō shang yǒu yì běn shū.', 'Trên bàn có một cuốn sách.'],
+    ['是我的，谢谢你！', 'Shì wǒ de, xièxie nǐ!', 'Của mình, cảm ơn bạn!'],
+  ],
+  狗: [
+    ['你家有宠物吗？', 'Nǐ jiā yǒu chǒngwù ma?', 'Nhà bạn có nuôi thú cưng không?'],
+    ['它叫什么名字？', 'Tā jiào shénme míngzi?', 'Nó tên là gì?'],
+  ],
+  咖啡: [
+    ['你早上一般喝什么？', 'Nǐ zǎoshang yìbān hē shénme?', 'Buổi sáng bạn thường uống gì?'],
+    ['我也喜欢，你加牛奶吗？', 'Wǒ yě xǐhuan, nǐ jiā niúnǎi ma?', 'Mình cũng thích cà phê. Bạn có thêm sữa không?'],
+  ],
+  交通: [
+    ['这里坐车方便吗？', 'Zhèlǐ zuò chē fāngbiàn ma?', 'Ở đây đi xe có tiện không?'],
+    ['那我们坐地铁去吧！', 'Nà wǒmen zuò dìtiě qù ba!', 'Vậy mình đi tàu điện ngầm nhé!'],
+  ],
+  换: [
+    ['您好，您想办什么业务？', 'Nín hǎo, nín xiǎng bàn shénme yèwù?', 'Xin chào, anh muốn làm giao dịch gì ạ?'],
+    ['请出示您的护照。', 'Qǐng chūshì nín de hùzhào.', 'Xin vui lòng cho tôi xem hộ chiếu.'],
+  ],
+  空调: [
+    ['房间里有点儿热。', 'Fángjiān lǐ yǒudiǎnr rè.', 'Trong phòng hơi nóng.'],
+    ['好，遥控器在桌上。', 'Hǎo, yáokòngqì zài zhuō shang.', 'Được, điều khiển ở trên bàn.'],
+  ],
+  洗衣机: [
+    ['衣服怎么还没洗好？', 'Yīfu zěnme hái méi xǐ hǎo?', 'Sao quần áo vẫn chưa giặt xong vậy?'],
+    ['先找人来修一下吧。', 'Xiān zhǎo rén lái xiū yíxià ba.', 'Mình thử gọi thợ đến sửa trước nhé.'],
+  ],
+  花园: [
+    ['你平时去哪儿散步？', 'Nǐ píngshí qù nǎr sànbù?', 'Bạn thường đi dạo ở đâu?'],
+    ['下次带我去看看吧！', 'Xià cì dài wǒ qù kànkan ba!', 'Lần sau dẫn mình đến xem nhé!'],
+  ],
+  挺: [
+    ['你觉得这里怎么样？', 'Nǐ juéde zhèlǐ zěnmeyàng?', 'Bạn thấy chỗ này thế nào?'],
+    ['我们在这里拍张照片吧。', 'Wǒmen zài zhèlǐ pāi zhāng zhàopiàn ba.', 'Mình chụp một tấm ảnh ở đây nhé.'],
+  ],
+  初中: [
+    ['你女儿还在上小学吗？', 'Nǐ nǚ’ér hái zài shàng xiǎoxué ma?', 'Con gái bạn vẫn đang học tiểu học à?'],
+    ['时间过得真快！', 'Shíjiān guò de zhēn kuài!', 'Thời gian trôi nhanh thật!'],
+  ],
+  刻: [
+    ['现在几点了？', 'Xiànzài jǐ diǎn le?', 'Bây giờ là mấy giờ rồi?'],
+    ['还有十五分钟就上课了。', 'Hái yǒu shíwǔ fēnzhōng jiù shàngkè le.', 'Còn mười lăm phút nữa là vào học rồi.'],
+  ],
+  愿意: [
+    ['你能帮我练习汉语吗？', 'Nǐ néng bāng wǒ liànxí Hànyǔ ma?', 'Bạn giúp mình luyện tiếng Trung được không?'],
+    ['谢谢你，我们明天开始吧！', 'Xièxie nǐ, wǒmen míngtiān kāishǐ ba!', 'Cảm ơn bạn, ngày mai mình bắt đầu nhé!'],
+  ],
+  龙: [
+    ['中国人为什么喜欢龙？', 'Zhōngguó rén wèishénme xǐhuan lóng?', 'Vì sao người Trung Quốc thích rồng?'],
+    ['难怪春节常常能看到舞龙表演。', 'Nánguài Chūnjié chángcháng néng kàndào wǔlóng biǎoyǎn.', 'Thảo nào dịp Tết thường có biểu diễn múa rồng.'],
+  ],
+  努力: [
+    ['我学了很久，还是说不好。', 'Wǒ xué le hěn jiǔ, háishi shuō bù hǎo.', 'Mình học lâu rồi mà vẫn nói chưa tốt.'],
+    ['那我每天多练一会儿。', 'Nà wǒ měitiān duō liàn yíhuìr.', 'Vậy mỗi ngày mình sẽ luyện thêm một chút.'],
+  ],
+  聪明: [
+    ['你觉得小明怎么样？', 'Nǐ juéde Xiǎomíng zěnmeyàng?', 'Bạn thấy bé Tiểu Minh thế nào?'],
+    ['对，他还常常帮同学。', 'Duì, tā hái chángcháng bāng tóngxué.', 'Đúng vậy, em ấy còn hay giúp đỡ bạn cùng lớp.'],
+  ],
+  既然: [
+    ['我很喜欢这件外套，就是有点贵。', 'Wǒ hěn xǐhuan zhè jiàn wàitào, jiùshì yǒudiǎn guì.', 'Mình thích chiếc áo khoác này lắm, chỉ hơi đắt thôi.'],
+    ['好，我再试一下。', 'Hǎo, wǒ zài shì yíxià.', 'Được, để mình thử lại lần nữa.'],
+  ],
+};
+
 const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
   温暖: [
     {
@@ -922,7 +999,7 @@ const CUSTOM_DIALOGUES: Record<string, ContextualDialogueTurn[]> = {
  */
 export function generateContextualDialogue(
   slide: VocabSlide,
-  allSlides: VocabSlide[] = []
+  _allSlides: VocabSlide[] = []
 ): ContextualDialogueData {
   if (!slide) {
     return {
@@ -943,37 +1020,15 @@ export function generateContextualDialogue(
     };
   }
 
-  const companion =
-    allSlides.find((s) => s.id !== slide.id && s.hskLevel === slide.hskLevel) ||
-    allSlides.find((s) => s.id !== slide.id);
-  const compWord = companion ? companion.hanzi : '朋友';
-  const compPinyin = companion ? companion.pinyin : 'péngyou';
-  const compMeaning = companion ? companion.meaning : 'bạn bè';
-
-  const cleanExampleHanzi = (slide.exampleHanzi || '').replace(/\s+/g, '');
-
+  const pair = LESSON_SCENES[slide.hanzi];
+  const [question, answer] = pair ?? [
+    [`“${slide.hanzi}”怎么用？`, `“${slide.pinyin}” zěnme yòng?`, `Dùng “${slide.hanzi}” thế nào?`],
+    ['明白了，谢谢！', 'Míngbai le, xièxie!', 'Mình hiểu rồi, cảm ơn bạn!'],
+  ];
   const turns: ContextualDialogueTurn[] = [
-    {
-      speaker: 'A',
-      speakerName: 'Minh Thư (明书)',
-      hanziLine: `周末我们和${compWord}聊到了“${slide.hanzi}”，在生活中你常怎么表达？`,
-      pinyinLine: `Zhōumò wǒmen hé ${compPinyin} liáodào le “${slide.pinyin}”, zài shēnghuó zhōng nǐ cháng zěnme biǎodá?`,
-      meaningLine: `Cuối tuần chúng mình cùng ${compMeaning} trò chuyện về “${slide.hanzi}” (${slide.meaning}), trong đời sống bạn thường diễn đạt thế nào?`,
-    },
-    {
-      speaker: 'B',
-      speakerName: 'Quốc Bảo (国宝)',
-      hanziLine: `${cleanExampleHanzi}`,
-      pinyinLine: `${slide.examplePinyin}`,
-      meaningLine: `${slide.exampleMeaning}`,
-    },
-    {
-      speaker: 'A',
-      speakerName: 'Minh Thư (明书)',
-      hanziLine: `这句话特别自然！平时多用“${slide.hanzi}”交流，口语一定会越来越地道。`,
-      pinyinLine: `Zhè jù huà tèbié zìrán! Píngshí duō yòng “${slide.pinyin}” jiāoliú, kǒuyǔ yīdìng huì yuèláiyuè dìdao.`,
-      meaningLine: `Câu này tự nhiên lắm! Thường xuyên dùng “${slide.hanzi}” (${slide.meaning}) trong giao tiếp thì khẩu ngữ nhất định ngày càng chuẩn bản xứ.`,
-    },
+    { speaker: 'A', speakerName: 'Minh Thư (明书)', hanziLine: question[0], pinyinLine: question[1], meaningLine: question[2] },
+    { speaker: 'B', speakerName: 'Quốc Bảo (国宝)', hanziLine: (slide.exampleHanzi || slide.hanzi).replace(/\s+/g, ''), pinyinLine: slide.examplePinyin, meaningLine: slide.exampleMeaning },
+    { speaker: 'A', speakerName: 'Minh Thư (明书)', hanziLine: answer[0], pinyinLine: answer[1], meaningLine: answer[2] },
   ];
 
   return {

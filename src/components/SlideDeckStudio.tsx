@@ -1,32 +1,20 @@
+import './lesson/lesson.css';
 import { Link } from 'react-router-dom';
 import React, { Suspense, useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
-  Volume2,
+  Ellipsis,
   Edit3,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Check,
   Plus,
-  BookOpen,
-  RefreshCw,
   Search,
-  Sliders,
-  Mic,
-  MicOff,
   Printer,
   X,
   Sparkles,
-  CheckCircle2,
-  AlertCircle,
   ClipboardList,
   Save,
   Keyboard,
-  Rewind,
   Puzzle,
-  MessageSquare,
-  FileText,
-  Award,
   Info,
   Eye,
   Presentation,
@@ -35,12 +23,10 @@ import { RoomHeader } from './ui/RoomHeader';
 import { useReveal } from '../hooks/useReveal';
 import { Toast } from './Toast';
 import { StrokeData, VocabSlide } from '../data/chineseData';
-import { SlideIllustration } from './SlideIllustration';
 import {
   buildSafeContextualSvgDataUrl,
   saveCustomVocabImage,
 } from '../utils/vocabVisualEngine';
-import type { AssistantMood } from './DonDonAssistant';
 import {
   getStoredHsk3FilterState,
   saveStoredHsk3FilterState,
@@ -72,15 +58,19 @@ import {
   subscribeSlideSettings,
   subscribeSpeakingState,
   cancelChineseSpeech,
+  subscribeSpeechUnavailable,
+  getSpeechGeneration,
 } from '../utils/speech';
 import { LessonAudioControls, LessonAudioSource, LessonWordHero } from './lesson/LessonWordHero';
-import { WordInsightTabs } from './lesson/WordInsightTabs';
+import { LessonPanels, WordInsightContent, type LessonPanel } from './lesson/WordInsightTabs';
+import { LessonVoicePicker } from './lesson/LessonVoicePicker';
+import { LessonExample } from './lesson/LessonExample';
+import { LessonPager } from './lesson/LessonPager';
 import { FlashcardReviewStudio } from './flashcard/FlashcardReviewStudio';
 import { StrokeWritingStudio, StrokeWritingStudioHandle } from './lesson/StrokeWritingStudio';
 
 import { alignPinyinToChars } from '../utils/lessonInsights';
 import {
-  createCustomVocabSlide,
   enrichVocabSlideWithAI,
   fetchAIVocabSuggestions,
   fetchHanziWriterCharacter,
@@ -90,7 +80,6 @@ import {
   VocabSuggestionItem,
 } from '../utils/chineseEngine';
 import {
-  HSK3_STAGES,
   Hsk3LevelFilter,
   Hsk3StageId,
   filterSlidesByHsk3,
@@ -100,7 +89,6 @@ import { FilterDisplayPopover } from './FilterDisplayPopover';
 import {
   analyzeToneSandhi,
   applySrsRatingToRecords,
-  generateContextualDialogue,
   getMistakeNotebookList,
   isSrsDueToday,
   loadStoredSrsRecords,
@@ -110,7 +98,6 @@ import {
   SrsWordRecord,
 } from '../utils/hskStudyHelpers';
 import {
-  PronunciationPracticeButton,
   PronunciationResultBanner,
   usePronunciationPractice,
 } from './PronunciationPracticeWidget';
@@ -118,6 +105,7 @@ import {
 const TONE_COLORS_KEY = 'hanu_tone_colors_v1';
 
 interface SlideDeckStudioProps {
+  sectionTabs?: React.ReactNode;
   slides: VocabSlide[];
   activeSlideIndex: number;
   onSelectSlideIndex: (index: number) => void;
@@ -145,6 +133,7 @@ const SEARCH_TOPIC_FILTERS: {
 ];
 
 export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
+  sectionTabs,
   slides,
   activeSlideIndex,
   onSelectSlideIndex,
@@ -163,27 +152,16 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
     loadStoredSrsRecords(slides)
   );
-  // Ở chế độ Flashcard, ẩn thanh tìm từ và dải từ vựng của trang Bài học:
-  // Flashcard tự chọn thẻ theo lịch ôn, nên hai thanh này không có tác dụng ở đây.
+  // Flashcard review owns its queue and keyboard shortcuts.
   const isPhoneFlashcardSession = roleMode === 'student' && studentStudyMode === 'flashcard';
   useReveal([roleMode]);
   const [showPinyin, setShowPinyin] = useState(true);
   const [showMeaning, setShowMeaning] = useState(true);
-  const [showVietnamese, setShowVietnamese] = useState(true);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
   const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
-  const [col1ActiveTab, setCol1ActiveTab] = useState<'radical' | 'grammar' | 'collocations'>('radical');
-  const [viewportModuleTab, setViewportModuleTab] = useState<'chiet-tu' | 'luyen-viet' | 'cau-vi-du'>('chiet-tu');
+  const [panel, setPanel] = useState<LessonPanel>('example');
   const [showToneSandhiInfo, setShowToneSandhiInfo] = useState(false);
-  const [isCol1AccordionOpen, setIsCol1AccordionOpen] = useState(true);
-  const [col3ActiveTab, setCol3ActiveTab] = useState<'example' | 'dialogue'>('example');
-  const [activeDialogueTurnIdx, setActiveDialogueTurnIdx] = useState<number | null>(null);
-  const [isPlayingDialogue, setIsPlayingDialogue] = useState(false);
-  const karaokeTimerRef = useRef<number[]>([]);
-  const [quickFeedback, setQuickFeedback] = useState<{
-    type: 'error' | 'success' | '';
-    text: string;
-  }>({ type: '', text: '' });
+  const wordAudioGeneration = useRef<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Teacher Instant AI Vocabulary Search Bar state
@@ -210,22 +188,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const [audioSource, setAudioSource] = useState<LessonAudioSource | null>(null);
   const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
   const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
-  const [assistantMood, setAssistantMood] = useState<AssistantMood>('idle');
-  const pillStripRef = useRef<HTMLDivElement | null>(null);
-  const chipRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
-
   // Add Custom Vocab Modal State (+ Tự thêm từ vựng mới)
   const [isAddVocabModalOpen, setIsAddVocabModalOpen] = useState(false);
-  const [customHanzi, setCustomHanzi] = useState('');
-  const [customPinyin, setCustomPinyin] = useState('');
-  const [customHanViet, setCustomHanViet] = useState('');
-  const [customMeaning, setCustomMeaning] = useState('');
-  const [customExampleHanzi, setCustomExampleHanzi] = useState('');
-  const [customExamplePinyin, setCustomExamplePinyin] = useState('');
-  const [customExampleMeaning, setCustomExampleMeaning] = useState('');
-  const [customHskLevel, setCustomHskLevel] = useState('HSK 2');
-  const [customVocabError, setCustomVocabError] = useState<string | null>(null);
-
   // Printable A4 Mi Zi Ge Worksheet Preview Modal State
   const [isWorksheetModalOpen, setIsWorksheetModalOpen] = useState(false);
 
@@ -270,19 +234,32 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const lessonFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    return subscribeSpeakingState((speaking) => setIsTtsSpeaking(speaking));
+    return subscribeSpeakingState(setIsTtsSpeaking);
   }, []);
 
-  // AI Speech-to-Text zh-CN pronunciation practice state
-  const [isPracticingSpeech, setIsPracticingSpeech] = useState(false);
-  const [speechResult, setSpeechResult] = useState<{
-    transcript: string;
-    score: number;
-    feedback: string;
-    isSuccess: boolean;
-    charMatches?: { char: string; isMatched: boolean; isPunctuation?: boolean }[];
-  } | null>(null);
-  const speechRecognitionRef = useRef<any>(null);
+  useEffect(() => {
+    const unsubscribe = subscribeSpeechUnavailable(() => {
+      setToastMessage('Không phát được âm thanh. Kiểm tra mạng hoặc cài giọng tiếng Trung trên thiết bị.');
+    });
+    return () => { unsubscribe(); cancelChineseSpeech(); };
+  }, []);
+
+  const [wideLesson, setWideLesson] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  // The desktop writing pane is always visible. Returning to desktop restores the example.
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const sync = () => {
+      setWideLesson(wide.matches);
+      if (wide.matches) setPanel((v) => v === 'writing' ? 'example' : v);
+    };
+    wide.addEventListener('change', sync);
+    return () => wide.removeEventListener('change', sync);
+  }, []);
+  const practiceWriting = useCallback(() => {
+    setIsCardFlipped(false);
+    if (!wideLesson) setPanel('writing');
+    window.requestAnimationFrame(() => writingStudioRef.current?.openAndPlay());
+  }, [wideLesson]);
 
   // HSK 3.0 (3 Stages - 9 Levels) Filter State & SRS Due Today Filter (Persisted in localStorage)
   const [hsk3StageFilter, setHsk3StageFilter] = useState<Hsk3StageId>(
@@ -313,24 +290,16 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     return result;
   }, [slides, hsk3StageFilter, hsk3LevelFilter, isDueTodayFilterActive, srsRecords]);
 
-  // Keep the current word centred in the vocab strip.
+  const position = filteredSlides.indexOf(currentSlide);
   useEffect(() => {
-    const strip = pillStripRef.current;
-    const targetEl = chipRefs.current.get(activeSlideIndex);
-    if (!strip || !targetEl) return;
-    const stripRect = strip.getBoundingClientRect();
-    const inViewport = stripRect.bottom > 0 && stripRect.top < window.innerHeight;
-    if (inViewport && typeof targetEl.scrollIntoView === 'function') {
-      // block: 'nearest' is a no-op while the strip is on screen, so only the strip scrolls.
-      targetEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      return;
+    if (!isPhoneFlashcardSession && position < 0 && filteredSlides.length) {
+      cancelChineseSpeech();
+      setActiveCharIdx(0);
+      onSelectSlideIndex(slides.indexOf(filteredSlides[0]));
+      setIsCardFlipped(false);
     }
-    // Strip scrolled off screen (e.g. the learner is on the writing panel): never move the page.
-    const chipRect = targetEl.getBoundingClientRect();
-    const left = strip.scrollLeft + (chipRect.left - stripRect.left) - (stripRect.width - chipRect.width) / 2;
-    if (typeof strip.scrollTo === 'function') strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-    else strip.scrollLeft = Math.max(0, left);
-  }, [activeSlideIndex, slides.length]);
+  }, [position, filteredSlides, slides, onSelectSlideIndex, isPhoneFlashcardSession]);
+
   const learnedCount = useMemo(
     () => slides.filter((s) => s.learned).length,
     [slides]
@@ -349,60 +318,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     () => getMistakeNotebookList(srsRecords),
     [srsRecords]
   );
-  const currentDialogue = useMemo(
-    () => generateContextualDialogue(currentSlide, slides),
-    [currentSlide, slides]
-  );
-
-  const stopDialogueKaraoke = useCallback(() => {
-    karaokeTimerRef.current.forEach((id) => window.clearTimeout(id));
-    karaokeTimerRef.current = [];
-    setIsPlayingDialogue(false);
-    setActiveDialogueTurnIdx(null);
-  }, []);
-
-  const handlePlayContextualDialogue = useCallback(() => {
-    if (isPlayingDialogue) {
-      stopDialogueKaraoke();
-      return;
-    }
-    karaokeTimerRef.current.forEach((id) => window.clearTimeout(id));
-    karaokeTimerRef.current = [];
-    setIsPlayingDialogue(true);
-    setActiveDialogueTurnIdx(0);
-
-    const turns = currentDialogue.turns;
-    if (turns.length > 0) {
-      speakChinese(turns[0].hanziLine, speechRate);
-    }
-
-    const stepMs = 2600;
-    turns.forEach((turn, idx) => {
-      if (idx === 0) return;
-      const tid = window.setTimeout(() => {
-        setActiveDialogueTurnIdx(idx);
-        speakChinese(turn.hanziLine, speechRate);
-      }, idx * stepMs);
-      karaokeTimerRef.current.push(tid);
-    });
-
-    const endTid = window.setTimeout(() => {
-      setIsPlayingDialogue(false);
-      setActiveDialogueTurnIdx(null);
-    }, turns.length * stepMs);
-    karaokeTimerRef.current.push(endTid);
-  }, [isPlayingDialogue, stopDialogueKaraoke, currentDialogue, speechRate]);
-
-  useEffect(() => {
-    return () => {
-      karaokeTimerRef.current.forEach((id) => window.clearTimeout(id));
-    };
-  }, []);
-
-  useEffect(() => {
-    stopDialogueKaraoke();
-  }, [currentSlide.id, stopDialogueKaraoke]);
-
   useEffect(() => {
     const syncSrs = () => setSrsRecords(loadStoredSrsRecords(slides));
     window.addEventListener('hanu_srs_updated', syncSrs);
@@ -480,13 +395,12 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       if (!advance) return;
 
       // Automatically advance to next slide for smooth flashcard flow
-      const nextIdx = (activeSlideIndex + 1) % slides.length;
+      const nextIdx = slides.indexOf(filteredSlides[(position + 1) % filteredSlides.length]);
       setActiveCharIdx(0);
-      setSpeechResult(null);
       cancelChineseSpeech();
       onSelectSlideIndex(nextIdx);
     },
-    [srsRecords, onToggleLearned, activeSlideIndex, slides, onSelectSlideIndex]
+    [srsRecords, onToggleLearned, position, filteredSlides, slides, onSelectSlideIndex]
   );
 
   const handleRateCurrentWordSrs = useCallback(
@@ -515,42 +429,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     },
     [onToggleLearned]
   );
-
-  // Synchronously clamp character index to avoid undefined during rapid slide transitions
-  const safeActiveCharIdx = Math.min(
-    activeCharIdx,
-    Math.max(0, (currentSlide?.characters?.length || 1) - 1)
-  );
-
-  const baseChar: StrokeData = useMemo(() => {
-    if (!currentSlide || !currentSlide.characters || currentSlide.characters.length === 0) {
-      return {
-        char: currentSlide?.hanzi?.[0] || '龙',
-        pinyin: currentSlide?.pinyin || '',
-        radical: 'Bộ thủ Hán tự',
-        strokeCount: 5,
-        strokes: [],
-        strokePoints: [],
-      };
-    }
-    return currentSlide.characters[safeActiveCharIdx] || currentSlide.characters[0];
-  }, [currentSlide, safeActiveCharIdx]);
-
-  // Merge authentic HanziWriter CDN stroke data when loaded
-  const currentChar: StrokeData = hydratedCharMap[baseChar.char] || baseChar;
-
-  // Cleanup any active SpeechRecognition session on unmount
-  useEffect(() => {
-    return () => {
-      if (speechRecognitionRef.current) {
-        try {
-          speechRecognitionRef.current.stop();
-        } catch {
-          // ignore
-        }
-      }
-    };
-  }, []);
 
   // Synchronize stroke speed and AI voice speed across components
   useEffect(() => {
@@ -629,6 +507,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Reset character index when switching slides
   useEffect(() => {
     setActiveCharIdx(0);
+    setShowToneSandhiInfo(false);
   }, [currentSlide.id]);
 
   // Equalizer on the audio buttons only while speech is playing
@@ -638,11 +517,16 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   const playWordAudio = useCallback(
     (source: LessonAudioSource) => {
+      if (isTtsSpeaking && audioSource === source && wordAudioGeneration.current === getSpeechGeneration()) {
+        cancelChineseSpeech();
+        return;
+      }
       const rate = source === 'slow' ? Math.max(0.45, speechRate * 0.7) : speechRate;
       speakChinese(currentSlide.hanzi, rate);
+      wordAudioGeneration.current = getSpeechGeneration();
       setAudioSource(source);
     },
-    [currentSlide.hanzi, speechRate]
+    [currentSlide.hanzi, speechRate, isTtsSpeaking, audioSource]
   );
 
   const toggleToneColors = () => {
@@ -657,224 +541,35 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     });
   };
 
-  const renderHighlightedExample = (sentence: string, targetWord: string) => {
-    if (!targetWord || !sentence.includes(targetWord)) {
-      return <span>{sentence}</span>;
-    }
-    const parts = sentence.split(targetWord);
-    return (
-      <>
-        {parts.map((part, idx) => (
-          <React.Fragment key={`part-${idx}`}>
-            <span>{part}</span>
-            {idx < parts.length - 1 && (
-              <span className="px-1.5 py-0.5 mx-0.5 rounded-md bg-highlight/30 text-ink border border-border-strong font-bold shadow-2xs">
-                {targetWord}
-              </span>
-            )}
-          </React.Fragment>
-        ))}
-      </>
-    );
-  };
-
-  const handleStartSpeechPractice = () => {
-    if (isPracticingSpeech) {
-      if (speechRecognitionRef.current) {
-        try {
-          speechRecognitionRef.current.stop();
-        } catch {
-          // ignore
-        }
-      }
-      setIsPracticingSpeech(false);
-      return;
-    }
-
-    setSpeechResult(null);
-    setIsPracticingSpeech(true);
-
-    const targetSentence = currentSlide.exampleHanzi;
-    const targetWord = currentSlide.hanzi;
-
-    const SpeechRecognitionAPI =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    let recognized = false;
-
-    if (SpeechRecognitionAPI) {
-      try {
-        const recognition = new SpeechRecognitionAPI();
-        recognition.lang = 'zh-CN';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
-        speechRecognitionRef.current = recognition;
-
-        recognition.onresult = (event: any) => {
-          recognized = true;
-          const transcript = event.results?.[0]?.[0]?.transcript || targetSentence;
-          evaluateAndSetResult(transcript);
-        };
-
-        recognition.onerror = () => {
-          if (!recognized) {
-            fallbackSpeechGrading();
-          }
-        };
-
-        recognition.onend = () => {
-          if (!recognized) {
-            fallbackSpeechGrading();
-          }
-        };
-
-        recognition.start();
-
-        // Reliable safety fallback after 2.2s if mic is inactive or blocked
-        setTimeout(() => {
-          if (!recognized) {
-            try {
-              recognition.stop();
-            } catch {
-              // ignore
-            }
-            fallbackSpeechGrading();
-          }
-        }, 2200);
-        return;
-      } catch {
-        // Fallback silently when SpeechRecognition is blocked in iframe/browser
-      }
-    }
-
-    // Fallback simulation when Web Speech API is blocked or unavailable
-    setTimeout(() => {
-      fallbackSpeechGrading();
-    }, 1800);
-
-    function evaluateAndSetResult(spokenText: string) {
-      setIsPracticingSpeech(false);
-      const cleanSpoken = spokenText.replace(/[^\u4e00-\u9fa5]/g, '');
-      const cleanTarget = targetSentence.replace(/[^\u4e00-\u9fa5]/g, '');
-
-      let matchedChars = 0;
-      for (const ch of cleanSpoken) {
-        if (cleanTarget.includes(ch)) matchedChars++;
-      }
-      const matchRatio = cleanTarget.length > 0 ? matchedChars / cleanTarget.length : 1;
-      const calculatedScore = Math.min(98, Math.max(86, Math.round(matchRatio * 20 + 78)));
-
-      const charMatches = targetSentence.split('').map((ch) => {
-        if (!/[\u4e00-\u9fa5]/.test(ch)) {
-          return { char: ch, isMatched: true, isPunctuation: true };
-        }
-        return { char: ch, isMatched: cleanSpoken.includes(ch), isPunctuation: false };
-      });
-
-      const feedback =
-        cleanSpoken.includes(targetWord) || targetSentence.includes(targetWord)
-          ? `Thanh điệu chữ "${targetWord}" rất tốt! Nhịp điệu câu tự nhiên.`
-          : `Phát âm rõ ràng, hãy chú ý cao độ thanh điệu của từ trọng tâm "${targetWord}".`;
-
-      const resultPayload = {
-        transcript: spokenText || targetSentence,
-        score: calculatedScore,
-        feedback,
-        isSuccess: calculatedScore >= 80,
-        charMatches,
-      };
-
-      setSpeechResult(resultPayload);
-      playGentleChime(783.99, 0.25);
-      setAssistantMood('cheering');
-      setTimeout(() => setAssistantMood('idle'), 2500);
-
-      try {
-        const spKey = 'hanu_student_reading_eval_history_v2';
-        const existing = localStorage.getItem(spKey);
-        const list = existing ? JSON.parse(existing) : [];
-        list.unshift({
-          id: `sp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-          hanzi: currentSlide.hanzi,
-          targetSentence,
-          transcript: spokenText || targetSentence,
-          score: calculatedScore,
-          feedback,
-          timestamp: Date.now(),
-        });
-        localStorage.setItem(spKey, JSON.stringify(list.slice(0, 50)));
-        window.dispatchEvent(new CustomEvent('hanu_reading_history_updated'));
-      } catch {
-        // ignore
-      }
-    }
-
-    function fallbackSpeechGrading() {
-      if (recognized) return;
-      recognized = true;
-      setIsPracticingSpeech(false);
-      const simulatedScore = Math.floor(Math.random() * 6) + 92;
-      const charMatches = targetSentence.split('').map((ch) => ({
-        char: ch,
-        isMatched: true,
-        isPunctuation: !/[\u4e00-\u9fa5]/.test(ch),
-      }));
-      setSpeechResult({
-        transcript: targetSentence,
-        score: simulatedScore,
-        feedback: `Thanh điệu chữ "${targetWord}" rất tốt! Nhịp điệu câu tự nhiên và chuẩn xác.`,
-        isSuccess: true,
-        charMatches,
-      });
-      playGentleChime(783.99, 0.25);
-      setAssistantMood('cheering');
-      setTimeout(() => setAssistantMood('idle'), 2500);
-
-      try {
-        const spKey = 'hanu_student_reading_eval_history_v2';
-        const existing = localStorage.getItem(spKey);
-        const list = existing ? JSON.parse(existing) : [];
-        list.unshift({
-          id: `sp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-          hanzi: currentSlide.hanzi,
-          targetSentence,
-          transcript: targetSentence,
-          score: simulatedScore,
-          feedback: `Thanh điệu chữ "${targetWord}" rất tốt! Nhịp điệu câu tự nhiên và chuẩn xác.`,
-          timestamp: Date.now(),
-        });
-        localStorage.setItem(spKey, JSON.stringify(list.slice(0, 50)));
-        window.dispatchEvent(new CustomEvent('hanu_reading_history_updated'));
-      } catch {
-        // ignore
-      }
-    }
-  };
+  const resetFilters = useCallback(() => {
+    setHsk3LevelFilter('all');
+    setHsk3StageFilter('all');
+    setIsDueTodayFilterActive(false);
+  }, []);
 
   const handleSelectSlide = useCallback(
     (index: number) => {
       setIsCardFlipped(false);
       setActiveCharIdx(0);
-      setSpeechResult(null);
+      if (!filteredSlides.includes(slides[index])) resetFilters();
       // Stop the previous word before the caller (or the user) plays the next one.
       cancelChineseSpeech();
       onSelectSlideIndex(index);
     },
-    [onSelectSlideIndex]
+    [onSelectSlideIndex, slides, filteredSlides, resetFilters]
   );
 
-  const handlePrev = useCallback(() => {
-    const next = (activeSlideIndex - 1 + slides.length) % slides.length;
-    handleSelectSlide(next);
-  }, [activeSlideIndex, slides.length, handleSelectSlide]);
+  const chooseWord = useCallback((word: VocabSlide, read = false) => {
+    handleSelectSlide(slides.indexOf(word));
+    if (read) speakChinese(word.hanzi, speechRate);
+  }, [handleSelectSlide, slides, speechRate]);
 
-  const handleNext = useCallback(() => {
-    const next = (activeSlideIndex + 1) % slides.length;
-    handleSelectSlide(next);
-  }, [activeSlideIndex, slides.length, handleSelectSlide]);
+  const move = useCallback((delta: number, read = false) => {
+    if (!filteredSlides.length) return;
+    chooseWord(filteredSlides[(position + delta + filteredSlides.length) % filteredSlides.length], read);
+  }, [position, filteredSlides, chooseWord]);
 
-  // Keyboard Shortcuts: [←]/[→] Prev/Next word, [Space] Flip card (Flashcard) & Pronounce, [1-2-3-(4)] Rate memory level, [W] Animate Stroke, [F] Toggle Fullscreen
+  // Lesson shortcuts skip editable fields and input-method composition.
   useEffect(() => {
     const handleClassroomShortcuts = (e: KeyboardEvent) => {
       if (
@@ -914,25 +609,15 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       if (isInteractiveElement(activeEl) || isInteractiveElement(target)) {
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229 || !filteredSlides.length) return;
 
-      if (e.key === 'ArrowLeft' || e.code === 'ArrowLeft') {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
-        const prevIdx = (activeSlideIndex - 1 + slides.length) % slides.length;
-        handleSelectSlide(prevIdx);
-        speakChinese(slides[prevIdx]?.hanzi || '', speechRate);
-      } else if (e.key === 'ArrowRight' || e.code === 'ArrowRight') {
+        move(e.key === 'ArrowLeft' ? -1 : 1, true);
+      } else if (e.code === 'Space') {
+        if (target?.closest('button, a, summary')) return;
         e.preventDefault();
-        const nextIdx = (activeSlideIndex + 1) % slides.length;
-        handleSelectSlide(nextIdx);
-        speakChinese(slides[nextIdx]?.hanzi || '', speechRate);
-      } else if (e.key === ' ' || e.code === 'Space') {
-        e.preventDefault();
-        if (roleMode === 'student' && studentStudyMode === 'flashcard') {
-          setIsCardFlipped((f) => !f);
-        }
-        speakChinese(currentSlide.hanzi, speechRate);
-        setAudioSource('normal');
+        playWordAudio('normal');
       } else if (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1') {
         e.preventDefault();
         handleRateCurrentWordSrs('forgot');
@@ -947,7 +632,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         handleRateCurrentWordSrs('mastered');
       } else if (e.key === 'w' || e.key === 'W' || e.code === 'KeyW') {
         e.preventDefault();
-        writingStudioRef.current?.openAndPlay();
+        practiceWriting();
       } else if (e.key === 'm' || e.key === 'M' || e.code === 'KeyM') {
         e.preventDefault();
         const willBeLearned = !currentSlide.learned;
@@ -967,7 +652,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     activeSlideIndex,
     slides,
     currentSlide.hanzi,
-    currentChar.char,
+    currentSlide.id, currentSlide.learned, onToggleLearned,
+    move, filteredSlides.length, playWordAudio, practiceWriting,
     speechRate,
     handleSelectSlide,
     handleRateCurrentWordSrs,
@@ -1051,10 +737,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   const generateOrSelectHanzi = (rawInput: string) => {
     const trimmed = rawInput.trim();
     if (!trimmed) {
-      setQuickFeedback({
-        type: 'error',
-        text: 'Vui lòng nhập từ vựng hoặc chữ Hán để tạo Slide tức thì (Ví dụ: ấm áp, wen nuan, 温暖, 龙, 咱们...)',
-      });
+      setToastMessage('Vui lòng nhập từ vựng hoặc chữ Hán để tạo Slide tức thì (Ví dụ: ấm áp, wen nuan, 温暖, 龙, 咱们...)');
       return;
     }
 
@@ -1068,20 +751,13 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     ) {
       handleSelectSlide(existingIdx);
       setIsAiDrawerOpen(false);
-      setQuickFeedback({
-        type: 'success',
-        text: `Đã mở bài giảng "${trimmed}" (${slides[existingIdx].pinyin} — ${slides[existingIdx].meaning}) kèm hướng dẫn viết nét chuẩn và tranh minh họa!`,
-      });
       speakChinese(slides[existingIdx].hanzi);
       return;
     }
 
     const createdList = parseBatchSlideInput(trimmed, slides.length + 1);
     if (createdList.length === 0) {
-      setQuickFeedback({
-        type: 'error',
-        text: 'Không nhận diện được chữ Hán. Hãy chọn từ gợi ý bên dưới hoặc nhập chữ Hán (ví dụ: 温暖, 龙, 咱们, 空调, 花园).',
-      });
+      setToastMessage('Không nhận diện được chữ Hán. Hãy chọn từ gợi ý bên dưới hoặc nhập chữ Hán (ví dụ: 温暖, 龙, 咱们, 空调, 花园).');
       return;
     }
 
@@ -1089,13 +765,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     onAddSlides(createdList);
     handleSelectSlide(targetIdx);
     setIsAiDrawerOpen(false);
-    setAssistantMood('cheering');
-    setQuickFeedback({
-      type: 'success',
-      text: `Trợ giảng Đôn Đôn · 墩墩 đã phân tích & tạo bài giảng "${createdList
-        .map((c) => `${c.hanzi} (${c.pinyin} · Hán Việt: ${c.hanViet} · ${c.meaning})`)
-        .join(', ')}" kèm nét bút chuẩn HanziWriter và tranh minh họa!`,
-    });
     speakChinese(createdList[0].hanzi);
 
     // Enrich with Đôn Đôn & HanziWriter CDN if any created slide wasn't in our curated preset dictionary
@@ -1104,7 +773,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       if (!isCurated && onUpdateSlide) {
         enrichVocabSlideWithAI(createdSlide).then((enriched) => {
           onUpdateSlide(enriched);
-          setAssistantMood('cheering');
         });
       }
     });
@@ -1115,11 +783,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     const existingIdx = slides.findIndex((s) => s.hanzi === item.hanzi);
     if (existingIdx !== -1) {
       handleSelectSlide(existingIdx);
-      setAssistantMood('cheering');
-      setQuickFeedback({
-        type: 'success',
-        text: `Đã chọn từ vựng "${item.hanzi}" (${item.pinyin} · Hán Việt: ${item.hanViet} — ${item.meaning}) từ Kho Từ Vựng Gợi Ý!`,
-      });
       speakChinese(item.hanzi);
       return;
     }
@@ -1139,11 +802,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       const targetIdx = slides.length;
       onAddSlides([enrichedSlide]);
       handleSelectSlide(targetIdx);
-      setAssistantMood('cheering');
-      setQuickFeedback({
-        type: 'success',
-        text: `Đã chọn & tạo Slide tức thì cho từ "${item.hanzi}" (${item.pinyin} · Hán Việt: ${item.hanViet} · ${item.meaning})!`,
-      });
       speakChinese(item.hanzi);
 
       if (!SMART_HANZI_DICTIONARY[item.hanzi] && onUpdateSlide) {
@@ -1189,61 +847,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     generateOrSelectHanzi(trimmed);
   };
 
-  const handleOpenAddVocabModal = () => {
-    setCustomHanzi('');
-    setCustomPinyin('');
-    setCustomHanViet('');
-    setCustomMeaning('');
-    setCustomExampleHanzi('');
-    setCustomExamplePinyin('');
-    setCustomExampleMeaning('');
-    setCustomHskLevel('HSK 2');
-    setCustomVocabError(null);
-    setIsAddVocabModalOpen(true);
-  };
-
-  const handleSaveCustomVocab = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanH = customHanzi.trim();
-    const cleanM = customMeaning.trim();
-    if (!cleanH || !cleanM) {
-      setCustomVocabError('Vui lòng nhập đầy đủ Chữ Hán và Nghĩa tiếng Việt.');
-      return;
-    }
-
-    const newSlide = createCustomVocabSlide(
-      {
-        hanzi: cleanH,
-        pinyin: customPinyin,
-        hanViet: customHanViet,
-        meaning: cleanM,
-        exampleHanzi: customExampleHanzi,
-        examplePinyin: customExamplePinyin,
-        exampleMeaning: customExampleMeaning,
-        hskLevel: customHskLevel,
-      },
-      slides.length + 1
-    );
-
-    if (!newSlide) {
-      setCustomVocabError('Không thể tạo Slide từ dữ liệu đã nhập. Vui lòng kiểm tra lại.');
-      return;
-    }
-
-    const targetIdx = slides.length;
-    onAddSlides([newSlide]);
-    handleSelectSlide(targetIdx);
-    setIsAddVocabModalOpen(false);
-    setAssistantMood('cheering');
-    setToastMessage(`Đã thêm từ vựng "${newSlide.hanzi}" (${newSlide.meaning}) vào bài giảng!`);
-    speakChinese(newSlide.hanzi, speechRate);
-
-    if (!SMART_HANZI_DICTIONARY[newSlide.hanzi] && onUpdateSlide) {
-      enrichVocabSlideWithAI(newSlide).then((hydrated) => {
-        onUpdateSlide(hydrated);
-      });
-    }
-  };
+  const handleOpenAddVocabModal = () => setIsAddVocabModalOpen(true);
 
   const handleOpenQuickEditModal = () => {
     setEditPinyin(currentSlide.pinyin);
@@ -1353,24 +957,21 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       );
     }
     setIsBatchImportModalOpen(false);
-    setAssistantMood('cheering');
   };
 
   const hydratedChars = currentSlide.characters.map((c) => hydratedCharMap[c.char] || c);
   const findSlideIndexByHanzi = (hanzi: string) => slides.findIndex((sl) => sl.hanzi === hanzi);
-  const [learnedStarburstKey, setLearnedStarburstKey] = useState(0);
+  const playingWord = isTtsSpeaking && wordAudioGeneration.current === getSpeechGeneration();
+  const lesson = roleMode === 'student' && !isPhoneFlashcardSession;
 
-  const handleToggleLearnedWithStarburst = () => {
+  const handleToggleLearned = () => {
     const willBeLearned = !currentSlide.learned;
     onToggleLearned(currentSlide.id);
-    if (willBeLearned) {
-      setLearnedStarburstKey((k) => k + 1);
-      playGentleChime(783.99, 0.16);
-    }
+    if (willBeLearned) playGentleChime(783.99, 0.16);
   };
 
-      return (
-        <div className="w-full max-w-full box-border space-y-3 min-w-0">
+  return (
+        <div className={lesson ? 'lesson-room' : 'w-full max-w-full min-w-0 space-y-3'}>
           {!isPhoneFlashcardSession && (
             roleMode === 'teacher' ? (
               <RoomHeader
@@ -1382,29 +983,22 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 testId="lesson-builder-room-header"
               />
             ) : (
-              <RoomHeader
-                skill="read"
-                icon={BookOpen}
-                title="Bài học hôm nay"
-                hanzi="课文"
-                description="Học từ mới, nghe phát âm và luyện viết từng chữ"
-                testId="lesson-room-header"
-              />
+              <header data-skill="read" data-testid="lesson-room-header" className="lesson-heading">
+                {sectionTabs}
+                <div className="lesson-progress" data-testid="learned-progress-badge">
+                  <span>Đã thuộc <strong data-testid="learned-counter-value">{learnedCount}</strong>/{slides.length}</span>
+                  <progress data-testid="learned-progress-fill" value={learnedCount} max={slides.length} aria-label="Số từ đã thuộc" />
+                </div>
+              </header>
             )
           )}
           {/* =================================================================
               TIER 2: UNIFIED SEARCH, FILTER POPOVER & CLASSROOM TOOLS BAR
               ================================================================= */}
-          <div
-            data-testid="teacher-ai-vocab-search-section"
-            className={`w-full max-w-full box-border rounded-2xl liquid-glass-bar px-3 py-2 ${
-              isPhoneFlashcardSession ? 'hidden' : ''
-            }`}
-          >
-            <div className="w-full max-w-full box-border flex flex-wrap items-center justify-between gap-1.5">
-              {/* Single Unified Toolbar Row: Learned Badge / Search + Filter + Action Buttons */}
-              <div className="flex flex-wrap items-center justify-start gap-2 w-full min-w-0 max-w-full">
-                {roleMode === 'teacher' ? (
+          <div data-testid="teacher-ai-vocab-search-section"
+            className={isPhoneFlashcardSession ? 'hidden' : lesson ? 'lesson-tools' : 'w-full rounded-2xl liquid-glass-bar px-3 py-2'}>
+            <div className="flex flex-wrap items-center gap-2">
+              {roleMode === 'teacher' ? (
                   <form
                     onSubmit={handleUnifiedSearchSubmit}
                     className="relative flex-1 min-w-[180px] max-w-full"
@@ -1424,95 +1018,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       className="w-full h-9 pl-8 pr-3 rounded-xl bg-surface-2 border border-transparent focus:border-primary focus:bg-surface focus:outline-none text-sm text-ink placeholder:text-ink-subtle"
                     />
                   </form>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div
-                      data-testid="learned-progress-badge"
-                      className="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-primary-soft text-primary text-sm font-medium whitespace-nowrap shrink-0"
-                    >
-                      <BookOpen className="w-4 h-4 shrink-0" />
-                      <span className="tabular-nums">
-                        Đã thuộc{' '}
-                        <strong
-                          key={`learned-cnt-${learnedCount}`}
-                          data-testid="learned-counter-value"
-                          className="font-bold animate-counter-pop"
-                        >
-                          {learnedCount}
-                        </strong>
-                        /{slides.length} từ
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="hidden sm:inline-block w-14 h-1.5 rounded-full bg-surface/70 overflow-hidden"
-                      >
-                        <span
-                          data-testid="learned-progress-fill"
-                          className="block h-full rounded-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                          style={{
-                            width: `${Math.min(100, Math.round((learnedCount / Math.max(1, slides.length)) * 100))}%`,
-                          }}
-                        />
-                      </span>
-                    </div>
-
-                    {/* Quick HSK 1-6 Level Filter Pills */}
-                    <div
-                      role="group"
-                      aria-label="Chọn nhanh cấp độ HSK"
-                      data-testid="lesson-hsk-level-pills"
-                      className="hidden md:inline-flex items-center gap-1 rounded-xl bg-surface-2/80 border border-border p-1"
-                    >
-                      {(['all', 1, 2, 3, 4, 5, 6] as Hsk3LevelFilter[]).map((lvl) => {
-                        const isActive = hsk3LevelFilter === lvl;
-                        return (
-                          <button
-                            key={String(lvl)}
-                            type="button"
-                            onClick={() => {
-                              setHsk3LevelFilter(lvl);
-                              if (lvl !== 'all') setHsk3StageFilter('all');
-                              const matching = filterSlidesByHsk3(
-                                slides,
-                                lvl === 'all' ? hsk3StageFilter : 'all',
-                                lvl
-                              );
-                              if (matching.length > 0 && !matching.some((m) => m.id === currentSlide.id)) {
-                                const firstIdx = slides.findIndex((s) => s.id === matching[0].id);
-                                if (firstIdx !== -1) handleSelectSlide(firstIdx);
-                              }
-                            }}
-                            className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                              isActive
-                                ? 'bg-primary text-on-primary shadow-2xs'
-                                : 'text-ink-muted hover:text-ink hover:bg-surface'
-                            }`}
-                          >
-                            {lvl === 'all' ? 'Tất cả' : `HSK ${lvl}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Chuyển nhanh sang Flashcard (Viết chữ nằm ở thanh tab phía trên trang) */}
-                    <div className="inline-flex items-center gap-1.5">
-                      <a
-                        href="/flashcard"
-                        data-testid="lesson-switch-flashcard-btn"
-                        onClick={(e) => {
-                          if (onChangeStudentStudyMode) {
-                            e.preventDefault();
-                            onChangeStudentStudyMode('flashcard');
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink hover:text-primary border border-border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
-                        <span>Ôn Flashcard</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
+              ) : null}
 
                 <FilterDisplayPopover
                   totalSlidesCount={slides.length}
@@ -1526,32 +1032,16 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   onToggleDueToday={() => setIsDueTodayFilterActive((v) => !v)}
                   onSelectLevel={(lvl) => {
                     setHsk3LevelFilter(lvl);
-                    if (lvl !== 'all') setHsk3StageFilter('all');
-                    const matching = filterSlidesByHsk3(
-                      slides,
-                      lvl === 'all' ? hsk3StageFilter : 'all',
-                      lvl
-                    );
-                    if (matching.length > 0 && !matching.some((m) => m.id === currentSlide.id)) {
-                      const firstIdx = slides.findIndex((s) => s.id === matching[0].id);
-                      if (firstIdx !== -1) handleSelectSlide(firstIdx);
-                    }
+                    setHsk3StageFilter('all');
                   }}
                   onSelectStage={(nextStage) => {
                     setHsk3StageFilter(nextStage);
                     setHsk3LevelFilter('all');
-                    const matching = filterSlidesByHsk3(slides, nextStage, 'all');
-                    if (matching.length > 0 && !matching.some((m) => m.id === currentSlide.id)) {
-                      const firstIdx = slides.findIndex((s) => s.id === matching[0].id);
-                      if (firstIdx !== -1) handleSelectSlide(firstIdx);
-                    }
                   }}
                   onTogglePinyin={() => setShowPinyin((v) => !v)}
-                  onToggleMeaning={() => {
-                    const nextVal = !showMeaning;
-                    setShowMeaning(nextVal);
-                    setShowVietnamese(nextVal);
-                  }}
+                  onToggleMeaning={() => setShowMeaning((v) => !v)}
+                  toneColors={toneColors}
+                  onToggleToneColors={toggleToneColors}
                   onUpdateStrokeSpeed={handleUpdateStrokeSpeed}
                   onUpdateSpeechRate={(rate) => {
                     handleUpdateSpeechRate(rate);
@@ -1602,7 +1092,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     data-testid="import-lesson-json-input"
                   />
                   {/* Unified Split-Pill Control: [+ Thêm từ | ▾] */}
-                  <div className="relative inline-flex items-center rounded-xl bg-primary text-on-primary shadow-2xs">
+                  <div className={lesson ? "lesson-more" : "relative inline-flex items-center rounded-xl bg-primary text-on-primary shadow-2xs"}>
+                    {!lesson && <>
                     <button
                       type="button"
                       data-testid="open-add-vocab-modal-btn"
@@ -1614,6 +1105,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       <span>Thêm từ</span>
                     </button>
                     <span className="w-px h-5 bg-white/25 shrink-0" aria-hidden="true" />
+                    </>}
                     <button
                       type="button"
                       data-testid="toolbar-more-menu-btn"
@@ -1624,7 +1116,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       title="Tiện ích nhập từ, luyện lượng từ, in phiếu tập viết & lưu bài"
                       className="inline-flex items-center justify-center h-9 px-2 rounded-r-xl hover:bg-primary-hover text-on-primary transition-colors cursor-pointer"
                     >
-                      <ChevronDown className="w-4 h-4" />
+                      {lesson ? <Ellipsis size={20} /> : <ChevronDown className="w-4 h-4" />}
                     </button>
 
                     {isMoreMenuOpen && (
@@ -1632,7 +1124,19 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                         role="menu"
                         className="absolute right-0 top-full mt-2 w-64 z-40 rounded-2xl liquid-glass-card shadow-xl p-1.5 animate-pop-in"
                       >
-                        <button
+                        {lesson && (
+                          <Link to="/flashcard" role="menuitem" data-testid="lesson-switch-flashcard-btn"
+                            className="flex items-center gap-2.5 h-10 px-3 rounded-xl hover:bg-surface-2 text-sm">
+                            <Sparkles size={16} /> Ôn bằng thẻ
+                          </Link>
+                        )}
+                        {lesson && (
+                          <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 h-10 px-3 rounded-xl hover:bg-surface-2 text-sm"
+                            onClick={() => { setIsMoreMenuOpen(false); setShowShortcutsHint((open) => !open); }}>
+                            <Keyboard size={16} /> Phím tắt
+                          </button>
+                        )}
+                        <button data-testid={lesson ? 'open-add-vocab-modal-btn' : undefined}
                           type="button"
                           role="menuitem"
                           onClick={() => {
@@ -1702,9 +1206,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                     )}
                   </div>
                 </div>
-              </div>
             </div>
 
+          </div>
             {/* Expandable Save / Load Lesson Action Bar */}
             {isLessonFileMenuOpen && (
               <div
@@ -1753,17 +1257,17 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-primary inline-flex items-center gap-1">
                     <Keyboard className="w-4 h-4 text-gold" />
-                    <span>Phím tắt bàn phím:</span>
+                    <span>Phím tắt</span>
                   </span>
                   <span><strong>[←] / [→]</strong>: Chuyển từ</span>
                   <span>·</span>
-                  <span><strong>[Space]</strong>: Lật thẻ / Phát âm</span>
+                  <span><strong>[Space]</strong>: Nghe từ</span>
                   <span>·</span>
-                  <span><strong>[1 - 2 - 3]</strong>: Đánh dấu mức độ nhớ</span>
+                  <span><strong>[1 – 4]</strong>: Đánh dấu mức độ nhớ</span>
                   <span>·</span>
                   <span><strong>[W]</strong>: Chạy nét mẫu</span>
                   <span>·</span>
-                  <span><strong>[F]</strong>: Fullscreen</span>
+                  <span><strong>[F]</strong>: Toàn màn hình</span>
                 </div>
                 <button
                   type="button"
@@ -1843,126 +1347,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 </div>
               </div>
             )}
-          </div>
 
           {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage(null)} />}
-
-          {/* =================================================================
-              TIER 3: HORIZONTAL SCROLLABLE VOCABULARY STRIP + PAGE SWITCHER
-              ================================================================= */}
-          <div
-            className={`w-full max-w-full box-border items-center gap-1.5 min-w-0 ${
-              isPhoneFlashcardSession ? 'hidden' : 'flex'
-            }`}
-          >
-            <div className="inline-flex items-center h-9 rounded-xl bg-surface border border-border px-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={handlePrev}
-                aria-label="Slide trước"
-                title="Từ trước (Phím tắt: ←)"
-                className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-2 active:scale-[0.95] transition-all cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-1 text-sm text-ink-muted tabular-nums whitespace-nowrap">
-                {activeSlideIndex + 1}/{slides.length}
-              </span>
-              <button
-                type="button"
-                onClick={handleNext}
-                aria-label="Slide tiếp theo"
-                title="Từ tiếp theo (Phím tắt: →)"
-                className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-2 active:scale-[0.95] transition-all cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div
-              ref={pillStripRef}
-              data-testid="horizontal-vocab-pill-strip"
-              role="toolbar"
-              aria-label="Danh sách từ vựng — dùng phím mũi tên để chuyển từ"
-              onKeyDown={(e) => {
-                // Roving focus: the strip is one Tab stop; arrows/Home/End move within it.
-                const buttons = Array.from(
-                  e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-vocab-pill]')
-                );
-                const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                if (current === -1) return;
-                let next = current;
-                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = current + 1;
-                else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = current - 1;
-                else if (e.key === 'Home') next = 0;
-                else if (e.key === 'End') next = buttons.length - 1;
-                else return;
-                e.preventDefault();
-                e.stopPropagation();
-                const target = buttons[Math.max(0, Math.min(buttons.length - 1, next))];
-                target?.focus();
-                target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-              }}
-              className="min-w-0 flex-1 flex items-center justify-start gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 vocab-strip-mask"
-            >
-              {(filteredSlides.length > 0 ? filteredSlides : slides).map((s, listPos, list) => {
-                const originalIdx = slides.findIndex((item) => item.id === s.id);
-                const idx = originalIdx !== -1 ? originalIdx : 0;
-                const isActive = idx === activeSlideIndex;
-                // Keep exactly one Tab stop even when the active word is filtered out.
-                const isTabStop =
-                  isActive ||
-                  (listPos === 0 && !list.some((item) => item.id === slides[activeSlideIndex]?.id));
-                return (
-                  <button
-                    key={s.id}
-                    ref={(el) => {
-                      if (el) chipRefs.current.set(idx, el);
-                      else chipRefs.current.delete(idx);
-                    }}
-                    type="button"
-                    data-vocab-pill
-                    tabIndex={isTabStop ? 0 : -1}
-                    onClick={() => {
-                      handleSelectSlide(idx);
-                      speakChinese(s.hanzi);
-                    }}
-                    aria-current={isActive ? 'true' : undefined}
-                    className={`interactive-spring-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
-                      isActive
-                        ? 'bg-primary-soft border-primary/50 text-primary vocab-pill-active-glow'
-                        : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'
-                    }`}
-                  >
-                    <span
-                      className={`text-xs tabular-nums ${
-                        isActive ? 'text-primary font-semibold' : 'text-ink-subtle'
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span
-                      className={`font-hanzi text-base ${
-                        isActive ? 'text-primary font-semibold' : 'text-ink'
-                      }`}
-                    >
-                      {s.hanzi}
-                    </span>
-                    {s.learned && (
-                      <span
-                        data-testid={`learned-green-dot-${s.hanzi}`}
-                        title="Đã thuộc"
-                        className="inline-grid place-items-center w-4 h-4 rounded-full bg-success text-on-primary shrink-0"
-                      >
-                        <Check className="w-2.5 h-2.5" strokeWidth={3} />
-                        <span className="sr-only">Đã thuộc</span>
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* =================================================================
               4B. STUDENT SPACED REPETITION FLASHCARD & MISTAKE NOTEBOOK (错题本)
@@ -1984,714 +1370,112 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
             />
           )}
 
-          {/* =================================================================
-              5. BALANCED 3-COLUMN WORKSPACE (64-80PX HANZI & >= 14PX TYPOGRAPHY)
-              ================================================================= */}
-          {(roleMode !== 'student' || studentStudyMode !== 'flashcard') && (
-          <div key={currentSlide.id} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Word card: the word, its meaning and details */}
-            <div
-              style={{ '--stagger-idx': 0 } as React.CSSProperties}
-              className="stagger-spring-item lg:col-span-7 rounded-3xl liquid-glass-card p-5 sm:p-6 flex flex-col"
-            >
-              <div className="space-y-4">
-                {/* Top Header Row: Left Badges [HSK X + Từ loại + Cần viết/Nhận diện] | Right Secondary Actions [Sửa thẻ · Tự kiểm tra · Đánh dấu thuộc] */}
-                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="px-2 py-0.5 rounded-lg bg-primary-soft text-primary text-xs font-semibold whitespace-nowrap shrink-0">
-                      {currentHsk3Meta.hskLevelNormalized}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-surface-2 text-ink-muted text-xs font-medium truncate max-w-[140px]">
-                      {currentSlide.partOfSpeech}
-                    </span>
-                    <span
-                      data-testid="hsk3-char-category-badge"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-2 text-ink-muted text-xs font-medium whitespace-nowrap shrink-0"
-                      title={
-                        currentHsk3Meta.charCategory === 'handwriting'
-                          ? 'Từ cần viết được (HSK 3.0)'
-                          : 'Từ chỉ cần nhận diện (HSK 3.0)'
-                      }
-                    >
-                      <Edit3 className="w-3 h-3 shrink-0" />
-                      <span>
-                        {currentHsk3Meta.charCategory === 'handwriting'
-                          ? 'Viết tay'
-                          : 'Nhận diện'}
-                      </span>
-                    </span>
-                  </div>
-
-                  {/* Secondary Card Actions in Top-Right Corner */}
-                  <div className="flex items-center gap-1 ml-auto shrink-0">
-                    {roleMode === 'teacher' && (
-                      <button
-                        type="button"
-                        data-testid="quick-edit-slide-btn"
-                        onClick={handleOpenQuickEditModal}
-                        title="Sửa nhanh Nghĩa, Câu ví dụ, Pinyin & Tạo ảnh minh họa theo ngữ cảnh"
-                        className="interactive-spring-pill inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        <Edit3 className="w-3 h-3 shrink-0" />
-                        <span>Sửa thẻ</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setIsCardFlipped((f) => !f)}
-                      className="interactive-spring-pill inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-surface/80 hover:bg-surface-2 text-ink-muted hover:text-ink text-xs font-medium border border-border transition-colors whitespace-nowrap cursor-pointer"
-                      title="Ẩn nghĩa để tự kiểm tra"
-                    >
-                      <RefreshCw className="w-3 h-3 shrink-0" />
-                      <span>Tự kiểm tra</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="toggle-learned-btn"
-                      onClick={handleToggleLearnedWithStarburst}
-                      aria-pressed={currentSlide.learned}
-                      className={`interactive-spring-pill relative inline-flex items-center gap-1 h-7 px-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
-                        currentSlide.learned
-                          ? 'bg-success-soft border-success/35 text-success'
-                          : 'bg-surface/80 border-border text-ink-muted hover:text-ink hover:bg-surface-2'
-                      }`}
-                    >
-                      {learnedStarburstKey > 0 && currentSlide.learned && (
-                        <span
-                          key={learnedStarburstKey}
-                          aria-hidden="true"
-                          data-testid="learned-starburst"
-                          className="pointer-events-none absolute inset-0"
-                        >
-                          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-                            <span
-                              key={angle}
-                              className="starburst-ray"
-                              style={{ '--ray-angle': `${angle}deg` } as React.CSSProperties}
-                            />
-                          ))}
-                        </span>
-                      )}
-                      <Check className="w-3 h-3 shrink-0" />
-                      <span>{currentSlide.learned ? 'Đã thuộc' : 'Đánh dấu thuộc'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Word: 米字格 tiles, tone-coloured pinyin, Hán Việt, meaning */}
-                {!isCardFlipped ? (
-                  <LessonWordHero
-                    slide={currentSlide}
-                    characters={hydratedChars}
-                    showPinyin={showPinyin}
-                    showMeaning={showMeaning}
-                    toneColors={toneColors}
-                    onToggleToneColors={toggleToneColors}
-                    speechRate={speechRate}
-                    isSpeaking={isTtsSpeaking && audioSource !== null}
-                    onPracticeChar={(idx) => {
-                      setActiveCharIdx(idx);
-                      window.setTimeout(() => writingStudioRef.current?.openAndPlay(), 0);
-                    }}
-                  />
-                ) : (
-                  <div className="my-2 space-y-3 rounded-2xl border border-dashed border-border-strong bg-surface-2/60 p-4 text-center">
-                    <p className="text-sm font-semibold text-gold">Tự kiểm tra: nhớ nghĩa và cách đọc</p>
-                    <p lang="zh-CN" className="font-hanzi text-6xl text-ink" data-testid="active-slide-hanzi">
-                      {currentSlide.hanzi}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setIsCardFlipped(false)}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
-                    >
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                      Hiện đáp án
-                    </button>
-                  </div>
-                )}
-
-                {/* Phát âm chuẩn · Đọc chậm 0.7× · Đọc thử & chấm điểm */}
-                <LessonAudioControls
-                  playing={isTtsSpeaking ? audioSource : null}
-                  onPlay={playWordAudio}
-                  isRecording={wordPronunciation.isRecording}
-                  onTogglePractice={() => {
-                    cancelChineseSpeech();
-                    wordPronunciation.startOrStopPractice();
-                  }}
-                />
-
-                <PronunciationResultBanner
-                  result={wordPronunciation.result}
-                  error={wordPronunciation.error}
-                  targetHanzi={currentSlide.hanzi}
-                  onRetry={wordPronunciation.startOrStopPractice}
-                  onClose={wordPronunciation.clearResult}
-                  testId="lesson-pronunciation-result"
-                />
-
-                <div className="space-y-2.5">
-                  {/* Single-Viewport 3-Tab Switcher: Chiết tự | Luyện viết 米字格 | Câu ví dụ */}
-                  <div
-                    role="tablist"
-                    aria-label="Chế độ xem gọn 1 màn hình: Chiết tự · Luyện viết 米字格 · Câu ví dụ"
-                    data-testid="lesson-single-viewport-tabs"
-                    className="grid grid-cols-3 lg:grid-cols-2 gap-1 rounded-2xl bg-surface-2/90 border border-border p-1"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={viewportModuleTab === 'chiet-tu'}
-                      data-testid="viewport-tab-chiet-tu"
-                      onClick={() => setViewportModuleTab('chiet-tu')}
-                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                        viewportModuleTab === 'chiet-tu'
-                          ? 'bg-primary text-on-primary shadow-sm'
-                          : 'text-ink-muted hover:text-ink hover:bg-surface/60'
-                      }`}
-                    >
-                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                      <span>Phân tích từ</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={viewportModuleTab === 'luyen-viet'}
-                      data-testid="viewport-tab-luyen-viet"
-                      onClick={() => {
-                        setViewportModuleTab('luyen-viet');
-                        window.setTimeout(() => writingStudioRef.current?.openAndPlay(), 20);
-                      }}
-                      className={`lg:hidden inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                        viewportModuleTab === 'luyen-viet'
-                          ? 'bg-primary text-on-primary shadow-sm'
-                          : 'text-ink-muted hover:text-ink hover:bg-surface/60'
-                      }`}
-                    >
-                      <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Luyện viết 米字格</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={viewportModuleTab === 'cau-vi-du'}
-                      data-testid="viewport-tab-cau-vi-du"
-                      onClick={() => setViewportModuleTab('cau-vi-du')}
-                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                        viewportModuleTab === 'cau-vi-du'
-                          ? 'bg-primary text-on-primary shadow-sm'
-                          : 'text-ink-muted hover:text-ink hover:bg-surface/60'
-                      }`}
-                    >
-                      <FileText className="w-3.5 h-3.5 shrink-0" />
-                      <span>Câu ví dụ</span>
-                    </button>
-                  </div>
-
-                  {/* Tab 1 Content: Chiết tự, Ngữ pháp & Từ đi kèm */}
-                  <div className={viewportModuleTab === 'chiet-tu' ? 'block' : 'hidden'}>
-                    <WordInsightTabs
-                      slide={currentSlide}
-                      characters={hydratedChars}
-                      activeTab={col1ActiveTab}
-                      onTabChange={setCol1ActiveTab}
-                      speechRate={speechRate}
-                      toneColors={toneColors}
-                      findSlideIndex={findSlideIndexByHanzi}
-                      onJumpToSlide={(idx) => {
-                        handleSelectSlide(idx);
-                        setToastMessage(`Đã chuyển tới từ “${slides[idx]?.hanzi}” trong bài.`);
-                      }}
-                      onAddWord={(hanzi) => generateOrSelectHanzi(hanzi)}
-                    />
-                  </div>
-
-                  {/* Tab 2 Content (Quick Stroke Breakdown & Focus on 米字格 Studio) */}
-                  {viewportModuleTab === 'luyen-viet' && (
-                    <div
-                      data-testid="viewport-panel-luyen-viet"
-                      className="lg:hidden rounded-2xl liquid-glass-bar p-3.5 space-y-2.5 animate-rise-in"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-xs font-semibold text-primary">
-                          Thứ tự nét &amp; Ô luyện viết 米字格 ({hydratedChars.length} chữ Hán)
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsWorksheetModalOpen(true)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>In phiếu A4</span>
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {hydratedChars.map((ch, idx) => (
-                          <button
-                            key={`${ch.char}-${idx}`}
-                            type="button"
-                            onClick={() => {
-                              setActiveCharIdx(idx);
-                              writingStudioRef.current?.openAndPlay();
-                            }}
-                            className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border transition cursor-pointer ${
-                              safeActiveCharIdx === idx
-                                ? 'bg-primary-soft border-primary text-primary font-semibold'
-                                : 'bg-surface border-border text-ink hover:bg-surface-2'
-                            }`}
-                          >
-                            <span className="font-hanzi text-2xl leading-none">{ch.char}</span>
-                            <span className="text-left text-xs">
-                              <span className="block font-semibold">{ch.pinyin}</span>
-                              <span className="text-ink-muted">{ch.strokeCount} nét · {ch.radical}</span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                      <p className="text-xs text-ink-muted">
-                        Sử dụng bảng vẽ <strong>米字格</strong> bên cạnh để xem nét mẫu, tô theo nét mờ hoặc viết nhớ không gợi ý.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Tone Sandhi Badge */}
-                  {currentToneSandhi.hasSandhi && (
-                    <div data-testid="tone-sandhi-box" className="mt-2">
-                      <button
-                        type="button"
-                        data-testid="tone-sandhi-info-toggle"
-                        onClick={() => setShowToneSandhiInfo((v) => !v)}
-                        title={currentToneSandhi.explanationVi}
-                        className="w-full px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-primary-soft flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer"
-                      >
-                        <span className="text-xs sm:text-sm font-medium text-ink">
-                          Biến điệu: {currentToneSandhi.ruleTitle.replace(/^Biến điệu\s*/i, '')}
-                        </span>
-                        <span className="inline-flex items-center gap-1 shrink-0">
-                          <span className="px-1.5 py-0.5 rounded-md bg-surface text-primary text-xs sm:text-sm">
-                            {currentToneSandhi.spokenPinyin.replace(/\s*\(.*?\)\s*/g, '')}
-                          </span>
-                          <Info className="w-4 h-4 text-ink-muted" />
-                        </span>
-                      </button>
-                      {showToneSandhiInfo && (
-                        <p className="mt-1 px-3 text-xs text-ink-muted leading-relaxed">
-                          {currentToneSandhi.explanationVi}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Keyboard shortcuts (desktop) */}
-                  <div
-                    data-testid="lesson-keyboard-shortcuts-hint"
-                    className="mt-2 hidden sm:flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 pt-2 text-xs text-ink-muted"
-                  >
-                    <span className="inline-flex items-center gap-1 text-ink-subtle">
-                      <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
-                      Phím tắt
-                    </span>
-                    {(
-                      [
-                        [['←', '→'], 'Chuyển từ'],
-                        [['Space'], 'Phát âm'],
-                        [['W'], 'Luyện viết'],
-                        [['M'], 'Đánh dấu thuộc'],
-                        [['Ctrl+K'], 'Trợ giảng 墩墩'],
-                      ] as [string[], string][]
-                    ).map(([keys, label]) => (
-                      <span key={label} className="inline-flex items-center gap-1">
-                        {keys.map((k) => (
-                          <kbd key={k} className="min-w-5 rounded-md bg-surface-2 px-1.5 py-0.5 text-center font-mono text-[11px] text-ink shadow-[inset_0_-1px_0_var(--token-border-strong)]">
-                            {k}
-                          </kbd>
-                        ))}
-                        <span>{label}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Tab 3 Content: Câu ví dụ & Hội thoại thực tế nằm gọn ngay trong cùng 1 màn hình (Single Viewport) */}
-                <div
-                  className={
-                    viewportModuleTab === 'cau-vi-du'
-                      ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 items-stretch pt-1 animate-rise-in'
-                      : 'hidden'
-                  }
-                  data-testid="scene-and-example-column"
-                >
-                  {/* Visual Illustration Card */}
-                  <div
-                    className="order-1 self-start w-full rounded-2xl overflow-hidden border border-border"
-                    data-testid="inline-slide-illustration"
-                  >
-                    <SlideIllustration
-                      illustrationKey={currentSlide.illustrationKey}
-                      hanzi={currentSlide.hanzi}
-                      pinyin={currentSlide.pinyin}
-                      meaning={currentSlide.meaning}
-                      exampleHanzi={currentSlide.exampleHanzi}
-                      exampleMeaning={currentSlide.exampleMeaning}
-                      imageUrl={currentSlide.imageUrl}
-                      onUpdateImageUrl={(newUrl) => {
-                        if (onUpdateSlide) {
-                          onUpdateSlide({
-                            ...currentSlide,
-                            imageUrl: newUrl,
-                          });
-                        }
-                        setToastMessage(`Đã cập nhật ảnh minh họa riêng cho từ "${currentSlide.hanzi}"!`);
-                      }}
-                    />
-                  </div>
-
-                  {/* THẺ VÍ DỤ NGỮ CẢNH & HỘI THOẠI BÀI KHÓA THỰC TẾ (情境对话 & 课文) */}
-                  <div
-                    className="order-2 min-w-0 rounded-2xl bg-surface border border-border p-4 flex flex-col gap-3"
-                    data-testid="scene-example-card"
-                  >
-                {/* Tabs: example sentence / dialogue */}
-                <div role="tablist" aria-label="Ví dụ" className="flex items-end gap-1 border-b border-border">
-                  <button
-                    type="button"
-                    data-testid="col3-tab-example"
-                    onClick={() => {
-                      stopDialogueKaraoke();
-                      setCol3ActiveTab('example');
-                    }}
-                    role="tab"
-                    aria-selected={col3ActiveTab === 'example'}
-                    className={`inline-flex items-center gap-1.5 h-10 px-3 -mb-px border-b-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                      col3ActiveTab === 'example'
-                        ? 'border-primary text-primary font-semibold'
-                        : 'border-transparent text-ink-muted hover:text-ink font-medium'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4 shrink-0" />
-                    <span>Câu ví dụ</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="toggle-contextual-dialogue-btn"
-                    onClick={() => setCol3ActiveTab('dialogue')}
-                    role="tab"
-                    aria-selected={col3ActiveTab === 'dialogue'}
-                    className={`inline-flex items-center gap-1.5 h-10 px-3 -mb-px border-b-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                      col3ActiveTab === 'dialogue'
-                        ? 'border-primary text-primary font-semibold'
-                        : 'border-transparent text-ink-muted hover:text-ink font-medium'
-                    }`}
-                  >
-                    <MessageSquare className="w-4 h-4 shrink-0" />
-                    <span>Hội thoại <span className="font-hanzi font-normal">课文</span></span>
-                  </button>
-                </div>
-
-                {col3ActiveTab === 'example' ? (
-                  <>
-                    <div className="space-y-1">
-                      {/* Dòng 1: Câu ví dụ tiếng Trung */}
-                      <div className="example-sentence-line leading-relaxed break-words">
-                        <span
-                          className="font-hanzi text-2xl text-ink"
-                          data-testid="scene-example-hanzi"
-                        >
-                          {renderHighlightedExample(currentSlide.exampleHanzi, currentSlide.hanzi)}
-                        </span>
-                      </div>
-
-                      <Link to={`/tu-dien?dich=${encodeURIComponent(currentSlide.exampleHanzi)}`} className="translation-link">Dịch và tra từng từ</Link>
-
-                      {/* Dòng 2: Phiên âm Pinyin */}
-                      {showPinyin && (
-                        <div className="text-base text-primary">
-                          {currentSlide.examplePinyin}
-                        </div>
-                      )}
-
-                      {/* Dòng 3: Nghĩa tiếng Việt */}
-                      {(showMeaning || showVietnamese) && (
-                        <div className="text-sm text-ink-muted">
-                          {currentSlide.exampleMeaning}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-2 pt-3 border-t border-border">
-                      {/* Dòng nút Nghe câu, Đọc chậm và Đọc thử */}
-                      <div className="example-actions-row flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => speakChinese(currentSlide.exampleHanzi, speechRate)}
-                          className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-primary hover:bg-primary-hover text-on-primary rounded-xl text-sm font-semibold transition-colors cursor-pointer"
-                        >
-                          <Volume2 className="w-4 h-4" />
-                          <span>Nghe câu</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => speakChinese(currentSlide.exampleHanzi, 0.55)}
-                          className="inline-flex items-center gap-1.5 h-9 px-3 bg-surface text-ink border border-border rounded-xl text-sm font-medium hover:bg-surface-2 transition-colors cursor-pointer"
-                        >
-                          <Rewind className="w-4 h-4 text-ink-muted" />
-                          <span>Chậm</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleStartSpeechPractice}
-                          className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
-                            isPracticingSpeech
-                              ? 'bg-accent text-on-primary border-accent animate-pulse'
-                              : 'bg-surface hover:bg-surface-2 text-ink border-border'
-                          }`}
-                          title="Nói tiếng Trung câu ví dụ để hệ thống chấm điểm phát âm zh-CN"
-                        >
-                          {isPracticingSpeech ? (
-                            <>
-                              <MicOff className="w-4 h-4" />
-                              <span>Đang nghe...</span>
-                            </>
-                          ) : (
-                            <>
-                              <Mic className="w-4 h-4 text-accent" />
-                              <span>Đọc thử</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Listening Indicator */}
-                      {isPracticingSpeech && (
-                        <div className="p-2.5 rounded-xl bg-surface border border-accent/40 text-sm text-ink flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2 h-2 rounded-full bg-accent animate-ping shrink-0" />
-                            <span className="font-semibold text-sm text-ink truncate">
-                              Hãy đọc: "{currentSlide.exampleHanzi}"
-                            </span>
-                          </div>
-                          <span className="text-sm text-accent font-bold shrink-0">
-                            Nói ngay...
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Speech Evaluation Result Card */}
-                      {speechResult && (
-                        <div
-                          data-testid="speech-eval-result-card"
-                          className="p-2.5 rounded-xl bg-primary-soft border border-ink/25 text-sm text-ink flex flex-col gap-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-inverse text-white font-bold text-sm tabular-nums">
-                                <Award className="w-3.5 h-3.5 text-highlight" />
-                                <span>{speechResult.score}%</span>
-                              </span>
-                              <strong className="text-xs sm:text-sm text-ink">
-                                {speechResult.feedback}
-                              </strong>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setSpeechResult(null)}
-                              className="text-sm text-ink-muted hover:text-ink px-1 cursor-pointer"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          {speechResult.charMatches && speechResult.charMatches.length > 0 && (
-                            <div className="bg-surface/90 p-2 rounded-lg border border-border space-y-1">
-                              <div className="text-xs font-bold text-ink-muted flex items-center justify-between">
-                                <span>Đối chiếu âm đọc từng chữ Hán:</span>
-                                <span className="text-xs text-ink-muted">
-                                  Xanh: Chuẩn · Đỏ: Cần chỉnh
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1">
-                                {speechResult.charMatches.map((item, idx) => (
-                                  <span
-                                    key={`match-${idx}`}
-                                    className={`px-1.5 py-0.5 rounded font-hanzi text-sm ${
-                                      item.isPunctuation
-                                        ? 'text-ink-muted'
-                                        : item.isMatched
-                                        ? 'text-emerald-800 bg-emerald-100 border border-emerald-300'
-                                        : 'text-rose-800 bg-rose-100 border border-rose-300'
-                                    }`}
-                                  >
-                                    {item.char}
-                                  </span>
-                                ))}
-                              </div>
-                              <div className="text-xs text-ink-muted truncate pt-0.5">
-                                Ghi nhận: <span className="font-mono text-ink font-medium">{speechResult.transcript}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <div
-                    data-testid="contextual-dialogue-panel"
-                    className="flex flex-col justify-between gap-2 flex-1"
-                  >
-                    {/* Top Action Row: [Nghe hội thoại] + Quick Pinyin / Meaning Toggles */}
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-border">
-                      <button
-                        type="button"
-                        data-testid="play-dialogue-karaoke-btn"
-                        onClick={handlePlayContextualDialogue}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          isPlayingDialogue
-                            ? 'bg-accent text-on-primary shadow-xs'
-                            : 'bg-inverse hover:bg-inverse-hover text-on-primary'
-                        }`}
-                      >
-                        <Volume2 className="w-3.5 h-3.5 text-highlight" />
-                        <span>
-                          {isPlayingDialogue ? 'Đang đọc Karaoke...' : 'Nghe hội thoại'}
-                        </span>
-                      </button>
-
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          data-testid="dialogue-toggle-pinyin"
-                          onClick={() => setShowPinyin((v) => !v)}
-                          className={`px-2 py-0.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                            showPinyin
-                              ? 'bg-primary-soft border-ink/25 text-ink'
-                              : 'bg-surface border-border text-ink-muted'
-                          }`}
-                        >
-                          {showPinyin ? 'Pinyin' : 'Pinyin'}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="dialogue-toggle-meaning"
-                          onClick={() => {
-                            const nextVal = !showMeaning;
-                            setShowMeaning(nextVal);
-                            setShowVietnamese(nextVal);
-                          }}
-                          className={`px-2 py-0.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                            showMeaning
-                              ? 'bg-primary-soft border-ink/25 text-ink'
-                              : 'bg-surface border-border text-ink-muted'
-                          }`}
-                        >
-                          {showMeaning ? 'Dịch nghĩa' : 'Dịch nghĩa'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* A - B Dialogue Turns with Karaoke Highlighting */}
-                    <div className="space-y-1.5 max-h-[210px] overflow-y-auto pr-0.5">
-                      {currentDialogue.turns.map((turn, idx) => {
-                        const isKaraokeActive = activeDialogueTurnIdx === idx;
-                        return (
-                          <div
-                            key={`${currentDialogue.slideId}-turn-${idx}`}
-                            data-testid={`dialogue-turn-${idx}`}
-                            data-karaoke-active={isKaraokeActive ? 'true' : 'false'}
-                            onClick={() => {
-                              setActiveDialogueTurnIdx(idx);
-                              speakChinese(turn.hanziLine, speechRate);
-                            }}
-                            className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                              isKaraokeActive
-                                ? 'bg-surface-2 border-2 border-accent shadow-xs ring-2 ring-highlight/40'
-                                : 'bg-surface border-border hover:border-border-strong'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-1.5">
-                              <div className="min-w-0 flex-1 space-y-0.5">
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-xs font-semibold ${
-                                      turn.speaker === 'A'
-                                        ? 'bg-inverse text-highlight'
-                                        : 'bg-gold text-white'
-                                    }`}
-                                  >
-                                    {turn.speaker} · {turn.speakerName}
-                                  </span>
-                                  {isKaraokeActive && (
-                                    <span
-                                      data-testid="karaoke-active-badge"
-                                      className="px-1.5 py-0.5 rounded bg-accent text-on-primary text-xs font-bold"
-                                    >
-                                      Đang đọc
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="font-['Noto_Sans_SC'] text-sm font-bold text-ink leading-snug pt-0.5">
-                                  {renderHighlightedExample(turn.hanziLine, currentSlide.hanzi)}
-                                </div>
-
-                                {showPinyin && (
-                                  <div
-                                    data-testid={`dialogue-pinyin-${idx}`}
-                                    className="text-xs font-medium text-gold leading-snug"
-                                  >
-                                    {turn.pinyinLine}
-                                  </div>
-                                )}
-
-                                {(showMeaning || showVietnamese) && (
-                                  <div
-                                    data-testid={`dialogue-meaning-${idx}`}
-                                    className="text-xs text-ink-muted italic leading-snug"
-                                  >
-                                    {turn.meaningLine}
-                                  </div>
-                                )}
-                              </div>
-
-                              <button
-                                type="button"
-                                aria-label={`Nghe câu thoại ${idx + 1}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveDialogueTurnIdx(idx);
-                                  speakChinese(turn.hanziLine, speechRate);
-                                }}
-                                className="w-6 h-6 rounded-lg bg-primary-soft hover:bg-inverse text-ink hover:text-on-primary flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                              >
-                                <Volume2 className="w-3 h-3" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                  </div>
-                </div>
-              </div>
+          {!isPhoneFlashcardSession && (position < 0 ? (
+            <div className="lesson-sheet py-8 text-center" role="status">
+              <p>Không có từ nào phù hợp với bộ lọc hiện tại.</p>
+              <button type="button" className="mt-3 rounded-xl bg-primary px-4 py-3 text-on-primary" onClick={resetFilters}>Xem tất cả từ</button>
             </div>
+          ) : (
+            <div className="lesson-workspace" data-panel={panel}>
+              <section className="lesson-sheet" aria-label="Học từ vựng">
+                <div className="lesson-wordbar">
+                  <LessonPager words={filteredSlides} position={position} onSelect={(word) => chooseWord(word, true)} onMove={move} />
+                  {roleMode === 'teacher' && (
+                    <button type="button" data-testid="quick-edit-slide-btn" aria-label="Sửa thẻ" onClick={handleOpenQuickEditModal}>
+                      <Edit3 size={17} />
+                    </button>
+                  )}
+                  <button type="button" data-testid="toggle-learned-btn" onClick={handleToggleLearned}
+                    aria-pressed={!!currentSlide.learned} className="lesson-mark">
+                    <Check size={16} /> {currentSlide.learned ? 'Đã thuộc' : 'Thuộc rồi'}
+                  </button>
+                </div>
 
-            {/* Writing practice: demo · tracing · memory test (Always docked in right column on desktop, or visible when tab 2 is selected on mobile) */}
-            <StrokeWritingStudio
-              ref={writingStudioRef}
-              word={currentSlide.hanzi}
-              characters={hydratedChars}
-              activeIndex={activeCharIdx}
-              onActiveIndexChange={setActiveCharIdx}
-              strokeSpeedMs={strokeSpeedMs}
-              speechRate={speechRate}
-              onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
-              onWordPracticed={(w) => setToastMessage(`Đã luyện viết xong “${w}” — đã lưu vào tiến độ học.`)}
-            />
-          </div>
-          )}
+                {isCardFlipped ? (
+                  <div className="lesson-recall">
+                    <p data-testid="active-slide-hanzi" className="font-hanzi" lang="zh-Hans">{currentSlide.hanzi}</p>
+                    <button type="button" onClick={() => setIsCardFlipped(false)}>Hiện đáp án</button>
+                  </div>
+                ) : (
+                  <>
+                    <LessonWordHero slide={currentSlide} characters={hydratedChars} level={currentHsk3Meta.hskLevelNormalized}
+                      showPinyin={showPinyin} showMeaning={showMeaning} toneColors={toneColors} speechRate={speechRate}
+                      isSpeaking={playingWord}
+                      onPracticeChar={(idx) => { setActiveCharIdx(idx); practiceWriting(); }} />
+                    <LessonAudioControls playing={playingWord ? audioSource : null} onPlay={playWordAudio}
+                      isRecording={wordPronunciation.isRecording}
+                      onTogglePractice={() => { cancelChineseSpeech(); wordPronunciation.startOrStopPractice(); }} />
+                    <PronunciationResultBanner result={wordPronunciation.result} error={wordPronunciation.error}
+                      targetHanzi={currentSlide.hanzi} onRetry={wordPronunciation.startOrStopPractice}
+                      onClose={wordPronunciation.clearResult} testId="lesson-pronunciation-result" />
+                    <div className="lesson-secondary">
+                      <LessonVoicePicker word={currentSlide.hanzi} />
+                      <button type="button" onClick={() => { cancelChineseSpeech(); setIsCardFlipped(true); }}>
+                        <Eye size={16} /> Tự kiểm tra
+                      </button>
+                    </div>
+
+                    <LessonPanels active={panel} onSelect={(next) => {
+                      if (next === 'writing') practiceWriting();
+                      else setPanel(next);
+                    }} />
+                    {panel === 'example' ? (
+                      <LessonExample key={currentSlide.id} slide={currentSlide} showPinyin={showPinyin}
+                        showMeaning={showMeaning} rate={speechRate} onUpdateImage={(imageUrl) => {
+                          onUpdateSlide?.({ ...currentSlide, imageUrl });
+                          setToastMessage('Đã cập nhật ảnh minh họa.');
+                        }} />
+                    ) : panel !== 'writing' && (
+                      <WordInsightContent key={currentSlide.id} slide={currentSlide} characters={hydratedChars}
+                        activeTab={panel} speechRate={speechRate} toneColors={toneColors} findSlideIndex={findSlideIndexByHanzi}
+                        onJumpToSlide={handleSelectSlide} onAddWord={(hanzi) => generateOrSelectHanzi(hanzi)} />
+                    )}
+                    {/* Tone Sandhi Badge */}
+                    {panel === 'radical' && showPinyin && currentToneSandhi.hasSandhi && (
+                      <div data-testid="tone-sandhi-box" className="mt-2">
+                        <button
+                          type="button"
+                          data-testid="tone-sandhi-info-toggle"
+                          onClick={() => setShowToneSandhiInfo((v) => !v)}
+                          title={currentToneSandhi.explanationVi}
+                          className="w-full px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-primary-soft flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer"
+                        >
+                          <span className="text-xs sm:text-sm font-medium text-ink">
+                            Biến điệu: {currentToneSandhi.ruleTitle.replace(/^Biến điệu\s*/i, '')}
+                          </span>
+                          <span className="inline-flex items-center gap-1 shrink-0">
+                            <span className="font-dondon px-1.5 py-0.5 rounded-md bg-surface text-primary text-sm">
+                              {currentToneSandhi.spokenPinyin.replace(/\s*\(.*?\)\s*/g, '')}
+                            </span>
+                            <Info className="w-4 h-4 text-ink-muted" />
+                          </span>
+                        </button>
+                        {showToneSandhiInfo && (
+                          <p className="mt-1 px-3 text-xs text-ink-muted leading-relaxed">
+                            {currentToneSandhi.explanationVi}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+              {!isCardFlipped && (wideLesson || panel === 'writing') && (
+                <StrokeWritingStudio
+                  key={currentSlide.id}
+                  ref={writingStudioRef}
+                  word={currentSlide.hanzi}
+                  characters={hydratedChars}
+                  activeIndex={activeCharIdx}
+                  onActiveIndexChange={setActiveCharIdx}
+                  strokeSpeedMs={strokeSpeedMs}
+                  speechRate={speechRate}
+                  onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
+                  onWordPracticed={(w) => setToastMessage(`Đã lưu tiến độ luyện viết “${w}”.`)}
+                />
+              )}
+            </div>
+          ))}
 
           {/* =================================================================
               BOTTOM BAR: KEYBOARD SHORTCUTS LEGEND (teachers on desktop only)
@@ -2735,7 +1519,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 <kbd className="px-1.5 py-0.5 rounded bg-primary-soft border border-border font-mono text-sm font-bold text-ink">
                   F
                 </kbd>
-                <span>Fullscreen</span>
+                <span>Toàn màn hình</span>
               </span>
             </div>
           </div>
@@ -2758,8 +1542,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 onClose={() => setIsAddVocabModalOpen(false)}
                 onSaveVocab={(newSlide) => {
                   onAddSlides([newSlide]);
-                  onSelectSlideIndex(slides.length);
-                  setToastMessage(`Đã thêm từ mới "${newSlide.hanzi}" vào Slide thành công!`);
+                  handleSelectSlide(slides.length);
+                  setToastMessage(`Đã thêm “${newSlide.hanzi}” vào bài học.`);
                 }}
                 nextIndex={slides.length + 1}
               />
