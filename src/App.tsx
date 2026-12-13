@@ -925,7 +925,7 @@ export default function App() {
   const goStudent = (path: string) => {
     if (path === '/flashcard') setStudentTab('flashcard-srs');
     else if (path.startsWith('/bai-tap')) setStudentTab('quiz-leaderboard');
-    else if (path === '/hoc') setStudentTab('today-lesson');
+    else if (path === '/hoc' || path.startsWith('/hoc?')) setStudentTab('today-lesson');
     navigate(path);
     scrollToStudio();
   };
@@ -1628,9 +1628,9 @@ export default function App() {
                 onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
                 onOpenShadowing={() => goStudent('/shadowing')}
                 onOpenDictionary={() => goStudent('/tu-dien')}
-                onPickSlide={(index) => {
+                onPickSlide={(index, guided) => {
                   setActiveSlideIndex(index);
-                  goStudent('/hoc');
+                  goStudent(guided ? '/hoc?luyen=5' : '/hoc');
                 }}
                 isSelfStudy={isSelfStudy}
                 isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}

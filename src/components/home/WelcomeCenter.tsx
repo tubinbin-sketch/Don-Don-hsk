@@ -4,6 +4,8 @@ import type { VocabSlide } from '../../data/chineseData';
 import type { DailyGoalTarget } from '../../utils/hskStudyHelpers';
 import { speakChinese } from '../../utils/speech';
 import type { PandaMood } from '../brand/pandaMood';
+import { DonDonCloset, usePassport } from '../toys/DonDonCloset';
+import { outfits } from '../../utils/passport';
 import { ProgressiveImage } from '../ProgressiveImage';
 
 export interface WelcomeCenterProps {
@@ -17,6 +19,7 @@ export interface WelcomeCenterProps {
   onSelectGoal: (goal: DailyGoalTarget) => void;
   minutesToday?: number;
   goalMinutes?: number;
+  stepLabel?: string;
   primaryAction?: { label: string; onClick: () => void };
   mood?: PandaMood;
   lesson?: { slide: VocabSlide; position: number; total: number };
@@ -28,9 +31,11 @@ const GOALS: DailyGoalTarget[] = [5, 10, 20];
 
 export function WelcomeCenter({
   greeting, name, currentLevel, streakDays, freezeCards, reviewedToday, dailyGoal,
-  onSelectGoal, minutesToday, goalMinutes, primaryAction, mood, lesson, onRename, progressLink,
+  stepLabel, onSelectGoal, minutesToday, goalMinutes, primaryAction, mood, lesson, onRename, progressLink,
 }: WelcomeCenterProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [closet, setCloset] = useState(false);
+  const passport = usePassport();
   const [curious, setCurious] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
   const goalButton = useRef<HTMLButtonElement>(null);
@@ -104,6 +109,7 @@ export function WelcomeCenter({
                 </div>
               </div>
             ) : <p className="my-5">Thêm từ đầu tiên vào bộ từ của bạn.</p>}
+            {stepLabel && <p className="overview-step">{stepLabel}</p>}
             <div className="overview-start">
               {primaryAction && <button type="button" data-testid="home-banner-cta-btn" onClick={primaryAction.onClick}>
                 {primaryAction.label} <ArrowRight size={18} aria-hidden="true"/>
@@ -111,10 +117,14 @@ export function WelcomeCenter({
               {position && <span>{position}</span>}
             </div>
           </div>
-          <button type="button" className="overview-mascot" onClick={() => setCurious(!curious)}
+          <button type="button" className="overview-mascot" data-dressed={passport.outfit > 0} onClick={() => setCurious(!curious)}
             aria-label="Gợi ý từ DonDon" aria-expanded={curious}>
-            <ProgressiveImage src={`/illustrations/words/${pose}.webp`} alt="" loading="eager" fetchPriority="high" />
+            <ProgressiveImage src={passport.outfit && !curious ? '/models/' + outfits[passport.outfit].model + '.webp' : `/illustrations/words/${pose}.webp`} alt="" loading="eager" fetchPriority="high" />
           </button>
+          <button type="button" className="don-coins" aria-haspopup="dialog" onClick={() => setCloset(true)}>
+            Tủ đồ · {passport.coins} xu
+          </button>
+          {closet && <DonDonCloset close={() => setCloset(false)}/>}
         </div>
         {curious && <p className="overview-tip" role="status">Thử nghe câu mẫu rồi nhắc lại trước khi xem nghĩa nhé.</p>}
         <div className="overview-goals" onKeyDown={event => { if (editingGoal && event.key === 'Escape') closeGoal(); }}>

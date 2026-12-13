@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { outfits } from '../../utils/passport';
 import { computeAchievements } from '../../utils/achievements';
-import { cities, medals, objects } from './collection';
+import { cities, medals, objects, wordPacks } from './collection';
 
 function modelNames(file: string, rootsOnly = false) {
   const bytes = readFileSync('public/models/' + file + '.glb');
@@ -25,9 +26,11 @@ test('Each selectable word, city and achievement has a distinct model and a stat
     streakDays: 0, learnedWords: 0, reviewedToday: 0, dailyGoal: 10, questsDone: 0, questsTotal: 3,
   });
   assert.equal(cities.length, 6);
+  assert.equal(new Set(objects.map(o => o.model)).size, 100);
   assert.deepEqual(Object.keys(medals).sort(), achievements.map(a => a.id).sort());
   const collections = {
-    objects: objects.map(o => o.model),
+    ...Object.fromEntries(Object.keys(wordPacks).map(file => [file, objects.filter(o => o.file === file).map(o => o.model)])),
+    wardrobe: outfits.map(o => o.model),
     cities: cities.map(c => c.model),
     medals: Object.values(medals),
   };

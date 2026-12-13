@@ -121,7 +121,7 @@ export default defineConfig(() => {
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'dondon-3d',
-                expiration: { maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                expiration: { maxEntries: 180, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [200] },
               },
             },

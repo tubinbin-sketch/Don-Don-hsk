@@ -44,6 +44,7 @@ import {
   type MnemonicEntry,
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
+import { practicalChinese } from '../../data/practicalChinese';
 import { characterOrigins, exchanges } from '../../data/wordUsage';
 import { pictureByWord } from '../../data/pictureWords';
 import { useWordImage } from '../../hooks/useWordImage';
@@ -56,7 +57,7 @@ import type { VocabSlide } from '../../data/chineseData';
 
 /** Some CVDICT rows include classifiers as a Vietnamese definition, e.g. LT:趟[tang4],次[ci4]. */
 function formatDefinition(value: string) {
-  if (!/^LT:/i.test(value)) return value;
+  if (!/^LT:/i.test(value)) return value.replace(/\[([A-Za-züÜ:]+[1-5])\]/g, (_, syllable: string) => `(${convert(syllable)})`);
   return value.replace(/^LT:\s*/i, 'Lượng từ ')
     .replace(/\[([A-Za-zü:]+[1-5])\]/g, (_, syllable: string) => ` (${convert(syllable)})`)
     .replace(/[,，]\s*/g, ', ');
@@ -131,6 +132,9 @@ export function WordDetailCard({
   const lexicon = CURATED_LEXICON_ENTRIES[canonicalHanzi];
   const picture = pictureByWord.get(canonicalHanzi);
   const wikiImage = useWordImage(picture ? '' : canonicalHanzi);
+  const { near, antonyms, measures } = practicalChinese(canonicalHanzi);
+  const extraAntonyms = antonyms.filter(word => !lexicon?.antonyms.some(a => a.word === word));
+  const extraMeasures = measures.filter(m => !lexicon?.classifiers.some(c => c.hanzi === m.char));
   const usage = exchanges.filter(item => item.words.includes(canonicalHanzi));
 
   const collocationPhrases = useMemo(() => {
@@ -578,6 +582,27 @@ export function WordDetailCard({
                 ))}
               </ol>
             )}
+
+            {(near || extraAntonyms.length > 0 || extraMeasures.length > 0) && (
+              <section className="practical-word" aria-label="Cách dùng thường gặp">
+                {extraMeasures.length > 0 && <div><strong>Lượng từ</strong>
+                  {extraMeasures.map(m => <button type="button" key={m.char} onClick={() => speakChinese(m.example)}>
+                    <span lang="zh-Hans" className="font-hanzi">{m.example}</span> · {m.char} {m.sound} ({m.meaning}) <Volume2 size={16}/>
+                  </button>)}
+                </div>}
+                {near && <>
+                  <div><strong>Gần nghĩa</strong><button type="button" className="font-hanzi" lang="zh-Hans"
+                    onClick={() => onSelectWord(near.other)}>{near.other}</button></div>
+                  <p>{near.note}</p>
+                  <button type="button" onClick={() => speakChinese(near.example)}>
+                    <span lang="zh-Hans" className="font-hanzi">{near.example}</span><Volume2 size={16}/>
+                  </button> {near.meaning}
+                </>}
+                {extraAntonyms.length > 0 && <div><strong>Trái nghĩa</strong>
+                  {extraAntonyms.map(w => <button type="button" className="font-hanzi" key={w} lang="zh-Hans"
+                    onClick={() => onSelectWord(w)}>{w}</button>)}
+                </div>}
+              </section>)}
 
             {usage.map(({ scene, lines, words, distinction }) => (
               <section className="pt-3 space-y-3" key={scene} aria-label={scene}>

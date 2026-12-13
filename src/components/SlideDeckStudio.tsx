@@ -1,5 +1,5 @@
 import './lesson/lesson.css';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import React, { Suspense, useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
   Ellipsis,
@@ -104,6 +104,8 @@ import {
 
 const TONE_COLORS_KEY = 'hanu_tone_colors_v1';
 
+const GuidedStudy = React.lazy(() => import('./lesson/GuidedStudy'));
+
 interface SlideDeckStudioProps {
   sectionTabs?: React.ReactNode;
   slides: VocabSlide[];
@@ -154,6 +156,14 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   );
   // Flashcard review owns its queue and keyboard shortcuts.
   const isPhoneFlashcardSession = roleMode === 'student' && studentStudyMode === 'flashcard';
+  const [params, setParams] = useSearchParams();
+  const guided = roleMode === 'student' && !isPhoneFlashcardSession && params.get('luyen') === '5';
+  function changeGuide(start: boolean) {
+    const next = new URLSearchParams(params);
+    if (start) next.set('luyen', '5');
+    else next.delete('luyen');
+    setParams(next, { replace: true });
+  }
   useReveal([roleMode]);
   const [showPinyin, setShowPinyin] = useState(true);
   const [showMeaning, setShowMeaning] = useState(true);
@@ -292,13 +302,13 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   const position = filteredSlides.indexOf(currentSlide);
   useEffect(() => {
-    if (!isPhoneFlashcardSession && position < 0 && filteredSlides.length) {
+    if (!guided && !isPhoneFlashcardSession && position < 0 && filteredSlides.length) {
       cancelChineseSpeech();
       setActiveCharIdx(0);
       onSelectSlideIndex(slides.indexOf(filteredSlides[0]));
       setIsCardFlipped(false);
     }
-  }, [position, filteredSlides, slides, onSelectSlideIndex, isPhoneFlashcardSession]);
+  }, [position, filteredSlides, slides, onSelectSlideIndex, isPhoneFlashcardSession, guided]);
 
   const learnedCount = useMemo(
     () => slides.filter((s) => s.learned).length,
@@ -384,13 +394,13 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         onToggleLearned(currentSlide.id);
       }
       const labelMap: Record<SrsRating, string> = {
-        again: `Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
-        forgot: `Đã đưa "${currentSlide.hanzi}" vào Sổ tay từ hay quên (错题本) & đồng bộ tới Giáo viên!`,
+        again: `Đã lưu “${currentSlide.hanzi}” vào nhóm Hay quên.`,
+        forgot: `Đã lưu “${currentSlide.hanzi}” vào nhóm Hay quên.`,
         hard: `Đã đánh dấu "${currentSlide.hanzi}" (Cần củng cố) vào Sổ tay từ hay quên (错题本).`,
-        good: `Đã thuộc nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
+        good: `Đã nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
         mastered: `Đã thuộc làu "${currentSlide.hanzi}"! Tự tin làm chủ từ vựng.`,
       };
-      setToastMessage(labelMap[rating]);
+      if (!guided) setToastMessage(labelMap[rating]);
       setIsCardFlipped(false);
       if (!advance) return;
 
@@ -400,7 +410,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       cancelChineseSpeech();
       onSelectSlideIndex(nextIdx);
     },
-    [srsRecords, onToggleLearned, position, filteredSlides, slides, onSelectSlideIndex]
+    [guided, srsRecords, onToggleLearned, position, filteredSlides, slides, onSelectSlideIndex]
   );
 
   const handleRateCurrentWordSrs = useCallback(
@@ -572,6 +582,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
   // Lesson shortcuts skip editable fields and input-method composition.
   useEffect(() => {
     const handleClassroomShortcuts = (e: KeyboardEvent) => {
+      if (guided || document.querySelector("dialog[open]")) return;
       if (
         isAddVocabModalOpen ||
         isWorksheetModalOpen ||
@@ -649,7 +660,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     window.addEventListener('keydown', handleClassroomShortcuts);
     return () => window.removeEventListener('keydown', handleClassroomShortcuts);
   }, [
-    activeSlideIndex,
+    guided, activeSlideIndex,
     slides,
     currentSlide.hanzi,
     currentSlide.id, currentSlide.learned, onToggleLearned,
@@ -972,7 +983,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   return (
         <div className={lesson ? 'lesson-room' : 'w-full max-w-full min-w-0 space-y-3'}>
-          {!isPhoneFlashcardSession && (
+          {!guided && !isPhoneFlashcardSession && (
             roleMode === 'teacher' ? (
               <RoomHeader
                 skill="write"
@@ -996,7 +1007,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
               TIER 2: UNIFIED SEARCH, FILTER POPOVER & CLASSROOM TOOLS BAR
               ================================================================= */}
           <div data-testid="teacher-ai-vocab-search-section"
-            className={isPhoneFlashcardSession ? 'hidden' : lesson ? 'lesson-tools' : 'w-full rounded-2xl liquid-glass-bar px-3 py-2'}>
+            className={isPhoneFlashcardSession || guided ? 'hidden' : lesson ? 'lesson-tools' : 'w-full rounded-2xl liquid-glass-bar px-3 py-2'}>
             <div className="flex flex-wrap items-center gap-2">
               {roleMode === 'teacher' ? (
                   <form
@@ -1370,7 +1381,18 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
             />
           )}
 
-          {!isPhoneFlashcardSession && (position < 0 ? (
+          {guided && <Suspense fallback={<p role="status">Đang mở bài luyện…</p>}>
+            <GuidedStudy key={currentSlide.id} word={currentSlide} words={slides}
+              exit={() => { if (position < 0) resetFilters(); changeGuide(false); }}
+              rate={ok => rateSlideSrs(currentSlide, ok ? 'good' : 'forgot', false)}
+              next={slides.length > 1 ? () => handleSelectSlide((slides.indexOf(currentSlide) + 1) % slides.length) : undefined}>
+              <StrokeWritingStudio word={currentSlide.hanzi} characters={hydratedChars}
+                activeIndex={activeCharIdx} onActiveIndexChange={setActiveCharIdx}
+                strokeSpeedMs={strokeSpeedMs} speechRate={speechRate}
+                onOpenWorksheet={() => setIsWorksheetModalOpen(true)} />
+            </GuidedStudy>
+          </Suspense>}
+          {!guided && !isPhoneFlashcardSession && (position < 0 ? (
             <div className="lesson-sheet py-8 text-center" role="status">
               <p>Không có từ nào phù hợp với bộ lọc hiện tại.</p>
               <button type="button" className="mt-3 rounded-xl bg-primary px-4 py-3 text-on-primary" onClick={resetFilters}>Xem tất cả từ</button>
@@ -1409,6 +1431,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       targetHanzi={currentSlide.hanzi} onRetry={wordPronunciation.startOrStopPractice}
                       onClose={wordPronunciation.clearResult} testId="lesson-pronunciation-result" />
                     <div className="lesson-secondary">
+                      {lesson && <button type="button" onClick={() => changeGuide(true)}>Luyện 5 bước</button>}
                       <LessonVoicePicker word={currentSlide.hanzi} />
                       <button type="button" onClick={() => { cancelChineseSpeech(); setIsCardFlipped(true); }}>
                         <Eye size={16} /> Tự kiểm tra

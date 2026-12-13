@@ -51,6 +51,8 @@ import {
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { DailyHanziCard } from './home/DailyHanziCard';
 
+import { resumeStep, steps } from '../utils/guidedStudy';
+
 interface HomeDashboardProps {
   userProfile: UserProfile;
   slides: VocabSlide[];
@@ -65,7 +67,7 @@ interface HomeDashboardProps {
   onOpenLeaderboard: () => void;
   onOpenShadowing: () => void;
   onOpenDictionary: () => void;
-  onPickSlide: (index: number) => void;
+  onPickSlide: (index: number, guided?: boolean) => void;
   /** Not signed in to a class: show "Tự học cá nhân" and allow a quick rename. */
   isSelfStudy?: boolean;
   /** Đã đăng nhập tài khoản (email, Google hoặc lớp học): chào theo tên. */
@@ -353,15 +355,17 @@ export function HomeDashboard({
 
   const word = PICTURE_WORDS[dailyPictureIndex()];
   const picturePath = '/?tranh=' + encodeURIComponent(word.word);
-  const lesson = resume || (current ? { slide: current, index: currentIndex } : null);
+  const pending = resumeStep(slides);
+  const lesson = pending ? { slide: slides[pending.index], index: pending.index } : resume || (current ? { slide: current, index: currentIndex } : null);
   const primaryAction = !lesson ? { label: 'Thêm từ mới', onClick: onOpenDictionary }
-    : !resume ? { label: 'Ôn lại bộ từ', onClick: onOpenFlashcard }
-    : { label: firstLesson ? 'Bắt đầu học' : 'Học tiếp', onClick: () => onPickSlide(lesson.index) };
+    : !resume && !pending ? { label: 'Ôn lại bộ từ', onClick: onOpenFlashcard }
+    : { label: firstLesson && !pending ? 'Bắt đầu học' : 'Học tiếp', onClick: () => onPickSlide(lesson.index, true) };
 
   return (
     <div className="overview" data-testid="home-dashboard">
       <WelcomeCenter
         primaryAction={primaryAction}
+        stepLabel={pending ? 'Bước ' + (pending.step + 1) + '/5 · ' + steps[pending.step] : resume ? '5 bước luyện từ' : undefined}
         greeting={greeting}
         name={isSignedIn || userProfile.name !== DEFAULT_SELF_STUDY_NAME ? greetingName : ''}
         onRename={isSelfStudy ? onRenameSelf : undefined}

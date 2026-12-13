@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { Box, ChevronLeft, ChevronRight, Volume2 } from 'lucide-react';
 import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
+import { PICTURE_TOPICS } from '../../data/pictureWords';
 import { objects } from './collection';
 import { ModelDialog } from './ModelDialog';
 import { Toy } from './Toy';
+
+const indices = new Map(objects.map((obj, i) => [obj.word, i]));
 
 export function WordModel({ word, library = false }: { word: string; library?: boolean }) {
   const [index, setIndex] = useState<number | null>(null);
@@ -20,7 +23,7 @@ export function WordModel({ word, library = false }: { word: string; library?: b
       <Box size={17} aria-hidden="true" />{start < 0 ? 'Kho từ 3D' : 'Xem 3D'}
     </button>
     {index !== null && <ModelDialog title={'Học qua vật mẫu · ' + (index + 1) + '/' + objects.length} close={() => select(null)}>
-      <Toy file="objects" item={item.model} label={'Minh họa cho ' + item.meaning} interactive/>
+      <Toy key={item.file} file={item.file} item={item.model} label={'Minh họa cho ' + item.meaning} interactive/>
       <div className="model-caption" aria-live="polite">
         <div>
           <strong lang="zh-Hans" className="font-hanzi">{item.word}</strong>
@@ -37,7 +40,9 @@ export function WordModel({ word, library = false }: { word: string; library?: b
       <footer>
         <button type="button" className="study-icon" aria-label="Vật mẫu trước" onClick={() => select(index - 1)}><ChevronLeft size={19}/></button>
         <select aria-label="Chọn từ có mô hình" value={index} onChange={e => select(Number(e.target.value))}>
-          {objects.map((o, i) => <option key={o.model} value={i}>{o.word} · {o.meaning}</option>)}
+          {PICTURE_TOPICS.map(({ name, cards }) => <optgroup key={name} label={name}>
+            {cards.map(o => <option key={o.word} value={indices.get(o.word)}>{o.word} · {o.meaning}</option>)}
+          </optgroup>)}
         </select>
         <button type="button" className="study-icon" aria-label="Vật mẫu tiếp theo" onClick={() => select(index + 1)}><ChevronRight size={19}/></button>
       </footer>

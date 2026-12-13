@@ -706,6 +706,9 @@ export function FlashcardReviewStudio({
                 </div>
                 <div inert={!flipped} aria-hidden={!flipped} data-testid="flashcard-back" className="study-panel review-face review-back">
                   <WordModel word={current.hanzi}/>
+                  {(record?.lapses ?? 0) >= 2 && <p className="text-sm text-ink-muted">
+                    Đã quên {record?.lapses} lần. Lịch ôn được rút ngắn để bạn luyện lại sớm hơn.
+                  </p>}
                   <div className="review-word">
                     {image}
                     <div>

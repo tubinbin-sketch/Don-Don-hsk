@@ -1,3 +1,4 @@
+@import './components/lesson/guided.css';
 @import "tailwindcss";
 @import "./components/studyroom/study.css";
 @import "./components/flashcard/review.css";

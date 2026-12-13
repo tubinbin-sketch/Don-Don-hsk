@@ -68,3 +68,9 @@
 .room-recap { display:grid; gap:.4rem; text-align:left; width:100%; font-size:.85rem; }
 .room-recap button { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:.6rem; text-align:left; color:var(--token-ink-muted); background:var(--token-surface-2); padding:.7rem; border-radius:1rem; cursor:pointer; }
 .room-recap .font-hanzi { font-size:1.2rem; color:var(--token-ink); }
+
+.room-duel { overflow-wrap:anywhere; }
+.duel-scores { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.75rem; }
+.duel-scores div { display:grid; align-content:start; gap:.2rem; }
+.duel-scores span { font-size:.85rem; color:var(--token-ink-muted); }
+.desk-picker { max-width:100%; min-height:44px; border-radius:1rem; background:var(--token-surface-2); padding:.35rem .7rem; }

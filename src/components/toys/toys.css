@@ -98,3 +98,18 @@ body:has(.model-dialog[open]) { overflow:hidden; }
   .city-route img,.trophy-banner img { transition:transform .28s cubic-bezier(.22,1,.36,1); }
   .city-route button:hover img,.trophy-banner:hover img { transform:translateY(-2px) rotate(-3deg); }
 }
+.overview .overview-mascot[data-dressed=true]:not([aria-expanded=true]) { mask-image:none; padding:1rem .25rem 2.3rem; }
+.overview .overview-mascot[data-dressed=true]:not([aria-expanded=true]) img { object-fit:contain; }
+.don-coins { position:absolute; right:.7rem; bottom:.7rem; min-height:38px; padding:.35rem .7rem; border-radius:1rem; border:1px solid var(--token-border); font-size:.8rem; font-weight:600; color:var(--token-primary-text); background:var(--token-surface); }
+.don-reward,.city-mission { text-align:center; line-height:1.6; }
+.don-reward p,.city-mission p { margin-top:.7rem; }
+.don-reward small { color:var(--token-ink-muted); }
+.daily-bonus { margin-top:1rem; color:var(--token-success); font-weight:600; }
+.round-buddy,.city-mission img { margin:auto; }
+.mission-start { width:100%; margin-top:.85rem; }
+.mission-launch { display:flex; gap:.6rem; margin-block:.8rem; align-items:center; }
+.mission-launch :is(select,input) { min-width:0; flex:1; padding:.55rem .75rem; color:var(--token-ink); min-height:46px; font-size:1rem; background:var(--token-surface-2); border-radius:1rem; border:1px solid var(--token-border); }
+.city-mission h3 { margin-top:1.15rem; font:700 1.26rem/1.35 var(--font-dondon); }
+.city-mission .model-example span { font-size:1.5rem; }
+.city-mission form p { font-size:.88rem; color:var(--token-ink-muted); }
+@media(width < 400px) { .don-coins { font-size:.73rem; right:.35rem; padding-inline:.55rem; } }

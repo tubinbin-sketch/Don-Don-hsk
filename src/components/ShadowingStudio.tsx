@@ -143,6 +143,9 @@ function scoreTone(score: number): string {
   return 'text-accent';
 }
 
+const MissionLauncher = React.lazy(() => import('./toys/CityMission').then(m => ({ default: m.MissionLauncher })));
+const ToneCoach = React.lazy(() => import('./lesson/ToneCoach'));
+
 function ensurePreservesPitch(audio: HTMLAudioElement, playbackRate: number) {
   audio.playbackRate = playbackRate;
   (audio as any).preservesPitch = true;
@@ -366,6 +369,8 @@ export const ShadowingStudio: React.FC<{
   const [selfMode, setSelfMode] = useState(false);
   const [selfRated, setSelfRated] = useState<string | null>(null);
   const [karaokeIdx, setKaraokeIdx] = useState(-1);
+  const [toneOpen, setToneOpen] = useState(false);
+  const [slowTake, setSlowTake] = useState(false);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [playingMine, setPlayingMine] = useState(false);
   const [progress, setProgress] = useState(() => loadShadowProgress());
@@ -608,7 +613,7 @@ export const ShadowingStudio: React.FC<{
     const audio = mineAudioRef.current || new Audio();
     mineAudioRef.current = audio;
     audio.src = recordingUrl;
-    ensurePreservesPitch(audio, 1.0);
+    ensurePreservesPitch(audio, slowTake ? .75 : 1);
     audio.onended = () => setPlayingMine(false);
     audio.onerror = () => setPlayingMine(false);
     setPlayingMine(true);
@@ -682,7 +687,7 @@ export const ShadowingStudio: React.FC<{
       clearRecTimer();
       const blob = mic ? await mic.stop() : null;
       micRef.current = null;
-      if (blob && blob.size > 0) setRecordingUrl(URL.createObjectURL(blob));
+      if (run === runIdRef.current && blob && blob.size > 0) setRecordingUrl(URL.createObjectURL(blob));
     };
 
     if (!recognitionSupported) {
@@ -1221,6 +1226,7 @@ export const ShadowingStudio: React.FC<{
             {/* Feature 5A: Todaii Graded News & Dialogues Picker */}
             {mode === 'todaii' && (
           <div className="space-y-3" data-testid="shadowing-todaii-hub">
+            <React.Suspense fallback={null}><MissionLauncher stop={stopAll} /></React.Suspense>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div role="group" aria-label="Bộ lọc chủ đề" className="flex flex-wrap gap-1.5">
                 {(Object.keys(SHADOWING_TOPIC_LABELS) as ShadowingTopicCategory[]).map((topicKey) => {
@@ -1879,6 +1885,23 @@ export const ShadowingStudio: React.FC<{
                   <Headphones size={21}/>{playingMine ? 'Dừng' : 'So sánh'}
                 </button>
               </div>
+              {recordingUrl && <div className="guided-sound">
+                <button type="button" className="study-btn" disabled={busy || autoMode} onClick={playingMine ? stopAll : playMine}>
+                  {playingMine ? 'Dừng phát' : 'Chỉ nghe bản thu'}
+                </button>
+                <label><input type="checkbox" checked={slowTake} disabled={playingMine}
+                  onChange={e => setSlowTake(e.target.checked)}/> Bản thu 0,75×</label>
+              </div>}
+              {!busy && !playingMine && !autoMode && <details className="shadow-options" open={toneOpen}
+                onToggle={e => {
+                  if (!e.currentTarget.open) cancelChineseSpeech();
+                  setToneOpen(e.currentTarget.open);
+                }}>
+                <summary>Đo thanh điệu từng chữ</summary>
+                {toneOpen && <React.Suspense fallback={<p>Đang mở…</p>}>
+                  <ToneCoach key={current.id} hanzi={current.hanzi} pinyin={current.pinyin}/>
+                </React.Suspense>}
+              </details>}
               <div className="shadow-voice" inert={busy || playingMine}>
                 <LessonVoicePicker word={current.hanzi} />
                 <label>Tốc độ

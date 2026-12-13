@@ -185,8 +185,9 @@ async function runE2EFlows() {
     await back.getByTestId('open-word-model').click();
     const viewer = page.locator('dialog.model-dialog');
     await viewer.locator('.toy-objects[data-model="water"]').waitFor();
+    assert.equal(await viewer.locator('select option').count(), 100);
     await viewer.getByRole('button', { name: 'Vật mẫu tiếp theo' }).click();
-    assert.notEqual(await viewer.locator('.toy-objects').getAttribute('data-model'), 'water');
+    assert.notEqual(await viewer.locator('.toy[data-model]').getAttribute('data-model'), 'water');
     await page.keyboard.press('3');
     await page.keyboard.press('Escape');
     await viewer.waitFor({ state: 'detached' });
@@ -793,6 +794,24 @@ async function runE2EFlows() {
     console.log('   ✓ Hai đội luân phiên trả lời đủ sáu câu trên cùng thiết bị.');
 
     // =========================================================================
+    // The daily route should restore the current word and stage after a reload.
+    await page.goto(`${BASE_URL}/hoc?luyen=5`, { waitUntil: 'domcontentloaded' });
+    const guide = page.getByTestId('guided-study');
+    const subject = (await guide.locator('.guided-hanzi span').textContent()).trim();
+    await guide.getByRole('button', { name: 'Luyện nghe' }).click();
+    await guide.getByRole('button', { name: 'Nghe từ', exact: true }).click();
+    await guide.locator('.guided-choices').getByText(subject, { exact: true }).click();
+    await guide.getByText('Bước 3/5').waitFor();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await guide.getByText('Bước 3/5').waitFor();
+    assert.equal((await guide.locator('.guided-hanzi span').textContent()).trim(), subject);
+    await guide.getByRole('button', { name: 'Sang phần viết' }).click();
+    await guide.getByTestId('inline-stroke-panel').waitFor();
+    await guide.getByRole('button', { name: 'Tự kiểm tra', exact: true }).click();
+    await guide.locator('.guided-choices button').first().click();
+    await guide.getByText('Hoàn tất', { exact: true }).waitFor();
+    console.log('   ✓ Luyện đủ năm bước, tải lại đúng từ và đúng bước đang học.');
+
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime
     // =========================================================================
     console.log('4/4 [E2E] Kiểm tra API ghi lỗi trình duyệt (/api/client-errors)...');

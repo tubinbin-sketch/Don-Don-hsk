@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   addDoc, arrayUnion, collection, doc, getDoc, limit, onSnapshot, orderBy, query,
-  runTransaction, serverTimestamp, setDoc, updateDoc,
+  runTransaction, Timestamp, serverTimestamp, setDoc, updateDoc,
 } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { Flame, Send, Users, Video, Plus, ArrowRight, Copy, Trophy, Swords, ExternalLink, LogOut } from 'lucide-react';
@@ -10,6 +10,8 @@ import { auth, db } from '../../firebase';
 import { parseVideoUrl, platformNames } from '../../utils/videoLinks';
 import { leaderboard, studyDay, type RoomResult } from '../../utils/roomQuiz';
 import { StudyCorner } from '../toys/StudyCorner';
+import { liveRoom, type RoomSignal } from '../../utils/liveRoom';
+import { LiveChallenge } from './LiveChallenge';
 import RoomQuiz from './RoomQuiz';
 
 type Room = {
@@ -19,7 +21,7 @@ type Room = {
   videoId?: string;
   streak?: { count: number; lastDate: string; checkins?: Record<string, string> };
 };
-type Msg = RoomResult & { id: string; text: string };
+type Msg = RoomResult & { id: string; text: string; time: number; signal?: RoomSignal };
 
 export function parseYouTubeId(input: string): string | null {
   const link = parseVideoUrl(input);
@@ -131,30 +133,42 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [today, setToday] = useState(studyDay);
+  const [now, setNow] = useState(Date.now);
+  const today = studyDay(now);
+  const { duel, desks } = useMemo(() => liveRoom(messages, room?.members ?? [], now), [messages, room, now]);
+  const chatMessages = messages.filter(m => !m.signal);
   const chat = useRef<HTMLDivElement>(null);
   const reference = () => doc(db, 'studyRooms', id);
   useEffect(() => {
-    const clock = setInterval(() => setToday(studyDay()), 15000);
+    const clock = setInterval(() => setNow(Date.now()), 15000);
     const unsubRoom = onSnapshot(doc(db, 'studyRooms', id), snap => {
       if (snap.exists() && snap.data().members?.includes(user.uid)) setRoom(snap.data() as Room);
       else { setRoom(undefined); setError('Phòng không còn khả dụng.'); }
     }, () => setError('Chưa kết nối được với phòng.'));
     const q = query(collection(db, 'studyRooms', id, 'messages'), orderBy('createdAt', 'desc'), limit(200));
     const unsubMessages = onSnapshot(q, snap => {
-      setMessages(snap.docs.reverse().map(d => ({ id: d.id, ...d.data() } as Msg)));
+      setNow(Date.now());
+      setMessages(snap.docs.reverse().map(d => {
+        const data = d.data({ serverTimestamps: 'estimate' });
+        return { ...data, id: d.id, time: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : 0 } as Msg;
+      }));
     }, () => setError('Không đọc được tin nhắn của phòng.'));
     return () => { unsubRoom(); unsubMessages(); clearInterval(clock); };
   }, [id, user.uid]);
 
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
-  }, [messages, !!room]);
+  }, [chatMessages.at(-1)?.id, !!room]);
 
-  const send = (message: string, score?: number) => addDoc(collection(reference(), 'messages'), {
+  const send = (message: string, score?: number, signal?: RoomSignal) => addDoc(collection(reference(), 'messages'), {
     uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Bạn học').slice(0, 80),
-    text: message, createdAt: serverTimestamp(), ...(score == null ? {} : { score, quizDay: today }),
+    text: message, ...(signal ? { signal } : {}), createdAt: serverTimestamp(), ...(score == null ? {} : { score, quizDay: today }),
   });
+
+  const share = async (signal: RoomSignal) => {
+    const labels = { invite: 'Mời đấu trực tiếp', end: 'Dừng trận', join: 'Nhận lời đấu', answer: 'Đã trả lời', desk: 'Chia sẻ góc học' };
+    await send(labels[signal.kind], undefined, signal);
+  };
 
   const setVideo = async () => {
     const link = parseVideoUrl(videoInput);
@@ -182,7 +196,7 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
 
   const source = typeof room?.videoId === 'string' ? parseVideoUrl(room.videoId) : null;
   const checked = room?.members.filter(uid => room.streak?.checkins?.[uid] === today) || [];
-  const scores = leaderboard(messages, today);
+  const scores = leaderboard(chatMessages, today);
   return <div className="study-shell room-live">
     <header className="room-heading">
       <div><span className="study-eyebrow">Mã phòng · {id}</span><h1>{room?.name || 'Phòng học'}</h1></div>
@@ -195,8 +209,8 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
     {error && <p role="alert">{error}</p>}
     {room && <>
       <details className="room-corner study-panel">
-        <summary>Góc học 3D của bạn</summary>
-        <StudyCorner owner={user.uid}/>
+        <summary>Góc học 3D · {desks.length} góc đã chia sẻ</summary>
+        <StudyCorner owner={user.uid} desks={desks} onShare={share}/>
       </details>
       <div className="room-roll study-panel">
         <Flame className="text-primary"/>
@@ -207,12 +221,13 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
       </div>
       <div className="room-lanes">
         <div className="space-y-4">
+          <LiveChallenge key={duel?.id} duel={duel} uid={user.uid} send={share}/>
           {playing ? <RoomQuiz key={today} seed={today + id} onClose={() => setPlaying(false)}
             onFinish={async score => { await send('Đấu nhanh · ' + score + '/6 câu đúng', score); }}/> :
             <section className="study-panel room-block">
               <h2><Trophy/> Đấu nhanh 6 từ</h2>
               <p>Cùng một đề mỗi ngày. Mỗi người giữ điểm cao nhất.</p>
-              {messages.length >= 200 && <small>Tính trong 200 tin nhắn gần nhất.</small>}
+              {messages.length >= 200 && <small>Tính trong 200 hoạt động gần nhất.</small>}
               {scores.map(({ uid, name, score }, i) => <div key={uid} className="flex justify-between"><strong>{i + 1}. {name}</strong><span>{score}/6</span></div>)}
               <button className="study-btn primary" onClick={() => setPlaying(true)}><Swords size={17}/> Bắt đầu đấu</button>
             </section>}
@@ -233,8 +248,8 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
         <section className="study-panel room-block room-chat">
           <h2>Trò chuyện</h2>
           <div role="log" ref={chat} aria-label="Tin nhắn trong phòng">
-            {!messages.length && <p>Gửi lời chào đầu tiên bằng tiếng Trung nhé!</p>}
-            {messages.map(m => <div key={m.id} className={m.uid === user.uid ? 'mine' : ''}><small>{m.name}</small><span>{m.text}</span></div>)}
+            {!chatMessages.length && <p>Gửi lời chào đầu tiên bằng tiếng Trung nhé!</p>}
+            {chatMessages.map(m => <div key={m.id} className={m.uid === user.uid ? 'mine' : ''}><small>{m.name}</small><span>{m.text}</span></div>)}
           </div>
           <form onSubmit={async e => {
             e.preventDefault();

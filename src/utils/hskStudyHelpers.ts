@@ -387,6 +387,14 @@ export function scheduleSrsReview(record: Partial<SrsWordRecord> | undefined, ra
     days = prev < 1 ? 7 : Math.max(good + 1, Math.round(prev * ease * 1.3));
     nextEase = ease + 0.15;
   }
+  // Shorter recovery for repeated lapses. Restore normal spacing as recall improves.
+  if (lapses >= 2 && r !== 'hard') {
+    const pressure = Math.min(.55, lapses / Math.max(4, Number(record?.reviewCount) || 0));
+    const hard = prev < 1 ? 1 : Math.max(prev + 1, Math.round(prev * 1.2));
+    const good = prev < 1 ? 3 : Math.max(prev + 1, Math.round(prev * ease));
+    const recovery = Math.min(good, Math.max(hard + 1, Math.round(good * (1 - pressure))));
+    days = r === 'good' ? recovery : Math.min(days, Math.max(recovery + 1, Math.round(days * (1 - pressure))));
+  }
   days = Math.min(days, 365);
   return { intervalDays: days, dueInMs: days * DAY_MS, easeFactor: Math.round(nextEase * 100) / 100, lapses };
 }

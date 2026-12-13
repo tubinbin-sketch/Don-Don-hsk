@@ -1,10 +1,11 @@
+import type { WordPack } from './collection';
 import {
   Box3, DirectionalLight, Group, HemisphereLight, Material, Mesh, OrthographicCamera,
   PCFShadowMap, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export type ToyFile = 'welcome' | 'classroom' | 'objects' | 'cities' | 'chest' | 'medals';
+export type ToyFile = 'welcome' | 'classroom' | WordPack | 'wardrobe' | 'cities' | 'chest' | 'medals';
 export interface Pose {
   item?: string;
   avatar?: number;
