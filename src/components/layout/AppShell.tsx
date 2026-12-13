@@ -33,7 +33,6 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="group inline-flex items-center gap-2.5 min-h-10 rounded-xl cursor-pointer text-left"
-      aria-label="DonDon HSK — về trang tổng quan"
     >
       <span
         className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 ring-1 ring-border-strong/70 transition-transform duration-200 group-hover:scale-[1.03]"
@@ -48,6 +47,7 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
         <span className="block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary-text/90">
           汉萌羊 · 中文
         </span>
+        <span className="sr-only">Về trang tổng quan</span>
       </span>
     </button>
   );
@@ -65,7 +65,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-grid place-items-center shrink-0 rounded-full bg-primary-soft text-primary font-semibold"
+      className="inline-grid place-items-center shrink-0 rounded-full bg-primary-soft text-primary-text font-semibold"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {initialsOf(name)}

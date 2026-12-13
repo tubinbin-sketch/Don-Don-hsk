@@ -82,6 +82,7 @@
   --color-border: var(--token-border);
   --color-border-strong: var(--token-border-strong);
   --color-primary: var(--token-primary);
+  --color-primary-text: var(--token-primary-text);
   --color-primary-hover: var(--token-primary-hover);
   --color-primary-soft: var(--token-primary-soft);
   --color-on-primary: var(--token-on-primary);
@@ -3210,7 +3211,6 @@ html[data-theme="classic"] .tone-4 { color: #8DB8F0; }
 
 /* Điều hướng trong app: icon tinh tế, mục đang chọn đồng nhất theo viên thuốc màu chính. */
 .app-nav-link[data-skill]:not([aria-current="page"]) svg { color: color-mix(in oklab, var(--skill-fg) 80%, var(--token-ink-muted)); }
-.app-nav-link[data-skill]:not([aria-current="page"]) .cn-nav-hanzi { color: var(--token-ink-subtle); opacity: 0.85; }
 .nav-skill-dot { display: none; }
 .app-tabbar-link[data-skill]:not([aria-current="page"]) svg { color: var(--skill-fg); }
 
@@ -3283,6 +3283,10 @@ body::before, body::after { content: none; }
 .ig-tabbar .app-tabbar-link svg { width: 19px; height: 19px; filter: none; }
 .ig-tabbar .app-tabbar-pill { border-radius: .85rem; inset-block: 5px; }
 .study-tab-label { max-width: 100%; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .68rem; }
+@media (width < 22rem) {
+  .ig-tabbar { inset-inline: .3rem; }
+  .study-tab-label { padding-inline: 0; letter-spacing: -.015em; }
+}
 .study-page-heading { border-bottom: 1px solid var(--token-border); padding-bottom: 1rem; }
 .study-room-heading > div:first-child > .skill-chip { width: 2.9rem; height: 2.9rem; border-radius: .8rem; }
 .week-track { display: flex; align-items: end; height: 2.5rem; width: 100%; background: var(--token-surface-2); border-radius: .35rem; }

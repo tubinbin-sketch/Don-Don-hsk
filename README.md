@@ -75,21 +75,14 @@
 
 ## 3. Chạy thử tại máy cục bộ (Local Development & Firebase Emulator)
 
-Dự án hỗ trợ cài đặt bằng cả **npm** và **Bun** (khớp với `bun.lock`; gói `esbuild` đã được nâng lên `^0.28.0` để tương thích với `vite ^8.3.0` và `tsx ^4.21.0`, không còn lỗi xung đột peer dependency `ERESOLVE`):
+CI dùng Node.js 22 và Bun 1.4.4. Dùng `bun.lock` để cài đúng bộ thư viện của dự án.
 
 ```bash
-# 1. Cài đặt dependencies (chọn npm hoặc bun)
-npm install
-# hoặc:
-bun install
-
-# 2. Tạo file .env từ .env.example
-cp .env.example .env
-
-# 3. Chạy server phát triển (Express + Vite tại http://localhost:3000)
+bun install --frozen-lockfile
 npm run dev
-# hoặc: bun run dev
 ```
+
+Nếu chỉ có npm, dùng `npm install` thay cho bước cài bằng Bun. Mở `http://localhost:3000`. Có thể thử bài học, tra từ và xem tranh bằng dữ liệu cục bộ. Khi cần dịch vụ thật, tạo `.env` từ `.env.example` nếu chưa có, điền cấu hình phù hợp rồi khởi động lại máy chủ. Giữ các khóa bí mật ngoài Git.
 
 ### Chạy kiểm thử tự động (`npm test`), Firestore Rules & E2E Trình duyệt thật (`npm run test:e2e`):
 
@@ -97,8 +90,14 @@ npm run dev
 # 1. Chạy toàn bộ unit & security tests (Tone Sandhi, SRS, AI Auth/UID Quota, Hanzi Data, Client Error Sanitizer)
 npm test
 
-# 2. Chạy kiểm thử tự động trên trình duyệt Chromium thật (Đăng nhập, Học Flashcard SRS, Nộp bài tập, Ghi lỗi trình duyệt)
+# 2. E2E dùng máy chủ phát triển trên cổng 3000 hoặc tự chạy máy chủ nếu cổng trống
+# Nếu máy chưa có Playwright và Chromium, cài cho môi trường kiểm thử
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
 npm run test:e2e
+
+# Có thể dùng Chromium đã cài sẵn trên Linux
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v chromium)" npm run test:e2e
 
 # 3. Kiểm thử Firestore Security Rules với Emulator:
 npx firebase-tools emulators:exec --only firestore "npm run test:rules"

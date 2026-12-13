@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Check, ChevronDown, Clock, Flame, Pencil, Snowflake, Target, Volume2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronDown, Clock, Flame, MessageSquareText, Pencil, Shirt, Snowflake, Target, Volume2 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import type { DailyGoalTarget } from '../../utils/hskStudyHelpers';
 import { speakChinese } from '../../utils/speech';
+import { steps } from '../../utils/guidedStudy';
 import type { PandaMood } from '../brand/pandaMood';
 import { DonDonCloset, usePassport } from '../toys/DonDonCloset';
 import { outfits } from '../../utils/passport';
@@ -19,7 +20,7 @@ export interface WelcomeCenterProps {
   onSelectGoal: (goal: DailyGoalTarget) => void;
   minutesToday?: number;
   goalMinutes?: number;
-  stepLabel?: string;
+  stepIndex?: number;
   primaryAction?: { label: string; onClick: () => void };
   mood?: PandaMood;
   lesson?: { slide: VocabSlide; position: number; total: number };
@@ -31,9 +32,10 @@ const GOALS: DailyGoalTarget[] = [5, 10, 20];
 
 export function WelcomeCenter({
   greeting, name, currentLevel, streakDays, freezeCards, reviewedToday, dailyGoal,
-  stepLabel, onSelectGoal, minutesToday, goalMinutes, primaryAction, mood, lesson, onRename, progressLink,
+  stepIndex, onSelectGoal, minutesToday, goalMinutes, primaryAction, mood, lesson, onRename, progressLink,
 }: WelcomeCenterProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [exampleId, setExampleId] = useState<string | null>(null);
   const [closet, setCloset] = useState(false);
   const passport = usePassport();
   const [curious, setCurious] = useState(false);
@@ -46,6 +48,8 @@ export function WelcomeCenter({
   const pose = curious ? 'think' : done || mood === 'winning' || mood === 'cheering' ? 'cheer'
     : reviewedToday || minutesToday || mood === 'studying' ? 'study' : 'hello';
   const slide = lesson?.slide;
+  const hasExample = Boolean(slide?.exampleHanzi?.trim());
+  const exampleOpen = hasExample && exampleId === slide?.id;
   const level = slide?.hskLevel || (currentLevel ? 'HSK ' + currentLevel : '');
   const stackWord = slide && (Array.from(slide.hanzi).length > 1 || slide.pinyin.length > 7 || slide.meaning.length > 16);
   const position = lesson && `Từ ${lesson.position}/${lesson.total}`;
@@ -97,7 +101,7 @@ export function WelcomeCenter({
             </h2>
             {slide && lesson ? (
               <div className="overview-word" data-testid="home-lesson-word">
-                <span className="font-hanzi" lang="zh-Hans">{slide.hanzi}</span>
+                <span className="font-hanzi" lang="zh-Hans" data-single={Array.from(slide.hanzi).length === 1}>{slide.hanzi}</span>
                 <div>
                   <div className="overview-reading">
                     <span lang="zh-Latn-pinyin">{slide.pinyin}</span>
@@ -109,12 +113,25 @@ export function WelcomeCenter({
                 </div>
               </div>
             ) : <p className="my-5">Thêm từ đầu tiên vào bộ từ của bạn.</p>}
-            {stepLabel && <p className="overview-step">{stepLabel}</p>}
+            {stepIndex !== undefined && (
+              <ol className="overview-steps" aria-label="Các bước luyện từ">
+                {steps.map((step, index) => (
+                  <li key={step} aria-current={index === stepIndex ? 'step' : undefined} data-done={index < stepIndex}>
+                    <span className="overview-step-number">Bước {index + 1}/{steps.length} · </span>{step}
+                  </li>
+                ))}
+              </ol>
+            )}
             <div className="overview-start">
               {primaryAction && <button type="button" data-testid="home-banner-cta-btn" onClick={primaryAction.onClick}>
                 {primaryAction.label} <ArrowRight size={18} aria-hidden="true"/>
               </button>}
-              {position && <span>{position}</span>}
+              {slide && hasExample && (
+                <button type="button" className="overview-example-toggle" aria-expanded={exampleOpen}
+                  aria-controls="overview-example" onClick={() => setExampleId(exampleOpen ? null : slide.id)}>
+                  <MessageSquareText size={17} aria-hidden="true"/> Câu mẫu
+                </button>
+              )}
             </div>
           </div>
           <button type="button" className="overview-mascot" data-dressed={passport.outfit > 0} onClick={() => setCurious(!curious)}
@@ -122,18 +139,31 @@ export function WelcomeCenter({
             <ProgressiveImage src={passport.outfit && !curious ? '/models/' + outfits[passport.outfit].model + '.webp' : `/illustrations/words/${pose}.webp`} alt="" loading="eager" fetchPriority="high" />
           </button>
           <button type="button" className="don-coins" aria-haspopup="dialog" onClick={() => setCloset(true)}>
-            Tủ đồ · {passport.coins} xu
+            <Shirt size={16} aria-hidden="true"/> Tủ đồ · {passport.coins} xu
           </button>
           {closet && <DonDonCloset close={() => setCloset(false)}/>}
         </div>
+        {slide && hasExample && (
+          <div className="overview-example" id="overview-example" hidden={!exampleOpen}>
+            <div className="overview-reading">
+              <span lang="zh-Hans" className="font-hanzi">{slide.exampleHanzi}</span>
+              <button type="button" aria-label="Nghe câu mẫu" onClick={() => speakChinese(slide.exampleHanzi)}>
+                <Volume2 size={18}/>
+              </button>
+            </div>
+            {slide.examplePinyin && <p lang="zh-Latn-pinyin">{slide.examplePinyin}</p>}
+            {slide.exampleMeaning && <p>{slide.exampleMeaning}</p>}
+          </div>
+        )}
         {curious && <p className="overview-tip" role="status">Thử nghe câu mẫu rồi nhắc lại trước khi xem nghĩa nhé.</p>}
         <div className="overview-goals" onKeyDown={event => { if (editingGoal && event.key === 'Escape') closeGoal(); }}>
           <div className="overview-metrics">
             <button type="button" ref={goalButton} aria-expanded={editingGoal} data-testid="home-edit-goal"
-              aria-label={`${goalLabel}. Đổi mục tiêu từ ôn`} onClick={() => setEditingGoal(!editingGoal)}>
+              onClick={() => setEditingGoal(!editingGoal)}>
               {done ? <Check size={18}/> : <Target size={18}/>}
               <span className="overview-goal-full" data-testid="home-welcome-goal">{goalLabel}</span>
               <span className="overview-goal-short">{done ? 'Đạt mục tiêu' : `Mục tiêu ${reviewedToday}/${dailyGoal} từ`}</span>
+              <span className="sr-only">Đổi mục tiêu từ ôn</span>
               <ChevronDown size={16} />
             </button>
             <div role="progressbar" aria-label="Tiến độ mục tiêu từ ôn hôm nay" aria-valuemin={0}

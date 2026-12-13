@@ -86,6 +86,7 @@ async function runE2EFlows() {
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({
     headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
     // A fake microphone so the Shadowing recorder and level meter run in CI.
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   });
@@ -704,10 +705,44 @@ async function runE2EFlows() {
     await page.getByTestId('home-edit-goal').click();
     await page.getByTestId('welcome-goal-btn-5').click();
     assert.equal(await page.getByRole('progressbar', { name: 'Tiến độ mục tiêu từ ôn hôm nay' }).getAttribute('aria-valuemax'), '5');
+    // Dashboard previews should not advance the lesson or change the daily target.
+    const example = page.getByRole('button', { name: 'Câu mẫu', exact: true });
+    await example.click();
+    await page.getByRole('button', { name: 'Nghe câu mẫu' }).waitFor();
+    assert.ok((await page.locator('#overview-example [lang="zh-Hans"]').innerText()).trim());
+    await example.click();
+    assert.equal(await example.getAttribute('aria-expanded'), 'false');
+
+    const picture = page.getByTestId('home-picture-word');
+    const today = await picture.innerText();
+    const toggleMeaning = page.getByTestId('home-picture-toggle');
+    await toggleMeaning.click();
+    await toggleMeaning.press('ArrowRight');
+    const second = await picture.innerText();
+    assert.notEqual(second, today);
+    assert.equal(await page.getByTestId('home-picture-meaning').innerText(), '•••');
+    await toggleMeaning.click();
+    assert.notEqual(await page.getByTestId('home-picture-meaning').innerText(), '•••');
+    await page.getByRole('button', { name: 'Xem tranh trước' }).click();
+    assert.equal(await picture.innerText(), today);
+    await page.getByRole('button', { name: 'Xem tranh tiếp theo' }).click();
     await page.getByTestId('home-picture-link').click();
+    assert.equal(await page.locator('.picture-word-hanzi').innerText(), second);
     await page.getByRole('button', { name: 'Xem tranh tiếp theo' }).click();
     await page.getByRole('button', { name: 'Xem nghĩa', exact: true }).click();
     await page.getByTestId('home-back').click();
+    await page.setViewportSize({ width: 375, height: 812 });
+    const quickLookup = page.getByTestId('home-mobile-dict-input');
+    await quickLookup.fill('wennuan');
+    const quickResults = page.getByTestId('home-mobile-dict-results');
+    await quickResults.getByText('温暖', { exact: true }).first().waitFor();
+    await quickLookup.fill('水');
+    assert.equal(await quickResults.getByText('温暖', { exact: true }).count(), 0);
+    await quickResults.getByText('水', { exact: true }).first().waitFor();
+    await quickLookup.press('Escape');
+    await quickResults.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByTestId('home-progress-link').click();
     console.log('   ✓ Tổng quan: 3 bài luyện, sửa mục tiêu, mở thẻ tranh và xem tiến độ.');
 
@@ -803,6 +838,11 @@ async function runE2EFlows() {
     await guide.locator('.guided-choices').getByText(subject, { exact: true }).click();
     await guide.getByText('Bước 3/5').waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await guide.getByText('Bước 3/5').waitFor();
+    assert.equal((await guide.locator('.guided-hanzi span').textContent()).trim(), subject);
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.overview-steps [aria-current="step"]').filter({ hasText: 'Nói' }).waitFor();
+    await page.getByTestId('home-banner-cta-btn').click();
     await guide.getByText('Bước 3/5').waitFor();
     assert.equal((await guide.locator('.guided-hanzi span').textContent()).trim(), subject);
     await guide.getByRole('button', { name: 'Sang phần viết' }).click();

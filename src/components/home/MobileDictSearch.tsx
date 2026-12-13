@@ -1,120 +1,139 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronRight, Mic, Search, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronRight, Mic, Search, Square, X } from 'lucide-react';
 import { lookupSearch } from '../../utils/dictionaryClient';
 import type { DictSearchHit } from '../../utils/dictionarySearch';
+import {
+  describeSpeechFailure, isSpeechRecognitionSupported, startChineseSpeechRecognition,
+} from '../../utils/speech';
+
+type LookupResult = { query: string; hits: DictSearchHit[] | null };
 
 /** Ô tra từ trên trang chủ điện thoại: kết quả hiện ngay bên dưới, không chuyển trang. */
 export function MobileDictSearch() {
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<DictSearchHit[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const [result, setResult] = useState<LookupResult | null>(null);
+  const [retry, setRetry] = useState(0);
   const [listening, setListening] = useState(false);
-  const SpeechRecognitionCtor =
-    typeof window !== 'undefined'
-      ? ((window as unknown as Record<string, unknown>).SpeechRecognition ??
-          (window as unknown as Record<string, unknown>).webkitSpeechRecognition)
-      : undefined;
-
-  const startVoice = () => {
-    if (!SpeechRecognitionCtor || listening) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rec = new (SpeechRecognitionCtor as any)();
-    rec.lang = 'zh-CN';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => {
-      const text = e.results[0]?.[0]?.transcript ?? '';
-      if (text) setQuery(text.replace(/[。，！？\s]/g, ''));
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    setListening(true);
-    rec.start();
-  };
+  const [voiceError, setVoiceError] = useState('');
+  const q = composing ? '' : query.trim();
+  const dictionaryPath = '/tu-dien?q=' + encodeURIComponent(q);
 
   useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setHits([]);
-      setLoading(false);
-      return;
-    }
+    if (!listening) return;
+    let active = true;
+    const stop = startChineseSpeechRecognition(({ transcript }) => {
+      if (!active) return;
+      const text = transcript.replace(/[。，！？\s]/g, '');
+      if (text) setQuery(text);
+      else setVoiceError('Chưa nghe rõ từ cần tra. Hãy thử lại.');
+      setListening(false);
+    }, reason => {
+      if (!active) return;
+      setVoiceError(reason && reason !== 'no-speech' && reason !== 'timeout'
+        ? describeSpeechFailure(reason) : 'Chưa nghe rõ từ cần tra. Hãy thử lại.');
+      setListening(false);
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [listening]);
+
+  useEffect(() => {
+    if (!q) return;
     let cancelled = false;
-    setLoading(true);
-    const timer = window.setTimeout(() => {
-      lookupSearch(q, { limit: 8 })
-        .then((res) => {
-          if (!cancelled) setHits(res);
-        })
-        .catch(() => {
-          if (!cancelled) setHits([]);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
+    const timer = window.setTimeout(async () => {
+      const hits = await lookupSearch(q, { limit: 8 }).catch(() => null);
+      if (!cancelled) setResult({ query: q, hits });
     }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [q, retry]);
 
-  const q = query.trim();
+  function changeQuery(text: string) {
+    setListening(false);
+    setVoiceError('');
+    setQuery(text);
+  }
 
+  const hits = result?.query === q ? result.hits : undefined;
   return (
     <section className="lg:hidden space-y-2" data-testid="home-mobile-dict-search" aria-label="Tra từ nhanh">
-      <div className="flex h-12 items-center gap-2 rounded-2xl border border-border bg-surface px-4 shadow-(--ds-shadow-card) focus-within:border-primary">
-        <Search className="h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
+      <div className="flex h-12 items-center gap-1 rounded-2xl border border-border bg-surface pl-4 pr-1 shadow-(--ds-shadow-card) focus-within:border-primary">
+        <Search className="mr-1 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
         <input
+          ref={input}
           type="search"
+          enterKeyHint="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={e => changeQuery(e.target.value)}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === 'Enter' && q) navigate(dictionaryPath);
+            if (event.key === 'Escape') changeQuery('');
+          }}
           placeholder="Tra từ hoặc pinyin…"
           aria-label="Tra từ"
           data-testid="home-mobile-dict-input"
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-subtle"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-subtle [&::-webkit-search-cancel-button]:hidden"
         />
-        {Boolean(SpeechRecognitionCtor) && (
-          <button
-            type="button"
-            onClick={startVoice}
-            aria-label={listening ? 'Đang nghe…' : 'Tra bằng giọng nói'}
-            aria-pressed={listening}
-            data-testid="home-mobile-dict-mic"
-            className={`grid h-9 w-9 place-items-center rounded-full cursor-pointer ${
-              listening ? 'bg-primary text-on-primary animate-pulse' : 'text-ink-muted hover:bg-surface-2'
-            }`}
-          >
-            <Mic className="h-4 w-4" aria-hidden="true" />
+        {query && (
+          <button type="button" onClick={() => { changeQuery(''); input.current?.focus(); }}
+            aria-label="Xóa ô tra" className="grid size-11 place-items-center rounded-full text-ink-muted">
+            <X size={17}/>
           </button>
         )}
-        {query && (
+        {isSpeechRecognitionSupported() && (
           <button
             type="button"
-            onClick={() => setQuery('')}
-            aria-label="Xóa ô tra"
-            className="grid h-9 w-9 place-items-center rounded-full text-ink-muted hover:bg-surface-2 cursor-pointer"
+            onClick={() => { setVoiceError(''); setListening(!listening); }}
+            aria-label={listening ? 'Dừng nghe' : 'Tra bằng giọng nói'}
+            aria-pressed={listening}
+            data-testid="home-mobile-dict-mic"
+            className={`grid size-11 place-items-center rounded-full cursor-pointer ${
+              listening ? 'bg-primary text-on-primary' : 'text-ink-muted hover:bg-surface-2'
+            }`}
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            {listening ? <Square size={16} fill="currentColor"/> : <Mic size={18}/>}
           </button>
         )}
       </div>
+      {(listening || voiceError) && (
+        <p role="status" className="px-2 text-sm text-ink-muted">
+          {listening ? 'Đang nghe… Hãy đọc từ tiếng Trung.' : voiceError}
+        </p>
+      )}
       {q && (
         <ul
           className="divide-y divide-border rounded-2xl border border-border bg-surface shadow-(--ds-shadow-card)"
           data-testid="home-mobile-dict-results"
           aria-live="polite"
         >
-          {hits.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-ink-muted">{loading ? 'Đang tra…' : 'Không tìm thấy từ phù hợp.'}</li>
+          {hits === null ? (
+            <li className="flex items-center justify-between gap-2 px-4 text-sm text-ink-muted">
+              Chưa tải được từ điển.
+              <button type="button" className="min-h-11 shrink-0 font-semibold text-primary-text"
+                onClick={() => { setResult(null); setRetry(n => n + 1); }}>Thử lại</button>
+            </li>
+          ) : !hits?.length ? (
+            <li className="px-4 py-3 text-sm text-ink-muted">
+              {hits ? 'Không tìm thấy từ phù hợp.' : 'Đang tra…'}
+            </li>
           ) : (
             hits.map(({ entry }) => (
               <li key={`${entry.hanzi}-${entry.pinyin}`}>
                 <Link to={`/tu-dien?q=${encodeURIComponent(entry.hanzi)}`} className="flex items-center gap-3 px-4 py-3">
-                  <span lang="zh-Hans" className="font-hanzi text-2xl text-ink">{entry.hanzi}</span>
+                  <span lang="zh-Hans" className="font-hanzi max-w-2/5 wrap-anywhere text-2xl text-ink">{entry.hanzi}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-primary">{entry.pinyin}</span>
+                    <span className="block text-sm font-semibold text-primary-text wrap-anywhere">{entry.pinyin}</span>
                     <span className="block truncate text-sm text-ink-muted">{entry.meaning}</span>
                   </span>
                   <ChevronRight size={16}/>
@@ -123,7 +142,7 @@ export function MobileDictSearch() {
             ))
           )}
           <li><Link className="flex min-h-11 items-center px-4 text-sm font-semibold text-primary-text"
-            to={`/tu-dien?q=${encodeURIComponent(q)}`}>Mở từ điển</Link></li>
+            to={dictionaryPath}>Mở từ điển</Link></li>
         </ul>
       )}
     </section>

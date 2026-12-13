@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { saveLearningReturnContext } from '../../utils/learningReturnContext';
 import { dailyPictureIndex, PICTURE_TOPICS, PICTURE_WORDS } from '../../data/pictureWords';
 import { PictureQuiz } from './PictureQuiz';
+import { usePictureNavigation } from './usePictureNavigation';
 import type { VocabSlide } from '../../data/chineseData';
 import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
@@ -44,7 +45,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
   const [ready, setReady] = useState<typeof cards[number] | null>(null);
   const [retained, setRetained] = useState<typeof cards[number] | null>(null);
   const revealed = params.get('nghia') === '1';
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  const { onKeyDown, swipe } = usePictureNavigation(move);
   const meaningId = useId();
   const card = cards[index];
   const previous = retained !== card ? retained : null;
@@ -88,13 +89,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
       ref={reader}
       aria-label="Học từ qua tranh"
       aria-roledescription="bộ thẻ"
-      onKeyDown={(event) => {
-        if (mode !== 'read' || event.target instanceof HTMLSelectElement || event.ctrlKey || event.altKey || event.metaKey) return;
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault();
-          move(event.key === 'ArrowLeft' ? -1 : 1);
-        }
-      }}
+      onKeyDown={mode === 'read' ? onKeyDown : undefined}
     >
       <div className="picture-reader-head">
         <h2>{showcase ? 'Học thử qua tranh' : 'Học qua tranh'}</h2>
@@ -129,17 +124,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
         <div
           className="picture-stage"
           aria-busy={ready !== card}
-          onTouchStart={({ touches }) => {
-            touch.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
-          }}
-          onTouchCancel={() => { touch.current = null; }}
-          onTouchEnd={({ changedTouches }) => {
-            if (!touch.current) return;
-            const dx = changedTouches[0].clientX - touch.current.x;
-            const dy = changedTouches[0].clientY - touch.current.y;
-            touch.current = null;
-            if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1);
-          }}
+          {...swipe}
         >
           {previous && (
             <ProgressiveImage key={previous.image} src={previous.image} alt="" aria-hidden="true"

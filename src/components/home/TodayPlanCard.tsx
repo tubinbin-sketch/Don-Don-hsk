@@ -17,11 +17,14 @@ export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
   xp: number;
   onOpen: (id: DailyQuestId) => void;
 }) {
+  const completed = quests.filter(quest => quest.completed).length;
   return (
     <section className="overview-practice" data-testid="home-daily-quests-card" aria-labelledby="practice-heading">
       <header>
-        <h2 id="practice-heading">Luyện tập</h2>
-        <span data-testid="home-daily-quests-xp">{xp ? `+${xp} XP hôm nay` : 'Hôm nay'}</span>
+        <h2 id="practice-heading">Luyện tập hôm nay</h2>
+        <span data-testid="home-daily-quests-xp">
+          {completed}/{quests.length} bài{xp > 0 && ` · +${xp} XP`}
+        </span>
       </header>
       <ul>
         {quests.map(quest => {
@@ -36,7 +39,9 @@ export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
                 </span>
                 {quest.completed
                   ? <span className="overview-complete" data-testid={`daily-quest-check-${quest.id}`}><Check size={16}/> Đã xong</span>
-                  : <span>{quest.current}/{quest.target} {unit}</span>}
+                  : <span className="overview-quest-count">{quest.current}/{quest.target} {unit}
+                      <span aria-hidden="true" style={{ width: `${quest.current * 100 / quest.target}%` }}/>
+                    </span>}
                 <ChevronRight size={17} aria-hidden="true"/>
               </button>
             </li>

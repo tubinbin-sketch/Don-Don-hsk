@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Search, Trophy, Users, Volume2 } from 'lucide-react';
-import { dailyPictureIndex, PICTURE_WORDS } from '../data/pictureWords';
-import { speakChinese } from '../utils/speech';
-import { ProgressiveImage } from './ProgressiveImage';
+import { ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Search, Trophy, Users } from 'lucide-react';
+import { PicturePreview } from './home/PicturePreview';
 import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
@@ -54,7 +52,7 @@ import {
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { DailyHanziCard } from './home/DailyHanziCard';
 
-import { resumeStep, steps } from '../utils/guidedStudy';
+import { resumeStep } from '../utils/guidedStudy';
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -363,8 +361,6 @@ export function HomeDashboard({
     );
   }
 
-  const word = PICTURE_WORDS[dailyPictureIndex()];
-  const picturePath = '/?tranh=' + encodeURIComponent(word.word);
   const pending = resumeStep(slides);
   const lesson = pending ? { slide: slides[pending.index], index: pending.index } : resume || (current ? { slide: current, index: currentIndex } : null);
   const primaryAction = !lesson ? { label: 'Thêm từ mới', onClick: onOpenDictionary }
@@ -375,7 +371,7 @@ export function HomeDashboard({
     <div className="overview" data-testid="home-dashboard">
       <WelcomeCenter
         primaryAction={primaryAction}
-        stepLabel={pending ? 'Bước ' + (pending.step + 1) + '/5 · ' + steps[pending.step] : resume ? '5 bước luyện từ' : undefined}
+        stepIndex={pending?.step ?? (resume ? 0 : undefined)}
         greeting={greeting}
         name={isSignedIn || userProfile.name !== DEFAULT_SELF_STUDY_NAME ? greetingName : ''}
         onRename={isSelfStudy ? onRenameSelf : undefined}
@@ -419,27 +415,7 @@ export function HomeDashboard({
             else onOpenShadowing();
           }}
         />
-        <section className="overview-picture" aria-labelledby="overview-picture-heading">
-          <header>
-            <h2 id="overview-picture-heading">Học qua tranh</h2>
-            <Link to={picturePath} data-testid="home-picture-link">Xem bộ tranh <ArrowRight size={16}/></Link>
-          </header>
-          <div className="overview-postcard">
-            <Link to={picturePath} aria-label={'Mở thẻ tranh ' + word.word}>
-              <ProgressiveImage src={word.image} alt={word.alt} width="800" height="500" />
-            </Link>
-            <div>
-              <div className="overview-reading">
-                <span lang="zh-Hans" className="font-hanzi">{word.word}</span>
-                <button type="button" onClick={() => speakChinese(word.word)} aria-label={'Nghe phát âm ' + word.word}>
-                  <Volume2 size={18}/>
-                </button>
-              </div>
-              <p lang="zh-Latn-pinyin">{word.pinyin}</p>
-              <p>{word.meaning}</p>
-            </div>
-          </div>
-        </section>
+        <PicturePreview />
       </div>
       <nav className="overview-links" aria-label="Công cụ học tập">
         <button type="button" className="overview-dictionary" onClick={onOpenDictionary}><Search size={17}/>Từ điển</button>
