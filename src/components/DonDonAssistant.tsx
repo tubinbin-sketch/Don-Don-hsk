@@ -1,3 +1,4 @@
+import { ConversationPractice } from './ConversationPractice';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -1299,6 +1300,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
           3. FLEX-WRAP QUICK-ACTION CHIPS + INPUT BOX + FOOTER LABEL
           ===================================================================== */}
       <div className="px-3 py-2 bg-surface/95 border-t border-primary/12 space-y-1.5 shrink-0">
+        {!isListeningMic && !isLoading && <ConversationPractice/>}
         {/* Questions about the word on screen (1 tap) */}
         {activeSlide?.hanzi && (
           <div className="space-y-1" data-testid="binbin-context-suggestions">

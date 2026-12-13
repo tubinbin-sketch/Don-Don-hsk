@@ -8,6 +8,9 @@ import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
 import { pickDashboardMood } from './brand/pandaMood';
+import { useJourney, writeJourney } from '../utils/journeyStore';
+import { computeAchievements } from '../utils/achievements';
+import { PersonalPlan } from './home/PersonalPlan';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
 import { WelcomeCenter } from './home/WelcomeCenter';
@@ -145,7 +148,7 @@ export function HomeDashboard({
     }
   }, [view]);
   const [srsRecords, setSrsRecords] = useState<Record<string, SrsWordRecord>>(() =>
-    loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)
+    loadStoredSrsRecords(slides)
   );
 
   const [dailyProgress, setDailyProgress] = useState<DailyStudyProgress>(() =>
@@ -153,12 +156,12 @@ export function HomeDashboard({
   );
 
   useEffect(() => {
-    setSrsRecords(loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name));
+    setSrsRecords(loadStoredSrsRecords(slides));
   }, [slides, userProfile.studentCode, userProfile.name]);
 
   useEffect(() => {
     const syncSrs = () =>
-      setSrsRecords(loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name));
+      setSrsRecords(loadStoredSrsRecords(slides));
     const syncDaily = () => setDailyProgress(getDailyStudyProgress(slides));
     window.addEventListener('hanu_srs_updated', syncSrs);
     window.addEventListener('hanu_daily_progress_updated', syncDaily);
@@ -285,6 +288,12 @@ export function HomeDashboard({
     questsTotal: questItems.length,
   };
 
+  const journey = useJourney();
+  const earned = computeAchievements(achievementStats).filter(m => m.unlocked).map(m => m.id);
+  useEffect(() => {
+    if (earned.some(id => !journey.medals.includes(id))) writeJourney({ medals: earned });
+  }, [journey, earned.join(',')]);
+
   const resume = current && !current.learned
     ? { slide: current, index: currentIndex }
     : nextLesson;
@@ -320,11 +329,12 @@ export function HomeDashboard({
           <h1>Tiến độ học tập</h1>
           <p>{dailyQuests.totalXp} XP tích lũy</p>
         </div>
+        <PersonalPlan due={effectiveDueReviewCount} />
         <div className="grid gap-4 lg:grid-cols-2" data-testid="home-progress-card">
           <LearningPathCard path={learningPath} next={resume} onPickSlide={onPickSlide} onOpenDictionary={onOpenDictionary}/>
           <SmartReviewCard dueCount={effectiveDueReviewCount} mistakes={mistakeList}
             reviewedRecords={reviewedRecordCount} onReview={onOpenFlashcard} />
-          <StudyWeek activeDates={dailyProgress.activeDates} />
+          <StudyWeek activeDates={dailyProgress.activeDates} weeklyGoal={learningProfile.weeklyGoalDays}/>
           <div className="min-w-0 lg:col-span-2">
             <HskMasteryHeatmap
               slides={slides}

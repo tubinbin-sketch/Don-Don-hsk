@@ -195,7 +195,9 @@ export function parseV2Classifier(raw: string): DictV2Classifier {
  * `classifiers`, `seeAlso`, `hsk2`, `hsk3`).
  */
 export function v2EntryToDictEntry(raw: RawV2Entry): DictEntry {
-  const viList = raw.vi || [];
+  // Lead with everyday senses. Keep surname and classifier references after them.
+  const viList = [...(raw.vi || [])].sort((a, b) =>
+    Number(/^(?:họ \[|LT:)/i.test(a)) - Number(/^(?:họ \[|LT:)/i.test(b)));
   const enList = raw.en || [];
   const primaryMeaning =
     viList.length > 0 ? viList.slice(0, 4).join('; ') : enList.slice(0, 4).join('; ');

@@ -1,3 +1,4 @@
+import { useJourney } from '../../utils/journeyStore';
 import { TrophyCase } from '../toys/TrophyCase';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Award, Check, Flame, Lock, Target } from 'lucide-react';
@@ -54,7 +55,10 @@ export function AchievementShelf({
   onAction?: (a: Achievement) => void;
   className?: string;
 }) {
-  const achievements = useMemo(() => computeAchievements(stats), [stats]);
+  const { medals } = useJourney();
+  const achievements = useMemo(() => computeAchievements(stats).map(m =>
+    medals.includes(m.id) ? { ...m, unlocked: true, progress: m.target } : m
+  ).sort((a, b) => Number(b.unlocked) - Number(a.unlocked)), [stats, medals]);
   const [celebrating, setCelebrating] = useState<Set<string>>(new Set());
 
   useEffect(() => {

@@ -6,7 +6,7 @@ import {
 } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { Flame, Send, Users, Video, Plus, ArrowRight, Copy, Trophy, Swords, ExternalLink, LogOut } from 'lucide-react';
-import { auth, db } from '../../firebase';
+import { auth, db, authenticatedFetchWithTokenRetry } from '../../firebase';
 import { parseVideoUrl, platformNames } from '../../utils/videoLinks';
 import { leaderboard, studyDay, type RoomResult } from '../../utils/roomQuiz';
 import { StudyCorner } from '../toys/StudyCorner';
@@ -19,6 +19,7 @@ type Room = {
   members: string[];
   memberNames?: Record<string, string>;
   videoId?: string;
+  arena?: { events: Parameters<typeof liveRoom>[0]; scores: RoomResult[] };
   streak?: { count: number; lastDate: string; checkins?: Record<string, string> };
 };
 type Msg = RoomResult & { id: string; text: string; time: number; signal?: RoomSignal };
@@ -135,13 +136,22 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(Date.now);
   const today = studyDay(now);
-  const { duel, desks } = useMemo(() => liveRoom(messages, room?.members ?? [], now), [messages, room, now]);
+  const [connected, setConnected] = useState(navigator.onLine);
+  const { desks } = useMemo(() => liveRoom(messages.filter(m => m.signal?.kind === 'desk'), room?.members ?? [], now), [messages, room, now]);
+  const { duel } = useMemo(() => {
+    const events = room?.arena?.events;
+    return liveRoom(Array.isArray(events) ? events.slice(-14).filter(e => e && typeof e.name === 'string' && typeof e.id === 'string') : [], room?.members ?? [], now);
+  }, [room, now]);
   const chatMessages = messages.filter(m => !m.signal);
   const chat = useRef<HTMLDivElement>(null);
   const reference = () => doc(db, 'studyRooms', id);
   useEffect(() => {
+    const online = () => setConnected(navigator.onLine);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', online);
     const clock = setInterval(() => setNow(Date.now()), 15000);
     const unsubRoom = onSnapshot(doc(db, 'studyRooms', id), snap => {
+      setNow(Date.now());
       if (snap.exists() && snap.data().members?.includes(user.uid)) setRoom(snap.data() as Room);
       else { setRoom(undefined); setError('Phòng không còn khả dụng.'); }
     }, () => setError('Chưa kết nối được với phòng.'));
@@ -153,21 +163,28 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
         return { ...data, id: d.id, time: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : 0 } as Msg;
       }));
     }, () => setError('Không đọc được tin nhắn của phòng.'));
-    return () => { unsubRoom(); unsubMessages(); clearInterval(clock); };
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', online);
+      unsubRoom(); unsubMessages(); clearInterval(clock); };
   }, [id, user.uid]);
 
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
   }, [chatMessages.at(-1)?.id, !!room]);
 
-  const send = (message: string, score?: number, signal?: RoomSignal) => addDoc(collection(reference(), 'messages'), {
+  const send = (message: string, signal?: RoomSignal) => addDoc(collection(reference(), 'messages'), {
     uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Bạn học').slice(0, 80),
-    text: message, ...(signal ? { signal } : {}), createdAt: serverTimestamp(), ...(score == null ? {} : { score, quizDay: today }),
+    text: message, ...(signal ? { signal } : {}), createdAt: serverTimestamp(),
   });
 
-  const share = async (signal: RoomSignal) => {
-    const labels = { invite: 'Mời đấu trực tiếp', end: 'Dừng trận', join: 'Nhận lời đấu', answer: 'Đã trả lời', desk: 'Chia sẻ góc học' };
-    await send(labels[signal.kind], undefined, signal);
+  const share = async (signal: RoomSignal | { kind: 'daily'; choices: number[]; day: string }) => {
+    if (!connected) throw new Error('Offline');
+    if (signal.kind === 'desk') { await send('Chia sẻ góc học', signal); return; }
+    const response = await authenticatedFetchWithTokenRetry('/api/learning/rooms/' + id + '/play', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signal),
+    });
+    if (response.status !== 204) throw new Error('Turn unavailable');
   };
 
   const setVideo = async () => {
@@ -196,7 +213,8 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
 
   const source = typeof room?.videoId === 'string' ? parseVideoUrl(room.videoId) : null;
   const checked = room?.members.filter(uid => room.streak?.checkins?.[uid] === today) || [];
-  const scores = leaderboard(chatMessages, today);
+  const results = room?.arena?.scores;
+  const scores = leaderboard(Array.isArray(results) ? results.filter(r => r && typeof r.name === 'string' && room?.members.includes(r.uid)) : [], today);
   return <div className="study-shell room-live">
     <header className="room-heading">
       <div><span className="study-eyebrow">Mã phòng · {id}</span><h1>{room?.name || 'Phòng học'}</h1></div>
@@ -207,6 +225,7 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
       <button className="study-icon" onClick={leave} aria-label="Về sảnh" title="Về sảnh"><LogOut size={18}/></button>
     </header>
     {error && <p role="alert">{error}</p>}
+    {!connected && <p role="status">Đang ngoại tuyến. Phòng sẽ kết nối lại khi có mạng. Bạn có thể ôn Flashcard trên máy.</p>}
     {room && <>
       <details className="room-corner study-panel">
         <summary>Góc học 3D · {desks.length} góc đã chia sẻ</summary>
@@ -223,11 +242,11 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
         <div className="space-y-4">
           <LiveChallenge key={duel?.id} duel={duel} uid={user.uid} send={share}/>
           {playing ? <RoomQuiz key={today} seed={today + id} onClose={() => setPlaying(false)}
-            onFinish={async score => { await send('Đấu nhanh · ' + score + '/6 câu đúng', score); }}/> :
+            onFinish={choices => share({ kind: 'daily', day: today, choices })}/> :
             <section className="study-panel room-block">
               <h2><Trophy/> Đấu nhanh 6 từ</h2>
               <p>Cùng một đề mỗi ngày. Mỗi người giữ điểm cao nhất.</p>
-              {messages.length >= 200 && <small>Tính trong 200 hoạt động gần nhất.</small>}
+              <small>Máy chủ chấm từng đáp án và giữ điểm cao nhất hôm nay.</small>
               {scores.map(({ uid, name, score }, i) => <div key={uid} className="flex justify-between"><strong>{i + 1}. {name}</strong><span>{score}/6</span></div>)}
               <button className="study-btn primary" onClick={() => setPlaying(true)}><Swords size={17}/> Bắt đầu đấu</button>
             </section>}

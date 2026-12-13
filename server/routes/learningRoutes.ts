@@ -1,0 +1,96 @@
+import type { Express } from 'express';
+import { randomUUID } from 'node:crypto';
+import { authenticateBearerRequest } from '../middleware/authAndRateLimitMiddleware';
+import { adminDb } from '../services/storeAndGradingService';
+import { mergeJourney } from '../../src/utils/journey';
+import { buildRoomQuiz, leaderboard, studyDay, type RoomResult } from '../../src/utils/roomQuiz';
+import { liveRoom, type RoomSignal } from '../../src/utils/liveRoom';
+
+type Event = Parameters<typeof liveRoom>[0][number];
+type Arena = { events: Event[]; scores: RoomResult[] };
+type Move = RoomSignal | { kind: 'daily'; choices: number[]; day: string };
+const conflict = new Error('Round closed');
+
+export function playTurn(arena: Arena, members: string[], player: { uid: string; name: string },
+  roomId: string, input: Move, now: number): Arena {
+  if (!members.includes(player.uid) || !input) throw conflict;
+  const day = studyDay(now);
+  if (input.kind === 'daily') {
+    const picks = input.choices;
+    const quiz = buildRoomQuiz(day + roomId);
+    if (input.day !== day || !Array.isArray(picks) || picks.length !== quiz.length) throw conflict;
+    const score = quiz.reduce((total, q, i) => {
+      if (!Number.isInteger(picks[i]) || !q.choices[picks[i]]) throw conflict;
+      return total + Number(q.choices[picks[i]] === q.word.meaning);
+    }, 0);
+    const best = leaderboard([...arena.scores, { ...player, quizDay: day, score }], day);
+    return { ...arena, scores: best.map(r => ({ ...r, quizDay: day })) };
+  }
+
+  const duel = liveRoom(arena.events, members, now).duel;
+  const me = duel?.players.find(p => p.uid === player.uid);
+  let signal: RoomSignal;
+  let events = arena.events;
+  if (input.kind === 'invite') {
+    if (duel && !duel.complete) throw conflict;
+    events = [];
+    signal = { kind: 'invite' };
+  } else {
+    if (!duel || duel.complete || input.kind === 'desk' || input.game !== duel.id) throw conflict;
+    if (input.kind === 'join' && !me && duel.players.length === 1) {
+      signal = { kind: 'join', game: duel.id };
+    } else if (input.kind === 'end' && me) {
+      return { ...arena, events: [] };
+    } else if (input.kind === 'answer' && me && duel.players.length === 2 && input.round === me.answers.length &&
+      Number.isInteger(input.choice) && duel.questions[input.round]?.choices[input.choice]) {
+      signal = { kind: 'answer', game: duel.id, choice: input.choice, round: input.round };
+    } else throw conflict;
+  }
+  return { ...arena, events: [...events, { ...player, id: randomUUID(), time: now, signal }] };
+}
+
+export function registerLearningRoutes(app: Express, store = adminDb) {
+  app.post('/api/learning/sync', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const user = await authenticateBearerRequest(req, res);
+    if (!user) return;
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || JSON.stringify(req.body).length > 100000) {
+      res.sendStatus(400);
+      return;
+    }
+    try {
+      const ref = store.collection('users').doc(user.uid).collection('private').doc('journey');
+      const journey = await store.runTransaction(async tx => {
+        const previous = (await tx.get(ref)).data() || null;
+        const merged = mergeJourney(previous, req.body);
+        if (JSON.stringify(previous) !== JSON.stringify(merged)) tx.set(ref, merged);
+        return merged;
+      });
+      res.json({ journey });
+    } catch { res.sendStatus(503); }
+  });
+
+  app.post('/api/learning/rooms/:id/play', async (req, res) => {
+    const user = await authenticateBearerRequest(req, res);
+    if (!user) return;
+    const id = req.params.id;
+    if (!/^[A-Z0-9]{6}$/.test(id)) { res.sendStatus(400); return; }
+    const room = store.collection('studyRooms').doc(id);
+    const source = room.collection('private').doc('arena');
+    try {
+      await store.runTransaction(async tx => {
+        const snapshot = await tx.get(room);
+        const members = snapshot.get('members');
+        if (!Array.isArray(members) || !members.includes(user.uid)) throw conflict;
+        const data = (await tx.get(source)).data();
+        const state = data?.created === snapshot.createTime?.toMillis() && data ? data.arena : { events: [], scores: [] };
+        const player = { uid: user.uid, name: (user.name || 'Bạn học').slice(0, 80) };
+        const arena = playTurn(state, members, player, id, req.body, Date.now());
+        // The private source is never writable by room members. Mirror only public game data.
+        tx.set(source, { created: snapshot.createTime!.toMillis(), arena });
+        tx.update(room, { arena });
+      });
+      res.sendStatus(204);
+    } catch (err) { res.sendStatus(err === conflict ? 409 : 503); }
+  });
+}

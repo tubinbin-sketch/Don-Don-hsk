@@ -1,3 +1,4 @@
+import { progressKeys, learnerKey } from './learnerStorage';
 import { VocabSlide } from '../data/chineseData';
 import {
   EssayQ,
@@ -1447,7 +1448,7 @@ export interface DailyStudyProgress {
   frozenDates?: string[];
 }
 
-export const STORAGE_KEY_DAILY_STUDY_PROGRESS = 'hanu_daily_study_progress_v1';
+export const STORAGE_KEY_DAILY_STUDY_PROGRESS = progressKeys.daily;
 
 export function getLocalDateKey(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -1531,9 +1532,9 @@ export function getDailyStudyProgress(
   if (typeof window === 'undefined') return fallback;
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_DAILY_STUDY_PROGRESS);
+    const raw = localStorage.getItem(learnerKey(STORAGE_KEY_DAILY_STUDY_PROGRESS));
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(fallback));
+      localStorage.setItem(learnerKey(STORAGE_KEY_DAILY_STUDY_PROGRESS), JSON.stringify(fallback));
       return fallback;
     }
     const parsed = JSON.parse(raw) as Partial<DailyStudyProgress>;
@@ -1630,7 +1631,7 @@ export function getDailyStudyProgress(
       activeDates: storedActiveDates,
       frozenDates: nextFrozenDates,
     };
-    localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(rolled));
+    localStorage.setItem(learnerKey(STORAGE_KEY_DAILY_STUDY_PROGRESS), JSON.stringify(rolled));
     return rolled;
   } catch {
     return fallback;
@@ -1710,7 +1711,7 @@ function updateDailyStudy(
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(updated));
+      localStorage.setItem(learnerKey(STORAGE_KEY_DAILY_STUDY_PROGRESS), JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('hanu_daily_progress_updated', { detail: updated }));
     } catch {
       // ignore storage errors
@@ -1802,7 +1803,7 @@ export function adoptSyncedStreak(
   };
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(updated));
+      localStorage.setItem(learnerKey(STORAGE_KEY_DAILY_STUDY_PROGRESS), JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('hanu_daily_progress_updated', { detail: updated }));
     } catch {
       // ignore storage errors
@@ -1824,7 +1825,7 @@ export function setDailyStudyGoal(
   };
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(STORAGE_KEY_DAILY_STUDY_PROGRESS, JSON.stringify(updated));
+      localStorage.setItem(learnerKey(STORAGE_KEY_DAILY_STUDY_PROGRESS), JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('hanu_daily_progress_updated', { detail: updated }));
     } catch {
       // ignore storage errors

@@ -1,3 +1,4 @@
+import { PersonalPlan } from './PersonalPlan';
 import React from 'react';
 import { Check, ChevronRight, Headphones, Layers, PenLine } from 'lucide-react';
 import type { DailyQuestId, DailyQuestItem } from '../../utils/storageService';
@@ -42,17 +43,23 @@ export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
           );
         })}
       </ul>
+      <PersonalPlan due={dueCount} compact/>
     </section>
   );
 }
 
-export function StudyWeek({ activeDates }: { activeDates?: string[] }) {
+export function StudyWeek({ activeDates, weeklyGoal }: { activeDates?: string[]; weeklyGoal: number }) {
   const log = loadStudyTimeLog();
   const week = lastSevenDays(activeDates).map(day => ({
     ...day, minutes: studyMinutesOn(log, day.key), active: day.active || log[day.key] > 0,
   }));
   if (!week.some(d => d.active)) return null;
   const minutes = week.reduce((sum, day) => sum + day.minutes, 0);
+  const before = new Date();
+  before.setDate(before.getDate() - 7);
+  const past = lastSevenDays(activeDates, before).reduce((sum, d) => sum + studyMinutesOn(log, d.key), 0);
+  const diff = minutes - past;
+  const remaining = weeklyGoal - week.filter(d => d.active).length;
   const maxMinutes = Math.max(1, ...week.map(day => day.minutes));
   return (
     <section className="rounded-2xl border border-border bg-surface p-5 lg:col-span-2">
@@ -68,6 +75,10 @@ export function StudyWeek({ activeDates }: { activeDates?: string[] }) {
           </li>
         ))}
       </ol>
+      <p className="mt-3 text-sm text-ink-muted">
+        {past > 0 ? (diff ? (diff > 0 ? 'Tăng ' : 'Giảm ') + Math.abs(diff) + ' phút so với 7 ngày trước. ' : 'Thời lượng bằng 7 ngày trước. ') : ''}
+        {remaining > 0 ? 'Còn ' + remaining + ' ngày học để đạt mục tiêu ' + weeklyGoal + ' ngày mỗi tuần.' : 'Đã đạt mục tiêu ' + weeklyGoal + ' ngày học mỗi tuần.'}
+      </p>
     </section>
   );
 }

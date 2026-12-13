@@ -54,3 +54,19 @@ export function gradeContour(trace: number[], tone: number) {
   const deviation = relative.slice(1).reduce((sum, p, i) => sum + Math.abs(p - target[i + 1]), 0) / 4;
   return { points: relative, score: Math.max(0, Math.round(100 - 17 * deviation)) };
 }
+
+// Compare changes within the same voice. Absolute pitch differs between speakers.
+export function contourFeedback(tone: number, points: number[]) {
+  if (points.length !== 5 || !points.every(Number.isFinite)) return '';
+  const end = points[4], middle = Math.min(...points.slice(1, 4));
+  if (tone === 1 && Math.max(...points) - Math.min(...points) > 2) {
+    return 'Giọng còn dao động. Giữ đều từ đầu đến cuối âm.';
+  }
+  if (tone === 2 && end < 3) return end < 0 ? 'Bạn đang hạ giọng. Thử nâng giọng ở nửa sau âm.' : 'Cuối âm còn ngang. Nâng giọng cao hơn một chút.';
+  if (tone === 3) {
+    if (middle > -1.5) return 'Phần giữa chưa xuống thấp. Thử hạ giọng trước khi nâng lên.';
+    if (end - middle < 2) return 'Bạn đã hạ giọng. Khi đọc riêng, thử nâng lên rõ hơn ở cuối.';
+  }
+  if (tone === 4 && end > -4) return 'Bắt đầu cao hơn rồi hạ nhanh và dứt khoát ở cuối âm.';
+  return toneAdvice[tone] || '';
+}

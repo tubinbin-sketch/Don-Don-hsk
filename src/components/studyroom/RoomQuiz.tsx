@@ -5,7 +5,7 @@ import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 
 export default function RoomQuiz({ seed, onFinish, onClose }: {
   seed: string;
-  onFinish?: (score: number) => Promise<void>;
+  onFinish?: (answers: number[]) => Promise<void>;
   onClose: () => void;
 }) {
   const [round, setRound] = useState(0);
@@ -19,6 +19,7 @@ export default function RoomQuiz({ seed, onFinish, onClose }: {
   }, [round]);
   const [index, setIndex] = useState(0);
   const [pick, setPick] = useState('');
+  const answers = useRef<number[]>([]);
   const [scores, setScores] = useState([0, 0]);
   const [sync, setSync] = useState<'pending' | 'saved' | 'error'>();
   const turn = onFinish ? 0 : index % 2;
@@ -26,7 +27,7 @@ export default function RoomQuiz({ seed, onFinish, onClose }: {
   const submit = async () => {
     if (!onFinish) return;
     setSync('pending');
-    try { await onFinish(scores[0]); setSync('saved'); }
+    try { await onFinish(answers.current); setSync('saved'); }
     catch { setSync('error'); }
   };
   const close = <button type="button" className="study-icon" aria-label="Đóng trận đấu" onClick={onClose}><X size={18} /></button>;
@@ -49,7 +50,7 @@ export default function RoomQuiz({ seed, onFinish, onClose }: {
       </div>}
       {sync === 'error' && <button className="study-btn" onClick={submit}>Gửi lại</button>}
       <button className="study-btn primary" disabled={sync === 'pending'} onClick={() => {
-        setRound(r => r + 1); setIndex(0); setScores([0, 0]); setSync(undefined); setMissed([]);
+        answers.current = []; setRound(r => r + 1); setIndex(0); setScores([0, 0]); setSync(undefined); setMissed([]);
       }}>{onFinish ? 'Thử lại' : 'Chơi ván mới'}</button>
     </section>
   );
@@ -72,6 +73,7 @@ export default function RoomQuiz({ seed, onFinish, onClose }: {
           const right = choice === word.meaning;
           return <button key={choice} disabled={!!pick} className={pick && right ? 'correct' : pick === choice ? 'incorrect' : ''}
             onClick={() => {
+              answers.current[index] = choices.indexOf(choice);
               setPick(choice);
               if (right) setScores(scores.map((v, i) => v + Number(i === turn)));
               else setMissed(prev => [...prev, index]);

@@ -2015,6 +2015,7 @@ export type BinBinActionType =
   | 'quiz-gen'
   | 'quiz-hint'
   | 'dialogue'
+  | 'conversation'
   | 'chat';
 
 export interface BinBinWordCardInfo {
@@ -3169,6 +3170,10 @@ export function generateBinBinSmartReply(
     pinyinHint?: string;
   } | null
 ): BinBinReply {
+  if (actionType === 'conversation') {
+    return { replyText: 'Chưa kết nối được với gia sư. Bạn có thể luyện theo câu mẫu ở phần Nhập vai.',
+      chinesePhrase: '', pinyinPhrase: '', vietnamesePhrase: '', usedOfflineFallback: true };
+  }
   const slide = contextSlide || INITIAL_VOCAB_SLIDES[10] || INITIAL_VOCAB_SLIDES[0];
   const resolved =
     actionType === 'grammar-fix' && contextSlide
@@ -3418,7 +3423,8 @@ export async function askDonDonAssistant(
 
   // For instant dictionary lookups or 1-click chip actions on curated HSK words, return immediately (0ms)
   const resolved = resolveTargetFromUserPrompt(userPrompt, contextSlide);
-  if (resolved.isDirectWordLookup && SMART_HANZI_DICTIONARY[resolved.targetHanzi]) {
+  const conversation = actionType === 'conversation';
+  if (!conversation && resolved.isDirectWordLookup && SMART_HANZI_DICTIONARY[resolved.targetHanzi]) {
     return fallbackReply;
   }
 
@@ -3429,12 +3435,12 @@ export async function askDonDonAssistant(
     quizPrompt: contextQuiz?.prompt || '',
   });
 
-  const cachedReply = await getCachedAiResponse<BinBinReply>(cacheKey);
+  const cachedReply = conversation ? null : await getCachedAiResponse<BinBinReply>(cacheKey);
   if (cachedReply && !cachedReply.usedOfflineFallback) {
     return cachedReply;
   }
 
-  return dedupeInFlightRequest(cacheKey, async () => {
+  return dedupeInFlightRequest(conversation ? 'turn-' + crypto.randomUUID() : cacheKey, async () => {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), GEMINI_API_TIMEOUT_MS);
 
@@ -3485,6 +3491,11 @@ export async function askDonDonAssistant(
         };
       }
 
+      if (conversation) {
+        const { replyText, chinesePhrase, pinyinPhrase, vietnamesePhrase } = data;
+        if (![replyText, chinesePhrase, pinyinPhrase, vietnamesePhrase].every(s => typeof s === 'string' && s.trim())) return fallbackReply;
+        return { replyText, chinesePhrase, pinyinPhrase, vietnamesePhrase, usedOfflineFallback: false };
+      }
       const aiCollocations =
         Array.isArray(data.collocations) && data.collocations.length > 0
           ? data.collocations

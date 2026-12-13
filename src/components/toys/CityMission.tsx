@@ -1,3 +1,4 @@
+import { ConversationPractice } from '../ConversationPractice';
 import { useEffect, useState } from 'react';
 import { Mic, Volume2 } from 'lucide-react';
 import { missions, matchReply } from '../../data/cityMissions';
@@ -12,7 +13,7 @@ export function MissionLauncher({ stop }: { stop: () => void }) {
   const [open, setOpen] = useState(false);
   const { stamps } = usePassport();
   const [index, setIndex] = useState(0);
-  return <div className="mission-launch">
+  return <><div className="mission-launch">
     <select value={index} aria-label="Chọn tình huống" onChange={e => setIndex(Number(e.target.value))}>
       {cities.map((c, i) => <option key={c.model} value={i}>{stamps.includes(i) ? '✓ ' : ''}{c.name} · {missions[i].name}</option>)}
     </select>
@@ -20,7 +21,7 @@ export function MissionLauncher({ stop }: { stop: () => void }) {
     {open && <ModelDialog title={cities[index].name + ' · ' + missions[index].name} close={() => setOpen(false)}>
       <CityMission index={index} done={() => setOpen(false)} />
     </ModelDialog>}
-  </div>;
+  </div><ConversationPractice stop={stop}/></>;
 }
 
 export function CityMission({ index, done }: {index: number; done: () => void}) {
@@ -31,7 +32,7 @@ export function CityMission({ index, done }: {index: number; done: () => void}) 
     if (turn + 1 === mission.turns.length) {
       const already = readPassport().stamps.includes(index);
       const next = updatePassport({ kind: 'stamp', index });
-      setPrize(!next ? 'Chưa lưu được dấu trên máy này.' : already ? 'Bạn đã có dấu này.' : 'Thêm 10 xu vào tủ đồ DonDon!');
+      setPrize(!next ? 'Chưa lưu được dấu trên máy này.' : already ? 'Bạn đã có dấu này.' : 'Bạn nhận 10 xu và một mô hình kỷ niệm để đặt lên bàn trong Phòng học!');
     }
     setTurn(turn + 1);
   }

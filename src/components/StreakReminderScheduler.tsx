@@ -1,6 +1,8 @@
+import type { VocabSlide } from '../data/chineseData';
 import { useEffect } from 'react';
 import { msUntilNextStreakCheck } from '../utils/achievements';
-import { getDailyStudyProgress } from '../utils/hskStudyHelpers';
+import { readJourney } from '../utils/journeyStore';
+import { countDueReviewWords, getDailyStudyProgress, loadStoredSrsRecords } from '../utils/hskStudyHelpers';
 import { loadUserLearningProfile } from '../utils/learningRecommendationEngine';
 import { DAILY_QUESTS_EVENT } from '../utils/storageService';
 import {
@@ -16,7 +18,7 @@ import {
  * gửi một thông báo trình duyệt nhắc giữ chuỗi. Không làm gì khi người học chưa
  * bật nhắc trong Cài đặt hoặc chưa cho phép thông báo.
  */
-export function StreakReminderScheduler() {
+export function StreakReminderScheduler({ slides }: { slides: VocabSlide[] }) {
   useEffect(() => {
     let timer: number | undefined;
     let disposed = false;
@@ -42,7 +44,14 @@ export function StreakReminderScheduler() {
           {
             readLastSent: readStreakReminderSent,
             writeLastSent: writeStreakReminderSent,
-            notify: showStreakReminder,
+            notify: content => {
+              const due = countDueReviewWords(slides, loadStoredSrsRecords(slides));
+              const step = readJourney().position?.step;
+              const body = due ? 'Bạn có ' + due + ' từ cần ôn. Thử ôn 5 phút để giữ chuỗi nhé!'
+                : step !== undefined && step < 5 ? 'Bạn còn một bài đang học ở bước ' + (step + 1) + '/5. Cùng học tiếp nhé!'
+                : content.body;
+              return showStreakReminder({ ...content, body });
+            },
           }
         );
       }
@@ -69,7 +78,7 @@ export function StreakReminderScheduler() {
       window.removeEventListener('storage', check);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [slides]);
 
   return null;
 }

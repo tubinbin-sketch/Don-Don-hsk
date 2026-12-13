@@ -3,6 +3,7 @@
  * "Xuất dữ liệu" and "Đặt lại tiến độ" never read or delete another
  * account's data on a shared browser.
  */
+import { ownsDailyRecord } from './learnerStorage';
 import { STORAGE_KEYS } from './storageService';
 import { STORAGE_KEY_SRS_MISTAKE_BOOK } from './hskStudyHelpers';
 
@@ -32,9 +33,11 @@ function isAppKey(key: string): boolean {
 }
 
 /** Keys safe to include in the current learner's export. */
-export function selectExportKeys(keys: string[], ownerId: string): string[] {
+export function selectExportKeys(keys: string[], ownerId: string, uid: string | null = null): string[] {
   const owner = normalizeOwnerId(ownerId);
   return keys.filter((k) => {
+    const daily = ownsDailyRecord(k, uid);
+    if (daily !== undefined) return daily;
     if (!isAppKey(k) || OTHER_PEOPLE_KEYS.includes(k)) return false;
     const suffix = learnerSuffix(k);
     return suffix === null || (owner !== '' && suffix === owner);
@@ -42,9 +45,11 @@ export function selectExportKeys(keys: string[], ownerId: string): string[] {
 }
 
 /** Keys a "reset my progress" may remove: own namespaced keys + device-wide progress keys. */
-export function selectResetKeys(keys: string[], ownerId: string): string[] {
+export function selectResetKeys(keys: string[], ownerId: string, uid: string | null = null): string[] {
   const owner = normalizeOwnerId(ownerId);
   return keys.filter((k) => {
+    const daily = ownsDailyRecord(k, uid);
+    if (daily !== undefined) return daily;
     if (OTHER_PEOPLE_KEYS.includes(k)) return false;
     const suffix = learnerSuffix(k);
     if (suffix !== null) return owner !== '' && suffix === owner;

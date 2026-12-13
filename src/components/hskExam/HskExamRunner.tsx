@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Clock, RotateCcw, Volume2, X } from 'lucide-react';
 import {
@@ -66,8 +67,11 @@ export function HskExamRunner({
 
   useEffect(() => {
     if (!timed || submitted) return;
-    const id = window.setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => window.clearInterval(id);
+    const end = Date.now() + secondsLeft * 1000;
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    const id = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
   }, [timed, submitted]);
 
   useEffect(() => {
@@ -110,9 +114,9 @@ export function HskExamRunner({
   const reveal = (q: HskQuestion) => submitted || (instant && locked[q.id]);
 
   return (
-    <div ref={topRef} className="mx-auto max-w-3xl space-y-4 pb-16" data-testid="hsk-exam-runner">
-      <div className="lg-solid sticky top-[72px] lg:top-[88px] z-10 rounded-2xl border border-border bg-surface px-4 py-3 shadow-(--ds-shadow-card)">
-        <div className="flex flex-wrap items-center gap-3">
+    <div ref={topRef} className="mx-auto max-w-3xl space-y-4 pb-16 scroll-mt-24" data-testid="hsk-exam-runner">
+      <div className={`lg-solid ${submitted ? '' : 'sticky top-[72px] lg:top-[88px] z-10'} rounded-2xl border border-border bg-surface px-4 py-3 shadow-(--ds-shadow-card)`}>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -121,9 +125,9 @@ export function HskExamRunner({
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-32 flex-1">
             <h2 className="truncate text-base font-bold text-ink">
-              HSK {exam.level} · {exam.title}
+              {exam.title.includes('HSK ' + exam.level) ? exam.title : 'HSK ' + exam.level + ' · ' + exam.title}
             </h2>
             <p className="text-xs text-ink-muted">
               {submitted ? 'Đã chấm' : `Đã làm ${answeredCount}/${questions.length} câu`}
@@ -141,7 +145,7 @@ export function HskExamRunner({
             </span>
           )}
           {!submitted && (
-            <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer select-none">
+            <label className="inline-flex min-h-11 max-sm:mr-auto items-center gap-2 text-sm text-ink cursor-pointer select-none">
               <input
                 type="checkbox"
                 role="switch"
@@ -162,7 +166,7 @@ export function HskExamRunner({
               type="button"
               data-testid="hsk-submit-btn"
               onClick={submit}
-              className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
+              className="h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
             >
               Nộp bài
             </button>
@@ -178,6 +182,7 @@ export function HskExamRunner({
         </div>
       </div>
 
+      {result && mode === 'exam' && <ExamReview result={result} exam={exam} answers={answers}/>}
       {result && <ResultCard result={result} mode={mode} onlyWrong={onlyWrong} onToggleOnlyWrong={setOnlyWrong} />}
 
       {exam.sections.map((section) => (
@@ -565,4 +570,16 @@ function Feedback({ q, correct }: { q: HskQuestion; correct: boolean }) {
       </details>
     </div>
   );
+}
+
+function ExamReview({ result, exam, answers }: { result: ExamResult; exam: HskExam; answers: Record<string, HskAnswer> }) {
+  const weak = result.bySkill.filter(s => s.correct < s.total)
+    .sort((a, b) => a.correct / a.total - b.correct / b.total)[0];
+  if (!weak) return null;
+  const skipped = allQuestions(exam).filter(q => !isAnswered(q, answers[q.id])).length;
+  return <div className="rounded-2xl bg-surface p-4 border border-border" data-testid="exam-review">
+    <p>Bạn sai {result.total - result.correct - skipped} câu và bỏ trống {skipped} câu.
+      Phần cần ôn trước là {SKILL_LABELS[weak.skill].toLowerCase()} ({weak.correct}/{weak.total} câu đúng).</p>
+    <Link className="study-btn mt-3" to={'/luyen-tap/sach/' + exam.level + '/' + weak.skill}>Luyện {SKILL_LABELS[weak.skill].toLowerCase()} HSK {exam.level}</Link>
+  </div>;
 }

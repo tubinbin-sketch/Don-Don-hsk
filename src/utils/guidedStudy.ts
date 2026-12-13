@@ -1,24 +1,20 @@
-import { getStudentSrsStorageKey } from './hskStudyHelpers';
+import { readJourney, writeJourney } from './journeyStore';
 import type { VocabSlide } from '../data/chineseData';
 
 export const steps = ['Nhận diện', 'Nghe', 'Nói', 'Viết', 'Kiểm tra'];
-const bookmark = () => 'dondon.round.v1.' + getStudentSrsStorageKey();
 type CourseWord = Pick<VocabSlide, 'id' | 'hanzi' | 'meaning'>;
 
 export function saveStep(word: CourseWord, step: number) {
-  try {
-    if (step >= steps.length) localStorage.removeItem(bookmark());
-    else localStorage.setItem(bookmark(), JSON.stringify({ id: word.id, hanzi: word.hanzi, step }));
-  } catch { /* A private tab can still finish the session. */ }
+  const prev = readJourney().position;
+  if (prev?.id === word.id && prev.hanzi === word.hanzi && prev.step === step) return;
+  writeJourney({ position: { id: word.id, hanzi: word.hanzi, step, at: Date.now() } });
 }
 
 export function resumeStep(words: CourseWord[]) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(bookmark()) || 'null');
-    if (!saved || !Number.isInteger(saved.step) || !steps[saved.step]) return null;
-    const index = words.findIndex(w => w.id === saved.id && w.hanzi === saved.hanzi);
-    return index < 0 ? null : { index, step: saved.step as number };
-  } catch { return null; }
+  const saved = readJourney().position;
+  if (!saved || !steps[saved.step]) return null;
+  const index = words.findIndex(w => w.id === saved.id && w.hanzi === saved.hanzi);
+  return index < 0 ? null : { index, step: saved.step };
 }
 
 // Distractors must not share an answer or repeat another reading of the target.

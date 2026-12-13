@@ -1,3 +1,4 @@
+import { progressKeys, learnerKey } from './learnerStorage';
 import type { VocabSlide } from '../data/chineseData';
 import type { SrsWordRecord, DailyStudyProgress } from './hskStudyHelpers';
 import type { DailyQuestState } from './storageService';
@@ -102,7 +103,7 @@ export interface DeterministicRecommendation {
   priority: 'high' | 'medium' | 'low';
 }
 
-export const LEARNING_PROFILE_STORAGE_KEY = 'dondon_learning_profile_v1';
+export const LEARNING_PROFILE_STORAGE_KEY = progressKeys.profile;
 
 export const DEFAULT_LEARNING_PROFILE: UserLearningProfile = {
   targetHskLevel: 2,
@@ -205,7 +206,7 @@ export function normalizeLearningProfile(
 export function loadUserLearningProfile(): UserLearningProfile {
   if (typeof window === 'undefined') return DEFAULT_LEARNING_PROFILE;
   try {
-    const raw = window.localStorage.getItem(LEARNING_PROFILE_STORAGE_KEY);
+    const raw = window.localStorage.getItem(learnerKey(LEARNING_PROFILE_STORAGE_KEY));
     if (!raw) return DEFAULT_LEARNING_PROFILE;
     return normalizeLearningProfile(JSON.parse(raw) as Partial<UserLearningProfile>);
   } catch {
@@ -224,7 +225,7 @@ export function saveUserLearningProfile(
   });
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(LEARNING_PROFILE_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(learnerKey(LEARNING_PROFILE_STORAGE_KEY), JSON.stringify(next));
       window.dispatchEvent(new CustomEvent('dondon_learning_profile_updated', { detail: next }));
     } catch {
       // ignore storage quota errors

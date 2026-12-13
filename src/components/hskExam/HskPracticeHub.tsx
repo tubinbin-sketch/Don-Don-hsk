@@ -12,7 +12,7 @@ import {
   type HskLevel,
   type HskSkill,
 } from '../../utils/hskExam';
-import { HSK_EXAMS, HSK_EXTRA_WRITING, examsForLevel, findExam } from '../../data/hskExams';
+import { PRACTICE_EXAMS, HSK_EXTRA_WRITING, examsForLevel, findExam } from '../../data/hskExams';
 import { HskExamRunner } from './HskExamRunner';
 import { BOOK_COLORS, BookCover, LEVEL_HANZI, SHELF_BOOK_CLASS, ShelfSlot } from './HskBookCover';
 import { PersonalExamRunner } from './PersonalExamRunner';
@@ -33,7 +33,7 @@ function parseLevel(value: string | undefined): HskLevel | null {
 }
 
 function skillSet(level: HskLevel, skill: HskSkill) {
-  return buildSkillPractice(HSK_EXAMS, level, skill, skill === 'writing' ? HSK_EXTRA_WRITING[level] : []);
+  return buildSkillPractice(PRACTICE_EXAMS, level, skill, skill === 'writing' ? HSK_EXTRA_WRITING[level] : []);
 }
 
 /** /luyen-tap: kệ sách HSK 1–6. Bấm một cuốn để mở đề thi hỗn hợp và luyện kỹ năng của cấp đó. */
@@ -109,7 +109,7 @@ function Shelf() {
           icon={GraduationCap}
           title="Kệ sách luyện thi HSK"
           hanzi="考试"
-          description="Mỗi cuốn là một cấp, đề theo dạng HSK 2.0. Mở sách để làm đề hỗn hợp hoặc luyện riêng Nghe, Đọc, Viết."
+          description="HSK 1–2 có đề đủ thời lượng. HSK 3–6 có đề rút gọn. Bạn cũng có thể luyện riêng nghe, đọc hoặc viết."
           testId="hsk-shelf-room-header"
         />
         <div className="flex flex-wrap gap-2">
@@ -233,7 +233,7 @@ function BookPage({ level }: { level: HskLevel }) {
               </>
             ) : (
               <>
-                <p className="mt-4 text-sm text-ink-muted">Mục lục · mỗi đề có đủ các phần như đề thi thật.</p>
+                <p className="mt-4 text-sm text-ink-muted">{level > 2 ? 'Bài luyện 9 câu do DonDon biên soạn. Điểm chỉ dùng để tự đánh giá.' : 'Đề hỗn hợp theo cấu trúc HSK 2.0.'}</p>
                 <ol className="mt-2 divide-y divide-border">
                   {exams.map((exam) => {
                     const score = best[exam.id];

@@ -1,3 +1,4 @@
+import { progressKeys, learnerKey } from './learnerStorage';
 import { INITIAL_VOCAB_SLIDES, VocabSlide } from '../data/chineseData';
 import { ClassStudentRecord, repairAndUpgradeSlide } from './chineseEngine';
 import { appStore } from '../context/AppStoreContext';
@@ -583,7 +584,7 @@ export function recordCharWritingPractice(
 // ---------------------------------------------------------------------------
 // Daily Streak & Daily Quests System (LocalStorage + Firestore Sync)
 // ---------------------------------------------------------------------------
-export const DAILY_QUESTS_KEY = 'hanu_daily_quests_v1';
+export const DAILY_QUESTS_KEY = progressKeys.quests;
 export const DAILY_QUESTS_EVENT = 'hanu_daily_quests_updated';
 
 export type DailyQuestId = 'flashcard_10' | 'writing_3' | 'shadowing_2';
@@ -678,7 +679,7 @@ export function loadDailyQuests(now = Date.now()): DailyQuestState {
   const todayKey = getLocalDayKey(now);
   const yesterdayKey = getYesterdayDayKey(now);
   try {
-    const raw = localStorage.getItem(DAILY_QUESTS_KEY);
+    const raw = localStorage.getItem(learnerKey(DAILY_QUESTS_KEY));
     if (!raw) return createDefaultDailyQuestState(todayKey);
     const parsed = JSON.parse(raw) as Partial<DailyQuestState>;
     if (!parsed || typeof parsed !== 'object') {
@@ -706,7 +707,7 @@ export function loadDailyQuests(now = Date.now()): DailyQuestState {
         completedQuestIds: [],
         updatedAt: new Date(now).toISOString(),
       };
-      localStorage.setItem(DAILY_QUESTS_KEY, JSON.stringify(rolled));
+      localStorage.setItem(learnerKey(DAILY_QUESTS_KEY), JSON.stringify(rolled));
       return rolled;
     }
 
@@ -799,7 +800,7 @@ export function recordDailyQuestProgress(
   next.totalXp += addedXp;
 
   try {
-    localStorage.setItem(DAILY_QUESTS_KEY, JSON.stringify(next));
+    localStorage.setItem(learnerKey(DAILY_QUESTS_KEY), JSON.stringify(next));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent(DAILY_QUESTS_EVENT, {
@@ -877,7 +878,7 @@ export function mergeRemoteDailyQuests(
   };
 
   try {
-    localStorage.setItem(DAILY_QUESTS_KEY, JSON.stringify(merged));
+    localStorage.setItem(learnerKey(DAILY_QUESTS_KEY), JSON.stringify(merged));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent(DAILY_QUESTS_EVENT, {

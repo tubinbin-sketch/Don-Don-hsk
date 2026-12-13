@@ -1,3 +1,4 @@
+import { progressKeys, learnerKey } from './learnerStorage';
 /**
  * Nhắc giữ chuỗi bằng thông báo trình duyệt (Notification API).
  *
@@ -12,7 +13,7 @@
 import { freezeCardHint, streakWarning, timeLeftLabel } from './achievements';
 
 /** Khoá localStorage ghi ngày (YYYY-MM-DD giờ máy) đã gửi nhắc gần nhất. */
-export const STREAK_REMINDER_SENT_KEY = 'dondon_streak_reminder_sent';
+export const STREAK_REMINDER_SENT_KEY = progressKeys.reminder;
 
 /** Thẻ (tag) chung để thông báo mới thay thông báo cũ thay vì xếp chồng. */
 export const STREAK_REMINDER_TAG = 'dondon-streak-reminder';
@@ -113,7 +114,7 @@ export async function requestNotificationPermission(): Promise<NotificationSuppo
 
 export function readStreakReminderSent(): string | null {
   try {
-    return localStorage.getItem(STREAK_REMINDER_SENT_KEY) || null;
+    return localStorage.getItem(learnerKey(STREAK_REMINDER_SENT_KEY)) || null;
   } catch {
     return null;
   }
@@ -121,8 +122,8 @@ export function readStreakReminderSent(): string | null {
 
 export function writeStreakReminderSent(dateKey: string): void {
   try {
-    if (dateKey) localStorage.setItem(STREAK_REMINDER_SENT_KEY, dateKey);
-    else localStorage.removeItem(STREAK_REMINDER_SENT_KEY);
+    if (dateKey) localStorage.setItem(learnerKey(STREAK_REMINDER_SENT_KEY), dateKey);
+    else localStorage.removeItem(learnerKey(STREAK_REMINDER_SENT_KEY));
   } catch {
     // Chế độ riêng tư chặn localStorage: có thể nhắc lại trong ngày, chấp nhận.
   }

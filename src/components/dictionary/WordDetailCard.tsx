@@ -591,7 +591,7 @@ export function WordDetailCard({
                   </button>)}
                 </div>}
                 {near && <>
-                  <div><strong>Gần nghĩa</strong><button type="button" className="font-hanzi" lang="zh-Hans"
+                  <div><strong>Dễ nhầm</strong><button type="button" className="font-hanzi" lang="zh-Hans"
                     onClick={() => onSelectWord(near.other)}>{near.other}</button></div>
                   <p>{near.note}</p>
                   <button type="button" onClick={() => speakChinese(near.example)}>

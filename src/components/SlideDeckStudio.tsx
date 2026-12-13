@@ -1,4 +1,5 @@
 import './lesson/lesson.css';
+import { saveStep } from '../utils/guidedStudy';
 import { Link, useSearchParams } from 'react-router-dom';
 import React, { Suspense, useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
@@ -1385,7 +1386,11 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
             <GuidedStudy key={currentSlide.id} word={currentSlide} words={slides}
               exit={() => { if (position < 0) resetFilters(); changeGuide(false); }}
               rate={ok => rateSlideSrs(currentSlide, ok ? 'good' : 'forgot', false)}
-              next={slides.length > 1 ? () => handleSelectSlide((slides.indexOf(currentSlide) + 1) % slides.length) : undefined}>
+              next={slides.length > 1 ? () => {
+                const index = (slides.indexOf(currentSlide) + 1) % slides.length;
+                saveStep(slides[index], 0);
+                handleSelectSlide(index);
+              } : undefined}>
               <StrokeWritingStudio word={currentSlide.hanzi} characters={hydratedChars}
                 activeIndex={activeCharIdx} onActiveIndexChange={setActiveCharIdx}
                 strokeSpeedMs={strokeSpeedMs} speechRate={speechRate}

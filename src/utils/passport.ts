@@ -1,12 +1,8 @@
-import { getStudentSrsStorageKey } from './hskStudyHelpers';
 import { studyDay } from './roomQuiz';
-
-export const outfits = [
-  { name: 'Khăn đỏ', model: 'classiccoat', price: 0 },
-  { name: 'Thủy thủ', model: 'sailor', price: 10 },
-  { name: 'Nơ dâu', model: 'berrycoat', price: 20 },
-  { name: 'Tốt nghiệp', model: 'scholar', price: 30 },
-] as const;
+import { outfits, balance } from './journey';
+import { readJourney, writeJourney } from './journeyStore';
+export { outfits } from './journey';
+export { journeyEvent as passportEvent } from './journeyStore';
 
 interface Passport {
   coins: number;
@@ -15,15 +11,9 @@ interface Passport {
   outfit: number;
   lastReward: string;
 }
-const key = () => 'dondon.passport.v1.' + getStudentSrsStorageKey();
-export const passportEvent = 'dondon-passport-change';
-export function readPassport(): Passport {
-  try {
-    const p = JSON.parse(localStorage.getItem(key()) || 'null');
-    if (p && Number.isSafeInteger(p.coins) && p.coins >= 0 && Array.isArray(p.stamps)
-        && Array.isArray(p.owned) && Number.isInteger(p.outfit) && outfits[p.outfit] && p.owned.includes(p.outfit)) return p;
-  } catch { /* Guest or storage unavailable */ }
-  return { coins: 0, stamps: [], owned: [0], outfit: 0, lastReward: '' };
+export function readPassport() {
+  const p = readJourney();
+  return { ...p, coins: balance(p), lastReward: p.days.at(-1) || '' };
 }
 type Action = { kind: 'stamp' | 'dress'; index: number } | { kind: 'lesson' };
 
@@ -43,10 +33,11 @@ export function reward(p: Passport, action: Action, day: string): Passport {
 }
 export function updatePassport(action: Action) {
   const before = readPassport();
-  const after = reward(before, action, studyDay());
-  try {
-    localStorage.setItem(key(), JSON.stringify(after));
-    window.dispatchEvent(new Event(passportEvent));
-    return after;
-  } catch { return null; }
+  const today = studyDay();
+  const after = reward(before, action, today);
+  if (before === after) return before;
+  const ok = writeJourney(action.kind === 'lesson' ? { days: [today] }
+    : action.kind === 'stamp' ? { stamps: after.stamps }
+    : { owned: after.owned, outfit: after.outfit, dressedAt: Date.now() });
+  return ok ? readPassport() : null;
 }

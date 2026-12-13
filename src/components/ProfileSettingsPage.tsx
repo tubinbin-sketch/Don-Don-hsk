@@ -1,3 +1,6 @@
+import { currentFirebaseUid } from '../firebaseClient';
+import { readJourney } from '../utils/journeyStore';
+import { OfflinePack } from './OfflinePack';
 import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -139,7 +142,7 @@ export function ProfileSettingsPage({
   };
 
   // Only this learner's namespaced data; shared-browser safe.
-  const ownerId = userProfile.studentCode || userProfile.name;
+  const ownerId = userProfile.studentCode || currentFirebaseUid() || userProfile.name;
   const allLocalKeys = () => {
     const out: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
@@ -160,10 +163,11 @@ export function ProfileSettingsPage({
           classCode: userProfile.classCode || null,
         },
         learningProfile,
+        journey: readJourney(),
         localKeys: {} as Record<string, unknown>,
       };
       const localKeys: Record<string, unknown> = {};
-      for (const key of selectExportKeys(allLocalKeys(), ownerId)) {
+      for (const key of selectExportKeys(allLocalKeys(), ownerId, currentFirebaseUid())) {
         const val = window.localStorage.getItem(key);
         try {
           localKeys[key] = val ? JSON.parse(val) : val;
@@ -192,7 +196,7 @@ export function ProfileSettingsPage({
 
   const handleResetLocalProgress = () => {
     try {
-      const keysToRemove = selectResetKeys(allLocalKeys(), ownerId);
+      const keysToRemove = selectResetKeys(allLocalKeys(), ownerId, currentFirebaseUid());
       keysToRemove.forEach((k) => window.localStorage.removeItem(k));
       setLearningProfile(loadUserLearningProfile());
       setConfirmResetOpen(false);
@@ -240,6 +244,7 @@ export function ProfileSettingsPage({
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Cột thông tin tài khoản & mục tiêu học tập */}
         <div className="space-y-5 lg:col-span-7">
+          {!isProfile && <OfflinePack/>}
           <Card>
             <CardHeader
               icon={User}

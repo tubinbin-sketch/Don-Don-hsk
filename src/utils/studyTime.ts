@@ -1,3 +1,4 @@
+import { progressKeys, learnerKey } from './learnerStorage';
 /**
  * Đo thời gian học thật — không ước lượng từ số thao tác.
  *
@@ -7,7 +8,7 @@
  * Lưu theo ngày (giờ máy) trong localStorage, giữ 14 ngày gần nhất.
  */
 
-export const STUDY_TIME_KEY = 'dondon_study_time_v1';
+export const STUDY_TIME_KEY = progressKeys.time;
 export const STUDY_TIME_EVENT = 'dondon_study_time_updated';
 
 /** Ngồi im quá chừng này thì coi như đã rời bàn học. */
@@ -111,7 +112,7 @@ export function studyMinutesOn(log: StudyTimeLog, dateKey: string): number {
 
 export function loadStudyTimeLog(): StudyTimeLog {
   try {
-    return parseStudyTimeLog(localStorage.getItem(STUDY_TIME_KEY));
+    return parseStudyTimeLog(localStorage.getItem(learnerKey(STUDY_TIME_KEY)));
   } catch {
     return {};
   }
@@ -121,7 +122,7 @@ export function loadStudyTimeLog(): StudyTimeLog {
 export function recordStudyMs(ms: number, now: Date = new Date()): StudyTimeLog {
   const log = addStudySeconds(loadStudyTimeLog(), studyDateKey(now), ms / 1000);
   try {
-    localStorage.setItem(STUDY_TIME_KEY, JSON.stringify(log));
+    localStorage.setItem(learnerKey(STUDY_TIME_KEY), JSON.stringify(log));
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(STUDY_TIME_EVENT));
   } catch {
     // Chế độ riêng tư chặn localStorage: chỉ mất số phút, không ảnh hưởng việc học.

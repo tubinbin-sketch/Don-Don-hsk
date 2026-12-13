@@ -812,6 +812,15 @@ async function runE2EFlows() {
     await guide.getByText('Hoàn tất', { exact: true }).waitFor();
     console.log('   ✓ Luyện đủ năm bước, tải lại đúng từ và đúng bước đang học.');
 
+    await page.goto(`${BASE_URL}/luyen-tap/de-thi/hsk4-rut-gon`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('hsk-submit-btn').click();
+    const review = page.getByTestId('exam-review');
+    await review.getByText(/bỏ trống 9 câu/).waitFor();
+    await review.getByRole('link').click();
+    await page.waitForURL('**/luyen-tap/sach/4/listening');
+    await page.getByTestId('hsk-exam-runner').waitFor();
+    console.log('   ✓ Đề HSK 4 có phân tích câu bỏ trống và mở đúng kỹ năng cần ôn.');
+
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime
     // =========================================================================
     console.log('4/4 [E2E] Kiểm tra API ghi lỗi trình duyệt (/api/client-errors)...');

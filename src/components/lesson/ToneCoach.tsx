@@ -2,29 +2,34 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Volume2 } from 'lucide-react';
 import { MicSession, classifyMicError, MIC_ISSUE_TEXT } from '../../utils/micCapture';
 import { alignPinyinToChars, getPinyinTone } from '../../utils/lessonInsights';
-import { gradeContour, pitchTrace, toneShape, toneAdvice } from '../../utils/toneShape';
+import { contourFeedback, gradeContour, pitchTrace, toneShape, toneAdvice } from '../../utils/toneShape';
 import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 
 function line(points: number[]) {
   return points.map((n, i) => (10 + i * 65) + ',' + (45 - Math.max(-8, Math.min(8, n)) * 4.5)).join(' ');
 }
 
-export default function ToneCoach({ hanzi, pinyin }: { hanzi: string; pinyin: string }) {
+export default function ToneCoach({ hanzi, pinyin, start = 0 }: { hanzi: string; pinyin: string; start?: number }) {
   const chars = hanzi.match(/\p{Script=Han}/gu) || [];
   const readings = alignPinyinToChars(pinyin, chars.length);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(start >= 0 && start < chars.length ? start : 0);
+  const [scores, setScores] = useState<Record<number, number>>({});
+  const weakest = Object.keys(scores).map(Number).sort((a, b) => scores[a] - scores[b])[0];
   if (!readings?.length) return <button className="study-btn" onClick={() => speakChinese(hanzi, .7)}>Nghe và nhắc lại</button>;
   return <div className="tone-coach">
     {chars.length > 1 && <div className="tone-chips" aria-label="Chọn âm để luyện">
       {chars.map((c,i) => <button type="button" key={i} aria-pressed={index === i} onClick={() => { cancelChineseSpeech(); setIndex(i); }}>
-        <span className="font-hanzi" lang="zh-Hans">{c}</span> {readings[i]}
+        <span className="font-hanzi" lang="zh-Hans">{c}</span> {readings[i]}{scores[i] != null && <small> · {scores[i]}/100</small>}
       </button>)}
     </div>}
-    <PitchSample key={hanzi + index} glyph={chars[index]} reading={readings[index]}/>
+    {chars.length > 1 && weakest != null && scores[weakest] < 80 && index !== weakest &&
+      <button type="button" className="guided-skip" onClick={() => { cancelChineseSpeech(); setIndex(weakest); }}>Luyện lại âm {chars[weakest]} · {readings[weakest]}</button>}
+    <PitchSample key={hanzi + index} glyph={chars[index]} reading={readings[index]}
+      report={score => setScores(prev => ({ ...prev, [index]: score }))}/>
   </div>;
 }
 
-function PitchSample({ glyph, reading }: {glyph: string; reading: string}) {
+function PitchSample({ glyph, reading, report }: {glyph: string; reading: string; report: (n: number) => void}) {
   const tone = getPinyinTone(reading);
   const [state, setState] = useState<'idle'|'opening'|'recording'|'decoding'>('idle');
   const [message, setMessage] = useState('');
@@ -60,6 +65,7 @@ function PitchSample({ glyph, reading }: {glyph: string; reading: string}) {
       if (run !== generation.current) return;
       const score = gradeContour(pitchTrace(buffer.getChannelData(0), buffer.sampleRate), tone);
       setResult(score);
+      if (score) report(score.score);
       if (!score) setMessage('Chưa nghe rõ cao độ. Đọc chậm một âm, gần mic hơn nhé.');
     } catch {
       if (run === generation.current) setMessage('Trình duyệt chưa phân tích được bản thu này.');
@@ -95,6 +101,7 @@ function PitchSample({ glyph, reading }: {glyph: string; reading: string}) {
     </svg>}
     <p aria-live="polite">{message || (result ? 'Độ khớp đường giọng ' + result.score + '/100 · Nét liền là giọng bạn.' :
       tone === 5 ? 'Thanh nhẹ tùy ngữ cảnh, chỉ nghe đối chiếu.' : 'Nét đứt là mẫu. Điểm ước tính theo độ lên xuống khi đọc riêng một âm.')}</p>
+    {result && <p className="tone-hint">{result.score >= 85 ? 'Đường giọng khá sát mẫu. Thử đọc lại trong cả câu.' : contourFeedback(tone, result.points)}</p>}
     <div className="guided-sound">
       <button type="button" disabled={state !== 'idle'} className="study-btn" onClick={() => { audio.current?.pause(); speakChinese(glyph, .72); }}>
         <Volume2 size={17}/>Nghe {glyph}

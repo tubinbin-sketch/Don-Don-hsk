@@ -325,3 +325,20 @@ html[data-theme="classic"] .overview-mascot img {
   .overview-links .overview-dictionary { display: none; }
 }
 @media (width < 40rem) { .overview { gap: .9rem; } }
+
+.roadmap-full,.roadmap-short,.journey-sync { display:flex; align-items:center; gap:.4rem 1rem; flex-wrap:wrap; }
+.roadmap-full { background:var(--token-surface); padding:1rem 1.25rem; border:1px solid var(--token-border); border-radius:1.4rem; }
+.roadmap-full p,.journey-sync { font-size:.86rem; color:var(--token-ink-muted); }
+.roadmap-full p { flex-basis:100%; }
+.roadmap-short { border-top:1px solid var(--token-border); margin-top:.3rem; }
+:is(.roadmap-short,.roadmap-full) :is(a,button),.journey-sync button { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; font-size:.88rem; color:var(--token-primary-text); font-weight:600; cursor:pointer; }
+.journey-sync { gap:.4rem; margin-left:auto; }
+.don-reward .journey-sync { justify-content:center; margin-top:.5rem; }
+.placement { display:grid; gap:.7rem; text-align:center; }
+.placement h3 { font-size:1.25rem; margin-block:.6rem; }
+.placement h3[lang] { font-size:1.65rem; line-height:1.6; }
+.placement details { text-align:left; }
+.placement details div { margin-top:1rem; }
+.placement summary { cursor:pointer; min-height:44px; }
+.placement .placement-pick { white-space:normal; min-height:52px; }
+.placement .placement-pick[lang="zh-Hans"] { font:500 1.3rem var(--font-hanzi); }

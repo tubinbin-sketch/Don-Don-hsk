@@ -1,4 +1,4 @@
-import type { WordPack } from './collection';
+import { cities, type WordPack } from './collection';
 import {
   Box3, DirectionalLight, Group, HemisphereLight, Material, Mesh, OrthographicCamera,
   PCFShadowMap, Scene, Vector3, WebGLRenderer,
@@ -10,6 +10,7 @@ export interface Pose {
   item?: string;
   avatar?: number;
   decor?: number;
+  souvenir?: number;
   open?: boolean;
   wave?: number;
 }
@@ -55,9 +56,9 @@ export async function createStage(
   const rim = new DirectionalLight(0xfff1ce, 1.7);
   rim.position.set(3, 5, -4);
   scene.add(key, rim, new HemisphereLight(0xfffaff, 0xffcfbe, 1.76));
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !weak;
   renderer.shadowMap.type = PCFShadowMap;
-  key.castShadow = true;
+  key.castShadow = !weak;
   key.shadow.mapSize.setScalar(weak ? 512 : 1024);
   Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: .5, far: 20 });
   key.shadow.normalBias = .026;
@@ -81,6 +82,47 @@ export async function createStage(
   let visible = false, pose: Pose = {}, frame = 0, timer = 0, waveStart = -5000, blinkStart = -5000;
   let spanX = 5.85, spanY = 5.28;
   let previous = 0, drawn = false;
+
+  // Only fetch city meshes when the first souvenir is placed on this desk.
+  const stands = new Map<number, Group>();
+  let loadingCities = false;
+  function furnish(next: Pose) {
+    const selected = stands.get(next.souvenir ?? -1);
+    stands.forEach(stand => { stand.visible = stand === selected; });
+    model.traverse(o => {
+      if (o.name.startsWith('Avatar')) o.visible = o.name === 'Avatar' + next.avatar;
+      if (o.name.startsWith('Decor')) o.visible = !selected && o.name === 'Decor' + next.decor;
+    });
+  }
+  async function loadCities() {
+    loadingCities = true;
+    try {
+      const anchor = model.getObjectByName('Decor0');
+      if (!anchor) return;
+      const res = await fetch('/models/cities.glb', { signal });
+      if (!res.ok) return;
+      const { scene: pack } = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
+      if (signal.aborted) { disposeModel(pack); return; }
+      cities.forEach(({ model: name }, i) => {
+        const city = pack.getObjectByName(name);
+        if (!city) return;
+        const stand = new Group();
+        stand.add(city);
+        stand.updateMatrixWorld(true);
+        const box = new Box3().setFromObject(city, true);
+        const center = box.getCenter(new Vector3());
+        const dim = box.getSize(new Vector3());
+        city.position.sub(new Vector3(center.x, box.min.y, center.z));
+        stand.scale.setScalar(.94 / Math.max(dim.x, dim.y, dim.z));
+        stand.position.copy(anchor.position);
+        model.add(stand);
+        stands.set(i, stand);
+      });
+      furnish(pose);
+      requestDraw();
+    } catch { /* Keep the familiar desk decoration if the pack is unavailable. */ }
+    finally { loadingCities = false; }
+  }
 
   function draw(now: number) {
     frame = 0;
@@ -134,7 +176,7 @@ export async function createStage(
     camera.right = camera.top * w / h;
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(weak ? 1.35 : 2, devicePixelRatio, 1280 / Math.max(w, h)));
+    renderer.setPixelRatio(Math.min(weak ? 1.2 : 2, devicePixelRatio, 1280 / Math.max(w, h)));
     renderer.setSize(w, h, false);
     requestDraw();
   }
@@ -165,10 +207,8 @@ export async function createStage(
       } else if (room) {
         model.position.y = -1.75;
         spanX = 7.65; spanY = 5.55;
-        model.traverse(o => {
-          if (o.name.startsWith('Avatar')) o.visible = o.name === 'Avatar' + next.avatar;
-          if (o.name.startsWith('Decor')) o.visible = o.name === 'Decor' + next.decor;
-        });
+        furnish(next);
+        if ((next.souvenir ?? -1) >= 0 && !stands.size && !loadingCities) void loadCities();
       } else if (chest) {
         model.position.y = -1.69;
         spanX = 4; spanY = 4.27;

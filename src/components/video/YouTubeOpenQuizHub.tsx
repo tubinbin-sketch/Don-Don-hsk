@@ -281,6 +281,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   // Mode 1: Video Shadowing state
   const [shadowNotice, setShadowNotice] = useState<string | null>(null);
+  const [toneOpen, setToneOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedRecSec, setElapsedRecSec] = useState(0);
   const [liveInterimText, setLiveInterimText] = useState('');
@@ -2818,6 +2819,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   data-testid="openquiz-shadowing-workspace"
                   className="rounded-3xl liquid-glass-card border border-border p-4 sm:p-5 space-y-4"
                 >
+                  {!isRecording && <details className="video-tone" open={toneOpen}
+                    onToggle={e => { setToneOpen(e.currentTarget.open); if (e.currentTarget.open) pauseVideoPlayback(); }}>
+                    <summary>Đo thanh điệu từng chữ trong phụ đề</summary>
+                    {toneOpen && <React.Suspense fallback={<span>Đang tải…</span>}>
+                      <VideoTone key={activeLesson.videoId + activeCueIdx} hanzi={currentCue.text}
+                        pinyin={currentCue.pinyin || getContextualPinyin(currentCue.text)} />
+                    </React.Suspense>}
+                  </details>}
                   <WaveformPitchCanvas
                     subscribeLevel={() => () => {}}
                     isListening={isRecording}
@@ -3223,3 +3232,5 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
     </div>
   );
 };
+
+const VideoTone = React.lazy(() => import('../lesson/ToneCoach'));

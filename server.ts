@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { registerLearningRoutes } from './server/routes/learningRoutes';
 import crypto from 'node:crypto';
 import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
@@ -91,6 +92,7 @@ app.use('/api', apiRateLimiter);
 
 // 3. Classroom, teacher bootstrap, slot claim, and server-side grading routes
 registerClassroomRoutes(app);
+registerLearningRoutes(app);
 
 // 4. Gemini AI vocabulary enrichment, suggestions, and BinBin pedagogical assistant routes
 registerAiRoutes(app);

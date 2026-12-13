@@ -16,11 +16,11 @@ export function Toy({ file, label, interactive, ...pose }: Props) {
   const angle = useRef(0);
   const drag = useRef<number | null>(null);
   const latest = useRef(pose);
-  const { item, avatar, decor, open, wave } = pose;
+  const { item, avatar, decor, souvenir, open, wave } = pose;
   useEffect(() => {
-    latest.current = { item, avatar, decor, open, wave };
+    latest.current = { item, avatar, decor, souvenir, open, wave };
     scene.current?.pose(latest.current);
-  }, [item, avatar, decor, open, wave]);
+  }, [item, avatar, decor, souvenir, open, wave]);
   useEffect(() => { angle.current = 0; scene.current?.rotate(0); }, [item]);
 
   useEffect(() => {

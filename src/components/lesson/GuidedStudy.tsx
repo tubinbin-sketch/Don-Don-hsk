@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowLeft, Check, Headphones, Volume2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { VocabSlide } from '../../data/chineseData';
+import { useJourney } from '../../utils/journeyStore';
 import { answerOptions, steps, saveStep, resumeStep } from '../../utils/guidedStudy';
 import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 import { pictureByWord } from '../../data/pictureWords';
@@ -15,6 +16,14 @@ export default function GuidedStudy({ word, words, exit, next, rate, children }:
   rate: (correct: boolean) => void; children: ReactNode;
 }) {
   const [step, setStep] = useState(() => resumeStep([word])?.step ?? 0);
+  const { position } = useJourney();
+  const touched = useRef(false);
+  // Let a late account sync restore this word until the learner acts.
+  useEffect(() => {
+    if (!touched.current && position?.id === word.id && position.hanzi === word.hanzi && steps[position.step]) {
+      setStep(position.step);
+    }
+  }, [position, word.id, word.hanzi]);
   const [listened, setListened] = useState(false);
   const [wrong, setWrong] = useState('');
   const [bonus, setBonus] = useState(false);
@@ -28,10 +37,11 @@ export default function GuidedStudy({ word, words, exit, next, rate, children }:
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     heading.current?.closest('section')?.scrollIntoView({ block: 'start' });
-    if (!finished) saveStep(word, step);
     return () => cancelChineseSpeech();
   }, [step, finished, word.id]);
   function go(n: number) {
+    touched.current = true;
+    saveStep(word, n);
     setWrong(''); setHint(false); setListened(false); setStep(n);
   }
   const sound = (speed = .85) => {

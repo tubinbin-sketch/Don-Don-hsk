@@ -190,6 +190,7 @@ import {
   saveStoredAssignment,
 } from './utils/assignmentParser';
 import { countDueReviewWords, loadStoredSrsRecords } from './utils/hskStudyHelpers';
+import { useJourneySync } from './utils/journeyStore';
 import { currentFirebaseUid, loadFirebase } from './firebaseClient';
 
 // Năm chủ đề chọn được trong Cài đặt; các preset khác vẫn nằm trong dữ liệu cho bài giảng cũ.
@@ -393,6 +394,7 @@ export default function App() {
   // Firebase loads in the background after the first screen (see firebaseClient.ts).
   // firebaseUid is the reactive "signed in" signal for the effects below.
   const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
+  useJourneySync(firebaseUid);
 
   // Teacher pages need a teacher sign-in on this device (the server re-checks every request).
   const hasTeacherAccess = () =>
@@ -473,7 +475,7 @@ export default function App() {
         onDeckSlides: (remoteSlides) => {
           if (remoteSlides.length > 0) {
             const studentKey =
-              userProfile.studentCode || selectedStudentName || userProfile.uid || 'HV-001';
+              userProfile.studentCode || firebaseUid || selectedStudentName || userProfile.uid || 'HV-001';
             setSlides((prev) => {
               const remoteHanzis = new Set(remoteSlides.map((s) => s.hanzi));
               const localCustom = prev.filter((s) => !remoteHanzis.has(s.hanzi));
@@ -556,7 +558,7 @@ export default function App() {
           learnedIds.add(wordId);
         }
       });
-      const studentKey = userProfile.studentCode || selectedStudentName || uid;
+      const studentKey = userProfile.studentCode || uid;
       saveStudentLearnedSlideIds(learnedIds, studentKey);
       setSlides((prev) => {
         mergeRemoteFirestoreSrsIntoLocal(prev, srsMap, studentKey);
@@ -617,11 +619,11 @@ export default function App() {
       (s) => s.studentCode === userProfile.studentCode || s.name === selectedStudentName
     );
     const studentKey =
-      matched?.studentCode || userProfile.studentCode || selectedStudentName || 'HV-001';
+      userProfile.studentCode || firebaseUid || matched?.studentCode || selectedStudentName || 'HV-001';
     setActiveStudentStorageId(studentKey);
     setSlides((prev) => applyStudentLearnedToSlides(prev, studentKey));
     window.dispatchEvent(new CustomEvent('hanu_srs_updated'));
-  }, [selectedStudentName, userProfile.studentCode]);
+  }, [selectedStudentName, userProfile.studentCode, firebaseUid]);
 
   const studioSectionRef = useRef<HTMLElement | null>(null);
 
@@ -793,7 +795,7 @@ export default function App() {
       (s) => s.studentCode === userProfile.studentCode || s.name === selectedStudentName
     );
     const studentKey =
-      matched?.studentCode || userProfile.studentCode || selectedStudentName || 'HV-001';
+      userProfile.studentCode || firebaseUid || matched?.studentCode || selectedStudentName || 'HV-001';
 
     setSlides((prev) => {
       const updated = prev.map((s) => (s.id === slideId ? { ...s, learned: !s.learned } : s));
@@ -1041,7 +1043,7 @@ export default function App() {
     };
   }, []);
   const dueReviewCount = useMemo(
-    () => countDueReviewWords(slides, loadStoredSrsRecords(slides, userProfile.studentCode || userProfile.name)),
+    () => countDueReviewWords(slides, loadStoredSrsRecords(slides)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [slides, srsVersion, badgeTick, location.pathname, userProfile.studentCode, userProfile.name]
   );
@@ -1595,7 +1597,7 @@ export default function App() {
           }`}
         >
         <div ref={pageEnterRef}>
-        <StreakReminderScheduler />
+        <StreakReminderScheduler key={firebaseUid || 'local'} slides={slides} />
         <StudyTimeTracker />
         <ReturnToLessonBanner
           currentPathWithSearch={`${location.pathname}${location.search}`}
@@ -1615,6 +1617,7 @@ export default function App() {
             path="/"
             element={
               isRestoringSession ? <HomeSkeleton /> : <HomeDashboard
+                key={firebaseUid || 'local'}
                 onAddSlides={handleAddSlides}
                 userProfile={userProfile}
                 slides={slides}
@@ -2105,7 +2108,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Hồ sơ.">
                 <Suspense fallback={<PageSkeleton label="Đang tải hồ sơ…" />}>
-                  <ProfileSettingsPage
+                  <ProfileSettingsPage key={firebaseUid || 'local'}
                     mode="profile"
                     userProfile={userProfile}
                     themes={UI_MODE_THEMES}
@@ -2123,7 +2126,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Cài đặt.">
                 <Suspense fallback={<PageSkeleton label="Đang tải cài đặt…" />}>
-                  <ProfileSettingsPage
+                  <ProfileSettingsPage key={firebaseUid || 'local'}
                     mode="settings"
                     userProfile={userProfile}
                     themes={UI_MODE_THEMES}

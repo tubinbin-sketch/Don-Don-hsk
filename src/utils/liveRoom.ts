@@ -1,6 +1,6 @@
 import { buildRoomQuiz } from './roomQuiz';
 
-export type Desk = { avatar: number; decor: number };
+export type Desk = { avatar: number; decor: number; souvenir?: number };
 export type RoomSignal =
   | { kind: 'invite' }
   | { kind: 'join' | 'end'; game: string }
@@ -25,7 +25,9 @@ export function liveRoom(events: RoomEvent[], members: string[], now: number) {
     if (!signal || !members.includes(uid) || !Number.isFinite(time) || time > now + 30000) continue;
     if (signal.kind === 'desk') {
       if (validSlot(signal.avatar) && validSlot(signal.decor)) {
-        desks.set(uid, { uid, name, avatar: signal.avatar, decor: signal.decor });
+        const city = signal.souvenir;
+        desks.set(uid, { uid, name, avatar: signal.avatar, decor: signal.decor,
+          ...(typeof city === 'number' && Number.isInteger(city) && city >= 0 && city < 6 ? { souvenir: city } : {}) });
       }
       continue;
     }

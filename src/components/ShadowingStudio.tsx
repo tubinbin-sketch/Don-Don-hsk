@@ -369,6 +369,7 @@ export const ShadowingStudio: React.FC<{
   const [selfMode, setSelfMode] = useState(false);
   const [selfRated, setSelfRated] = useState<string | null>(null);
   const [karaokeIdx, setKaraokeIdx] = useState(-1);
+  const tonePanel = useRef<HTMLDetailsElement>(null);
   const [toneOpen, setToneOpen] = useState(false);
   const [slowTake, setSlowTake] = useState(false);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
@@ -1748,6 +1749,11 @@ export const ShadowingStudio: React.FC<{
                       <X className="h-4 w-4" />
                     </button>
                   </div>
+                  <button type="button" className="study-btn" disabled={busy || playingMine || autoMode}
+                    onClick={() => {
+                      setToneOpen(true);
+                      requestAnimationFrame(() => tonePanel.current?.scrollIntoView({ block: 'center' }));
+                    }}>Đo thanh điệu của {selected.char}</button>
                   {selectedTips.map((tip) => (
                     <div key={tip.title} className="flex gap-3">
                       <GlassIcon icon={Lightbulb} tone="gold" size="sm" />
@@ -1892,14 +1898,14 @@ export const ShadowingStudio: React.FC<{
                 <label><input type="checkbox" checked={slowTake} disabled={playingMine}
                   onChange={e => setSlowTake(e.target.checked)}/> Bản thu 0,75×</label>
               </div>}
-              {!busy && !playingMine && !autoMode && <details className="shadow-options" open={toneOpen}
+              {!busy && !playingMine && !autoMode && <details ref={tonePanel} className="shadow-options" open={toneOpen}
                 onToggle={e => {
                   if (!e.currentTarget.open) cancelChineseSpeech();
                   setToneOpen(e.currentTarget.open);
                 }}>
                 <summary>Đo thanh điệu từng chữ</summary>
                 {toneOpen && <React.Suspense fallback={<p>Đang mở…</p>}>
-                  <ToneCoach key={current.id} hanzi={current.hanzi} pinyin={current.pinyin}/>
+                  <ToneCoach key={current.id + '-' + selectedSyl} start={selectedSyl ?? 0} hanzi={current.hanzi} pinyin={current.pinyin}/>
                 </React.Suspense>}
               </details>}
               <div className="shadow-voice" inert={busy || playingMine}>
