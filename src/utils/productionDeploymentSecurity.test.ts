@@ -353,6 +353,7 @@ test('Production Deployment & App Check Fail-Closed Regression Suite', async (t)
       body: JSON.stringify({ messages: [{ role: 'user', text: '你好' }] }),
     });
     assert.equal(invalidAppCheckRes.status, 401);
+    assert.equal((await invalidAppCheckRes.json()).code, 'APP_CHECK_FAILED');
 
     // Invalid App Check header on YouTube feed
     const invalidYtAppCheckRes = await fetch(`${baseUrl}/api/youtube/feed?topic=All`, {
@@ -422,6 +423,7 @@ test('Production Deployment & App Check Fail-Closed Regression Suite', async (t)
       body: JSON.stringify({ messages: [{ role: 'user', text: '你好' }] }),
     });
     assert.equal(strangerChatRes.status, 403);
+    assert.equal((await strangerChatRes.json()).code, 'AI_MEMBERSHIP_REQUIRED');
   });
 
   await t.test('6. Exhausted AI daily quota & per-minute burst limit return HTTP 429 (without increasing default quota)', async () => {
@@ -454,6 +456,7 @@ test('Production Deployment & App Check Fail-Closed Regression Suite', async (t)
       body: JSON.stringify({ targetText: '你好', spokenText: '你好' }),
     });
     assert.equal(dailyExhaustedRes.status, 429);
+    assert.equal((await dailyExhaustedRes.json()).code, 'AI_DAILY_LIMIT');
 
     // Also test per-minute ai_minute limit exhaustion -> HTTP 429
     await store.setDoc(`aiUsage/student-enrolled-prod_${today}`, {
@@ -477,6 +480,7 @@ test('Production Deployment & App Check Fail-Closed Regression Suite', async (t)
       body: JSON.stringify({ targetText: '你好', spokenText: '你好' }),
     });
     assert.equal(minuteExhaustedRes.status, 429);
+    assert.equal((await minuteExhaustedRes.json()).code, 'AI_MINUTE_LIMIT');
   });
 
   await t.test('7. Firestore rate limit outage fails closed with HTTP 503 & youtube_api preserves exact scope prefix', async () => {

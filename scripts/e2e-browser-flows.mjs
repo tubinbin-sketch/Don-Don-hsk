@@ -151,6 +151,26 @@ async function runE2EFlows() {
     assert.notEqual(storedMode, 'demo');
     console.log('   ✓ Form đăng nhập kiểm tra mã lớp, không còn chế độ demo.');
 
+    // Guests can use the dictionary, but a free-form question must never show the active slide as an AI reply.
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('navbar-open-binbin-btn').click();
+    const stream = page.getByTestId('binbin-message-stream');
+    const chatInput = page.getByTestId('binbin-chat-input');
+    await chatInput.fill('交通');
+    await page.getByTestId('binbin-send-btn').click();
+    await stream.getByTestId('binbin-actionable-bar').nth(1).waitFor();
+    await chatInput.fill('Phân biệt 以前 và 以后 bằng hai câu ví dụ về giờ học, kèm pinyin và nghĩa tiếng Việt.');
+    await page.getByTestId('binbin-send-btn').click();
+    const notice = stream.getByTestId('binbin-ai-error-banner');
+    await notice.waitFor();
+    assert.equal(await stream.getByTestId('binbin-actionable-bar').count(), 2);
+    assert.equal(await notice.getByTestId('binbin-retry-ai-btn').count(), 0);
+    await notice.getByRole('link', { name: 'Đăng nhập' }).click();
+    await authHeading.waitFor({ state: 'visible' });
+    await page.goto(`${BASE_URL}/dang-nhap#vao-lop`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#join-code-input').waitFor({ state: 'visible' });
+    console.log('   ✓ Trợ giảng cho khách tra từ, hướng dẫn đăng nhập và mở đúng biểu mẫu vào lớp.');
+
     // =========================================================================
     // FLOW 2: Học Flashcard SRS & Sổ từ hay quên (/flashcard)
     // =========================================================================
@@ -732,6 +752,9 @@ async function runE2EFlows() {
     await page.getByRole('button', { name: 'Xem nghĩa', exact: true }).click();
     await page.getByTestId('home-back').click();
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByTestId('mobile-open-binbin-btn').click();
+    await page.getByTestId('binbin-chat-input').waitFor({ state: 'visible' });
+    await page.getByTestId('binbin-close-btn').click();
     const quickLookup = page.getByTestId('home-mobile-dict-input');
     await quickLookup.fill('wennuan');
     const quickResults = page.getByTestId('home-mobile-dict-results');

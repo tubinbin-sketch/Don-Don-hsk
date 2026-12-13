@@ -59,7 +59,7 @@ function Conversation() {
     }
     try {
       const reply = await askDonDonAssistant('conversation', 'HSK ' + level + ' · ' + name + '\n' + question + '\n' + text.trim(), null, null, history);
-      if (reply.usedOfflineFallback) { warn(reply.replyText); return; }
+      if (reply.usedOfflineFallback) { warn(reply.fallbackNotice || reply.replyText); return; }
       setTurns([...turns, { input: text.trim(), reply }]); draft('');
     } catch { warn('Chưa gửi được. Câu bạn vừa nhập vẫn được giữ lại.'); }
     finally { wait(false); }

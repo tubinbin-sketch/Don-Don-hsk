@@ -1457,11 +1457,21 @@ export default function App() {
 
       <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
         <header className="study-mobile-header lg:hidden">
-          <Link to="/" className="inline-flex min-h-11 items-center gap-2 font-dondon text-xl font-bold">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 font-dondon text-base min-[360px]:text-lg min-[400px]:text-xl font-bold whitespace-nowrap">
             <SheepLogo className="h-8 w-8" /> DonDon HSK
           </Link>
+          <button
+            type="button"
+            data-testid="mobile-open-binbin-btn"
+            onClick={() => appStore.openBinBinAssistant()}
+            className="inline-flex min-h-11 items-center text-xs font-bold text-primary-text"
+          >
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-2">
+              <Sparkles aria-hidden="true" className="h-3.5 w-3.5" /> Hỏi AI
+            </span>
+          </button>
           <button type="button" onClick={() => setAuthModalOpen(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
-            <Avatar name={userProfile.name} size={28} />
+            <span className="hidden min-[400px]:inline-flex"><Avatar name={userProfile.name} size={28} /></span>
             {userProfile.uid && !userProfile.isDemo ? 'Tài khoản' : 'Đăng nhập'}
           </button>
         </header>
@@ -2195,6 +2205,7 @@ export default function App() {
       <LazyErrorBoundary compact>
         <Suspense fallback={null}>
           <DonDonAssistant
+            key={firebaseUid || 'local'}
             variant="floating"
             hideFloatingTrigger
             activeSlide={slides[activeSlideIndex] || slides[0]}

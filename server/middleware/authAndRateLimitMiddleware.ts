@@ -959,6 +959,7 @@ export async function authenticateBearerRequest(
   if (!appCheckOk) {
     res.status(401).json({
       error: 'Unauthorized: Missing or invalid Firebase App Check token.',
+      code: 'APP_CHECK_FAILED',
       fallback: true,
     });
     return null;
@@ -1063,6 +1064,7 @@ export async function protectAiRoute(req: Request, res: Response, next: NextFunc
     res.status(403).json({
       error:
         'Forbidden: Chỉ tài khoản Giảng viên hoặc Học viên đã tham gia ít nhất 1 lớp học mới được sử dụng tính năng AI.',
+      code: 'AI_MEMBERSHIP_REQUIRED',
       fallback: true,
     });
     return;
@@ -1082,12 +1084,14 @@ export async function protectAiRoute(req: Request, res: Response, next: NextFunc
     if (quotaResult.reason === 'minute_limit') {
       res.status(429).json({
         error: 'AI rate limit exceeded for this user (uid). Please wait a moment.',
+        code: 'AI_MINUTE_LIMIT',
         fallback: true,
       });
       return;
     }
     res.status(429).json({
       error: `Daily AI quota (${quotaResult.dailyLimit} requests/day) exceeded for uid ${verifiedUser.uid}.`,
+      code: 'AI_DAILY_LIMIT',
       fallback: true,
     });
     return;

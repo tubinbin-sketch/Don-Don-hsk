@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   X,
   GraduationCap,
@@ -90,6 +90,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSignOut,
   standalonePage = false,
 }) => {
+  const { hash } = useLocation();
   const [tab, setTab] = useState<AuthTab>('login');
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
@@ -119,6 +120,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setAccountNotice('');
   }, [isOpen, standalonePage]);
 
+  const completeLogin = (profile: UserProfile) => {
+    onSelectRoleAndLogin?.(profile);
+    // On /dang-nhap the parent already navigates to the learner or teacher page.
+    // Closing that route would immediately send them back to the home page.
+    if (!standalonePage) onClose();
+  };
+
   const finishLearnerLogin = (user: User, fallbackName?: string) => {
     const name = saveSelfStudyName(
       user.displayName || fallbackName || (user.email ? user.email.split('@')[0] : '')
@@ -128,14 +136,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setTeacherSessionUnlocked(false);
     setActiveStudentStorageId(user.uid);
     onSelectStudent?.(name);
-    onSelectRoleAndLogin?.({
+    completeLogin({
       role: 'student',
       name,
       uid: user.uid,
       email: user.email || undefined,
       isDemo: false,
     });
-    onClose();
   };
 
   const handleAccountSubmit = async (e: React.FormEvent) => {
@@ -244,7 +251,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         isDemo: false,
       });
       onUnlockTeacher?.(classroom);
-      onSelectRoleAndLogin?.({
+      completeLogin({
         role: 'teacher',
         name: teacherName,
         uid: user.uid,
@@ -253,7 +260,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         classCode: classroom.joinCode,
         isDemo: false,
       });
-      onClose();
     } catch (err) {
       setTeacherError(formatFirebaseAuthClientError(err));
     } finally {
@@ -303,7 +309,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         isDemo: false,
       });
       onSelectStudent?.(studentRecord.name, studentRecord.studentCode, classroom.id);
-      onSelectRoleAndLogin?.({
+      completeLogin({
         role: 'student',
         name: studentRecord.name,
         uid: user.uid,
@@ -312,7 +318,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         studentCode: studentRecord.studentCode,
         isDemo: false,
       });
-      onClose();
     } catch (err) {
       setStudentError(formatFirebaseAuthClientError(err));
     } finally {
@@ -544,7 +549,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       {/* Lối vào lớp học và khu giáo viên: giữ nguyên luồng cũ, gập lại cho gọn. */}
       <div className="border-t border-border px-6 py-3 space-y-2">
-        <details className="group rounded-xl">
+        <details id="vao-lop" className="group rounded-xl" open={standalonePage && hash === '#vao-lop'}>
           <summary className="flex items-center justify-between gap-2 min-h-10 cursor-pointer list-none text-sm font-semibold text-ink">
             <span className="inline-flex items-center gap-2">
               <GraduationCap className="w-4 h-4 text-ink-muted" aria-hidden="true" />
@@ -644,7 +649,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     setIsStudentLoading(true);
                     try {
                       const linkedUser = await linkAnonymousStudentWithGoogle();
-                      onSelectRoleAndLogin?.({
+                      completeLogin({
                         role: 'student',
                         name: linkedUser.displayName || studentName,
                         uid: linkedUser.uid,
@@ -654,7 +659,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         studentCode: currentUser?.studentCode,
                         isDemo: false,
                       });
-                      onClose();
                     } catch (err) {
                       setStudentError(
                         err instanceof Error
@@ -727,7 +731,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </span>
         <Link
           to="/chinh-sach-rieng-tu"
-          onClick={onClose}
+          onClick={standalonePage ? undefined : onClose}
           className="font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Quyền riêng tư

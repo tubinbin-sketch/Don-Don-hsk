@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ConversationPractice } from './ConversationPractice';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -26,6 +27,7 @@ import { VocabSlide } from '../data/chineseData';
 import {
   askDonDonAssistant,
   BinBinActionType,
+  BinBinReply,
   BinBinHistoryTurn,
   BinBinExampleItem,
   BinBinSentenceCorrection,
@@ -104,7 +106,7 @@ interface ChatMessage {
   teacherExercise?: BinBinTeacherExercise;
   slidePayload?: BinBinSlidePayload;
   usedOfflineFallback?: boolean;
-  fallbackNotice?: string;
+  fallbackAction?: BinBinReply['fallbackAction'];
   aiError?: string;
   retryPayload?: {
     actionType: BinBinActionType;
@@ -297,7 +299,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   onApplyToSlide,
   hideFloatingTrigger = false,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [isOpen, setIsOpen] = useState(() => appStore.getState().binbinIsOpen);
   const [mood, setMood] = useState<AssistantMood>('idle');
   const [userInput, setUserInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -311,7 +313,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   const binbinAskPayload = useAppStoreSelector((s) => s.binbinAskPayload);
 
   useEffect(() => {
-    if (binbinOpenTick > 0) {
+    if (binbinOpenTick > 0 && appStore.getState().binbinIsOpen) {
       setIsOpen(true);
     }
   }, [binbinOpenTick]);
@@ -410,7 +412,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     } else {
       messageStreamRef.current.scrollTop = messageStreamRef.current.scrollHeight;
     }
-  }, [messages.length, isOpen, activeSlide?.hanzi]);
+  }, [messages.length, isLoading, isOpen, activeSlide?.hanzi]);
 
   const handleSpeakPhrase = (hanzi: string) => {
     setMood('speaking');
@@ -434,30 +436,9 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
       text: queryText,
     };
 
-    // Instant 0ms Practical AI Copilot reply
-    const instantReply = generateBinBinSmartReply(
-      actionType,
-      queryText,
-      activeSlide,
-      quizContext
-    );
+    // Reserve the turn without treating a lesson card as an answer to a new question.
     const replyId = nextMessageId('binbin');
-    const binbinMsg: ChatMessage = {
-      id: replyId,
-      sender: 'binbin',
-      text: instantReply.replyText,
-      chinesePhrase: instantReply.chinesePhrase,
-      pinyinPhrase: instantReply.pinyinPhrase,
-      vietnamesePhrase: instantReply.vietnamesePhrase,
-      wordCard: instantReply.wordCard,
-      essenceAndContext: instantReply.essenceAndContext,
-      collocations: instantReply.collocations,
-      synonymDistinction: instantReply.synonymDistinction,
-      examples: instantReply.examples,
-      sentenceCorrection: instantReply.sentenceCorrection,
-      teacherExercise: instantReply.teacherExercise,
-      slidePayload: instantReply.slidePayload,
-    };
+    const binbinMsg: ChatMessage = { id: replyId, sender: 'binbin', text: '' };
 
     // Conversation memory: the last few real turns before this question.
     const history = buildHistory(messages);
@@ -465,7 +446,6 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     setMessages((prev) => [...prev, userMsg, binbinMsg]);
     setMood('cheering');
 
-    // Enrich via server-side Gemini (/api/binbin/chat)
     await enrichMessageWithAI(replyId, actionType, queryText, history);
   };
 
@@ -504,61 +484,23 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         quizContext,
         turns
       );
-      if (enriched) {
-        if (enriched.usedOfflineFallback) {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === replyId
-                ? {
-                    ...m,
-                    usedOfflineFallback: true,
-                    fallbackNotice: enriched.fallbackNotice,
-                    aiError:
-                      enriched.fallbackNotice ||
-                      'Kết nối trợ giảng 墩墩 bị gián đoạn hoặc quá thời gian chờ.',
-                    retryPayload: { actionType, queryText },
-                  }
-                : m
-            )
-          );
-        } else {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === replyId
-                ? {
-                    ...m,
-                    text: enriched.replyText || m.text,
-                    chinesePhrase: enriched.chinesePhrase || m.chinesePhrase,
-                    pinyinPhrase: enriched.pinyinPhrase || m.pinyinPhrase,
-                    vietnamesePhrase: enriched.vietnamesePhrase || m.vietnamesePhrase,
-                    wordCard: enriched.wordCard || m.wordCard,
-                    essenceAndContext: enriched.essenceAndContext || m.essenceAndContext,
-                    collocations: enriched.collocations || m.collocations,
-                    synonymDistinction:
-                      enriched.synonymDistinction || m.synonymDistinction,
-                    examples: enriched.examples || m.examples,
-                    sentenceCorrection:
-                      enriched.sentenceCorrection || m.sentenceCorrection,
-                    teacherExercise: enriched.teacherExercise || m.teacherExercise,
-                    slidePayload: enriched.slidePayload || m.slidePayload,
-                    usedOfflineFallback: false,
-                    aiError: undefined,
-                  }
-                : m
-            )
-          );
-        }
-      }
-    } catch (err) {
+      const { replyText, fallbackNotice, ...details } = enriched;
+      const answer: ChatMessage = {
+        id: replyId,
+        sender: 'binbin',
+        text: replyText,
+        ...details,
+        aiError: fallbackNotice,
+        retryPayload: details.fallbackAction === 'retry' ? { actionType, queryText } : undefined,
+      };
+      setMessages((prev) => prev.map((m) => (m.id === replyId ? answer : m)));
+    } catch {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === replyId
             ? {
                 ...m,
-                aiError:
-                  err instanceof Error
-                    ? err.message
-                    : 'Không thể kết nối trợ giảng 墩墩 lúc này.',
+                aiError: 'Không thể kết nối trợ giảng Đôn Đôn lúc này.',
                 retryPayload: { actionType, queryText },
               }
             : m
@@ -571,7 +513,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userInput.trim()) return;
+    if (isLoading || !userInput.trim()) return;
     const text = userInput.trim();
     setUserInput('');
     triggerAction('chat', text, text);
@@ -900,6 +842,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
             );
           }
 
+          if (!msg.text && !msg.aiError) return null;
           const isCopied = copiedMsgId === msg.id;
           const isSlideApplied = appliedSlideMsgId === msg.id;
           const hasCollocationsCard = Boolean(
@@ -960,6 +903,15 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                       <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
                       <span>{msg.aiError}</span>
                     </span>
+                    {(msg.fallbackAction === 'login' || msg.fallbackAction === 'join') && (
+                      <Link
+                        to={msg.fallbackAction === 'join' ? '/dang-nhap#vao-lop' : '/dang-nhap'}
+                        onClick={() => setIsOpen(false)}
+                        className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-on-primary hover:bg-primary-hover"
+                      >
+                        {msg.fallbackAction === 'join' ? 'Nhập mã lớp' : 'Đăng nhập'}
+                      </Link>
+                    )}
                     {msg.retryPayload && (
                       <button
                         type="button"
@@ -1205,67 +1157,68 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
                   </div>
                 )}
 
-                {/* =============================================================
-                    1-CLICK ACTIONABLE AI BUTTONS BAR (Below Every AI Response)
-                    ============================================================= */}
-                <div
-                  data-testid="binbin-actionable-bar"
-                  className="pt-2 border-t border-primary/10 flex flex-wrap items-center gap-1.5"
-                >
-                  <button
-                    type="button"
-                    data-testid="binbin-add-to-slide-btn"
-                    onClick={() => handleApplyMessageToSlide(msg)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      isSlideApplied
-                        ? 'bg-success-soft text-success'
-                        : 'bg-primary hover:bg-primary-hover text-on-primary shadow-2xs'
-                    }`}
+                {msg.text && (
+                  <div
+                    data-testid="binbin-actionable-bar"
+                    className="pt-2 border-t border-primary/10 flex flex-wrap items-center gap-1.5"
                   >
-                    {isSlideApplied ? (
-                      <>
-                        <Check className="w-3 h-3" />
-                        <span>Đã đẩy vào Slide!</span>
-                      </>
-                    ) : (
-                      <>
-                        <PlusCircle className="w-3 h-3" />
-                        <span>Thêm từ/câu này vào Slide bài giảng</span>
-                      </>
+                    {(msg.slidePayload || msg.wordCard) && (
+                      <button
+                        type="button"
+                        data-testid="binbin-add-to-slide-btn"
+                        onClick={() => handleApplyMessageToSlide(msg)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          isSlideApplied
+                            ? 'bg-success-soft text-success'
+                            : 'bg-primary hover:bg-primary-hover text-on-primary shadow-2xs'
+                        }`}
+                      >
+                        {isSlideApplied ? (
+                          <>
+                            <Check className="w-3 h-3" />
+                            <span>Đã đẩy vào Slide!</span>
+                          </>
+                        ) : (
+                          <>
+                            <PlusCircle className="w-3 h-3" />
+                            <span>Thêm từ/câu này vào Slide bài giảng</span>
+                          </>
+                        )}
+                      </button>
                     )}
-                  </button>
 
-                  <button
-                    type="button"
-                    data-testid="binbin-copy-reply-btn"
-                    onClick={() => handleCopyMessage(msg)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-2 hover:bg-primary-soft text-ink border border-primary/15 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    {isCopied ? (
-                      <>
-                        <Check className="w-3 h-3 text-success" />
-                        <span className="text-success">Đã copy</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3 text-primary" />
-                        <span>Copy nhanh</span>
-                      </>
-                    )}
-                  </button>
-
-                  {msg.chinesePhrase && (
                     <button
                       type="button"
-                      data-testid="binbin-speak-reply-btn"
-                      onClick={() => handleSpeakPhrase(msg.chinesePhrase!)}
+                      data-testid="binbin-copy-reply-btn"
+                      onClick={() => handleCopyMessage(msg)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-2 hover:bg-primary-soft text-ink border border-primary/15 text-xs font-bold transition-colors cursor-pointer"
                     >
-                      <Volume2 className="w-3 h-3 text-accent" />
-                      <span>Nghe phát âm</span>
+                      {isCopied ? (
+                        <>
+                          <Check className="w-3 h-3 text-success" />
+                          <span className="text-success">Đã copy</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3 text-primary" />
+                          <span>Copy nhanh</span>
+                        </>
+                      )}
                     </button>
-                  )}
-                </div>
+
+                    {msg.chinesePhrase && (
+                      <button
+                        type="button"
+                        data-testid="binbin-speak-reply-btn"
+                        onClick={() => handleSpeakPhrase(msg.chinesePhrase!)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-2 hover:bg-primary-soft text-ink border border-primary/15 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <Volume2 className="w-3 h-3 text-accent" />
+                        <span>Nghe phát âm</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           );

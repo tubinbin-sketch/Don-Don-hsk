@@ -822,9 +822,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
       const { history, structuredTurnText } = validated.data;
 
       if (!hasAnyConfiguredAiProvider()) {
-        res
-          .status(401)
-          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY) is not configured.' });
+        res.status(503).json({ fallback: true, error: 'AI service unavailable.' });
         return;
       }
 
@@ -910,7 +908,9 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
       res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(parsed);
     } catch (err) {
       const status = classifyErrorStatus(err);
-      res.status(status).json({
+      // The caller was already authenticated by protectAiRoute. Provider credentials
+      // are server-side configuration, so asking the learner to sign in again won't help.
+      res.status(status === 401 || status === 403 ? 503 : status).json({
         fallback: true,
         error:
           status === 504
