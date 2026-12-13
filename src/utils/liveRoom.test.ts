@@ -43,3 +43,12 @@ test('only valid desk settings from room members are shared and later updates re
   assert.deepEqual(desks, [{ uid: 'a', name: 'a', avatar: 2, decor: 1 }]);
 });
 
+test('concurrent invitations do not interrupt a game and late responses cannot join the next game', () => {
+  const other = { ...event('c', { kind: 'invite' }, 100), id: 'next' };
+  const active = [invite, join, other];
+  assert.equal(liveRoom(active, members, 100).duel?.id, 'seed');
+  const afterTimeout = [...active, { ...other, time: 600002 }, { ...join, time: 600003 }];
+  const { duel } = liveRoom(afterTimeout, members, 600004);
+  assert.equal(duel?.id, 'next');
+  assert.deepEqual(duel?.players.map(p => p.uid), ['c']);
+});
