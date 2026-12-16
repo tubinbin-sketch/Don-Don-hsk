@@ -29,6 +29,44 @@ test('tìm trang theo tên hoặc từ khóa, không cần dấu', () => {
   assert.ok(run('youtube').pages.some((p) => p.id === 'shadowing-video'));
 });
 
+test('tìm theo việc cần làm, mở thẳng bài học và đúng mục trên trang chủ', () => {
+  for (const [query, path] of [
+    ['học thanh điệu', '/luyen-tap/phan-xa-thanh'],
+    ['声调', '/luyen-tap/phan-xa-thanh'],
+    ['LUYỆN NÓI hskk', '/luyen-tap/luyen-thi-hskk'],
+    ['luyen chu', '/viet-chu'],
+    ['ôn thẻ', '/flashcard'],
+    ['tiến   độ', '/?muc=tien-do'],
+    ['học từ vựng', '/hoc'],
+    ['Tra từ và dịch', '/tu-dien'],
+    ['học qua tranh', '/?tranh'],
+    ['phong doc', '/doc'],
+    ['reading', '/doc'],
+    ['ngu phap', '/van-hoc'],
+    ['Ngữ pháp và văn học', '/van-hoc'],
+    ['grammar', '/van-hoc'],
+    ['văn học', '/van-hoc?muc=van-hoc'],
+    ['nghe chép', '/chinh-ta'],
+    ['học cùng', '/phong-hoc'],
+    ['điền từ', '/luyen-tap/dien-tu'],
+    ['chấm bài viết', '/luyen-tap/cham-viet-ai'],
+    ['luyện tập', '/luyen-tap/chon-bai'],
+    ['Bai luyen nhanh', '/luyen-tap/chon-bai'],
+    ['thi thu hsk', '/luyen-tap'],
+    ['Luyện thi HSK', '/luyen-tap'],
+    ['luyen de HSK4', '/luyen-tap/sach/4'],
+    ['HSK 6', '/luyen-tap/sach/6'],
+  ]) assert.equal(run(query).pages[0]?.path, path, query);
+});
+
+test('tên tính năng không khớp nhầm từ trong từ khác hay số cấp không có', () => {
+  assert.deepEqual(run('on the').pages.map(p => p.id), ['flashcard']);
+  assert.equal(run('HSK 7').pages.length, 0);
+  assert.equal(run('水').pages.length, 0);
+  assert.equal(run('声').pages.length, 0);
+  assert.equal(run('thanh di').pages[0]?.id, 'practice-tones');
+});
+
 test('trang giáo viên chỉ hiện khi được phép', () => {
   assert.equal(run('soan bai').pages.length, 0);
   assert.ok(run('soan bai', true).pages.some((p) => p.id === 'teacher-builder'));

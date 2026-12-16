@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Award,
   CheckCircle2,
+  ChevronRight,
   Clock,
   EyeOff,
   FileCheck2,
@@ -57,7 +58,6 @@ import { ArenaSentenceBuilderSection } from './arena/ArenaSentenceBuilderSection
 import { ArenaSpeedTestSection } from './arena/ArenaSpeedTestSection';
 import { SPEED_TEST_10_QUESTIONS } from './arena/arenaDataAndHelpers';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
-import { Tabs } from './ui';
 
 const TonePractice = React.lazy(() => import('./arena/TonePractice'));
 
@@ -69,16 +69,6 @@ type PracticeTab =
   | 'viet-chu-mu'
   | 'cham-viet-ai'
   | 'luyen-thi-hskk';
-
-const TABS: { id: PracticeTab; label: string; icon: typeof Puzzle }[] = [
-  { id: 'ghep-cau', label: 'Ghép câu', icon: Puzzle },
-  { id: 'trac-nghiem', label: 'Trắc nghiệm nhanh', icon: ListChecks },
-  { id: 'dien-tu', label: 'Điền từ (Cloze)', icon: HelpCircle },
-  { id: 'phan-xa-thanh', label: 'Phản xạ Thanh điệu', icon: Music2 },
-  { id: 'viet-chu-mu', label: 'Viết chữ mù & 2 chiều', icon: EyeOff },
-  { id: 'cham-viet-ai', label: 'Chấm bài viết HSK', icon: FileCheck2 },
-  { id: 'luyen-thi-hskk', label: 'Luyện nói HSKK', icon: Mic },
-];
 
 const QUIZ_SECONDS = 15 * 60;
 
@@ -260,6 +250,56 @@ export function evaluateHskkSpeakingResponse(params: {
   };
 }
 
+const PRACTICE_GROUPS: {
+  title: string;
+  exercises: { id: PracticeTab; label: string; detail: string; icon: typeof Puzzle; tint: string }[];
+}[] = [
+  {
+    title: 'Từ vựng và câu',
+    exercises: [
+      {
+        id: 'ghep-cau', label: 'Ghép câu', detail: `Sắp xếp từ · ${HSK3_SENTENCE_BUILDER_CHALLENGES.length} câu`,
+        icon: Puzzle, tint: 'bg-tint-violet text-tint-violet-fg',
+      },
+      {
+        id: 'dien-tu', label: 'Điền từ', detail: `Chọn từ còn thiếu · ${CLOZE_QUESTIONS.length} câu`,
+        icon: HelpCircle, tint: 'bg-tint-green text-tint-green-fg',
+      },
+      {
+        id: 'trac-nghiem', label: 'Trắc nghiệm nhanh', detail: `${SPEED_TEST_10_QUESTIONS.length} câu · ${QUIZ_SECONDS / 60} phút`,
+        icon: ListChecks, tint: 'bg-tint-blue text-tint-blue-fg',
+      },
+    ],
+  },
+  {
+    title: 'Nghe và nói',
+    exercises: [
+      {
+        id: 'phan-xa-thanh', label: 'Nghe thanh điệu', detail: 'Nhận biết một hoặc hai âm',
+        icon: Music2, tint: 'bg-tint-amber text-tint-amber-fg',
+      },
+      {
+        id: 'luyen-thi-hskk', label: 'Luyện nói HSKK', detail: 'Nhắc lại, tả tranh và trả lời',
+        icon: Mic, tint: 'bg-tint-violet text-tint-violet-fg',
+      },
+    ],
+  },
+  {
+    title: 'Viết',
+    exercises: [
+      {
+        id: 'viet-chu-mu', label: 'Viết theo trí nhớ', detail: 'Nhớ nét chữ và dịch hai chiều',
+        icon: EyeOff, tint: 'bg-tint-rose text-tint-rose-fg',
+      },
+      {
+        id: 'cham-viet-ai', label: 'Chấm bài viết HSK', detail: 'Đặt câu và nhận góp ý',
+        icon: FileCheck2, tint: 'bg-tint-teal text-tint-teal-fg',
+      },
+    ],
+  },
+];
+const EXERCISES = PRACTICE_GROUPS.flatMap(group => group.exercises);
+
 /** Self-practice: nothing here is graded for the class or sent to the teacher. */
 export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: string }> = ({
   slides,
@@ -268,12 +308,28 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
   const navigate = useNavigate();
   const { tab } = useParams<{ tab?: string }>();
   const [showModes, setShowModes] = useState(false);
-  const activeTab: PracticeTab = TABS.some((t) => t.id === tab) ? (tab as PracticeTab) : 'ghep-cau';
+  const exercise = EXERCISES.find(item => item.id === tab && (item.id !== 'viet-chu-mu' || slides.length));
+  // /luyen-tap/chon-bai has no active exercise, quiz timer or recording.
+  const activeTab = exercise?.id;
+  const showPicker = !exercise || showModes;
+  const toggleRef = React.useRef<HTMLButtonElement>(null);
+  const hubRef = React.useRef<HTMLElement>(null);
+  const previousTab = React.useRef(activeTab);
+
+  const closePicker = () => {
+    setShowModes(false);
+    toggleRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
   // Enter each exercise at its heading, even from a link below the fold on mobile.
   React.useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     setShowModes(false);
+    if (previousTab.current !== activeTab) {
+      hubRef.current?.focus({ preventScroll: true });
+      previousTab.current = activeTab;
+    }
   }, [activeTab]);
 
   // Sentence builder
@@ -583,134 +639,81 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
     setIsGradingWriting(false);
   };
 
-  const PRACTICE_CARDS: {
-    id: PracticeTab;
-    title: string;
-    subtitle: string;
-    badge: string;
-    tintClass: string;
-    icon: typeof Puzzle;
-  }[] = [
-    {
-      id: 'ghep-cau',
-      title: 'Ghép câu',
-      subtitle: 'Sắp xếp cụm từ thành câu chuẩn ngữ pháp HSK',
-      badge: `${HSK3_SENTENCE_BUILDER_CHALLENGES.length} câu`,
-      tintClass: 'bg-tint-violet text-tint-violet-fg',
-      icon: Puzzle,
-    },
-    {
-      id: 'trac-nghiem',
-      title: 'Trắc nghiệm nhanh',
-      subtitle: 'Đề 10 câu có đồng hồ đếm ngược 15 phút',
-      badge: '10 câu',
-      tintClass: 'bg-tint-blue text-tint-blue-fg',
-      icon: ListChecks,
-    },
-    {
-      id: 'dien-tu',
-      title: 'Điền từ',
-      subtitle: 'Chọn từ và lượng từ phù hợp vào chỗ trống',
-      badge: `${CLOZE_QUESTIONS.length} câu`,
-      tintClass: 'bg-tint-green text-tint-green-fg',
-      icon: HelpCircle,
-    },
-    {
-      id: 'phan-xa-thanh',
-      title: 'Phản xạ thanh điệu',
-      subtitle: 'Nhận diện tổ hợp thanh 1–4 và thanh nhẹ',
-      badge: '12 từ',
-      tintClass: 'bg-tint-amber text-tint-amber-fg',
-      icon: Music2,
-    },
-    {
-      id: 'viet-chu-mu',
-      title: 'Viết chữ mù',
-      subtitle: 'Nhớ nét chữ Hán không nhìn gợi ý & dịch 2 chiều',
-      badge: `${slides.length} từ`,
-      tintClass: 'bg-tint-rose text-tint-rose-fg',
-      icon: EyeOff,
-    },
-    {
-      id: 'cham-viet-ai',
-      title: 'Chấm bài viết',
-      subtitle: 'Đặt câu với từ khóa HSK và nhận góp ý ngữ pháp',
-      badge: 'Tự luận',
-      tintClass: 'bg-tint-teal text-tint-teal-fg',
-      icon: FileCheck2,
-    },
-    {
-      id: 'luyen-thi-hskk',
-      title: 'Luyện thi HSKK',
-      subtitle: 'Nghe nhắc lại, mô tả tranh & trả lời mở 45 giây',
-      badge: '3 phần thi',
-      tintClass: 'bg-tint-violet text-tint-violet-fg',
-      icon: Mic,
-    },
-  ];
-
   return (
     <div className="space-y-3 pb-24">
-      <section data-testid="practice-center-hub" aria-label="Trung tâm luyện tập HSK">
+      <section ref={hubRef} tabIndex={-1} data-testid="practice-center-hub"
+        aria-label={exercise?.label ?? 'Bài luyện nhanh'}
+        className="@container mx-auto max-w-[68rem] outline-none"
+        onKeyDown={event => {
+          // Do not let the quiz's window shortcuts change answers while choosing.
+          if (showModes && activeTab === 'trac-nghiem' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+            event.stopPropagation();
+          }
+          if (event.key === 'Escape' && showModes) closePicker();
+        }}
+      >
         <div className="flex items-center justify-between gap-2 flex-wrap">
+          {!exercise && (
+            <div className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
+              <h1 className="lg:hidden">Bài luyện nhanh</h1>
+              <p className="hidden lg:block">Chọn bài theo kỹ năng</p>
+            </div>
+          )}
           <button type="button" onClick={() => navigate('/luyen-tap')}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink cursor-pointer">
-            <ArrowLeft size={17} aria-hidden="true" /> Luyện thi HSK
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-focus">
+            {exercise && <ArrowLeft size={17} aria-hidden="true" />} Luyện thi HSK
+            {!exercise && <ChevronRight size={17} aria-hidden="true" />}
           </button>
-          <button type="button" aria-expanded={showModes} aria-controls="practice-options"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-ink hover:bg-surface-2 cursor-pointer"
-            onClick={() => setShowModes(prev => !prev)}>
-            <LayoutGrid size={16} aria-hidden="true"/> {showModes ? 'Thu gọn' : 'Đổi bài luyện'}
-          </button>
+          {exercise && (
+            <button type="button" ref={toggleRef} aria-expanded={showModes} aria-controls="practice-options"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-ink hover:bg-surface-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-focus"
+              onClick={() => setShowModes(prev => !prev)}>
+              <LayoutGrid size={16} aria-hidden="true"/> {showModes ? 'Thu gọn' : 'Đổi bài luyện'}
+            </button>
+          )}
         </div>
         <div
           id="practice-options"
           role="group"
           aria-label="Kiểu luyện tập"
           data-testid="practice-exercise-cards-grid"
-          className={showModes ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 mt-3' : 'hidden'}
+          className={showPicker ? 'grid items-start gap-3 mt-3 @min-[52rem]:grid-cols-3 @min-[52rem]:gap-5' : 'hidden'}
         >
-          {PRACTICE_CARDS.map((card) => {
-            const Icon = card.icon;
-            const isActive = activeTab === card.id;
-            return (
-              <button
-                key={card.id}
-                type="button"
-                aria-current={isActive ? "page" : undefined}
-                data-testid={`practice-tab-${card.id}`}
-                onClick={() => { if (isActive) setShowModes(false); else navigate(`/luyen-tap/${card.id}`); }}
-                className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-primary-soft/90 border-primary shadow-xs ring-1 ring-primary/30'
-                    : 'bg-surface-2/60 border-border hover:bg-surface hover:border-border-strong'
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${card.tintClass}`}>
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                        isActive ? 'bg-primary text-on-primary' : 'bg-surface text-ink-muted border border-border'
-                      }`}
-                    >
-                      {card.badge}
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className={`text-sm font-bold ${isActive ? 'text-primary' : 'text-ink group-hover:text-primary'}`}>
-                      {card.title}
-                    </h3>
-                    <p className="text-xs text-ink-muted line-clamp-2 mt-0.5 leading-snug">
-                      {card.subtitle}
-                    </p>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+          {PRACTICE_GROUPS.map(group => (
+            <div key={group.title} className="min-w-0">
+              <h2 className="text-base font-bold text-ink mb-1.5">{group.title}</h2>
+              <ul className="rounded-2xl border border-border bg-surface overflow-hidden divide-y divide-border">
+                {group.exercises.map(({ icon: Icon, id, label, detail, tint }) => {
+                  const current = activeTab === id;
+                  const missingWords = id === 'viet-chu-mu' && !slides.length;
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        data-testid={`practice-tab-${id}`}
+                        aria-current={current ? 'page' : undefined}
+                        disabled={missingWords}
+                        onClick={() => current ? closePicker() : navigate(`/luyen-tap/${id}`)}
+                        className={`flex w-full scroll-mt-20 scroll-mb-24 items-center gap-2.5 px-3 py-2.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default ${
+                          current ? 'bg-primary-soft text-primary-text' : 'text-ink enabled:hover:bg-surface-2'
+                        }`}
+                      >
+                        <span className={`grid size-9 place-items-center shrink-0 rounded-xl ${tint}`}>
+                          <Icon size={18} aria-hidden="true" />
+                        </span>
+                        <span className="flex-1">
+                          <span className="block text-sm font-semibold">{label}</span>
+                          <span className="block text-xs text-ink-muted mt-0.5">{missingWords ? 'Thêm từ vào bài học để luyện viết' : detail}</span>
+                        </span>
+                        {current ? <CheckCircle2 size={18} aria-hidden="true" />
+                          : !missingWords && <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-ink-subtle"/>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
 

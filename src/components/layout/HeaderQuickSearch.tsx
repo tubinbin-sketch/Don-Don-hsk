@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BookOpen, BookOpenCheck, FileText, Languages, Play, Search, X } from 'lucide-react';
+import { BookOpen, BookOpenCheck, FileText, Languages, Play, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { lookupSearch, prefetchDictionary } from '../../utils/dictionaryClient';
 import type { DictSearchHit } from '../../utils/dictionarySearch';
@@ -37,7 +37,7 @@ function isTypingTarget(el: EventTarget | null): boolean {
  * Ô tìm chung trên thanh trên cùng: trang và tính năng, từ trong bài học,
  * bài đọc Shadowing và từ điển. Enter khi chưa chọn dòng nào thì tra từ điển,
  * như trước. Phím "/" đưa con trỏ vào ô (Ctrl + K mở Trợ giảng).
- * Trên điện thoại, nút kính lúp mở ô tìm phủ đầu màn hình.
+ * Thanh công cụ chỉ hiện trên máy tính. Điện thoại dùng MobileDictSearch.
  */
 export function HeaderQuickSearch({
   onSelect,
@@ -55,11 +55,9 @@ export function HeaderQuickSearch({
 }) {
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [dictHits, setDictHits] = useState<DictSearchHit[]>([]);
+  const [dictionary, setDictionary] = useState<{ query: string; hits: DictSearchHit[] } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const query = value.trim();
   const intent = useMemo(() => lookupIntent(query), [query]);
@@ -72,18 +70,15 @@ export function HeaderQuickSearch({
 
   // Kho từ nạp trong worker nên tra bất đồng bộ; bỏ kết quả của câu cũ.
   useEffect(() => {
-    if (!query || intent.kind !== 'word') {
-      setDictHits([]);
-      return;
-    }
+    if (!query || intent.kind !== 'word') return;
     let stale = false;
     const timer = window.setTimeout(() => {
       lookupSearch(query, { limit: DICTIONARY_LIMIT })
         .then((hits) => {
-          if (!stale) setDictHits(hits.slice(0, DICTIONARY_LIMIT));
+          if (!stale) setDictionary({ query, hits: hits.slice(0, DICTIONARY_LIMIT) });
         })
         .catch(() => {
-          if (!stale) setDictHits([]);
+          if (!stale) setDictionary(null);
         });
     }, DICTIONARY_DEBOUNCE_MS);
     return () => {
@@ -94,6 +89,16 @@ export function HeaderQuickSearch({
 
   const options: Option[] = useMemo(() => {
     const out: Option[] = [];
+    for (const p of site.pages) {
+      out.push({
+        key: `page-${p.id}`,
+        group: 'Trang & tính năng',
+        title: p.title,
+        subtitle: p.subtitle,
+        icon: BookOpenCheck,
+        target: { kind: 'page', path: p.path },
+      });
+    }
     if (intent.kind !== 'word') {
       const video = intent.kind === 'video';
       out.push({
@@ -104,16 +109,6 @@ export function HeaderQuickSearch({
         subtitle: intent.kind === 'invalid' ? intent.message : video ? 'Mở liên kết trong ô tra cứu' : query.slice(0, 80),
         icon: video ? Play : Languages,
         target: { kind: 'dictionary', query },
-      });
-    }
-    for (const p of site.pages) {
-      out.push({
-        key: `page-${p.id}`,
-        group: 'Trang & tính năng',
-        title: p.title,
-        subtitle: p.subtitle,
-        icon: BookOpenCheck,
-        target: { kind: 'page', path: p.path },
       });
     }
     for (const { index, word } of site.lessonWords) {
@@ -138,6 +133,7 @@ export function HeaderQuickSearch({
         target: { kind: 'passage', id: p.id },
       });
     }
+    const dictHits = dictionary?.query === query ? dictionary.hits : [];
     for (const { entry } of dictHits) {
       out.push({
         key: `dict-${entry.hanzi}`,
@@ -150,7 +146,7 @@ export function HeaderQuickSearch({
       });
     }
     return out;
-  }, [site, dictHits, intent, query]);
+  }, [site, dictionary, intent, query]);
 
   const groups = useMemo(() => {
     const out: { name: string; items: { opt: Option; i: number }[] }[] = [];
@@ -169,26 +165,25 @@ export function HeaderQuickSearch({
     if (hidden) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
+      if (!inputRef.current?.getClientRects().length) return;
       e.preventDefault();
-      if (window.matchMedia('(min-width: 768px)').matches) inputRef.current?.focus();
-      else setMobileOpen(true);
+      inputRef.current.focus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [hidden]);
 
-  const wasMobileOpen = useRef(false);
+  const showList = open && query.length > 0;
+  const activeOption = showList ? options[activeIdx] : undefined;
+  const activeId = activeOption ? `${listId}-${activeOption.key}` : undefined;
   useEffect(() => {
-    if (mobileOpen) inputRef.current?.focus();
-    else if (wasMobileOpen.current) mobileTriggerRef.current?.focus();
-    wasMobileOpen.current = mobileOpen;
-  }, [mobileOpen]);
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
 
   if (hidden) return null;
 
   const close = () => {
     setOpen(false);
-    setMobileOpen(false);
     setActiveIdx(-1);
   };
 
@@ -198,9 +193,6 @@ export function HeaderQuickSearch({
     close();
     inputRef.current?.blur();
   };
-
-  const showList = (open || mobileOpen) && query.length > 0;
-  const activeOption = activeIdx >= 0 ? options[activeIdx] : undefined;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -212,24 +204,16 @@ export function HeaderQuickSearch({
       e.preventDefault();
       setOpen(true);
       setActiveIdx((i) => (i <= 0 ? options.length - 1 : i - 1));
-    } else if (e.key === 'Escape') {
-      if (showList) {
-        e.preventDefault();
-        setOpen(false);
-        setActiveIdx(-1);
-      } else if (mobileOpen) {
-        setMobileOpen(false);
-      }
+    } else if (e.key === 'Escape' && showList) {
+      e.preventDefault();
+      close();
     }
   };
 
-  const form = (
+  return (
     <form
       role="search"
-      className={cx(
-        'relative min-w-0 flex-1',
-        mobileOpen ? 'block' : 'hidden md:block md:max-w-[34rem]'
-      )}
+      className="relative min-w-0 flex-1 max-w-[34rem]"
       onSubmit={(event) => {
         event.preventDefault();
         choose(activeOption ? activeOption.target : { kind: 'dictionary', query });
@@ -247,7 +231,7 @@ export function HeaderQuickSearch({
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={activeOption ? `${listId}-${activeOption.key}` : undefined}
+        aria-activedescendant={activeId}
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
@@ -258,33 +242,22 @@ export function HeaderQuickSearch({
           prefetchDictionary();
           setOpen(true);
         }}
-        onBlur={() => setOpen(false)}
+        onBlur={close}
         onKeyDown={onKeyDown}
         enterKeyHint="search"
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
         aria-label="Tìm trong web: từ vựng, bài học, tính năng"
-        placeholder="Từ, câu, link video, bài học…"
+        placeholder="Tìm từ, câu, tính năng…"
         className="lg-solid w-full h-10 rounded-xl border border-border/90 bg-surface-2/55 pl-10 pr-12 text-[13.5px] text-ink placeholder:text-ink-subtle transition-colors hover:border-border-strong focus:bg-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
-      {mobileOpen ? (
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Đóng ô tìm kiếm"
-          className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-ink-muted hover:bg-surface-2 cursor-pointer"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      ) : (
-        <kbd
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border-strong/70 bg-surface px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-subtle"
-        >
-          /
-        </kbd>
-      )}
+      <kbd
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border-strong/70 bg-surface px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-subtle"
+      >
+        /
+      </kbd>
 
       <span role="status" className="sr-only">
         {showList ? `${options.length} kết quả` : ''}
@@ -344,27 +317,5 @@ export function HeaderQuickSearch({
         )}
       </div>
     </form>
-  );
-
-  return (
-    <>
-      {mobileOpen ? (
-        <div className="lg-solid fixed inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-border bg-surface p-3 md:hidden">
-          {form}
-        </div>
-      ) : (
-        form
-      )}
-      <button
-        type="button"
-        ref={mobileTriggerRef}
-        data-testid="header-quick-search-btn"
-        onClick={() => setMobileOpen(true)}
-        aria-label="Mở ô tìm kiếm"
-        className="md:hidden grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-ink hover:bg-surface-2 cursor-pointer"
-      >
-        <Search className="h-4.5 w-4.5" aria-hidden="true" />
-      </button>
-    </>
   );
 }

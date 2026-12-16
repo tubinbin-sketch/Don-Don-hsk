@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Search, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Trophy, Users } from 'lucide-react';
 import { PicturePreview } from './home/PicturePreview';
 import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
@@ -406,7 +406,7 @@ export function HomeDashboard({
         </section>
       )}
 
-      <MobileDictSearch />
+      <MobileDictSearch includeTeacher={userProfile.role === 'teacher'} />
       <div className="overview-today" data-testid="home-today-zone">
         <TodayPlanCard quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
           onOpen={id => {
@@ -417,10 +417,7 @@ export function HomeDashboard({
         />
         <PicturePreview />
       </div>
-      <nav className="overview-links" aria-label="Công cụ học tập">
-        <button type="button" className="overview-dictionary" onClick={onOpenDictionary}><Search size={17}/>Từ điển</button>
-        <Link to="/doc"><BookOpen size={17}/>Phòng đọc</Link>
-        {!hasRealAssignment && <button type="button" onClick={onOpenHomework}><ClipboardList size={17}/>Bài tập</button>}
+      <nav className="overview-links" aria-label="Lớp học và giới thiệu">
         {!isSelfStudy && <button type="button" onClick={onOpenLeaderboard}><Trophy size={17}/>Xếp hạng</button>}
         {isSelfStudy && onJoinClass && <button type="button" onClick={onJoinClass} data-testid="home-join-class-btn">
           <LogIn size={17}/>Tham gia lớp

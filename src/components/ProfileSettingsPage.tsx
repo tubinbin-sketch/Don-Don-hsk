@@ -54,6 +54,7 @@ export interface ProfileSettingsPageProps {
   onSelectTheme: (theme: TeacherThemePreset) => void;
   onRenameSelf: (name: string) => void;
   onOpenAuth: () => void;
+  onSwitchRole?: () => void;
 }
 
 const SKILL_OPTIONS: Array<{ key: LearningSkillKey; label: string }> = [
@@ -73,6 +74,7 @@ export function ProfileSettingsPage({
   onSelectTheme,
   onRenameSelf,
   onOpenAuth,
+  onSwitchRole,
 }: ProfileSettingsPageProps) {
   const [learningProfile, setLearningProfile] = useState<UserLearningProfile>(() =>
     loadUserLearningProfile()
@@ -227,7 +229,7 @@ export function ProfileSettingsPage({
             : 'Tùy chỉnh chủ đề sáng/tối, sao lưu dữ liệu học tập cá nhân và quản lý quyền riêng tư.'
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to={isProfile ? '/cai-dat' : '/ho-so'}
               className="inline-flex min-h-11 items-center rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-surface-2"
@@ -237,6 +239,12 @@ export function ProfileSettingsPage({
             <Button variant="primary" onClick={onOpenAuth}>
               Quản lý đăng nhập
             </Button>
+            {onSwitchRole && (
+              <button type="button" onClick={onSwitchRole} data-testid="settings-mobile-switch-role"
+                className="lg:hidden min-h-11 text-sm font-semibold text-primary-text">
+                {userProfile.role === 'teacher' ? 'Chuyển sang học viên' : 'Chuyển sang giáo viên'}
+              </button>
+            )}
           </div>
         }
       />

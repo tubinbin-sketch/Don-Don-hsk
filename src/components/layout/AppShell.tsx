@@ -1,8 +1,10 @@
 import { SheepLogo } from '../brand/SheepLogo';
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, LayoutGrid, Lock, LucideIcon, Pin, PinOff } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, LayoutGrid, LucideIcon, Pin, PinOff } from 'lucide-react';
 import { TeacherThemePreset } from '../../data/chineseData';
-import { SKILL_BY_SECTION_ID, skillOfNav } from '../brand/skillAccent';
+import { badgeCount, NavigationDialog, renderBadge, SidebarNavigation } from './NavigationMenu';
+import type { Navigation } from './navigation';
+import { skillOfNav } from '../brand/skillAccent';
 
 export interface NavItem {
   id: string;
@@ -11,8 +13,6 @@ export interface NavItem {
   icon: LucideIcon;
   onSelect: () => void;
   testId?: string;
-  /** Chữ Hán tương ứng, hiện cạnh nhãn tiếng Việt (vd. 词典). */
-  hanzi?: string;
   locked?: boolean;
   badge?: number | string;
 }
@@ -20,7 +20,7 @@ export interface NavItem {
 export interface NavSection {
   id: string;
   label: string;
-  hanzi?: string;
+  icon: LucideIcon;
   items: NavItem[];
 }
 
@@ -77,7 +77,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 /* Desktop sidebar                                                             */
 /* -------------------------------------------------------------------------- */
 export function AppSidebar({
-  sections,
+  navigation,
   activeId,
   onHome,
   footer,
@@ -86,7 +86,7 @@ export function AppSidebar({
   onOpenChange,
   onTogglePinned,
 }: {
-  sections: NavSection[];
+  navigation: Navigation;
   activeId: string;
   onHome: () => void;
   footer: React.ReactNode;
@@ -110,30 +110,6 @@ export function AppSidebar({
     closeTimer.current = window.setTimeout(() => onOpenChange?.(false), 220);
   };
   React.useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  const navRef = React.useRef<HTMLElement | null>(null);
-  const itemRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
-  const [pillRect, setPillRect] = React.useState<{ top: number; height: number } | null>(null);
-
-  React.useLayoutEffect(() => {
-    const updatePill = () => {
-      const navEl = navRef.current;
-      const activeBtn = itemRefs.current.get(activeId);
-      if (!navEl || !activeBtn) {
-        setPillRect(null);
-        return;
-      }
-      const navBox = navEl.getBoundingClientRect();
-      const btnBox = activeBtn.getBoundingClientRect();
-      setPillRect({
-        top: btnBox.top - navBox.top + navEl.scrollTop,
-        height: btnBox.height,
-      });
-    };
-    updatePill();
-    window.addEventListener('resize', updatePill);
-    return () => window.removeEventListener('resize', updatePill);
-  }, [activeId, sections]);
-
   return (
     <>
       {!pinned && (
@@ -156,7 +132,7 @@ export function AppSidebar({
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) requestClose();
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && !pinned) onOpenChange?.(false);
+          if (e.key === 'Escape' && !pinned && !e.currentTarget.querySelector('dialog[open]')) onOpenChange?.(false);
         }}
         className={`study-sidebar hidden lg:flex fixed inset-y-0 left-0 z-(--ds-z-nav) w-[15rem] flex-col overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           visible ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
@@ -183,83 +159,8 @@ export function AppSidebar({
           )}
         </div>
 
-        <nav
-          ref={navRef}
-          className="relative flex-1 overflow-y-auto px-3 pb-3 space-y-2.5"
-          aria-label="Mục chính"
-        >
-          {pillRect && (
-            <span
-              aria-hidden="true"
-              data-testid="app-sidebar-active-pill"
-              className="pointer-events-none absolute left-3 right-3 rounded-xl bg-primary-soft/90 ring-1 ring-inset ring-primary/15 transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-              style={{
-                top: 0,
-                height: `${pillRect.height}px`,
-                transform: `translateY(${pillRect.top}px)`,
-              }}
-            />
-          )}
-          {sections.map((section) => (
-            <div key={section.id} className="relative z-10">
-              {section.label && (
-                <div
-                  data-skill={SKILL_BY_SECTION_ID[section.id]}
-                  className="flex items-baseline gap-1.5 px-3 pt-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-ink-subtle"
-                >
-                  {section.hanzi && (
-                    <span lang="zh-CN" className="font-hanzi text-[12px] font-semibold normal-case tracking-[0.08em] text-ink-muted/85">
-                      {section.hanzi}
-                    </span>
-                  )}
-                  <span>{section.label}</span>
-                </div>
-              )}
-              <ul className="space-y-0.5">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = item.id === activeId;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        ref={(el) => {
-                          if (el) itemRefs.current.set(item.id, el);
-                          else itemRefs.current.delete(item.id);
-                        }}
-                        type="button"
-                        data-testid={item.testId}
-                        aria-current={isActive ? 'page' : undefined}
-                        onClick={() => {
-                          item.onSelect();
-                          if (!pinned) onOpenChange?.(false);
-                        }}
-                        data-skill={skillOfNav(item.id)}
-                        className={`app-nav-link cursor-pointer ${isActive ? '!bg-transparent' : ''}`}
-                      >
-                        <Icon aria-hidden="true" />
-                        <span className="flex-1 text-left leading-snug">{item.label}</span>
-                        {item.hanzi && (
-                          <span lang="zh-CN" aria-hidden="true" className="cn-nav-hanzi">
-                            {item.hanzi}
-                          </span>
-                        )}
-                        {item.locked && (
-                          <Lock className="!w-3.5 !h-3.5 text-ink-subtle" aria-label="Cần đăng nhập giáo viên" />
-                        )}
-                        {item.badge !== undefined && !item.locked && (
-                          <span className="min-w-5 px-1.5 py-0.5 rounded-md bg-surface-2 text-ink-muted text-[11px] font-medium tabular-nums text-center">
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
+        <SidebarNavigation key={navigation.role} navigation={navigation} activeId={activeId}
+          afterPick={() => { if (!pinned) onOpenChange?.(false); }}/>
         <div className="shrink-0 border-t border-border/80 px-3 py-2.5">{footer}</div>
       </aside>
     </>
@@ -269,104 +170,20 @@ export function AppSidebar({
 /* -------------------------------------------------------------------------- */
 /* Mobile bottom tab bar                                                       */
 /* -------------------------------------------------------------------------- */
-export function AppTabBar({
-  items,
-  activeId,
-  moreItems = [],
-  onTogglePin,
-}: {
-  onTogglePin?: (id: string) => void;
-  items: NavItem[];
-  activeId: string;
-  /** Các mục ít dùng hơn, gom vào tab "Tôi" để thanh tab chỉ còn 4 ô. */
-  moreItems?: NavItem[];
-}) {
+export function AppTabBar({ navigation, activeId }: { navigation: Navigation; activeId: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const sheetId = useId();
-  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  const { items, remaining } = navigation;
+  const moreItems = remaining.flatMap(section => section.items);
   const hasMore = moreItems.length > 0;
   const columns = items.length + (hasMore ? 1 : 0);
-  const activeInMore = moreItems.some((item) => item.id === activeId);
-  const activeIndex = activeInMore ? items.length : items.findIndex((item) => item.id === activeId);
-  const moreBadge = moreItems.reduce((sum, item) => sum + (typeof item.badge === 'number' ? item.badge : 0), 0);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMoreOpen(false);
-        moreButtonRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [moreOpen]);
-
-  const renderBadge = (badge: NavItem['badge']) =>
-    typeof badge === 'number' ? (badge > 99 ? '99+' : badge > 0 ? badge : null) : badge || null;
+  const activeInMore = moreItems.some(item => item.id === activeId);
+  const activeIndex = activeInMore ? items.length : items.findIndex(item => item.id === activeId);
+  const moreBadge = badgeCount(moreItems);
 
   return (
     <>
-      {moreOpen && (
-        <div className="lg:hidden fixed inset-0 z-30" data-testid="app-tabbar-more-sheet">
-          <button
-            type="button"
-            aria-label="Đóng danh sách"
-            tabIndex={-1}
-            onClick={() => setMoreOpen(false)}
-            className="absolute inset-0 bg-black/40 cursor-default"
-          />
-          <ul
-            id={sheetId}
-            aria-label="Các trang khác"
-            className="max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-3xl border border-border bg-surface p-3 shadow-2xl animate-pop-in"
-            style={{ backgroundColor: 'var(--token-canvas)' }}
-          >
-            {onTogglePin && (
-              <li className="col-span-2 flex items-center justify-between px-1">
-                <span className="text-xs text-ink-subtle">{editing ? 'Chạm để ghim / bỏ ghim (tối đa 4)' : 'Các trang khác'}</span>
-                <button type="button" data-testid="tabbar-customize" onClick={() => setEditing((e) => !e)} className="min-h-11 rounded-xl bg-surface-2 px-3 py-1 text-xs font-semibold">
-                  {editing ? 'Xong' : 'Tùy chỉnh thanh tab'}
-                </button>
-              </li>
-            )}
-            {(editing ? [...items, ...moreItems] : moreItems).map((item) => {
-              const Icon = item.icon;
-              const isActive = item.id === activeId;
-              const badge = renderBadge(item.badge);
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    data-testid={item.testId ? `${item.testId}-tab` : undefined}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => {
-                      if (editing && onTogglePin) { onTogglePin(item.id); return; }
-                      setMoreOpen(false);
-                      item.onSelect();
-                    }}
-                    data-skill={skillOfNav(item.id)}
-                    className={`flex w-full min-h-14 ${editing && items.some((t) => t.id === item.id) ? 'ring-2 ring-primary' : ''} items-center gap-3 rounded-2xl px-3.5 text-left text-sm font-medium cursor-pointer ${
-                      isActive ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-ink'
-                    }`}
-                  >
-                    <span className="skill-chip h-8 w-8 shrink-0 !rounded-xl" aria-hidden="true">
-                      <Icon className="h-[18px] w-[18px]" />
-                    </span>
-                    <span className="min-w-0 flex-1">{item.label}</span>
-                    {badge && (
-                      <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-white tabular-nums">
-                        {badge}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      {navigation.temporary && <div role="status" className="nav-temporary">Trình duyệt không cho lưu. Lối tắt chỉ dùng trong phiên này.</div>}
+      {moreOpen && <NavigationDialog navigation={navigation} activeId={activeId} onClose={() => setMoreOpen(false)}/>}
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
@@ -417,11 +234,10 @@ export function AppTabBar({
           {hasMore && (
             <li>
               <button
-                ref={moreButtonRef}
                 type="button"
                 data-testid="app-tabbar-more-btn"
                 aria-expanded={moreOpen}
-                aria-controls={sheetId}
+                aria-haspopup="dialog"
                 aria-current={activeInMore ? 'page' : undefined}
                 aria-label={moreBadge > 0 ? `Thêm (${moreBadge} mục mới)` : undefined}
                 onClick={() => setMoreOpen((open) => !open)}

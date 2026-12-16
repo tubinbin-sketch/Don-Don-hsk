@@ -9,6 +9,7 @@ import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/H
 import { READING_PASSAGES } from './data/readingLibrary';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
 import { PomodoroTimer } from './components/layout/PomodoroTimer';
+import { useNavigation } from './components/layout/navigation';
 import { SettingsMenuPanel } from './components/layout/SettingsMenuPanel';
 import {
   DARK_THEME_ID,
@@ -48,6 +49,11 @@ import {
   GraduationCap,
   Home,
   SendHorizontal,
+  Mic,
+  Music2,
+  Headphones,
+  LibraryBig,
+  Users,
   SquarePlay,
   Search,
   Layers,
@@ -969,6 +975,12 @@ export default function App() {
       ? 'leaderboard'
       : path.startsWith('/bai-tap')
       ? 'homework'
+      : path === '/luyen-tap/phan-xa-thanh'
+      ? 'tones'
+      : path === '/luyen-tap/luyen-thi-hskk'
+      ? 'hskk'
+      : /^\/luyen-tap\/(chon-bai|trac-nghiem|dien-tu|ghep-cau|viet-chu-mu|cham-viet-ai)\/?$/.test(path)
+      ? 'drills'
       : path.startsWith('/luyen-tap')
       ? 'practice'
       : path === '/shadowing'
@@ -999,7 +1011,10 @@ export default function App() {
     lesson: 'Bài học',
     flashcard: 'Flashcard',
     homework: 'Bài tập được giao',
-    practice: 'Luyện tập',
+    practice: 'Luyện thi HSK',
+    drills: 'Bài luyện nhanh',
+    tones: 'Thanh điệu',
+    hskk: 'Luyện nói HSKK',
     shadowing: 'Shadowing',
     reading: 'Phòng đọc',
     studyroom: 'Phòng học cùng bạn bè',
@@ -1061,27 +1076,15 @@ export default function App() {
     setUserProfile((prev) => ({ ...prev, name: saved }));
   };
 
-  const [tabBarIds, setTabBarIds] = useState<string[] | null>(() => {
-    try { return JSON.parse(localStorage.getItem('tabBarIds') || 'null'); } catch { return null; }
-  });
-  const togglePinnedTab = (id: string) => {
-    setTabBarIds((prev) => {
-      const cur = prev ?? tabBarItems.map((i) => i.id);
-      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-4);
-      localStorage.setItem('tabBarIds', JSON.stringify(next));
-      return next;
-    });
-  };
   const navHome: NavItem = {
     id: 'home',
-    label: 'Tổng quan',
+    label: 'Trang chủ',
     icon: Home,
     onSelect: () => {
       navigate('/');
       scrollToStudio();
     },
     testId: 'nav-home',
-    hanzi: '总览',
   };
   const navLesson: NavItem = {
     id: 'lesson',
@@ -1090,50 +1093,47 @@ export default function App() {
     icon: BookOpen,
     onSelect: () => goStudent('/hoc'),
     testId: 'student-tab-lesson',
-    hanzi: '课程',
   };
   const navFlashcard: NavItem = {
     id: 'flashcard',
-    label: 'Flashcard',
+    label: 'Ôn Flashcard',
+    shortLabel: 'Ôn thẻ',
     icon: Layers,
     onSelect: () => goStudent('/flashcard'),
     testId: 'student-tab-flashcard',
-    hanzi: '卡片',
     badge: dueReviewCount > 0 ? dueReviewCount : undefined,
   };
   const navStudyRoom: NavItem = {
     id: 'studyroom',
-    label: 'Phòng học cùng bạn bè',
+    label: 'Học cùng bạn',
     shortLabel: 'Học cùng',
     icon: SendHorizontal,
     onSelect: () => navigate('/phong-hoc'),
     testId: 'nav-studyroom',
-    hanzi: '同学',
   };
   const navDictionary: NavItem = {
     id: 'dictionary',
-    label: 'Tra cứu & dịch',
-    icon: BookOpenCheck,
+    label: 'Tra từ và dịch',
+    shortLabel: 'Tra từ',
+    icon: Search,
     onSelect: () => goStudent('/tu-dien'),
     testId: 'nav-dictionary',
-    hanzi: '词典',
   };
   const navShadowing: NavItem = {
     id: 'shadowing',
-    label: 'Shadowing',
-    icon: AudioLines,
+    label: 'Nghe và nhắc lại',
+    shortLabel: 'Nghe nói',
+    icon: SquarePlay,
     onSelect: () => goStudent('/shadowing'),
     testId: 'nav-shadowing',
-    hanzi: '跟读',
   };
   const navPractice: NavItem = {
     id: 'practice',
-    label: 'Luyện tập',
-    shortLabel: 'Luyện tập',
-    icon: Puzzle,
+    label: 'Luyện thi HSK',
+    shortLabel: 'Thi HSK',
+    icon: FileText,
     onSelect: () => goStudent('/luyen-tap'),
     testId: 'nav-practice',
-    hanzi: '练习',
   };
   const navHomework: NavItem = {
     id: 'homework',
@@ -1142,7 +1142,6 @@ export default function App() {
     icon: PenTool,
     onSelect: () => goStudent('/bai-tap'),
     testId: 'student-tab-quiz',
-    hanzi: '作业',
     badge: newHomeworkCount > 0 ? newHomeworkCount : undefined,
   };
   const navLeaderboard: NavItem = {
@@ -1152,7 +1151,6 @@ export default function App() {
     icon: Trophy,
     onSelect: () => goStudent('/bai-tap/leaderboard'),
     testId: 'nav-leaderboard',
-    hanzi: '排行',
   };
   const navBuilder: NavItem = {
     id: 'builder',
@@ -1161,7 +1159,6 @@ export default function App() {
     icon: Presentation,
     onSelect: () => handleQuickSwitchRole('teacher', 'lesson-builder'),
     testId: 'teacher-tab-lesson',
-    hanzi: '备课',
     locked: teacherLocked,
   };
   const navClassroom: NavItem = {
@@ -1171,19 +1168,17 @@ export default function App() {
     icon: GraduationCap,
     onSelect: () => handleQuickSwitchRole('teacher', 'class-manager'),
     testId: 'teacher-tab-classroom',
-    hanzi: '班级',
     locked: teacherLocked,
     badge: classroomStudentCount,
   };
 
   const navDictation: NavItem = {
     id: 'dictation',
-    label: 'Chính tả nghe',
+    label: 'Nghe chép chính tả',
     shortLabel: 'Chính tả',
     icon: AudioLines,
     onSelect: () => goStudent('/chinh-ta'),
     testId: 'nav-dictation',
-    hanzi: '听写',
   };
   const navReading: NavItem = {
     id: 'reading',
@@ -1192,34 +1187,30 @@ export default function App() {
     icon: BookOpenCheck,
     onSelect: () => goStudent('/doc'),
     testId: 'nav-reading',
-    hanzi: '阅读',
   };
   const navLiterature: NavItem = {
     id: 'literature',
-    label: 'Ngữ pháp & Văn học',
-    shortLabel: 'Văn học',
+    label: 'Ngữ pháp và văn học',
+    shortLabel: 'Ngữ pháp',
     icon: BookOpen,
     onSelect: () => goStudent('/van-hoc'),
     testId: 'nav-literature',
-    hanzi: '语法',
   };
   const navProfile: NavItem = {
     id: 'profile',
-    label: 'Hồ sơ & Mục tiêu',
+    label: 'Hồ sơ và mục tiêu',
     shortLabel: 'Hồ sơ',
     icon: User,
     onSelect: () => goStudent('/ho-so'),
     testId: 'nav-profile',
-    hanzi: '我的',
   };
-  // Trên điện thoại header không còn nút cài đặt: mở bảng cài đặt từ tab "Tôi".
+  // Bảng cài đặt ở thanh trên chỉ khả dụng trên màn hình lớn.
   const navSettings: NavItem = {
     id: 'settings',
-    label: 'Cài đặt & tài khoản',
+    label: 'Cài đặt',
     icon: Settings,
-    onSelect: () => setSettingsMenuOpen(true),
+    onSelect: () => goStudent('/cai-dat'),
     testId: 'nav-settings',
-    hanzi: '设置',
   };
   const navAdmin: NavItem = {
     id: 'admin',
@@ -1231,58 +1222,38 @@ export default function App() {
       scrollToStudio();
     },
     testId: 'nav-admin',
-    hanzi: '管理',
   };
 
-  const navTeacherExams: NavItem = {
-    id: 'teacher-exams',
-    label: 'Kho đề thi HSK',
-    shortLabel: 'Đề thi',
-    icon: FileText,
-    onSelect: () => goStudent('/luyen-tap'),
-    testId: 'nav-teacher-exams',
-    hanzi: '题库',
+  const navDrills: NavItem = {
+    id: 'drills', label: 'Bài luyện nhanh', shortLabel: 'Luyện tập', icon: Puzzle,
+    onSelect: () => goStudent('/luyen-tap/chon-bai'), testId: 'nav-drills',
   };
-
-  // Mỗi vai trò có khu riêng: giáo viên thấy công cụ giảng dạy trước, học viên không thấy mục giáo viên.
+  const navTones: NavItem = {
+    id: 'tones', label: 'Thanh điệu', shortLabel: 'Luyện thanh', icon: Music2,
+    onSelect: () => goStudent('/luyen-tap/phan-xa-thanh'), testId: 'nav-tones',
+  };
+  const navHskk: NavItem = {
+    id: 'hskk', label: 'Luyện nói HSKK', shortLabel: 'HSKK', icon: Mic,
+    onSelect: () => goStudent('/luyen-tap/luyen-thi-hskk'), testId: 'nav-hskk',
+  };
   const isTeacherRole = userProfile.role === 'teacher';
-  const navSections: NavSection[] = isTeacherRole
-    ? [
-        { id: 'teach', label: 'Giảng dạy', hanzi: '教学', items: [navHome, navBuilder, navClassroom, navTeacherExams, navStudyRoom] },
-        { id: 'library', label: 'Tư liệu', hanzi: '资料', items: [navLesson, navDictionary, navReading, navLiterature, navShadowing] },
-        { id: 'account', label: 'Tài khoản', hanzi: '账户', items: [navProfile, navAdmin] },
-      ]
-    : [
-        // Điều hướng theo kỹ năng: Từ vựng · Nghe–Nói · Đọc · Thi HSK.
-        { id: 'learn', label: 'Học', hanzi: '学习', items: [navHome, navLesson, navStudyRoom] },
-        { id: 'skill-vocab', label: 'Từ vựng', hanzi: '词汇', items: [navDictionary, navFlashcard] },
-        { id: 'skill-listen-speak', label: 'Nghe · Nói', hanzi: '听说', items: [navShadowing, navDictation] },
-        { id: 'skill-read', label: 'Đọc · Ngữ pháp', hanzi: '读写', items: [navReading, navLiterature] },
-        { id: 'skill-exam', label: 'Thi HSK', hanzi: '考试', items: [{ ...navPractice, label: 'Luyện đề & kỹ năng' }] },
-        { id: 'classroom-group', label: 'Lớp của tôi', hanzi: '班级', items: [navHomework, navProfile] },
-      ];
-  const sidebarActiveId = activeNavId === 'leaderboard' ? 'homework' : activeNavId;
-
-  const defaultTabBar: NavItem[] =
-    userProfile.role === 'teacher'
-      ? [navHome, navBuilder, navClassroom, navStudyRoom]
-      : [
-          { ...navHome, shortLabel: 'Trang chủ' },
-          { ...navShadowing, icon: SquarePlay, shortLabel: 'Video' },
-          navStudyRoom,
-          { ...navDictionary, icon: Search, shortLabel: 'Tìm kiếm' },
-        ];
-  const allTabCandidates: NavItem[] = [
-    ...defaultTabBar,
-    ...[navLesson, navPractice, navFlashcard, navDictation, navReading, navHomework, navLiterature, navTeacherExams, navSettings, navProfile],
-  ].filter((item, i, arr) => arr.findIndex((x) => x.id === item.id) === i);
-  // Người dùng tự chọn tối đa 4 tab hiện; phần còn lại nằm trong tab "Tôi".
-  const tabBarItems: NavItem[] = (() => {
-    const ids = tabBarIds ?? defaultTabBar.map((i) => i.id);
-    const picked = ids.map((id) => allTabCandidates.find((i) => i.id === id)).filter(Boolean) as NavItem[];
-    return picked.length ? picked.slice(0, 4) : defaultTabBar;
-  })();
-  const tabBarMoreItems: NavItem[] = allTabCandidates.filter((i) => !tabBarItems.some((t) => t.id === i.id));
+  const navSections: NavSection[] = [
+    isTeacherRole
+      ? { id: 'teach', label: 'Giảng dạy', icon: Presentation, items: [navHome, navBuilder, navClassroom, navStudyRoom] }
+      : { id: 'learn', label: 'Học hằng ngày', icon: BookOpen, items: [navHome, navLesson, navDrills, navDictionary] },
+    ...(isTeacherRole ? [{ id: 'library', label: 'Tư liệu', icon: BookOpen, items: [navLesson, navDictionary, navDrills] }] : []),
+    { id: 'skill-exam', label: 'Ôn tập và thi', icon: GraduationCap, items: [
+      navFlashcard, isTeacherRole ? { ...navPractice, id: 'teacher-exams', label: 'Kho đề thi HSK', testId: 'nav-teacher-exams' } : navPractice,
+    ] },
+    { id: 'skill-listen-speak', label: 'Nghe và nói', icon: Headphones, items: [navShadowing, navTones, navDictation, navHskk] },
+    { id: 'skill-read', label: 'Đọc và ngữ pháp', icon: LibraryBig, items: [navReading, navLiterature] },
+    { id: 'classroom-group', label: 'Lớp học', icon: Users, items: [
+      ...(isTeacherRole ? [] : [navStudyRoom]), navHomework, navLeaderboard,
+    ] },
+    { id: 'account', label: 'Cá nhân', icon: User, items: [navProfile, navSettings, ...(isTeacherRole ? [navAdmin] : [])] },
+  ];
+  const navigation = useNavigation(navSections, userProfile.role);
+  const sidebarActiveId = isTeacherRole && activeNavId === 'practice' ? 'teacher-exams' : activeNavId;
 
   const syncLabel = syncStatus === 'syncing'
     ? 'Đang đồng bộ…'
@@ -1414,7 +1385,7 @@ export default function App() {
         Bỏ qua tới nội dung chính
       </a>
       <AppSidebar
-        sections={navSections}
+        navigation={navigation}
         activeId={sidebarActiveId}
         onHome={navHome.onSelect}
         pinned={sidebarPinned}
@@ -1458,8 +1429,8 @@ export default function App() {
 
       <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
         <header className="study-mobile-header lg:hidden">
-          <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 font-dondon text-base min-[360px]:text-lg min-[400px]:text-xl font-bold whitespace-nowrap">
-            <SheepLogo className="h-8 w-8" /> DonDon HSK
+          <Link to="/" aria-label="DonDon HSK" className="mobile-brand inline-flex min-h-11 items-center gap-1.5 font-dondon text-base min-[360px]:text-lg min-[400px]:text-xl font-bold whitespace-nowrap">
+            <SheepLogo className="h-8 w-8" /><span>DonDon HSK</span>
           </Link>
           <button
             type="button"
@@ -1477,7 +1448,7 @@ export default function App() {
           </button>
         </header>
         {/* Các tab cố định ở cạnh dưới trên điện thoại. */}
-        <AppTabBar items={tabBarItems} moreItems={tabBarMoreItems} activeId={sidebarActiveId} onTogglePin={togglePinnedTab} />
+        <AppTabBar key={location.key + userProfile.role} navigation={navigation} activeId={sidebarActiveId} />
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"
@@ -2139,6 +2110,7 @@ export default function App() {
                 <Suspense fallback={<PageSkeleton label="Đang tải cài đặt…" />}>
                   <ProfileSettingsPage key={firebaseUid || 'local'}
                     mode="settings"
+                    onSwitchRole={() => handleQuickSwitchRole(isTeacherRole ? 'student' : 'teacher')}
                     userProfile={userProfile}
                     themes={UI_MODE_THEMES}
                     selectedThemeId={selectedTheme.id}

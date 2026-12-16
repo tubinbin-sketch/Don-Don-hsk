@@ -3276,13 +3276,23 @@ body::before, body::after { content: none; }
 .study-sidebar { border-right: 1px solid var(--token-border); }
 .study-sidebar > div:first-child { border-bottom: 1px solid color-mix(in oklab, var(--token-border) 80%, transparent); margin-bottom: 0.625rem; }
 .study-toolbar, .study-mobile-header { border-bottom: 1px solid color-mix(in oklab, var(--token-border) 85%, transparent); }
-.study-mobile-header { align-items: center; justify-content: space-between; padding: .3rem 1rem; }
+.study-mobile-header { container-type: inline-size; align-items: center; justify-content: space-between; padding: .3rem 1rem; flex-wrap: wrap; }
+.study-mobile-header > * { flex-shrink: 0; }
+@container (width < 18.25rem) {
+  .study-mobile-header .mobile-brand { font-size: 1rem; }
+  .study-mobile-header .mobile-brand img { display: none; }
+  .study-mobile-header > button:last-child > span { display: none; }
+}
+@container (width < 16.5rem) {
+  .study-mobile-header .mobile-brand img { display: block; }
+  .study-mobile-header .mobile-brand span { display: none; }
+}
 @media (width < 64rem) { .study-mobile-header { display: flex; } }
 .ig-tabbar { background: var(--token-surface); border-radius: 1.15rem; }
 .ig-tabbar .app-tabbar-link { min-height: 58px; gap: 3px; }
 .ig-tabbar .app-tabbar-link svg { width: 19px; height: 19px; filter: none; }
 .ig-tabbar .app-tabbar-pill { border-radius: .85rem; inset-block: 5px; }
-.study-tab-label { max-width: 100%; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .68rem; }
+.study-tab-label { max-width: 100%; padding-inline: 2px; overflow-wrap: anywhere; line-height: 1.2; font-size: .68rem; }
 @media (width < 22rem) {
   .ig-tabbar { inset-inline: .3rem; }
   .study-tab-label { padding-inline: 0; letter-spacing: -.015em; }

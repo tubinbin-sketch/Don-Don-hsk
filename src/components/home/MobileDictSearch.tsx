@@ -1,16 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Mic, Search, Square, X } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Mic, Search, Square, X } from 'lucide-react';
 import { lookupSearch } from '../../utils/dictionaryClient';
-import type { DictSearchHit } from '../../utils/dictionarySearch';
+import { hasHanzi, type DictSearchHit } from '../../utils/dictionarySearch';
+import { searchPages } from '../../utils/globalSearch';
 import {
   describeSpeechFailure, isSpeechRecognitionSupported, startChineseSpeechRecognition,
 } from '../../utils/speech';
 
 type LookupResult = { query: string; hits: DictSearchHit[] | null };
 
-/** Ô tra từ trên trang chủ điện thoại: kết quả hiện ngay bên dưới, không chuyển trang. */
-export function MobileDictSearch() {
+/** Lối tắt có ngay cả khi từ điển chưa tải xong. Enter vẫn mở ô tra từ. */
+export function MobileDictSearch({ includeTeacher = false }: { includeTeacher?: boolean }) {
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -21,6 +22,10 @@ export function MobileDictSearch() {
   const [voiceError, setVoiceError] = useState('');
   const q = composing ? '' : query.trim();
   const dictionaryPath = '/tu-dien?q=' + encodeURIComponent(q);
+  const pages = useMemo(() => {
+    if (q.length < 3 && !hasHanzi(q)) return [];
+    return searchPages(q, includeTeacher, 2);
+  }, [q, includeTeacher]);
 
   useEffect(() => {
     if (!listening) return;
@@ -64,8 +69,8 @@ export function MobileDictSearch() {
 
   const hits = result?.query === q ? result.hits : undefined;
   return (
-    <section className="lg:hidden space-y-2" data-testid="home-mobile-dict-search" aria-label="Tra từ nhanh">
-      <div className="flex h-12 items-center gap-1 rounded-2xl border border-border bg-surface pl-4 pr-1 shadow-(--ds-shadow-card) focus-within:border-primary">
+    <section className="lg:hidden space-y-2" data-testid="home-mobile-dict-search" aria-label="Tìm nhanh">
+      <div className="flex h-12 items-center gap-1 rounded-2xl border border-border bg-surface pl-4 pr-1 shadow-(--ds-shadow-card) has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-focus">
         <Search className="mr-1 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
         <input
           ref={input}
@@ -80,10 +85,10 @@ export function MobileDictSearch() {
             if (event.key === 'Enter' && q) navigate(dictionaryPath);
             if (event.key === 'Escape') changeQuery('');
           }}
-          placeholder="Tra từ hoặc pinyin…"
-          aria-label="Tra từ"
+          placeholder="Tìm từ, tính năng…"
+          aria-label="Tra từ, pinyin hoặc tìm tính năng"
           data-testid="home-mobile-dict-input"
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-subtle [&::-webkit-search-cancel-button]:hidden"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink focus-visible:outline-none! focus-visible:shadow-none! placeholder:text-ink-subtle [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button type="button" onClick={() => { changeQuery(''); input.current?.focus(); }}
@@ -117,18 +122,27 @@ export function MobileDictSearch() {
           data-testid="home-mobile-dict-results"
           aria-live="polite"
         >
+          {pages.map(page => (
+            <li key={page.id}>
+              <Link to={page.path} data-testid={`home-search-page-${page.id}`}
+                className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-2">
+                <ArrowUpRight size={18} className="shrink-0 text-primary-text" aria-hidden="true" />
+                {page.title}
+              </Link>
+            </li>
+          ))}
           {hits === null ? (
             <li className="flex items-center justify-between gap-2 px-4 text-sm text-ink-muted">
               Chưa tải được từ điển.
               <button type="button" className="min-h-11 shrink-0 font-semibold text-primary-text"
                 onClick={() => { setResult(null); setRetry(n => n + 1); }}>Thử lại</button>
             </li>
-          ) : !hits?.length ? (
+          ) : !hits?.length && !pages.length ? (
             <li className="px-4 py-3 text-sm text-ink-muted">
               {hits ? 'Không tìm thấy từ phù hợp.' : 'Đang tra…'}
             </li>
           ) : (
-            hits.map(({ entry }) => (
+            hits?.map(({ entry }) => (
               <li key={`${entry.hanzi}-${entry.pinyin}`}>
                 <Link to={`/tu-dien?q=${encodeURIComponent(entry.hanzi)}`} className="flex items-center gap-3 px-4 py-3">
                   <span lang="zh-Hans" className="font-hanzi max-w-2/5 wrap-anywhere text-2xl text-ink">{entry.hanzi}</span>

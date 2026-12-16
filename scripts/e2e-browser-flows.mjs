@@ -938,6 +938,77 @@ async function runE2EFlows() {
     assert.equal(await lab.locator('.tone-word b').innerText(), missedChar);
     console.log('   ✓ Luyện thanh điệu không lộ đáp án và chỉ ôn lại câu sai.');
 
+    // A fresh browser checks the guest defaults independently of the classroom session.
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    guest.on('pageerror', error => pageErrors.push(error.message));
+    try {
+      const nav = (name) => guest.getByTestId(name);
+      await guest.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+      await nav('home-banner-cta-btn').waitFor();
+      await nav('home-picture-expand').click();
+      await nav('home-picture-link').waitFor();
+      await nav('home-picture-expand').click();
+      assert.equal(await nav('home-picture-link').isVisible(), false);
+      await nav('home-mobile-dict-input').fill('luyen thanh dieu');
+      await nav('home-search-page-practice-tones').waitFor();
+      await nav('home-mobile-dict-input').press('Escape');
+      const more = nav('app-tabbar-more-btn');
+      await more.click();
+      assert.equal(await nav('nav-teacher-exams-tab').count(), 0);
+      await nav('tabbar-customize').click();
+      assert.equal(await nav('pin-tones').getAttribute('aria-disabled'), 'true');
+      await nav('pin-lesson').click();
+      await nav('pin-tones').click();
+      await guest.keyboard.press('Escape');
+      await nav('app-tabbar-more-sheet').waitFor({ state: 'detached' });
+      assert.ok(await more.evaluate(el => document.activeElement === el));
+      await nav('student-tab-lesson-tab').waitFor();
+      await more.click();
+      await nav('tabbar-customize').click();
+      await nav('pin-lesson').click();
+      await nav('pin-tones').click();
+      await nav('nav-save').click();
+      await guest.reload({ waitUntil: 'domcontentloaded' });
+      await nav('nav-tones-tab').click();
+      await nav('practice-tone-drill-section').waitFor();
+      await more.click();
+      await nav('nav-settings-tab').click();
+      await guest.waitForURL('**/cai-dat');
+      await nav('settings-mobile-switch-role').waitFor();
+      await guest.setViewportSize({ width: 1280, height: 800 });
+      await nav('nav-tones').waitFor();
+      await nav('nav-customize').click();
+      await guest.getByRole('button', { name: 'Mặc định', exact: true }).click();
+      await nav('nav-save').click();
+      await nav('student-tab-lesson').waitFor();
+      await nav('nav-group-skill-listen-speak').click();
+      await nav('nav-tones').waitFor();
+      await nav('nav-drills').click();
+      await guest.waitForURL('**/luyen-tap/chon-bai');
+      const choices = nav('practice-exercise-cards-grid');
+      await choices.waitFor();
+      assert.equal(await choices.getByRole('button').count(), 7);
+      assert.equal(await nav('sentence-builder-arena').count(), 0);
+      await nav('practice-tab-phan-xa-thanh').click();
+      await nav('practice-tone-drill-section').waitFor();
+      assert.equal(await nav('nav-tones').getAttribute('aria-current'), 'page');
+      // Keyboard shortcuts must not select answers through the open navigation dialog.
+      await guest.setViewportSize({ width: 390, height: 844 });
+      await nav('nav-drills-tab').click();
+      await nav('practice-tab-trac-nghiem').click();
+      const activeQuiz = nav('speed-test-10-arena');
+      await activeQuiz.waitFor();
+      await more.click();
+      await nav('app-tabbar-more-sheet').waitFor();
+      await guest.keyboard.press('1');
+      await guest.keyboard.press('Escape');
+      await nav('app-tabbar-more-sheet').waitFor({ state: 'detached' });
+      assert.match(await activeQuiz.innerText(), /0\/10 câu/);
+      console.log('   ✓ Thu gọn trang chủ, tìm nhanh, hủy, lưu và đặt lại lối tắt, mở Cài đặt và chọn bài luyện.');
+    } finally {
+      await guest.close();
+    }
+
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime
     // =========================================================================
     console.log('4/4 [E2E] Kiểm tra API ghi lỗi trình duyệt (/api/client-errors)...');

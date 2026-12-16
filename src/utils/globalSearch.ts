@@ -1,5 +1,5 @@
 /**
- * Tìm kiếm chung cho ô tìm trên thanh trên cùng: trang và tính năng của web,
+ * Tìm kiếm chung trên thanh công cụ và trang chủ điện thoại: trang và tính năng của web,
  * từ trong bài học, bài đọc Shadowing. Từ điển được tra riêng (bất đồng bộ)
  * qua dictionaryClient, vì kho từ nạp trong worker.
  *
@@ -21,45 +21,87 @@ export interface SitePage {
 export const SITE_PAGES: SitePage[] = [
   {
     id: 'home',
-    title: 'Tổng quan',
-    subtitle: 'Tiến độ, nhiệm vụ hôm nay, chuỗi ngày học',
+    title: 'Trang chủ',
+    subtitle: 'Học tiếp và làm nhiệm vụ hôm nay',
     path: '/',
-    keywords: ['trang chu', 'tien do', 'thong ke', 'nhiem vu', 'chuoi ngay', 'dashboard'],
+    keywords: ['tong quan', 'hoc tiep', 'nhiem vu', 'dashboard'],
+  },
+  {
+    id: 'progress',
+    title: 'Tiến độ học tập',
+    subtitle: 'Lộ trình, lịch học, chuỗi ngày học và huy chương',
+    path: '/?muc=tien-do',
+    keywords: ['tien do', 'thong ke', 'thanh tich', 'ban do', 'streak', 'xp'],
+  },
+  {
+    id: 'pictures',
+    title: 'Học qua tranh',
+    subtitle: 'Xem thẻ, đoán từ và nghe theo chủ đề',
+    path: '/?tranh',
+    keywords: ['tu vung qua tranh', 'the tranh', 'hoc qua hinh anh', 'bo tranh'],
   },
   {
     id: 'lesson',
     title: 'Bài học · Học từ',
     subtitle: 'Thẻ từ vựng, nghĩa, ví dụ, chiết tự, ngữ pháp',
     path: '/hoc',
-    keywords: ['tu vung', 'hoc tu', 'slide', 'bai giang', 'chiet tu', 'ngu phap', 'tu di kem'],
+    keywords: ['bai hoc', 'tu vung', 'hoc tu', 'hoc tu vung', 'slide', 'bai giang', 'chiet tu', 'tu di kem'],
   },
   {
     id: 'writing',
     title: 'Bài học · Viết chữ',
     subtitle: 'Thứ tự nét, tập tô, viết tự do',
     path: '/viet-chu',
-    keywords: ['luyen viet', 'net', 'thu tu net', 'tap to', 'viet tay', 'mi tu cach'],
+    keywords: ['luyen viet chu han', 'luyen chu', 'viet chu', 'net', 'thu tu net', 'tap to', 'viet tay', 'mi tu cach'],
   },
   {
     id: 'dictionary',
-    title: 'Tra cứu & dịch',
+    title: 'Tra từ và dịch',
     subtitle: 'Từ điển HSK, dịch Trung – Việt, học qua liên kết video',
     path: '/tu-dien',
-    keywords: ['tu dien', 'dictionary', 'tra tu', 'tra nghia', 'viet tay', 'han viet', 'pinyin', 'dich cau', 'douyin', 'xiaohongshu', 'youtube'],
+    keywords: ['tu dien', 'dictionary', 'tra tu', 'tra cuu', 'tim tu', 'tra nghia', 'viet tay', 'han viet', 'pinyin', 'dich cau', 'douyin', 'xiaohongshu', 'youtube'],
   },
   {
     id: 'flashcard',
-    title: 'Flashcard',
+    title: 'Ôn Flashcard',
     subtitle: 'Ôn từ theo lịch nhắc lại, sổ lỗi sai',
     path: '/flashcard',
-    keywords: ['on tap', 'the', 'srs', 'ghi nho', 'nhac lai', 'so loi sai'],
+    keywords: ['on tap', 'the', 'on the', 'on tu vung', 'flash card', 'srs', 'ghi nho', 'nhac lai', 'so loi sai'],
+  },
+  {
+    id: 'reading',
+    title: 'Phòng đọc',
+    subtitle: 'Đọc theo cấp độ, tra từ và trả lời câu hỏi',
+    path: '/doc',
+    keywords: ['bai doc', 'doc hieu', 'hoc doc', 'luyen doc', 'doc truyen', 'doc sach', 'reading', '阅读'],
+  },
+  {
+    id: 'grammar',
+    title: 'Ngữ pháp HSK',
+    subtitle: 'Cấu trúc câu, ví dụ và bài tập theo cấp độ',
+    path: '/van-hoc',
+    keywords: ['ngu phap', 'ngu phap va van hoc', 'hoc ngu phap', 'mau cau', 'grammar', '语法'],
+  },
+  {
+    id: 'literature',
+    title: 'Văn học',
+    subtitle: 'Thơ Đường, thành ngữ và văn cổ có bản dịch',
+    path: '/van-hoc?muc=van-hoc',
+    keywords: ['tho duong', 'thanh ngu', 'tac pham', 'van hoc trung quoc', 'literature'],
+  },
+  {
+    id: 'dictation',
+    title: 'Nghe chép chính tả',
+    subtitle: 'Nghe mẫu và chép lại bằng chữ Hán',
+    path: '/chinh-ta',
+    keywords: ['nghe chep', 'viet chinh ta', 'luyen nghe', 'dictation', '听写'],
   },
   {
     id: 'shadowing',
-    title: 'Shadowing · Câu theo cấp',
-    subtitle: 'Nghe mẫu, nhại lại, chấm phát âm theo HSK 1–6',
+    title: 'Nghe và nhắc lại',
+    subtitle: 'Shadowing theo cấp độ HSK 1–6, chấm phát âm',
     path: '/shadowing',
-    keywords: ['nghe nhai', 'phat am', 'luyen noi', 'cham diem', 'doc theo', 'nghe chay'],
+    keywords: ['shadowing', 'cau theo cap', 'nghe nhai', 'phat am', 'hoc noi', 'nghe noi', 'luyen noi', 'cham diem', 'doc theo', 'nghe chay'],
   },
   {
     id: 'shadowing-passage',
@@ -80,21 +122,42 @@ export const SITE_PAGES: SitePage[] = [
     title: 'Shadowing · Video & Shorts',
     subtitle: 'Học qua video YouTube có phụ đề, nghe chép, Shorts',
     path: '/shadowing?che-do=video',
-    keywords: ['video', 'youtube', 'shorts', 'phu de', 'nghe chep'],
+    keywords: ['video', 'youtube', 'shorts', 'phu de', 'nghe chep video'],
+  },
+  {
+    id: 'practice-picker',
+    title: 'Bài luyện nhanh',
+    subtitle: 'Chọn bài luyện từ, câu, nghe, nói hoặc viết',
+    path: '/luyen-tap/chon-bai',
+    keywords: ['luyen tap', 'chon bai', 'luyen nhanh', 'bai luyen'],
+  },
+  {
+    id: 'practice',
+    title: 'Luyện thi HSK',
+    subtitle: 'Đề thi và bài luyện nghe, đọc, viết theo cấp độ',
+    path: '/luyen-tap',
+    keywords: ['hsk', 'thi thu hsk', 'on thi', 'luyen de hsk', 'kho de thi', 'ke sach', 'ky nang'],
+  },
+  {
+    id: 'personal-exams',
+    title: 'Đề cá nhân',
+    subtitle: 'Tải đề lên và làm bài trên thiết bị này',
+    path: '/luyen-tap/de-ca-nhan',
+    keywords: ['tai de', 'de thi rieng', 'nhap de', 'pdf', 'mp3'],
   },
   {
     id: 'practice-tones',
     title: 'Luyện nghe thanh điệu',
     subtitle: 'Nghe từng âm, ghép hai âm và ôn lại câu sai',
     path: '/luyen-tap/phan-xa-thanh',
-    keywords: ['luyen tap', 'bon thanh', '4 thanh', 'phan xa thanh', 'tone', '声调'],
+    keywords: ['luyen tap', 'hoc thanh dieu', 'thanh', 'bon thanh', '4 thanh', 'phan xa thanh', 'tone', '声调'],
   },
   {
     id: 'practice-hskk',
     title: 'Luyện nói HSKK',
     subtitle: 'Nghe nhắc lại, mô tả tranh và trả lời câu hỏi mở',
     path: '/luyen-tap/luyen-thi-hskk',
-    keywords: ['thi noi', 'khau ngu', 'hoi mo', '45 giay'],
+    keywords: ['hskk', 'luyen thi hskk', 'thi noi', 'khau ngu', 'hoi mo', '45 giay'],
   },
   {
     id: 'practice-builder',
@@ -111,6 +174,34 @@ export const SITE_PAGES: SitePage[] = [
     keywords: ['luyen tap', 'trac nghiem', 'kiem tra', 'quiz'],
   },
   {
+    id: 'practice-cloze',
+    title: 'Điền từ',
+    subtitle: 'Chọn từ hoặc lượng từ phù hợp với câu',
+    path: '/luyen-tap/dien-tu',
+    keywords: ['dien vao cho trong', 'cloze'],
+  },
+  {
+    id: 'practice-blind',
+    title: 'Viết chữ mù',
+    subtitle: 'Nhớ nét chữ Hán và dịch hai chiều',
+    path: '/luyen-tap/viet-chu-mu',
+    keywords: ['viet tu tri nho', 'viet mu', 'dich 2 chieu'],
+  },
+  {
+    id: 'practice-writing',
+    title: 'Chấm bài viết HSK',
+    subtitle: 'Đặt câu với từ khóa và nhận góp ý ngữ pháp',
+    path: '/luyen-tap/cham-viet-ai',
+    keywords: ['cham viet', 'bai viet', 'dat cau', 'sua cau'],
+  },
+  {
+    id: 'studyroom',
+    title: 'Học cùng bạn',
+    subtitle: 'Tạo phòng hoặc tham gia phòng học',
+    path: '/phong-hoc',
+    keywords: ['hoc cung', 'hoc nhom', 'phong hoc', 'ma phong', 'dau nhanh'],
+  },
+  {
     id: 'homework',
     title: 'Bài tập được giao',
     subtitle: 'Bài giáo viên giao cho lớp',
@@ -123,6 +214,20 @@ export const SITE_PAGES: SitePage[] = [
     subtitle: 'Thứ hạng trong lớp',
     path: '/bai-tap/leaderboard',
     keywords: ['xep hang', 'thu hang', 'diem lop', 'leaderboard'],
+  },
+  {
+    id: 'profile',
+    title: 'Hồ sơ và mục tiêu',
+    subtitle: 'Thông tin cá nhân, cấp HSK và nhắc học',
+    path: '/ho-so',
+    keywords: ['tai khoan', 'muc tieu', 'nhac nho', 'profile'],
+  },
+  {
+    id: 'settings',
+    title: 'Cài đặt',
+    subtitle: 'Giao diện, màu sắc và dữ liệu cá nhân',
+    path: '/cai-dat',
+    keywords: ['chu de', 'che do toi', 'theme', 'settings', 'quyen rieng tu'],
   },
   {
     id: 'teacher-builder',
@@ -145,6 +250,47 @@ export const SITE_PAGES: SitePage[] = [
 /** Gọn chuỗi để so khớp: bỏ dấu, chữ thường, gộp khoảng trắng. */
 export function foldForSearch(text: string): string {
   return stripDiacritics(text).replace(/\s+/g, ' ').trim();
+}
+
+// Khác với pinyin, không nối các từ khi tìm tên tính năng.
+const pageText = (value: string) => foldForSearch(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const pageIndex = SITE_PAGES.map(page => {
+  const title = pageText(page.title);
+  const aliases = page.keywords.map(pageText);
+  const words = new Set([title, ...aliases, pageText(page.subtitle)].join(' ').split(' '));
+  return { page, title, aliases, words };
+});
+
+export function searchPages(query: string, includeTeacher = false, limit = 4): SitePage[] {
+  const q = pageText(query);
+  if (!q || limit <= 0 || (q.length === 1 && hasHanzi(q))) return [];
+  const level = /^(?:(?:luyen|on) )?(?:(?:de thi|de|thi thu|thi) )?hsk ?([1-6])$/.exec(q)?.[1];
+  if (level) {
+    return [{
+      id: 'hsk-' + level,
+      title: 'Luyện đề HSK ' + level,
+      subtitle: 'Chọn đề thi hoặc luyện từng kỹ năng',
+      path: '/luyen-tap/sach/' + level,
+      keywords: [],
+    }];
+  }
+  const tokens = q.split(' ');
+  const matches = pageIndex
+    .filter(({ page }) => includeTeacher || !page.teacherOnly)
+    .map(({ page, title, aliases, words }) => {
+      const score = title === q ? 5
+        : aliases.includes(q) ? 4
+        : title.startsWith(q) ? 3
+        : title.includes(' ' + q) || aliases.some(alias => alias.startsWith(q)) ? 2
+        : tokens.every(token => words.has(token)) ? 1 : 0;
+      return { page, score };
+    })
+    .filter(hit => hit.score > 0)
+    .sort((a, b) => b.score - a.score);
+  // Có đúng tên thì bỏ kết quả chỉ trùng từ rời (ví dụ "điền từ" và "từ điển").
+  const minScore = matches[0]?.score >= 4 ? 2 : 1;
+  return matches.filter(hit => hit.score >= minScore)
+    .slice(0, limit).map(hit => hit.page);
 }
 
 /** Mọi từ của câu tìm đều phải có trong chuỗi. Trả về điểm (0 = không khớp). */
@@ -203,14 +349,7 @@ export function searchSite({
   const q = foldForSearch(raw);
   const isHanzi = hasHanzi(raw);
 
-  const pages = isHanzi
-    ? []
-    : SITE_PAGES.filter((p) => includeTeacher || !p.teacherOnly)
-        .map((p) => ({ p, s: matchScore(q, p.title, `${p.subtitle} ${p.keywords.join(' ')}`) }))
-        .filter((x) => x.s > 0)
-        .sort((a, b) => b.s - a.s)
-        .slice(0, limitPerGroup)
-        .map((x) => x.p);
+  const pages = searchPages(raw, includeTeacher, limitPerGroup);
 
   const lessonWords = slides
     .map((word, index) => {

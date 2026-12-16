@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Eye, EyeOff, Volume2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Volume2 } from 'lucide-react';
 import { dailyPictureIndex, PICTURE_WORDS } from '../../data/pictureWords';
 import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 import { ProgressiveImage } from '../ProgressiveImage';
 import { usePictureNavigation } from './usePictureNavigation';
 
 export function PicturePreview() {
+  const preview = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [hidden, setHidden] = useState(false);
   const index = selected ?? dailyPictureIndex();
@@ -19,13 +21,31 @@ export function PicturePreview() {
   }
   const { onKeyDown, swipe } = usePictureNavigation(move);
 
+  function togglePreview() {
+    setExpanded(!expanded);
+    // The summary often sits just above the bottom navigation.
+    if (!expanded) requestAnimationFrame(() => preview.current?.scrollIntoView({ block: 'nearest' }));
+  }
+
   return (
-    <section className="overview-picture" aria-labelledby="overview-picture-heading" onKeyDown={onKeyDown}>
+    <section ref={preview} className="overview-picture" aria-labelledby="overview-picture-heading" data-expanded={expanded}
+      onKeyDown={event => {
+        if (event.target instanceof Element && !event.target.closest('.overview-picture-summary')) onKeyDown(event);
+      }}>
       <header>
-        <h2 id="overview-picture-heading">Học qua tranh</h2>
-        <Link to={path} data-testid="home-picture-link">Xem bộ tranh <ArrowRight size={16}/></Link>
+        <h2 id="overview-picture-heading">
+          <span>Học qua tranh</span>
+          <button type="button" className="overview-picture-summary" data-testid="home-picture-expand"
+            aria-expanded={expanded} aria-controls="overview-picture-body overview-picture-tools overview-picture-all"
+            onClick={togglePreview}>
+            {!expanded && <ProgressiveImage src={card.image} alt="" width="60" height="44" />}
+            Học qua tranh
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+        </h2>
+        <Link id="overview-picture-all" to={path} data-testid="home-picture-link">Xem bộ tranh <ArrowRight size={16}/></Link>
       </header>
-      <div className="overview-postcard" {...swipe}>
+      <div id="overview-picture-body" className="overview-postcard" {...swipe}>
         <Link to={path} aria-label={'Mở thẻ tranh ' + card.word}>
           <ProgressiveImage src={card.image} alt={card.alt} width="800" height="500" />
         </Link>
@@ -40,7 +60,7 @@ export function PicturePreview() {
           <p data-testid="home-picture-meaning">{hidden ? '•••' : card.meaning}</p>
         </div>
       </div>
-      <div className="overview-picture-tools">
+      <div id="overview-picture-tools" className="overview-picture-tools">
         <button type="button" onClick={() => setHidden(!hidden)} data-testid="home-picture-toggle">
           {hidden ? <Eye size={17}/> : <EyeOff size={17}/>} {hidden ? 'Hiện nghĩa' : 'Ẩn nghĩa'}
         </button>

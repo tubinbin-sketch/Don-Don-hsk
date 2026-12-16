@@ -267,6 +267,7 @@ html[data-theme="classic"] .overview-mascot img {
   color: var(--token-primary-text);
 }
 .overview-picture { display: flex; flex-direction: column; }
+.overview-picture-summary { display: none; }
 .overview-postcard {
   touch-action: pan-y pinch-zoom;
   display: grid; grid-template-columns: 54% minmax(0, 1fr); gap: 1.35rem;
@@ -326,7 +327,7 @@ html[data-theme="classic"] .overview-mascot img {
   .overview-start button { padding-inline: 1rem; }
 }
 @container (width < 39rem) {
-  .overview-heading { margin-block: 0 .9rem; align-items: start; }
+  .overview-heading { margin-block: 0 .65rem; align-items: start; }
   .overview-heading h1 { font-size: clamp(1.15rem, 5.7cqi, 1.4rem); }
   .overview-heading p { margin-top: 0; font-size: .8rem; }
   .overview-heading [lang] { font-size: 1rem; }
@@ -339,7 +340,7 @@ html[data-theme="classic"] .overview-mascot img {
     mask-composite: intersect;
   }
   .overview .don-coins { bottom: 5.1rem; min-height: 34px; padding: .25rem .55rem; font-size: .72rem; }
-  .overview-copy { width: 100%; padding: 1.1rem; pointer-events: none; }
+  .overview-copy { width: 100%; padding: .85rem 1rem; pointer-events: none; }
   .overview-copy button { pointer-events: auto; }
   .overview-copy h2 { gap: .5rem; font-size: .84rem; }
   .overview-subject { display: none; }
@@ -353,13 +354,13 @@ html[data-theme="classic"] .overview-mascot img {
   }
   .overview-scene[data-stack=true] .overview-word > [lang] { max-width: 55%; font-size: min(11cqi, 3rem); }
   .overview-scene[data-stack=true] .overview-reading { margin-block: .35rem .1rem; }
-  .overview-word { margin-block: .85rem; max-width: 55%; gap: .3rem .55rem; }
+  .overview-word { margin-block: .6rem; max-width: 55%; gap: .3rem .55rem; }
   .overview-word > [lang] { font-size: min(14cqi, 3rem); }
   .overview-word > div { flex-basis: 5.1rem; }
   .overview-word p { font-size: .98rem; }
   .overview-word .overview-reading { font-size: 1.05rem; gap: .15rem; }
   .overview-reading button { background: transparent; }
-  .overview-steps { width: min(55%, 12rem); font-size: .76rem; margin-bottom: 1rem; }
+  .overview-steps { width: min(55%, 12rem); font-size: .76rem; margin-bottom: .75rem; }
   .overview-step-number { display: inline; }
   .overview-steps li:not([aria-current]) { display: none; }
   .overview-steps li[aria-current] { border: 0; text-align: left; padding: 0; font-weight: 600; }
@@ -367,18 +368,35 @@ html[data-theme="classic"] .overview-mascot img {
   .overview-start button { min-height: 2.8rem; padding-inline: .85rem; gap: .55rem; font-size: .88rem; justify-content: center; }
   .overview-start button:first-child { flex: 1; }
   .overview-start .overview-example-toggle { padding-inline: .8rem; font-size: .82rem; }
-  .overview-goals { padding: .4rem 1.15rem .95rem; font-size: .79rem; }
-  .overview-metrics { gap: .45rem 1rem; }
+  .overview-goals { padding: .15rem 1rem .75rem; font-size: .79rem; }
+  .overview-metrics { gap: .25rem 1rem; }
   .overview-metrics button { margin-right: auto; }
   .overview-goal-short { display: inline; }
   .overview-goal-full { display: none; }
   .overview-metrics [role="progressbar"] { order: 5; flex-basis: 100%; }
-  .overview-today > section { padding: .65rem 1rem .5rem; }
+  .overview-today { gap: .75rem; }
+  .overview-today > section { padding: .5rem 1rem .35rem; }
+  .overview-today header { min-height: 36px; margin-bottom: 0; }
   .overview-today h2 { font-size: 1.02rem; }
-  .overview-practice button, .overview-assignment button { gap: .6rem; font-size: .87rem; min-height: 3.8rem; }
+  .overview-practice button, .overview-assignment button { gap: .6rem; font-size: .87rem; min-height: 3.25rem; padding-block: .45rem; }
   .overview-practice button > span:nth-last-child(2) { font-size: .76rem; }
   .overview-symbol { width: 2.15rem; height: 2.15rem; }
   .overview-symbol svg { width: 17px; }
+  .overview-picture header { flex-wrap: wrap; gap: .2rem .5rem; }
+  .overview-picture h2 { flex: 1; }
+  .overview-picture h2 > span { display: none; }
+  .overview-picture-summary {
+    display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 44px;
+    text-align: left; font-weight: inherit; border-radius: .65rem;
+  }
+  .overview-picture-summary :is(img, .progressive-image-fallback) {
+    width: 3.75rem; height: 2.75rem; border-radius: .7rem; object-fit: cover; margin-right: .25rem;
+  }
+  .overview-picture-summary svg { color: var(--quiet); }
+  .overview-picture-summary[aria-expanded=true] > svg { transform: rotate(180deg); }
+  .overview-picture-summary[aria-expanded=false] > svg { margin-left: auto; }
+  .overview-today .overview-picture[data-expanded=false] { padding-block: .65rem; }
+  .overview-picture[data-expanded=false] :is(header a, .overview-postcard, .overview-picture-tools) { display: none; }
   .overview-postcard { gap: .85rem; }
   .overview-postcard .overview-reading { font-size: 1.5rem; }
   .overview-links { column-gap: 1.1rem; }
@@ -386,7 +404,6 @@ html[data-theme="classic"] .overview-mascot img {
 }
 @container (width < 21rem) {
   .overview-rename { width: 1.9rem; }
-  .overview-copy { padding: 1rem; }
   .overview-word > [lang] { font-size: 2.4rem; }
   .overview-word { max-width: 59%; gap: .4rem; }
   .overview-start { gap: .35rem; }
@@ -398,12 +415,22 @@ html[data-theme="classic"] .overview-mascot img {
   .overview-metrics button { gap: .35rem; }
   .overview-practice button { gap: .4rem; }
   .overview-quest-count { min-width: 3rem; }
+  .overview-tools > a > svg, .overview-tools .roadmap-short > button > svg { display: none; }
   .overview-picture header a { gap: .25rem; font-size: .75rem; }
 }
 @media (width < 64rem) {
-  .overview-links .overview-dictionary { display: none; }
+  .overview :is(button, a, input), .overview-picture { scroll-margin-block-end: calc(5rem + env(safe-area-inset-bottom)); }
 }
-@media (width < 40rem) { .overview { gap: .9rem; } }
+@container (width < 18rem) {
+  .overview .don-coins { width: 2.2rem; height: 2.2rem; font-size: 0; justify-content: center; padding: 0; gap: 0; }
+  .overview .overview-start button > svg { display: none; }
+}
+@media (width < 40rem) { .overview { gap: .75rem; } }
+@media (width < 40rem) and (height < 52rem) {
+  .overview { gap: .625rem; }
+  .overview .overview-tools { margin-top: 0; }
+  .overview-copy { padding-block: .7rem; }
+}
 
 .roadmap-full,.roadmap-short,.journey-sync { display:flex; align-items:center; gap:.4rem 1rem; flex-wrap:wrap; }
 .roadmap-full { background:var(--token-surface); padding:1rem 1.25rem; border:1px solid var(--token-border); border-radius:1.4rem; }
