@@ -15,6 +15,7 @@ import {
   generateContextualDialogue,
   getDailyStudyProgress,
   getInitialSrsRecords,
+  mergeRemoteFirestoreSrsIntoLocal,
   getMistakeNotebookList,
   HSK3_SENTENCE_BUILDER_CHALLENGES,
   extractUnlearnedPosCategories,
@@ -53,6 +54,37 @@ test('analyzeToneSandhi detects neutral tone (轻声), half-third tone rules, an
   const wennuanRes = analyzeToneSandhi('温暖', 'wēn nuǎn');
   assert.equal(wennuanRes.hasSandhi, false);
   assert.ok(wennuanRes.ruleBadge.includes('Chuẩn thanh điệu HSK 3.0'));
+});
+
+test('一 and 不 use the next syllable only, whether the spelling is joined or already spoken', () => {
+  for (const [hanzi, pinyin, original, spoken] of [
+    ['一杯水', 'yì bēi shuǐ', 'yī bēi shuǐ', 'yì bēi shuǐ'],
+    ['一起', 'yīqǐ', 'yī qǐ', 'yì qǐ'],
+    ['一起', 'yì qǐ', 'yī qǐ', 'yì qǐ'],
+    ['一年', 'yī nián', 'yī nián', 'yì nián'],
+    ['一位', 'yī wèi', 'yī wèi', 'yí wèi'],
+    ['一杯茶', 'yi1bei1cha2', 'yī bēi chá', 'yì bēi chá'],
+    ['一定', 'yídìng', 'yī dìng', 'yí dìng'],
+    ['不要', 'bùyào', 'bù yào', 'bú yào'],
+    ['不是', 'bú shì', 'bù shì', 'bú shì'],
+    ['你好', 'nǐhǎo', 'nǐ hǎo', 'ní hǎo'],
+  ]) {
+    const result = analyzeToneSandhi(hanzi, pinyin);
+    assert.equal(result.hasSandhi, true, hanzi);
+    assert.equal(result.originalPinyin, original, hanzi);
+    assert.equal(result.spokenPinyin, spoken, hanzi);
+  }
+  assert.doesNotMatch(analyzeToneSandhi('一杯水', 'yì bēi shuǐ').explanationVi, /yí/);
+});
+
+test('isolated characters, ordinals, counting and pause boundaries do not trigger changes', () => {
+  for (const [hanzi, pinyin] of [
+    ['一', 'yī'], ['第一', 'dì yī'], ['第一天', 'dìyī tiān'], ['一二三', 'yī èr sān'],
+    ['周一见', 'zhōu yī jiàn'], ['星期一去', 'xīng qī yī qù'], ['一年级', 'yī nián jí'],
+    ['一月一日', 'yī yuè yī rì'], ['一号', 'yī hào'],
+    ['不', 'bù'], ['不来', 'bù lái'], ['不，去', 'bù, qù'], ['一。天', 'yī. tiān'],
+    ['你！好', 'nǐ! hǎo'], ['好，吃', 'hǎo, chī'], ['一起', ''], ['一起', 'yī'],
+  ]) assert.equal(analyzeToneSandhi(hanzi, pinyin).hasSandhi, false, hanzi);
 });
 
 test('Spaced Repetition (SRS) 4-level ratings filter difficult words into Mistake Notebook (错题本)', () => {
@@ -535,4 +567,14 @@ test('Daily streak counts only days with real reviews (opening the app is not en
     g.window = prevWindow;
     g.localStorage = prevStorage;
   }
+});
+
+test('undo of a first review does not reappear in the mistake book on the next sync', () => {
+  const word = INITIAL_VOCAB_SLIDES[0];
+  const initial = { wordId: word.id, hanzi: word.hanzi, learned: false, intervalDays: 0, easeFactor: 2.5, repetitions: 0, dueAt: 0 };
+  assert.deepEqual(mergeRemoteFirestoreSrsIntoLocal([word], { [word.id]: initial }), {});
+  const due = { ...initial, repetitions: 1, dueAt: 70000, easeFactor: 1.3 };
+  const records = mergeRemoteFirestoreSrsIntoLocal([word], { [word.id]: due });
+  assert.equal(records[word.id].inMistakeBook, true);
+  assert.equal(records[word.id].nextReviewTimestamp, due.dueAt);
 });

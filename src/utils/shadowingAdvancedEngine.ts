@@ -4,9 +4,10 @@
  */
 import type { VocabSlide } from '../data/chineseData';
 import { CHAR_META_DICTIONARY, SMART_HANZI_DICTIONARY } from './chineseEngine';
-import { alignPinyinToChars, getPinyinTone, splitPinyinSyllables } from './lessonInsights';
+import { alignPinyinToChars } from './pinyinSyllables';
+import { analyzeConnectedTones, type ToneSandhiRuleHit } from './toneSandhi';
 import { getContextualPinyin, getPinyinSyllableArrayForHanzi } from './polyphonicTts';
-import { scoreBestAlternative, type SentenceScore, type SyllableScore, toneless } from './pronunciationScoring';
+import { scoreBestAlternative, type SentenceScore, type SyllableScore } from './pronunciationScoring';
 import { parseHskLevel, type HskLevel } from './shadowing';
 
 /** Nghĩa tạm khi từ điển không có từ này. Giao diện nên ẩn nó thay vì hiển thị. */
@@ -48,22 +49,8 @@ export const SHADOWING_SPEED_OPTIONS = [
   { value: 1.25, label: '1.25×', hint: 'Nhanh phản xạ' },
 ] as const;
 
-export interface ToneSandhiRuleHit {
-  /** Word or character sequence where sandhi occurs (e.g. "你好", "不对", "一个") */
-  phrase: string;
-  /** Original citation pinyin (e.g. "nǐ hǎo") */
-  originalPinyin: string;
-  /** Spoken surface pinyin after sandhi (e.g. "ní hǎo") */
-  spokenPinyin: string;
-  /** Rule category */
-  ruleType: 'third-tone' | 'bu-sandhi' | 'yi-sandhi';
-  /** Pedagogical explanation in Vietnamese */
-  explanationVi: string;
-  /** Character start index in the sentence (Hanzi-only index) */
-  startHanziIndex: number;
-  /** Character end index (inclusive, Hanzi-only index) */
-  endHanziIndex: number;
-}
+export { changeSyllableTone } from './pinyinSyllables';
+export type { ToneSandhiRuleHit } from './toneSandhi';
 
 export interface ProsodyAnalysis {
   /** Sentence with "/" (short pause) and "//" (clause/sentence boundary) inserted */
@@ -204,91 +191,12 @@ export function toSimplifiedHanzi(text: string): string {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Tone Conversion Helpers for Tone Sandhi                                    */
-/* -------------------------------------------------------------------------- */
-
-const VOWEL_TONE_TABLE: Record<string, [string, string, string, string, string]> = {
-  a: ['a', 'ā', 'á', 'ǎ', 'à'],
-  e: ['e', 'ē', 'é', 'ě', 'è'],
-  i: ['i', 'ī', 'í', 'ǐ', 'ì'],
-  o: ['o', 'ō', 'ó', 'ǒ', 'ò'],
-  u: ['u', 'ū', 'ú', 'ǔ', 'ù'],
-  ü: ['ü', 'ǖ', 'ǘ', 'ǚ', 'ǜ'],
-};
-
-const MARKED_TO_BASE_VOWEL: Record<string, string> = {};
-for (const [base, forms] of Object.entries(VOWEL_TONE_TABLE)) {
-  for (const f of forms) {
-    MARKED_TO_BASE_VOWEL[f] = base;
-  }
-}
-
-/**
- * Changes the tone mark of a single Pinyin syllable to `newTone` (1..4, or 0/5 for neutral).
- */
-export function changeSyllableTone(syllable: string, newTone: 1 | 2 | 3 | 4 | 5): string {
-  if (!syllable) return syllable;
-  const chars = Array.from(syllable.normalize('NFC'));
-  let replacedIdx = -1;
-  let baseVowel = '';
-
-  for (let i = 0; i < chars.length; i++) {
-    const lower = chars[i].toLowerCase();
-    if (MARKED_TO_BASE_VOWEL[lower] && lower !== MARKED_TO_BASE_VOWEL[lower]) {
-      replacedIdx = i;
-      baseVowel = MARKED_TO_BASE_VOWEL[lower];
-      break;
-    }
-  }
-
-  const toneIdx = newTone === 5 ? 0 : newTone;
-  if (replacedIdx >= 0 && baseVowel) {
-    const isUpper = chars[replacedIdx] !== chars[replacedIdx].toLowerCase();
-    const nextChar = VOWEL_TONE_TABLE[baseVowel][toneIdx];
-    chars[replacedIdx] = isUpper ? nextChar.toUpperCase() : nextChar;
-    return chars.join('');
-  }
-
-  // If no existing mark was found, place mark on standard Pinyin nucleus rule (a > e > ou > last vowel)
-  const plain = chars.join('');
-  const lowerPlain = plain.toLowerCase();
-  let targetPos = -1;
-  if (lowerPlain.includes('a')) targetPos = lowerPlain.indexOf('a');
-  else if (lowerPlain.includes('e')) targetPos = lowerPlain.indexOf('e');
-  else if (lowerPlain.includes('ou')) targetPos = lowerPlain.indexOf('o');
-  else {
-    for (let i = lowerPlain.length - 1; i >= 0; i--) {
-      if (VOWEL_TONE_TABLE[lowerPlain[i]]) {
-        targetPos = i;
-        break;
-      }
-    }
-  }
-  if (targetPos >= 0) {
-    const v = lowerPlain[targetPos];
-    const isUpper = chars[targetPos] !== v;
-    const marked = VOWEL_TONE_TABLE[v][toneIdx];
-    chars[targetPos] = isUpper ? marked.toUpperCase() : marked;
-  }
-  return chars.join('');
-}
-
-/* -------------------------------------------------------------------------- */
 /* Tone Sandhi & Prosody Engine                                               */
 /* -------------------------------------------------------------------------- */
 
 const HANZI_RE = /[\u3400-\u9fff]/;
 const CLAUSE_BREAK_RE = /[，、；：,:;]/;
 const SENTENCE_END_RE = /[。！？!?.…]/;
-
-const CITATION_TONE3_CHARS = new Set([
-  '你', '好', '我', '很', '小', '可', '以', '水', '果', '老', '师', '早', '起', '跑',
-  '洗', '澡', '手', '表', '管', '理', '展', '览', '馆', '演', '讲', '草', '稿', '友',
-  '好', '理', '解', '永', '远', '美', '好', '只', '有', '旅', '游', '买', '米', '雨',
-  '伞', '体', '检', '产', '品', '处', '理', '影', '响', '勇', '敢', '感', '想', '法',
-  '语', '喜', '欢', '请', '等', '哪', '里', '几', '口', '姐', '每', '晚', '冷', '想',
-  '把', '写', '给', '打', '久', '尺', '本', '笔', '五', '九', '两', '百', '秒',
-]);
 
 /**
  * Analyzes a Chinese sentence + Pinyin for:
@@ -298,114 +206,14 @@ const CITATION_TONE3_CHARS = new Set([
  * 4. Prosody pause markers (`/` and `//`) and Sentence Stress indices.
  */
 export function analyzeToneSandhiAndProsody(hanzi: string, pinyin: string): ProsodyAnalysis {
+  return analyzeSentence(hanzi, pinyin).prosody;
+}
+
+function analyzeSentence(hanzi: string, pinyin: string) {
   const rawChars = Array.from(hanzi || '');
-  const hanziRawPositions: number[] = [];
-  const hanziChars: string[] = [];
-  rawChars.forEach((c, rawIdx) => {
-    if (HANZI_RE.test(c)) {
-      hanziChars.push(c);
-      hanziRawPositions.push(rawIdx);
-    }
-  });
-  const autoSyls = getPinyinSyllableArrayForHanzi(hanzi);
-  const alignedCandidate = pinyin ? alignPinyinToChars(pinyin, hanziChars.length) : null;
-  const alignedSyls =
-    alignedCandidate && alignedCandidate.length === hanziChars.length
-      ? alignedCandidate
-      : autoSyls;
-
-  const citationSyls = hanziChars.map((ch, idx) => {
-    const rawSyl = alignedSyls[idx] || autoSyls[idx] || CHAR_META_DICTIONARY[ch]?.pinyin || '';
-    return rawSyl;
-  });
-
-  const spokenSyls = [...citationSyls];
-  const sandhiRules: ToneSandhiRuleHit[] = [];
-
-  for (let i = 0; i < hanziChars.length - 1; i++) {
-    // Tone sandhi never crosses punctuation or pause boundaries (e.g., "你好！请问")
-    const betweenSlice = rawChars.slice(hanziRawPositions[i] + 1, hanziRawPositions[i + 1]).join('');
-    if (betweenSlice.trim().length > 0) {
-      continue;
-    }
-
-    const ch1 = hanziChars[i];
-    const ch2 = hanziChars[i + 1];
-    const syl1 = citationSyls[i] || '';
-    const syl2 = citationSyls[i + 1] || '';
-    const tone1 = getPinyinTone(syl1);
-    const tone2 = getPinyinTone(syl2);
-    const base1 = toneless(syl1);
-
-    // Rule A: 不 (bù) before Tone 4 -> bú
-    if (ch1 === '不' && tone2 === 4) {
-      const orig1 = changeSyllableTone(syl1 || 'bù', 4);
-      const spoken1 = changeSyllableTone(syl1 || 'bù', 2);
-      spokenSyls[i] = spoken1;
-      sandhiRules.push({
-        phrase: `${ch1}${ch2}`,
-        originalPinyin: `${orig1} ${syl2}`,
-        spokenPinyin: `${spoken1} ${syl2}`,
-        ruleType: 'bu-sandhi',
-        explanationVi: `Biến điệu của “不”: đứng trước thanh 4 (${ch2} - ${syl2}), “不 (bù)” đọc nâng lên thành thanh 2 “${spoken1}”.`,
-        startHanziIndex: i,
-        endHanziIndex: i + 1,
-      });
-      continue;
-    }
-
-    // Rule B: 一 (yī) sandhi before Tone 4 -> yí, before Tone 1/2/3 -> yì
-    // Skip ordinal numbers like 第一 (dì-yī), 初一 (chūyī), 唯一 (wéiyī)
-    const prevChar = i > 0 ? hanziChars[i - 1] : '';
-    const isOrdinalYi = prevChar === '第' || prevChar === '初' || prevChar === '唯' || prevChar === '统';
-    if (ch1 === '一' && !isOrdinalYi && (tone2 === 1 || tone2 === 2 || tone2 === 3 || tone2 === 4)) {
-      const orig1 = changeSyllableTone(syl1 || 'yī', 1);
-      if (tone2 === 4) {
-        const spoken1 = changeSyllableTone(syl1 || 'yī', 2);
-        spokenSyls[i] = spoken1;
-        sandhiRules.push({
-          phrase: `${ch1}${ch2}`,
-          originalPinyin: `${orig1} ${syl2}`,
-          spokenPinyin: `${spoken1} ${syl2}`,
-          ruleType: 'yi-sandhi',
-          explanationVi: `Biến điệu của “一”: đứng trước thanh 4 (${ch2} - ${syl2}), “一 (yī)” biến thành thanh 2 “${spoken1}”.`,
-          startHanziIndex: i,
-          endHanziIndex: i + 1,
-        });
-      } else {
-        const spoken1 = changeSyllableTone(syl1 || 'yī', 4);
-        spokenSyls[i] = spoken1;
-        sandhiRules.push({
-          phrase: `${ch1}${ch2}`,
-          originalPinyin: `${orig1} ${syl2}`,
-          spokenPinyin: `${spoken1} ${syl2}`,
-          ruleType: 'yi-sandhi',
-          explanationVi: `Biến điệu của “一”: đứng trước thanh ${tone2} (${ch2} - ${syl2}), “一 (yī)” biến thành thanh 4 “${spoken1}”.`,
-          startHanziIndex: i,
-          endHanziIndex: i + 1,
-        });
-      }
-      continue;
-    }
-
-    // Rule C: 3 + 3 -> 2 + 3 (including cases where the input Pinyin already wrote ní hǎo for 你好)
-    const isUnderlyingTone3First =
-      tone1 === 3 || (tone1 === 2 && CITATION_TONE3_CHARS.has(ch1) && base1 !== 'yi' && base1 !== 'bu');
-    if (isUnderlyingTone3First && tone2 === 3) {
-      const orig1 = changeSyllableTone(syl1, 3);
-      const spoken1 = changeSyllableTone(syl1, 2);
-      spokenSyls[i] = spoken1;
-      sandhiRules.push({
-        phrase: `${ch1}${ch2}`,
-        originalPinyin: `${orig1} ${syl2}`,
-        spokenPinyin: `${spoken1} ${syl2}`,
-        ruleType: 'third-tone',
-        explanationVi: `Quy tắc 2 thanh 3 đi liền (3 + 3 → 2 + 3): “${ch1}${ch2}” (${orig1} ${syl2}) phát âm thực tế là “${spoken1} ${syl2}”.`,
-        startHanziIndex: i,
-        endHanziIndex: i + 1,
-      });
-    }
-  }
+  const hanziChars = rawChars.filter(c => HANZI_RE.test(c));
+  const aligned = alignPinyinToChars(pinyin, hanziChars.length) ?? getPinyinSyllableArrayForHanzi(hanzi);
+  const { citation, spoken, sandhiRules } = analyzeConnectedTones(hanzi, aligned);
 
   // Compute prosody pauses ('/' and '//') and primary sentence stress
   const pauseAfterHanziIndices: Record<number, '/' | '//'> = {};
@@ -488,13 +296,14 @@ export function analyzeToneSandhiAndProsody(hanzi: string, pinyin: string): Pros
     }
   }
 
-  return {
+  const prosody: ProsodyAnalysis = {
     annotatedHanzi: annotatedHanzi.replace(/\s+/g, ' ').trim(),
     sandhiRules,
     stressedHanziIndices: Array.from(stressedSet).sort((a, b) => a - b),
     pauseAfterHanziIndices,
-    spokenPinyinLine: spokenSyls.filter(Boolean).join(' '),
+    spokenPinyinLine: spoken.filter(Boolean).join(' '),
   };
+  return { citation, spoken, prosody };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -775,7 +584,7 @@ export function getHskBadgeClass(wordHskLevel: number): string {
 /**
  * Greedy maximum-matching word tokenizer for Shadowing sentences with full HSK level,
  * Simplified/Traditional script, Tone Sandhi, and Prosody alignment.
- * Always guarantees 100% character Pinyin coverage via `pinyin-pro` (`{ toneType: 'symbol', type: 'array' }`).
+ * Fall back to contextual pinyin when the provided syllables cannot be aligned.
  */
 export function tokenizeShadowSentenceWithHsk(
   hanzi: string,
@@ -785,17 +594,8 @@ export function tokenizeShadowSentenceWithHsk(
   words: TokenizedShadowWord[];
   prosody: ProsodyAnalysis;
 } {
-  const autoSyls = getPinyinSyllableArrayForHanzi(hanzi);
   const rawChars = Array.from(hanzi || '');
-  const hanziOnly = rawChars.filter((c) => HANZI_RE.test(c));
-  const alignedCandidate = pinyin ? alignPinyinToChars(pinyin, hanziOnly.length) : null;
-  const alignedCitationSyls =
-    alignedCandidate && alignedCandidate.length === hanziOnly.length
-      ? alignedCandidate
-      : autoSyls;
-  const resolvedFullPinyin = alignedCitationSyls.join(' ');
-  const prosody = analyzeToneSandhiAndProsody(hanzi, resolvedFullPinyin);
-  const alignedSpokenSyls = splitPinyinSyllables(prosody.spokenPinyinLine);
+  const { citation, spoken, prosody } = analyzeSentence(hanzi, pinyin);
 
   const knownVocabSet = new Set<string>([
     ...Object.keys(CORE_WORD_META),
@@ -850,17 +650,14 @@ export function tokenizeShadowSentenceWithHsk(
     const charItems = Array.from(wordStr).map((c, offset) => {
       const hIndex = startH + offset;
       const charPy =
-        autoSyls[hIndex] ||
-        alignedCitationSyls[hIndex] ||
+        citation[hIndex] ||
         CHAR_META_DICTIONARY[c]?.pinyin ||
         getContextualPinyin(c);
       return {
         char: c,
         traditionalChar: toTraditionalHanzi(c),
         pinyin: charPy,
-        spokenPinyin:
-          alignedSpokenSyls[hIndex] ||
-          charPy,
+        spokenPinyin: spoken[hIndex] || charPy,
         hanziIndex: hIndex,
       };
     });

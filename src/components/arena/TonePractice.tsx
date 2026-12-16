@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, Headphones, RotateCcw, Snail, Volume2, X } from 'lucide-react';
+import { cancelChineseSpeech, speakChineseAsync } from '../../utils/speech';
+import { buildRound, optionReading, pairedTones, singleTones, type ToneWord } from './toneDrill';
+import './tone-practice.css';
+
+const paths = ['', 'M4 5H48', 'M4 17 Q20 22 48 3', 'M4 10 Q26 38 48 4', 'M4 4 Q16 4 48 23', 'M22 14h8'];
+const names = ['', 'Cao ngang', 'Đi lên', 'Xuống rồi lên', 'Đi xuống', 'Nhẹ'];
+
+function Contour({ tone }: { tone: number }) {
+  return <svg aria-hidden="true" viewBox="0 0 52 28" width="46" height="26">
+    <path d={paths[tone]} fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+  </svg>;
+}
+
+function toneLabel(pattern: string) {
+  return 'Thanh ' + pattern.split('-').map(t => t === '5' ? 'nhẹ' : t).join(' + ');
+}
+
+export default function TonePractice() {
+  const [pairs, setPairs] = useState(false);
+  const [round, setRound] = useState(() => buildRound(singleTones));
+  const [index, setIndex] = useState(0);
+  const [missed, setMissed] = useState<ToneWord[]>([]);
+  const [answer, setAnswer] = useState('');
+  const [playing, setPlaying] = useState('');
+  const [unavailable, setUnavailable] = useState(false);
+  const [showWord, setShowWord] = useState(false);
+  const generation = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const question = round[index];
+  const count = index + Number(!!answer);
+  const correct = count - missed.length;
+  const finished = !question;
+  const modeWords = pairs ? pairedTones : singleTones;
+
+  useEffect(() => () => {
+    generation.current++;
+    cancelChineseSpeech();
+  }, []);
+
+  function stop() {
+    generation.current++;
+    cancelChineseSpeech();
+    setPlaying('');
+    setUnavailable(false);
+  }
+  function play(word: ToneWord, id: string, speed = .92) {
+    const request = ++generation.current;
+    setPlaying(id);
+    setUnavailable(false);
+    void speakChineseAsync(word.hanzi, speed, {
+      onUnavailable() { if (generation.current === request) setUnavailable(true); },
+    }).finally(() => { if (generation.current === request) setPlaying(''); });
+  }
+  function moveTo(i: number) {
+    stop();
+    setShowWord(false);
+    setAnswer('');
+    setIndex(i);
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      if ((heading.current?.getBoundingClientRect().top ?? 100) < 76) {
+        heading.current?.scrollIntoView({ block: 'start' });
+      }
+    });
+  }
+  function start(words: ToneWord[], withPairs = pairs) {
+    setPairs(withPairs);
+    setRound(buildRound(words));
+    setMissed([]);
+    moveTo(0);
+  }
+  function choose(pattern: string) {
+    if (answer) return;
+    setAnswer(pattern);
+    if (pattern !== question.answer) setMissed(prev => [...prev, question.word]);
+    requestAnimationFrame(() => {
+      const button = next.current;
+      if (!button) return;
+      button.focus({ preventScroll: true });
+      if (button.getBoundingClientRect().bottom > window.innerHeight - 90) {
+        button.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  return <section className="tone-lab" data-testid="practice-tone-drill-section" aria-labelledby="tone-title">
+    <header className="tone-top">
+      <h2 id="tone-title" ref={heading} tabIndex={-1}>Luyện nghe thanh điệu</h2>
+      <div role="group" aria-label="Kiểu bài nghe">
+        <button type="button" aria-pressed={!pairs} onClick={() => { if (pairs) start(singleTones, false); }}>Một âm</button>
+        <button type="button" aria-pressed={pairs} onClick={() => { if (!pairs) start(pairedTones, true); }}>Hai âm</button>
+      </div>
+    </header>
+    <div className="tone-layout">
+      <div className="tone-session">
+        <div className="tone-progress" aria-live="polite">
+          <span>{finished ? 'Hoàn tất' : 'Câu ' + (index + 1) + ' / ' + round.length}</span>
+          <div aria-hidden="true">{round.map((q, i) => <i key={q.word.hanzi}
+            data-state={i < count ? missed.includes(q.word) ? 'miss' : 'hit' : i === index ? 'now' : ''}/>)}</div>
+          <span>{correct} đúng</span>
+        </div>
+        {finished ? <div className="tone-summary" role="status">
+          <img alt="" src="/illustrations/words/cheer.webp" width="220" height="132"/>
+          <h3>Bạn nghe đúng {correct}/{round.length} câu</h3>
+          {!!missed.length && <p>Cần luyện thêm {missed.map(w => w.hanzi + ' (' + w.reading + ')').join(', ')}.</p>}
+          <div className="tone-controls">
+            {!!missed.length && <button type="button" className="tone-main" onClick={() => start(missed)}>
+              <Headphones size={18}/> Ôn {missed.length} câu sai
+            </button>}
+            {!pairs && !missed.length && <button type="button" className="tone-main" onClick={() => start(pairedTones, true)}>
+              Luyện hai âm <ArrowRight size={18}/>
+            </button>}
+            <button type="button" onClick={() => start(modeWords)}><RotateCcw size={17}/> Làm lại từ đầu</button>
+          </div>
+        </div> : <>
+          <div className="tone-listen">
+            <div>
+              <h3>{pairs ? 'Hai âm mang thanh nào?' : 'Bạn nghe thấy thanh nào?'}</h3>
+              <div className="tone-controls">
+                <button className="tone-main" type="button" data-testid="tone-play" onClick={() => play(question.word, 'normal')}>
+                  <Volume2 size={20}/> {playing === 'normal' ? 'Đang phát' : 'Nghe mẫu'}
+                </button>
+                <button type="button" onClick={() => play(question.word, 'slow', .66)}>
+                  <Snail size={18}/> {playing === 'slow' ? 'Đang phát' : 'Nghe chậm'}
+                </button>
+              </div>
+              {showWord || answer || unavailable
+                ? <p className="tone-word"><b className="font-hanzi" lang="zh-Hans">{question.word.hanzi}</b> · {question.word.meaning}</p>
+                : <button className="tone-reveal" type="button" onClick={() => setShowWord(true)}>Gợi ý chữ Hán</button>}
+            </div>
+          </div>
+          {unavailable && <p className="tone-warning" role="alert">Không phát được âm mẫu. Kiểm tra mạng rồi nhấn nghe lại.</p>}
+          <div className="tone-choices" role="group" aria-label="Chọn thanh điệu">
+            {question.options.map(option => {
+              const right = !!answer && option === question.answer;
+              const wrong = answer === option && !right;
+              return <button key={option} type="button" disabled={!!answer}
+                data-testid={'tone-option-' + option} data-mark={right ? 'right' : wrong ? 'wrong' : ''}
+                onClick={() => choose(option)}>
+                <span className="tone-lines">{option.split('-').map((t, i) => <Contour key={i} tone={Number(t)}/>)}</span>
+                <strong>{toneLabel(option)}</strong>
+                <small>{pairs ? optionReading(question.word, option) : names[Number(option)]}</small>
+                {right ? <Check aria-label="Đúng" size={18}/> : wrong && <X aria-label="Sai" size={18}/>}
+              </button>;
+            })}
+          </div>
+          {answer && <div className="tone-result">
+            <p role="status"><strong>{answer === question.answer ? 'Đúng rồi!' : 'Cùng nghe lại nhé.'} <span lang="zh-Latn">{question.word.reading}</span> · {toneLabel(question.answer)}</strong>
+              {question.word.tip}</p>
+            <button type="button" ref={next} className="tone-main" onClick={() => moveTo(index + 1)}>
+              {index + 1 === round.length ? 'Xem kết quả' : 'Câu tiếp'} <ArrowRight size={18}/>
+            </button>
+          </div>}
+        </>}
+      </div>
+      <details className="tone-guide" open>
+        <summary><Headphones size={19} aria-hidden="true"/> Nghe thử bốn thanh <ChevronDown size={18}/></summary>
+        {singleTones.map((w, i) => <button key={w.hanzi} type="button" data-playing={playing === w.hanzi}
+          onClick={() => play(w, w.hanzi)}>
+          <Contour tone={i + 1}/>
+          <b className="font-hanzi" lang="zh-Hans">{w.hanzi}</b>
+          <span><strong>{w.reading} · {w.meaning}</strong><small>Thanh {i + 1} · {names[i + 1]}</small></span>
+          <Volume2 size={19}/>
+        </button>)}
+      </details>
+    </div>
+    {finished && unavailable && <p className="tone-warning" role="alert">Không phát được âm mẫu. Kiểm tra mạng rồi nhấn nghe lại.</p>}
+  </section>;
+}

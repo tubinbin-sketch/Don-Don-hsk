@@ -46,6 +46,21 @@ test('pinyin transcripts (with or without tone marks) are matched', () => {
   assert.ok(plain.score >= 90, `plain ${plain.score}`);
 });
 
+test('numbered pinyin distinguishes a wrong tone from an unspecified one', () => {
+  const correct = scoreSentence('水', 'shuǐ', 'shui3');
+  assert.equal(correct.score, scoreSentence('水', 'shuǐ', 'shuǐ').score);
+  assert.equal(correct.syllables[0].status, 'good');
+  for (const spoken of ['shui1', 'shui5']) {
+    const wrong = scoreSentence('水', 'shuǐ', spoken);
+    assert.equal(wrong.syllables[0].reason, 'tone');
+    assert.equal(wrong.syllables[0].status, 'warn');
+    assert.equal(wrong.score, scoreSentence('水', 'shuǐ', 'shuī').score);
+  }
+  assert.deepEqual(scoreSentence('你好', 'ni3hao3', 'ni3hao4').syllables.map(s => s.status), ['good', 'warn']);
+  assert.equal(scoreSentence('绿', 'lǜ', 'lv4').syllables[0].status, 'good');
+  assert.equal(scoreSentence('绿', 'lǜ', 'lu4').syllables[0].reason, 'final');
+});
+
 test('typical Vietnamese initial confusion (sh → s) is flagged', () => {
   const r = scoreSentence('是', 'shì', '四');
   assert.equal(r.syllables[0].reason, 'initial');

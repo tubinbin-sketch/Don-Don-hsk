@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Volume2 } from 'lucide-react';
 import { MicSession, classifyMicError, MIC_ISSUE_TEXT } from '../../utils/micCapture';
-import { alignPinyinToChars, getPinyinTone } from '../../utils/lessonInsights';
+import { alignPinyinToChars, getPinyinTone } from '../../utils/pinyinSyllables';
+import { analyzeConnectedTones } from '../../utils/toneSandhi';
+import { tonePlaybackText } from '../../utils/tonePlayback';
 import { contourFeedback, gradeContour, pitchTrace, toneShape, toneAdvice } from '../../utils/toneShape';
 import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 
@@ -11,25 +13,32 @@ function line(points: number[]) {
 
 export default function ToneCoach({ hanzi, pinyin, start = 0 }: { hanzi: string; pinyin: string; start?: number }) {
   const chars = hanzi.match(/\p{Script=Han}/gu) || [];
-  const readings = alignPinyinToChars(pinyin, chars.length);
+  const aligned = alignPinyinToChars(pinyin, chars.length);
   const [index, setIndex] = useState(start >= 0 && start < chars.length ? start : 0);
   const [scores, setScores] = useState<Record<number, number>>({});
   const weakest = Object.keys(scores).map(Number).sort((a, b) => scores[a] - scores[b])[0];
-  if (!readings?.length) return <button className="study-btn" onClick={() => speakChinese(hanzi, .7)}>Nghe và nhắc lại</button>;
+  if (!aligned?.length) return <button type="button" className="study-btn" onClick={() => speakChinese(hanzi, .7)}>Nghe và nhắc lại</button>;
+  const { citation: readings, spoken } = analyzeConnectedTones(hanzi, aligned);
+  const active = index < chars.length ? index : 0;
   return <div className="tone-coach">
     {chars.length > 1 && <div className="tone-chips" aria-label="Chọn âm để luyện">
-      {chars.map((c,i) => <button type="button" key={i} aria-pressed={index === i} onClick={() => { cancelChineseSpeech(); setIndex(i); }}>
+      {chars.map((c,i) => <button type="button" key={i} aria-pressed={active === i} onClick={() => { cancelChineseSpeech(); setIndex(i); }}>
         <span className="font-hanzi" lang="zh-Hans">{c}</span> {readings[i]}{scores[i] != null && <small> · {scores[i]}/100</small>}
       </button>)}
     </div>}
     {chars.length > 1 && weakest != null && scores[weakest] < 80 && index !== weakest &&
       <button type="button" className="guided-skip" onClick={() => { cancelChineseSpeech(); setIndex(weakest); }}>Luyện lại âm {chars[weakest]} · {readings[weakest]}</button>}
-    <PitchSample key={hanzi + index} glyph={chars[index]} reading={readings[index]}
-      report={score => setScores(prev => ({ ...prev, [index]: score }))}/>
+    <PitchSample key={hanzi + active + readings[active]} glyph={chars[active]} reading={readings[active]}
+      phrase={hanzi} spoken={spoken[active]}
+      report={score => setScores(prev => ({ ...prev, [active]: score }))}/>
   </div>;
 }
 
-function PitchSample({ glyph, reading, report }: {glyph: string; reading: string; report: (n: number) => void}) {
+function PitchSample({ glyph, reading, phrase, spoken, report }: {
+  glyph: string; reading: string; phrase: string; spoken: string; report: (n: number) => void;
+}) {
+  const sample = tonePlaybackText(phrase, glyph, reading);
+  const changed = reading !== spoken;
   const tone = getPinyinTone(reading);
   const [state, setState] = useState<'idle'|'opening'|'recording'|'decoding'>('idle');
   const [message, setMessage] = useState('');
@@ -41,6 +50,7 @@ function PitchSample({ glyph, reading, report }: {glyph: string; reading: string
   const generation = useRef(0);
   useEffect(() => () => {
     generation.current++;
+    cancelChineseSpeech();
     window.clearTimeout(timer.current);
     mic.current?.release();
   }, []);
@@ -93,6 +103,7 @@ function PitchSample({ glyph, reading, report }: {glyph: string; reading: string
   }
 
   return <>
+    {changed && <p className="tone-hint">Khi đọc liền, <span lang="zh-Hans">{glyph}</span> đọc là <strong>{spoken}</strong>. Luyện riêng âm <strong>{reading}</strong> bên dưới.</p>}
     <p><strong>{reading} · {tone === 5 ? 'Thanh nhẹ' : 'Thanh ' + tone}</strong> · {toneAdvice[tone]}</p>
     {tone !== 5 && <svg viewBox="0 0 280 90" role="img" aria-label="Cao độ tương đối từ đầu đến cuối âm">
       <path d="M10 20H270M10 45H270M10 70H270" stroke="var(--token-border)" />
@@ -103,9 +114,13 @@ function PitchSample({ glyph, reading, report }: {glyph: string; reading: string
       tone === 5 ? 'Thanh nhẹ tùy ngữ cảnh, chỉ nghe đối chiếu.' : 'Nét đứt là mẫu. Điểm ước tính theo độ lên xuống khi đọc riêng một âm.')}</p>
     {result && <p className="tone-hint">{result.score >= 85 ? 'Đường giọng khá sát mẫu. Thử đọc lại trong cả câu.' : contourFeedback(tone, result.points)}</p>}
     <div className="guided-sound">
-      <button type="button" disabled={state !== 'idle'} className="study-btn" onClick={() => { audio.current?.pause(); speakChinese(glyph, .72); }}>
-        <Volume2 size={17}/>Nghe {glyph}
+      <button type="button" disabled={state !== 'idle'} className="study-btn" onClick={() => { audio.current?.pause(); speakChinese(sample, .72); }}>
+        <Volume2 size={17}/>{sample === glyph ? 'Nghe ' + glyph : 'Nghe trong ngữ cảnh'}
       </button>
+      {changed && sample === glyph && <button type="button" disabled={state !== 'idle'} className="study-btn"
+        onClick={() => { audio.current?.pause(); speakChinese(phrase, .72); }}>
+        <Volume2 size={17}/>Nghe khi đọc liền
+      </button>}
       <button type="button" className="study-btn primary" disabled={state === 'opening' || state === 'decoding'}
         onClick={state === 'recording' ? finish : start}>
         {state === 'recording' ? <><Square size={16}/>Dừng thu</> : <><Mic size={16}/>{state === 'opening' ? 'Đang mở mic' : state === 'decoding' ? 'Đang đo' : 'Thu một âm'}</>}

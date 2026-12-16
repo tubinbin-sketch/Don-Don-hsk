@@ -83,6 +83,20 @@ export const SITE_PAGES: SitePage[] = [
     keywords: ['video', 'youtube', 'shorts', 'phu de', 'nghe chep'],
   },
   {
+    id: 'practice-tones',
+    title: 'Luyện nghe thanh điệu',
+    subtitle: 'Nghe từng âm, ghép hai âm và ôn lại câu sai',
+    path: '/luyen-tap/phan-xa-thanh',
+    keywords: ['luyen tap', 'bon thanh', '4 thanh', 'phan xa thanh', 'tone', '声调'],
+  },
+  {
+    id: 'practice-hskk',
+    title: 'Luyện nói HSKK',
+    subtitle: 'Nghe nhắc lại, mô tả tranh và trả lời câu hỏi mở',
+    path: '/luyen-tap/luyen-thi-hskk',
+    keywords: ['thi noi', 'khau ngu', 'hoi mo', '45 giay'],
+  },
+  {
     id: 'practice-builder',
     title: 'Luyện tập · Ghép câu',
     subtitle: 'Sắp xếp từ thành câu đúng',

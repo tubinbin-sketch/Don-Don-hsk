@@ -1,5 +1,6 @@
 import { PersonalPlan } from './PersonalPlan';
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Check, ChevronRight, Headphones, Layers, PenLine } from 'lucide-react';
 import type { DailyQuestId, DailyQuestItem } from '../../utils/storageService';
 import { lastSevenDays } from '../../utils/dashboardSummary';
@@ -48,7 +49,15 @@ export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
           );
         })}
       </ul>
-      <PersonalPlan due={dueCount} compact/>
+      <div className="overview-tools">
+        <PersonalPlan due={dueCount} compact/>
+        <Link to="/luyen-tap/phan-xa-thanh" data-testid="home-tone-practice">
+          <svg aria-hidden="true" width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M2 8v2m4-5v8m4-11v14m4-11v8m4-5v2"/>
+          </svg>
+          Luyện thanh điệu
+        </Link>
+      </div>
     </section>
   );
 }

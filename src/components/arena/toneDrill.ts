@@ -1,0 +1,48 @@
+import { shuffle } from '../../utils/pictureQuiz';
+import { changeSyllableTone, getPinyinTone, type ToneNumber } from '../../utils/pinyinSyllables';
+
+export interface ToneWord {
+  hanzi: string;
+  reading: string;
+  meaning: string;
+  tip: string;
+}
+
+export const singleTones: ToneWord[] = [
+  { hanzi: '书', reading: 'shū', meaning: 'sách', tip: 'Giữ giọng cao và đều từ đầu đến cuối.' },
+  { hanzi: '茶', reading: 'chá', meaning: 'trà', tip: 'Từ mức vừa, đưa giọng lên cao dần.' },
+  { hanzi: '水', reading: 'shuǐ', meaning: 'nước', tip: 'Khi đọc riêng, hạ giọng xuống thấp rồi nâng lên.' },
+  { hanzi: '换', reading: 'huàn', meaning: 'đổi', tip: 'Bắt đầu cao, hạ giọng nhanh và dứt khoát.' },
+];
+
+// Use complete recordings. Splicing isolated characters would lose light tones and phrasing.
+export const pairedTones: ToneWord[] = [
+  { hanzi: '温暖', reading: 'wēn nuǎn', meaning: 'ấm áp', tip: 'Giữ wēn ngang, rồi hạ giọng ở nuǎn.' },
+  { hanzi: '明天', reading: 'míng tiān', meaning: 'ngày mai', tip: 'Nâng giọng ở míng rồi giữ cao ở tiān.' },
+  { hanzi: '交通', reading: 'jiāo tōng', meaning: 'giao thông', tip: 'Cả hai âm đều mang thanh ngang.' },
+  { hanzi: '努力', reading: 'nǔ lì', meaning: 'nỗ lực', tip: 'Nǔ đứng trước thanh 4 nên chỉ cần hạ thấp, rồi đọc lì dứt khoát.' },
+  { hanzi: '考试', reading: 'kǎo shì', meaning: 'thi', tip: 'Hạ thấp giọng ở kǎo rồi chuyển lên cao để bắt đầu shì.' },
+  { hanzi: '聪明', reading: 'cōng ming', meaning: 'thông minh', tip: 'Trong từ này, ming đọc ngắn và nhẹ hơn míng khi đứng riêng.' },
+  { hanzi: '照顾', reading: 'zhào gù', meaning: 'chăm sóc', tip: 'Hai thanh 4 liền nhau. Âm đầu thường hạ ít hơn âm sau.' },
+  { hanzi: '花园', reading: 'huā yuán', meaning: 'vườn hoa', tip: 'Giữ huā cao và ngang, sau đó nâng giọng ở yuán.' },
+];
+
+const tones = ['1', '2', '3', '4'];
+export function buildRound(words: readonly ToneWord[]) {
+  return shuffle(words).map(word => {
+    const [first, last] = word.reading.split(' ').map(s => String(getPinyinTone(s)));
+    if (!last) return { word, answer: first, options: [...tones] };
+
+    const answer = first + '-' + last;
+    const otherFirst = shuffle(tones.filter(t => t !== first))[0];
+    const otherLast = shuffle([...tones, '5'].filter(t => t !== last))[0];
+    return { word, answer, options: shuffle([
+      answer, first + '-' + otherLast, otherFirst + '-' + last, otherFirst + '-' + otherLast,
+    ]) };
+  });
+}
+
+export function optionReading(word: ToneWord, pattern: string) {
+  const tones = pattern.split('-');
+  return word.reading.split(' ').map((s, i) => changeSyllableTone(s, Number(tones[i]) as ToneNumber)).join(' ');
+}

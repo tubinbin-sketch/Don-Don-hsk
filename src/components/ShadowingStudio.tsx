@@ -38,6 +38,7 @@ import {
 import { useAppStoreSelector } from '../context/AppStoreContext';
 import { getStoredAssignment, hasAssignmentQuestions } from '../utils/assignmentParser';
 import { SMART_HANZI_DICTIONARY } from '../utils/chineseEngine';
+import { tonePlaybackText } from '../utils/tonePlayback';
 import { recordStudyActivity } from '../utils/hskStudyHelpers';
 import { alignPinyinToChars } from '../utils/lessonInsights';
 import {
@@ -930,6 +931,10 @@ export const ShadowingStudio: React.FC<{
 
   const syllableByHanziIndex = (k: number) => (result && k >= 0 ? result.syllables[k] : undefined);
   const selected = selectedSyl !== null && result ? result.syllables[selectedSyl] : null;
+  const selectedToken = tokens.find(t => t.hanziIndex === selectedSyl);
+  const selectedAudio = selected && current && selectedToken
+    ? tonePlaybackText(current.hanzi, selectedToken.char, selectedToken.spokenPinyin)
+    : selected?.char;
   const selectedTips = selected
     ? getPronunciationTips(selected, result?.syllables[(selectedSyl as number) + 1]?.pinyin)
     : [];
@@ -1568,9 +1573,8 @@ export const ShadowingStudio: React.FC<{
                                     handleCharacterOrWordClick(t.hanziIndex, t.char, t.wordObj);
                                     return;
                                   }
-                                  // Chữ đỏ/vàng: nghe ngay phát âm chuẩn của riêng chữ đó.
                                   stopAll();
-                                  void speakChineseAsync(displayChar, Math.min(rate, 0.7));
+                                  void speakChineseAsync(tonePlaybackText(current.hanzi, t.char, t.spokenPinyin), Math.min(rate, 0.7));
                                 }}
                                 className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer ${cls}`}
                               >
@@ -1777,12 +1781,12 @@ export const ShadowingStudio: React.FC<{
                       type="button"
                       onClick={() => {
                         cancelChineseSpeech();
-                        void speakChineseAsync(selected.char, Math.min(rate, 0.7));
+                        void speakChineseAsync(selectedAudio || selected.char, Math.min(rate, 0.7));
                       }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
                     >
                       <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
-                      Nghe riêng chữ {selected.char}
+                      {selectedAudio === selected.char ? 'Nghe riêng chữ ' + selected.char : 'Nghe ' + selected.char + ' trong câu'}
                     </button>
                     {onLookupWord && (
                       <button

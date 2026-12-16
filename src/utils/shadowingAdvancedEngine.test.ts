@@ -52,6 +52,30 @@ test('Tone Sandhi: detects 3 + 3 -> 2 + 3, 不 before tone 4 -> bú, and 一 -> 
   );
 });
 
+test('shadowing distinguishes citation from spoken pinyin in a sequence of tone changes', () => {
+  const result = analyzeToneSandhiAndProsody('请给我一杯水。', 'Qǐng gěi wǒ yì bēi shuǐ.');
+  assert.equal(result.spokenPinyinLine, 'Qíng géi wǒ yì bēi shuǐ');
+  assert.deepEqual(result.sandhiRules.map(r => [r.phrase, r.originalPinyin, r.spokenPinyin]), [
+    ['请给我', 'Qǐng gěi wǒ', 'Qíng géi wǒ'],
+    ['一杯', 'yī bēi', 'yì bēi'],
+  ]);
+  const separated = analyzeToneSandhiAndProsody('第一天，不来。你，好！', 'Dìyī tiān, bù lái. Nǐ, hǎo!');
+  assert.deepEqual(separated.sandhiRules, []);
+});
+
+test('shadowing keeps a neutral 一 and avoids false third tones in 游泳', () => {
+  const result = analyzeToneSandhiAndProsody('看一看，游泳。', 'Kàn yi kàn, yóu yǒng.');
+  assert.equal(result.spokenPinyinLine, 'Kàn yi kàn yóu yǒng');
+  assert.deepEqual(result.sandhiRules, []);
+});
+
+test('the shadowing pinyin toggle uses the same base and spoken tones as the explanation', () => {
+  const { words } = tokenizeShadowSentenceWithHsk('一杯水，不要。', 'yì bēi shuǐ, bú yào.');
+  const chars = words.flatMap(w => w.chars);
+  assert.deepEqual(chars.map(c => c.pinyin), ['yī', 'bēi', 'shuǐ', 'bù', 'yào']);
+  assert.deepEqual(chars.map(c => c.spokenPinyin), ['yì', 'bēi', 'shuǐ', 'bú', 'yào']);
+});
+
 test('Adaptive Pinyin filter & HSK level underline highlighter work accurately', () => {
   // Filter 'all' shows everything, 'none' hides everything, numeric threshold >= X masks lower levels
   assert.equal(shouldDisplayTokenPinyin(1, 'all'), true);

@@ -20,9 +20,8 @@ import {
   Sparkles,
   Volume2,
   XCircle,
-  ClipboardCheck,
+  LayoutGrid,
 } from 'lucide-react';
-import { useReveal } from '../hooks/useReveal';
 import type { VocabSlide } from '../data/chineseData';
 import { appStore } from '../context/AppStoreContext';
 import {
@@ -38,6 +37,8 @@ import {
   type SrsRating,
 } from '../utils/hskStudyHelpers';
 import {
+  cancelChineseSpeech,
+  describeSpeechFailure,
   isSpeechRecognitionSupported,
   playGentleChime,
   speakChinese,
@@ -48,6 +49,8 @@ import {
   executeOptimizedGeminiCall,
   fetchWithGeminiRetryBackoff,
 } from '../utils/geminiClientOptimizer';
+import { gradeDictation } from '../utils/dictationGrading';
+import { getPinyinSyllableArrayForHanzi } from '../utils/polyphonicTts';
 import { recordDailyQuestProgress } from '../utils/storageService';
 import { SlideIllustration } from './SlideIllustration';
 import { ArenaSentenceBuilderSection } from './arena/ArenaSentenceBuilderSection';
@@ -55,6 +58,8 @@ import { ArenaSpeedTestSection } from './arena/ArenaSpeedTestSection';
 import { SPEED_TEST_10_QUESTIONS } from './arena/arenaDataAndHelpers';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
 import { Tabs } from './ui';
+
+const TonePractice = React.lazy(() => import('./arena/TonePractice'));
 
 type PracticeTab =
   | 'ghep-cau'
@@ -72,7 +77,7 @@ const TABS: { id: PracticeTab; label: string; icon: typeof Puzzle }[] = [
   { id: 'phan-xa-thanh', label: 'Phản xạ Thanh điệu', icon: Music2 },
   { id: 'viet-chu-mu', label: 'Viết chữ mù & 2 chiều', icon: EyeOff },
   { id: 'cham-viet-ai', label: 'Chấm bài viết HSK', icon: FileCheck2 },
-  { id: 'luyen-thi-hskk', label: 'Luyện thi HSKK & Phản xạ 60s', icon: Mic },
+  { id: 'luyen-thi-hskk', label: 'Luyện nói HSKK', icon: Mic },
 ];
 
 const QUIZ_SECONDS = 15 * 60;
@@ -123,75 +128,6 @@ export const CLOZE_QUESTIONS: ClozeQuestion[] = [
     correctWord: '完',
     options: ['完', '到', '懂', '清楚'],
     grammarNote: 'Bổ ngữ kết quả "写完" (viết xong) diễn tả hành động đã hoàn tất.',
-  },
-];
-
-export interface ToneDrillItem {
-  id: string;
-  hanzi: string;
-  baseSyllable: string;
-  correctPinyin: string;
-  correctTonePattern: string;
-  meaning: string;
-  options: { label: string; tonePattern: string }[];
-}
-
-export const TONE_DRILL_ITEMS: ToneDrillItem[] = [
-  {
-    id: 'tone-1',
-    hanzi: '词典',
-    baseSyllable: 'ci dian',
-    correctPinyin: 'cídiǎn',
-    correctTonePattern: '2-3',
-    meaning: 'từ điển (Thanh 2 + Thanh 3)',
-    options: [
-      { label: 'cídiǎn (Thanh 2 + Thanh 3)', tonePattern: '2-3' },
-      { label: 'cīdiàn (Thanh 1 + Thanh 4)', tonePattern: '1-4' },
-      { label: 'cǐdián (Thanh 3 + Thanh 2)', tonePattern: '3-2' },
-      { label: 'cìdiǎn (Thanh 4 + Thanh 3)', tonePattern: '4-3' },
-    ],
-  },
-  {
-    id: 'tone-2',
-    hanzi: '温暖',
-    baseSyllable: 'wen nuan',
-    correctPinyin: 'wēnnuǎn',
-    correctTonePattern: '1-3',
-    meaning: 'ấm áp (Thanh 1 + Thanh 3)',
-    options: [
-      { label: 'wēnnuǎn (Thanh 1 + Thanh 3)', tonePattern: '1-3' },
-      { label: 'wénnuàn (Thanh 2 + Thanh 4)', tonePattern: '2-4' },
-      { label: 'wěnnuǎn (Thanh 3 + Thanh 3)', tonePattern: '3-3' },
-      { label: 'wènnuān (Thanh 4 + Thanh 1)', tonePattern: '4-1' },
-    ],
-  },
-  {
-    id: 'tone-3',
-    hanzi: '银行',
-    baseSyllable: 'yin hang',
-    correctPinyin: 'yínháng',
-    correctTonePattern: '2-2',
-    meaning: 'ngân hàng (Thanh 2 + Thanh 2)',
-    options: [
-      { label: 'yínháng (Thanh 2 + Thanh 2)', tonePattern: '2-2' },
-      { label: 'yīnháng (Thanh 1 + Thanh 2)', tonePattern: '1-2' },
-      { label: 'yínhàng (Thanh 2 + Thanh 4)', tonePattern: '2-4' },
-      { label: 'yǐnxíng (Thanh 3 + Thanh 2)', tonePattern: '3-2' },
-    ],
-  },
-  {
-    id: 'tone-4',
-    hanzi: '漂亮',
-    baseSyllable: 'piao liang',
-    correctPinyin: 'piàoliang',
-    correctTonePattern: '4-5',
-    meaning: 'xinh đẹp (Thanh 4 + Thanh nhẹ)',
-    options: [
-      { label: 'piàoliang (Thanh 4 + Thanh nhẹ)', tonePattern: '4-5' },
-      { label: 'piāoliàng (Thanh 1 + Thanh 4)', tonePattern: '1-4' },
-      { label: 'piǎoliáng (Thanh 3 + Thanh 2)', tonePattern: '3-2' },
-      { label: 'piàoliàng (Thanh 4 + Thanh 4)', tonePattern: '4-4' },
-    ],
   },
 ];
 
@@ -248,7 +184,12 @@ export type HskkPartId = 'part1-repeat' | 'part2-picture' | 'part3-open-45s';
 
 export interface HskkEvaluationResult {
   totalScore: number;
+  hanziCount: number;
+  targetHits: string[];
+  targetCount: number;
+  /** @deprecated Legacy length coverage. Text cannot measure fluency. */
   fluencyScore: number;
+  /** @deprecated Legacy alias of totalScore. No pitch measurement is made. */
   toneSandhiScore: number;
   hsk3VocabCount: number;
   hsk3VocabMatched: string[];
@@ -267,88 +208,52 @@ export function evaluateHskkSpeakingResponse(params: {
   spokenSeconds?: number;
 }): HskkEvaluationResult {
   const clean = (params.transcript || '').trim();
-  const cjkChars = Array.from(clean).filter((ch) => /[\u3400-\u9fff]/.test(ch));
-  const poolSet = new Set<string>(
-    [...params.targetWords, ...params.lessonWords, '温暖', '词典', '银行', '学习', '朋友', '习惯', '准备', '环境']
-      .map((w) => w.trim())
-      .filter(Boolean)
-  );
+  const hanzi = clean.match(/\p{Script=Han}/gu) ?? [];
+  const expected = params.expectedSentence?.match(/\p{Script=Han}/gu) ?? [];
+  const targets = [...new Set(params.targetWords.map((word) => word.trim()).filter(Boolean))];
+  const targetHits = hanzi.length ? targets.filter((word) => clean.includes(word)) : [];
+  const pool = new Set([...targets, ...params.lessonWords.map((word) => word.trim())]);
+  const matchedWords = hanzi.length ? [...pool].filter((word) => word && clean.includes(word)) : [];
+  const repeat = params.partId === 'part1-repeat' && expected.length > 0;
+  const coverage = targets.length ? Math.round(100 * targetHits.length / targets.length) : 0;
+  // Compare the actual text in order. Free answers can differ from a sample in every respect.
+  const comparison = repeat ? gradeDictation(expected.join(''), hanzi.join('')) : null;
+  const totalScore = comparison?.score ?? coverage;
 
-  const matchedWords: string[] = [];
-  poolSet.forEach((word) => {
-    if (clean.includes(word)) {
-      matchedWords.push(word);
-    }
-  });
-
-  // 1. Fluency score (Độ trôi chảy)
-  const expectedLen = params.expectedSentence
-    ? Array.from(params.expectedSentence).filter((ch) => /[\u3400-\u9fff]/.test(ch)).length
-    : 12;
-  const lengthRatio = Math.min(1.15, cjkChars.length / Math.max(4, expectedLen));
-  const paceBonus =
-    params.spokenSeconds && params.spokenSeconds >= 2 && params.spokenSeconds <= 45 ? 12 : 8;
-  const fluencyScore = Math.min(
-    100,
-    Math.max(45, Math.round(lengthRatio * 78 + paceBonus + (matchedWords.length > 0 ? 6 : 0)))
-  );
-
-  // 2. Tone Sandhi & Phonological accuracy (Chuẩn thanh điệu - Tone Sandhi)
   const toneSandhiNotes: string[] = [];
-  if (clean.includes('一')) {
-    toneSandhiNotes.push('Quy tắc biến điệu "一" (yī → yí trước thanh 4, yì trước thanh 1/2/3).');
-  }
-  if (clean.includes('不')) {
-    toneSandhiNotes.push('Quy tắc biến điệu "不" (bù → bú khi đứng trước âm tiết thanh 4).');
-  }
-  const sandhiAnalysis = analyzeToneSandhi(clean, '');
-  if (sandhiAnalysis.hasSandhi) {
-    toneSandhiNotes.push(`${sandhiAnalysis.ruleTitle}: ${sandhiAnalysis.spokenPinyin}`);
-  }
-  if (toneSandhiNotes.length === 0) {
-    toneSandhiNotes.push('Giữ chuẩn 4 thanh điệu Bắc Kinh & nửa thanh 3 (半三声 211) ở âm tiết nối.');
+  if (hanzi.length) {
+    const readings = getPinyinSyllableArrayForHanzi(clean);
+    const hint = analyzeToneSandhi(clean, readings.join(' '));
+    toneSandhiNotes.push(hint.hasSandhi ? hint.explanationVi : 'Đọc lại từng cụm rồi nối các cụm thành câu.');
   }
 
-  let charOverlapScore = 88;
-  if (params.partId === 'part1-repeat' && params.expectedSentence) {
-    const expChars = Array.from(params.expectedSentence).filter((ch) => /[\u3400-\u9fff]/.test(ch));
-    const hits = expChars.filter((ch) => clean.includes(ch)).length;
-    charOverlapScore = Math.round((hits / Math.max(1, expChars.length)) * 100);
+  const missing = targets.filter((word) => !targetHits.includes(word));
+  let feedbackVi: string;
+  if (!hanzi.length) {
+    feedbackVi = 'Hãy nhập ít nhất một chữ Hán hoặc đọc câu trả lời bằng tiếng Trung.';
+  } else if (comparison) {
+    const skipped = comparison.expected.filter(({ ok }) => !ok).map(({ char }) => char);
+    feedbackVi = totalScore === 100
+      ? 'Các chữ và thứ tự đều khớp với câu mẫu. Thử nhắc lại mà không nhìn chữ.'
+      : skipped.length
+      ? 'Nghe lại câu mẫu và chú ý những chữ còn thiếu hoặc sai vị trí như ' + skipped.slice(0, 5).join(', ') + '.'
+      : 'Bạn đã nhắc lại đủ các chữ nhưng còn thêm chữ khác. Thử đọc sát câu mẫu hơn.';
+  } else {
+    feedbackVi = missing.length
+      ? 'Thử đặt thêm một câu với ' + missing.slice(0, 2).join(' hoặc ') + '.'
+      : 'Thử diễn đạt cùng ý bằng một cách khác rồi đọc lại cả câu.';
   }
-
-  const toneSandhiScore = Math.min(
-    100,
-    Math.max(55, Math.round(charOverlapScore * 0.65 + fluencyScore * 0.35))
-  );
-
-  // 3. HSK 3.0 Vocabulary usage count & score (Số lượng từ vựng HSK 3.0 đã vận dụng)
-  const hsk3VocabCount = matchedWords.length;
-  const targetGoal = params.partId === 'part1-repeat' ? 1 : 2;
-  const hsk3VocabScore = Math.min(
-    100,
-    Math.max(50, Math.round(Math.min(1, hsk3VocabCount / targetGoal) * 85 + (cjkChars.length >= 6 ? 15 : 5)))
-  );
-
-  const totalScore = Math.round(
-    fluencyScore * 0.35 + toneSandhiScore * 0.35 + hsk3VocabScore * 0.3
-  );
-
-  const feedbackVi =
-    hsk3VocabCount >= targetGoal
-      ? `Phản xạ khẩu ngữ HSKK rất tốt! Bạn đã vận dụng ${hsk3VocabCount} từ vựng HSK 3.0 (${matchedWords.join(
-          ', '
-        )}) với nhịp độ trôi chảy ${fluencyScore}% và độ chuẩn thanh điệu ${toneSandhiScore}%.`
-      : `Câu trả lời rõ ràng (Độ trôi chảy ${fluencyScore}%). Hãy lồng ghép thêm từ vựng mục tiêu HSK 3.0 (${params.targetWords
-          .slice(0, 3)
-          .join(', ')}) để tối ưu điểm từ vựng.`;
 
   return {
     totalScore,
-    fluencyScore,
-    toneSandhiScore,
-    hsk3VocabCount,
+    hanziCount: hanzi.length,
+    targetHits,
+    targetCount: targets.length,
+    fluencyScore: Math.min(100, Math.round(100 * hanzi.length / (expected.length || 12))),
+    toneSandhiScore: totalScore,
+    hsk3VocabCount: matchedWords.length,
     hsk3VocabMatched: matchedWords,
-    hsk3VocabScore,
+    hsk3VocabScore: coverage,
     toneSandhiNotes,
     transcript: clean,
     feedbackVi,
@@ -360,10 +265,16 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
   slides,
   studentName,
 }) => {
-  useReveal();
   const navigate = useNavigate();
   const { tab } = useParams<{ tab?: string }>();
+  const [showModes, setShowModes] = useState(false);
   const activeTab: PracticeTab = TABS.some((t) => t.id === tab) ? (tab as PracticeTab) : 'ghep-cau';
+
+  // Enter each exercise at its heading, even from a link below the fold on mobile.
+  React.useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setShowModes(false);
+  }, [activeTab]);
 
   // Sentence builder
   const [builderSelected, setBuilderSelected] = useState<Record<string, string[]>>({});
@@ -379,9 +290,6 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
 
   // 1. Cloze Deletion state
   const [clozeAnswers, setClozeAnswers] = useState<Record<string, string>>({});
-
-  // 2. Tone Matching Drill state
-  const [toneAnswers, setToneAnswers] = useState<Record<string, string>>({});
 
   // 3. Blind Stroke Recall Quiz & Bi-directional Recall state
   const [blindSlideIdx, setBlindSlideIdx] = useState(0);
@@ -413,18 +321,17 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       5
   );
 
-  // 5. HSKK & 60s Reflex Studio state
+  // 5. HSKK speaking practice
   const [hskkPart, setHskkPart] = useState<HskkPartId>('part1-repeat');
   const [hskkQuestionIdx, setHskkQuestionIdx] = useState(0);
-  const [hskkResponseText, setHskkResponseText] = useState(
-    '春天的阳光非常温暖，我每天都用汉越词典努力学习汉语。'
-  );
+  const [hskkResponseText, setHskkResponseText] = useState('');
+  const [hskkMessage, setHskkMessage] = useState('');
   const [hskkIsRecording, setHskkIsRecording] = useState(false);
   const [hskkCountdownSec, setHskkCountdownSec] = useState(45);
   const [hskkTimerRunning, setHskkTimerRunning] = useState(false);
   const [hskkEvalResult, setHskkEvalResult] = useState<HskkEvaluationResult | null>(null);
   const hskkStopRecRef = React.useRef<(() => void) | null>(null);
-  const hskkRecordStartMsRef = React.useRef<number>(0);
+  const hskkRun = React.useRef(0);
 
   const hskkRepeatPrompts = useMemo(
     () => [
@@ -459,18 +366,18 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         id: 'open-1',
         questionZh: '请说一说你平时怎么学习汉语？遇到不认识的生词你会怎么做？',
         questionPinyin:
-          'Qǐng shuō yī shuō nǐ píngshí zěnme xuéxí Hànyǔ? Yùdào bú rènshi de shēngcí nǐ huì zěnme zuò?',
+          'Qǐng shuō yi shuō nǐ píngshí zěnme xuéxí Hànyǔ? Yùdào bú rènshi de shēngcí nǐ huì zěnme zuò?',
         questionVi:
           'Hãy chia sẻ cách bạn học tiếng Trung hàng ngày? Khi gặp từ mới chưa biết bạn sẽ làm thế nào?',
-        targetWords: ['词典', '学习', '温暖', '习惯'],
-        sampleAnswerZh: '我每天都努力学习汉语，遇到生词的时候我会查汉越词典，老师和朋友也给我很多温暖的帮助。',
+        targetWords: ['词典', '学习', '生词', '习惯'],
+        sampleAnswerZh: '我每天都学习汉语。遇到生词时，我习惯先查词典，再用它造句。',
       },
       {
         id: 'open-2',
         questionZh: '周末你喜欢和家人或者朋友去哪里放松？为什么？',
         questionPinyin: 'Zhōumò nǐ xǐhuan hé jiārén huòzhě péngyou qù nǎlǐ fàngsōng? Wèishénme?',
         questionVi: 'Cuối tuần bạn thích cùng gia đình hoặc bạn bè đi đâu thư giãn? Vì sao?',
-        targetWords: ['温暖', '朋友', '环境', '准备'],
+        targetWords: ['周末', '朋友', '环境', '散步'],
         sampleAnswerZh: '周末我喜欢和朋友去公园散步，因为那里的环境很好，阳光也很温暖。',
       },
     ],
@@ -481,100 +388,116 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
   const activePictureSlide = slides[hskkQuestionIdx % Math.max(1, slides.length)] || slides[0];
   const activeOpenQuestion = hskkOpenQuestions[hskkQuestionIdx % hskkOpenQuestions.length];
 
-  // 45s Countdown timer for Part 3 (and 60s reflex drill)
+  const hasResponse = /\p{Script=Han}/u.test(hskkResponseText);
+
+  // Stop capture before a new prompt can receive a result from the previous one.
+  useEffect(() => {
+    if (activeTab !== 'luyen-thi-hskk') return;
+    return () => {
+      hskkRun.current++;
+      hskkStopRecRef.current?.();
+      hskkStopRecRef.current = null;
+      setHskkIsRecording(false);
+      setHskkTimerRunning(false);
+      cancelChineseSpeech();
+    };
+  }, [activeTab, hskkPart, hskkQuestionIdx]);
+
+  const chooseHskkPrompt = (part: HskkPartId, next = 0) => {
+    if (part === hskkPart && !next) return;
+    setHskkPart(part);
+    setHskkQuestionIdx(next);
+    setHskkResponseText('');
+    setHskkMessage('');
+    setHskkEvalResult(null);
+    setHskkCountdownSec(45);
+  };
+
   useEffect(() => {
     if (!hskkTimerRunning || activeTab !== 'luyen-thi-hskk') return;
     const timer = window.setInterval(() => {
-      setHskkCountdownSec((prev) => {
-        if (prev <= 1) {
-          setHskkTimerRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setHskkCountdownSec((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [hskkTimerRunning, activeTab]);
 
-  const handleEvaluateHskk = (customText?: string, spokenSec?: number) => {
-    const textToGrade = (customText ?? hskkResponseText).trim();
-    if (!textToGrade) return;
-    const currentTargets =
-      hskkPart === 'part1-repeat'
-        ? activeRepeatPrompt.targetWords
-        : hskkPart === 'part2-picture'
-        ? [activePictureSlide?.hanzi || '温暖', ...slides.slice(0, 4).map((s) => s.hanzi)]
-        : activeOpenQuestion.targetWords;
+  useEffect(() => {
+    if (!hskkCountdownSec) setHskkTimerRunning(false);
+  }, [hskkCountdownSec]);
 
+  useEffect(() => {
+    if (!hskkIsRecording) return;
+    const timeout = window.setTimeout(() => hskkStopRecRef.current?.(), 45_000);
+    return () => window.clearTimeout(timeout);
+  }, [hskkIsRecording]);
+
+  const handleEvaluateHskk = (text = hskkResponseText) => {
+    if (!/\p{Script=Han}/u.test(text)) return;
     const result = evaluateHskkSpeakingResponse({
       partId: hskkPart,
-      transcript: textToGrade,
-      expectedSentence:
-        hskkPart === 'part1-repeat'
-          ? activeRepeatPrompt.hanzi
-          : hskkPart === 'part2-picture'
-          ? activePictureSlide?.exampleHanzi
-          : activeOpenQuestion.sampleAnswerZh,
-      targetWords: currentTargets,
+      transcript: text,
+      expectedSentence: hskkPart === 'part1-repeat' ? activeRepeatPrompt.hanzi : undefined,
+      targetWords: hskkPart === 'part1-repeat'
+        ? activeRepeatPrompt.targetWords
+        : hskkPart === 'part2-picture'
+        ? [activePictureSlide?.hanzi ?? '']
+        : activeOpenQuestion.targetWords,
       lessonWords: slides.map((s) => s.hanzi),
-      spokenSeconds: spokenSec ?? (45 - hskkCountdownSec || 6),
     });
 
+    setHskkMessage('');
     setHskkEvalResult(result);
     setHskkTimerRunning(false);
-    recordDailyQuestProgress('shadowing', 1);
     playGentleChime(result.totalScore >= 80 ? 880 : 659.25, 0.2);
   };
 
   const handleToggleHskkRecording = () => {
     if (hskkIsRecording) {
       hskkStopRecRef.current?.();
-      setHskkIsRecording(false);
+      return;
+    }
+    if (!isSpeechRecognitionSupported()) {
+      setHskkMessage('Trình duyệt chưa hỗ trợ nhận diện giọng nói. Bạn có thể nhập câu trả lời bằng chữ Hán.');
       return;
     }
 
+    cancelChineseSpeech();
+    setHskkMessage('');
     setHskkEvalResult(null);
     setHskkIsRecording(true);
-    hskkRecordStartMsRef.current = performance.now();
     if (hskkPart === 'part3-open-45s') {
       setHskkCountdownSec(45);
       setHskkTimerRunning(true);
     }
 
-    if (!isSpeechRecognitionSupported()) {
-      window.setTimeout(() => {
-        setHskkIsRecording(false);
-        const fallbackSentence =
-          hskkPart === 'part1-repeat'
-            ? activeRepeatPrompt.hanzi
-            : hskkPart === 'part2-picture'
-            ? activePictureSlide?.exampleHanzi || '春天的阳光非常温暖。'
-            : activeOpenQuestion.sampleAnswerZh;
-        const finalTranscript = hskkResponseText.trim() || fallbackSentence;
-        setHskkResponseText(finalTranscript);
-        handleEvaluateHskk(finalTranscript, 5);
-      }, 800);
-      return;
-    }
-
+    const run = ++hskkRun.current;
+    const finish = () => {
+      setHskkIsRecording(false);
+      setHskkTimerRunning(false);
+      hskkStopRecRef.current = null;
+    };
     hskkStopRecRef.current = startChineseSpeechRecognition(
       ({ transcript }) => {
-        setHskkIsRecording(false);
-        const spokenSec = Math.max(2, Math.round((performance.now() - hskkRecordStartMsRef.current) / 1000));
-        const finalTranscript = (transcript || hskkResponseText).trim();
-        if (finalTranscript) {
-          setHskkResponseText(finalTranscript);
-          handleEvaluateHskk(finalTranscript, spokenSec);
+        if (run !== hskkRun.current) return;
+        finish();
+        if (!/\p{Script=Han}/u.test(transcript)) {
+          setHskkMessage('Chưa nhận được chữ Hán. Bạn hãy thử nói lại hoặc nhập câu trả lời.');
+          return;
         }
+        setHskkResponseText(transcript);
+        handleEvaluateHskk(transcript);
+        recordDailyQuestProgress('shadowing', 1);
       },
-      () => {
-        setHskkIsRecording(false);
+      (reason) => {
+        if (run !== hskkRun.current) return;
+        finish();
+        setHskkMessage(describeSpeechFailure(reason ?? 'no-result') + ' Bạn cũng có thể nhập chữ Hán.');
       },
       {
         continuousUntilStop: true,
         maxDurationSeconds: 45,
         onInterim: (interim) => {
-          if (interim) setHskkResponseText(interim);
+          if (interim && run === hskkRun.current) setHskkResponseText(interim);
         },
       }
     );
@@ -696,7 +619,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
       id: 'phan-xa-thanh',
       title: 'Phản xạ thanh điệu',
       subtitle: 'Nhận diện tổ hợp thanh 1–4 và thanh nhẹ',
-      badge: `${TONE_DRILL_ITEMS.length} từ`,
+      badge: '12 từ',
       tintClass: 'bg-tint-amber text-tint-amber-fg',
       icon: Music2,
     },
@@ -727,44 +650,25 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
   ];
 
   return (
-    <div className="space-y-5 pb-24">
-      <button
-        type="button"
-        onClick={() => navigate('/luyen-tap')}
-        className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Đề thi và luyện kỹ năng HSK
-      </button>
-      {/* PRACTICE CENTER — 7 EXERCISE CARDS */}
-      <section
-        data-testid="practice-center-hub"
-        aria-label="Trung tâm luyện tập HSK"
-        data-skill="exam"
-        className="skill-card reveal overflow-hidden rounded-[20px] bg-surface border border-border p-4 sm:p-5 shadow-xs space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="skill-text inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
-              <span className="skill-chip skill-card-icon h-6 w-6 !rounded-md" aria-hidden="true">
-                <ClipboardCheck className="h-3.5 w-3.5" />
-              </span>
-              Trung tâm luyện tập HSK
-            </p>
-            <h2 className="text-lg sm:text-xl font-bold text-ink mt-0.5">
-              Chọn bài luyện tập phù hợp mục tiêu hôm nay
-            </h2>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            7 chế độ thực hành
-          </span>
+    <div className="space-y-3 pb-24">
+      <section data-testid="practice-center-hub" aria-label="Trung tâm luyện tập HSK">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <button type="button" onClick={() => navigate('/luyen-tap')}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink cursor-pointer">
+            <ArrowLeft size={17} aria-hidden="true" /> Luyện thi HSK
+          </button>
+          <button type="button" aria-expanded={showModes} aria-controls="practice-options"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-ink hover:bg-surface-2 cursor-pointer"
+            onClick={() => setShowModes(prev => !prev)}>
+            <LayoutGrid size={16} aria-hidden="true"/> {showModes ? 'Thu gọn' : 'Đổi bài luyện'}
+          </button>
         </div>
-
         <div
-          role="tablist"
+          id="practice-options"
+          role="group"
           aria-label="Kiểu luyện tập"
           data-testid="practice-exercise-cards-grid"
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5"
+          className={showModes ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 mt-3' : 'hidden'}
         >
           {PRACTICE_CARDS.map((card) => {
             const Icon = card.icon;
@@ -773,10 +677,9 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
               <button
                 key={card.id}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-current={isActive ? "page" : undefined}
                 data-testid={`practice-tab-${card.id}`}
-                onClick={() => navigate(`/luyen-tap/${card.id}`)}
+                onClick={() => { if (isActive) setShowModes(false); else navigate(`/luyen-tap/${card.id}`); }}
                 className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
                   isActive
                     ? 'bg-primary-soft/90 border-primary shadow-xs ring-1 ring-primary/30'
@@ -971,77 +874,10 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         </section>
       )}
 
-      {/* Mode 2: Tone Matching Drill (Phản xạ Thanh điệu 1-4 + thanh nhẹ) */}
       {activeTab === 'phan-xa-thanh' && (
-        <section
-          data-testid="practice-tone-drill-section"
-          className="rounded-3xl bg-surface border border-border p-5 sm:p-6 space-y-4"
-        >
-          <div>
-            <h3 className="text-lg font-semibold text-ink">
-              Phản xạ Thanh điệu (Tone Matching Drill · Thanh 1–4 & Thanh nhẹ)
-            </h3>
-            <p className="text-xs text-ink-muted">
-              Nghe phát âm chuẩn và chọn đúng tổ hợp thanh điệu Pinyin cho từ vựng.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {TONE_DRILL_ITEMS.map((item) => {
-              const selected = toneAnswers[item.id];
-              const isCorrect = selected === item.correctTonePattern;
-              return (
-                <div
-                  key={item.id}
-                  data-testid={`tone-drill-card-${item.id}`}
-                  className="rounded-2xl bg-surface-2/60 border border-border p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span lang="zh-CN" className="font-hanzi text-2xl font-bold text-ink">
-                        {item.hanzi}
-                      </span>
-                      <span className="ml-2 text-xs text-ink-muted">({item.meaning})</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => speakChinese(item.hanzi, 0.85)}
-                      className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      Nghe thanh điệu
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {item.options.map((opt) => {
-                      const active = selected === opt.tonePattern;
-                      return (
-                        <button
-                          key={opt.tonePattern}
-                          type="button"
-                          data-testid={`tone-opt-${item.id}-${opt.tonePattern}`}
-                          onClick={() =>
-                            setToneAnswers((prev) => ({ ...prev, [item.id]: opt.tonePattern }))
-                          }
-                          className={`h-9 px-3 rounded-xl text-left text-xs font-semibold border transition cursor-pointer ${
-                            active
-                              ? isCorrect
-                                ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-                                : 'bg-rose-500/20 border-rose-500 text-rose-400'
-                              : 'bg-surface border-border text-ink hover:border-primary'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <React.Suspense fallback={<p role="status">Đang tải bài nghe…</p>}>
+          <TonePractice/>
+        </React.Suspense>
       )}
 
       {/* Mode 3: Blind Stroke Recall Quiz (Kiểm tra viết chữ mù) & Bi-directional Recall */}
@@ -1311,31 +1147,22 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         </section>
       )}
 
-      {/* Mode 5: Luyện thi HSKK & Phản xạ 60s (3 Phần thi chuẩn HSKK + Chấm điểm 3 tiêu chí) */}
+      {/* HSKK speaking practice */}
       {activeTab === 'luyen-thi-hskk' && (
         <section
           data-testid="practice-hskk-section"
-          className="rounded-3xl liquid-glass-card border border-border p-5 sm:p-6 space-y-5"
+          className="rounded-3xl liquid-glass-card border border-border p-3 sm:p-6 space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-primary/15 text-primary text-xs font-bold">
-                  HSKK Sơ - Trung Cấp · HSK 3.0
-                </span>
-                <h3 className="text-lg font-bold text-ink">
-                  Luyện thi HSKK &amp; Phản xạ Khẩu ngữ 60s
-                </h3>
-              </div>
-              <p className="text-xs text-ink-muted mt-1">
-                3 phần thi chuẩn HSKK: Nghe nhắc lại câu · Nhìn tranh mô tả từ vựng · Trả lời câu hỏi mở 45s.
-              </p>
+              <h3 className="text-lg font-bold text-ink">Luyện nói HSKK</h3>
+              <p className="text-sm text-ink-muted mt-1">Chọn một phần để luyện nói hoặc nhập câu trả lời.</p>
             </div>
 
             {/* 3 HSKK Exam Part Switcher */}
             <div
               role="tablist"
-              aria-label="3 phần thi chuẩn HSKK"
+              aria-label="Phần luyện nói HSKK"
               data-testid="hskk-part-tabs"
               className="inline-flex flex-wrap items-center gap-1 rounded-2xl bg-surface-2 border border-border p-1"
             >
@@ -1344,12 +1171,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 role="tab"
                 aria-selected={hskkPart === 'part1-repeat'}
                 data-testid="hskk-part-1-btn"
-                onClick={() => {
-                  setHskkPart('part1-repeat');
-                  setHskkEvalResult(null);
-                  setHskkTimerRunning(false);
-                  setHskkResponseText(activeRepeatPrompt.hanzi);
-                }}
+                onClick={() => chooseHskkPrompt('part1-repeat')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                   hskkPart === 'part1-repeat'
                     ? 'bg-primary text-on-primary shadow-sm'
@@ -1364,14 +1186,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 role="tab"
                 aria-selected={hskkPart === 'part2-picture'}
                 data-testid="hskk-part-2-btn"
-                onClick={() => {
-                  setHskkPart('part2-picture');
-                  setHskkEvalResult(null);
-                  setHskkTimerRunning(false);
-                  setHskkResponseText(
-                    activePictureSlide?.exampleHanzi || '春天的阳光非常温暖，让人觉得很舒服。'
-                  );
-                }}
+                onClick={() => chooseHskkPrompt('part2-picture')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                   hskkPart === 'part2-picture'
                     ? 'bg-primary text-on-primary shadow-sm'
@@ -1386,13 +1201,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 role="tab"
                 aria-selected={hskkPart === 'part3-open-45s'}
                 data-testid="hskk-part-3-btn"
-                onClick={() => {
-                  setHskkPart('part3-open-45s');
-                  setHskkEvalResult(null);
-                  setHskkCountdownSec(45);
-                  setHskkTimerRunning(true);
-                  setHskkResponseText(activeOpenQuestion.sampleAnswerZh);
-                }}
+                onClick={() => chooseHskkPrompt('part3-open-45s')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                   hskkPart === 'part3-open-45s'
                     ? 'bg-primary text-on-primary shadow-sm'
@@ -1415,25 +1224,21 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 <span className="text-xs font-bold uppercase tracking-wider text-primary">
                   Phần 1 · Nghe nhắc lại câu (听后重复)
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     data-testid="hskk-play-model-btn"
+                    disabled={hskkIsRecording}
                     onClick={() => speakChinese(activeRepeatPrompt.hanzi, 0.9)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-hover cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>Nghe câu mẫu zh-CN</span>
+                    <span>Nghe câu mẫu</span>
                   </button>
                   <button
                     type="button"
                     data-testid="hskk-next-prompt-btn"
-                    onClick={() => {
-                      const next = hskkQuestionIdx + 1;
-                      setHskkQuestionIdx(next);
-                      setHskkResponseText(hskkRepeatPrompts[next % hskkRepeatPrompts.length].hanzi);
-                      setHskkEvalResult(null);
-                    }}
+                    onClick={() => chooseHskkPrompt(hskkPart, hskkQuestionIdx + 1)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface border border-border text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -1442,13 +1247,14 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 </div>
               </div>
 
-              <div className="rounded-xl bg-surface border border-border p-3.5 space-y-1">
+              <details key={hskkQuestionIdx} className="rounded-xl bg-surface border border-border p-3.5 space-y-1">
+                <summary className="text-sm font-medium text-primary cursor-pointer">Xem câu mẫu và pinyin</summary>
                 <p lang="zh-CN" className="font-hanzi text-xl font-bold text-ink">
                   {activeRepeatPrompt.hanzi}
                 </p>
                 <p className="text-sm text-primary font-medium">{activeRepeatPrompt.pinyin}</p>
                 <p className="text-xs text-ink-muted">{activeRepeatPrompt.meaning}</p>
-              </div>
+              </details>
             </div>
           )}
 
@@ -1477,13 +1283,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        const next = hskkQuestionIdx + 1;
-                        setHskkQuestionIdx(next);
-                        const nextSlide = slides[next % Math.max(1, slides.length)] || slides[0];
-                        setHskkResponseText(nextSlide?.exampleHanzi || '');
-                        setHskkEvalResult(null);
-                      }}
+                      onClick={() => chooseHskkPrompt(hskkPart, hskkQuestionIdx + 1)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface border border-border text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
@@ -1495,19 +1295,15 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     <strong lang="zh-CN" className="font-hanzi text-primary text-base">
                       {activePictureSlide.hanzi}
                     </strong>{' '}
-                    ({activePictureSlide.pinyin} — {activePictureSlide.meaning}) cùng các từ HSK 3.0 bên dưới:
+                    ({activePictureSlide.pinyin} — {activePictureSlide.meaning}). Chạm để nghe các từ đã học.
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {slides.slice(0, 6).map((s) => (
                       <button
                         key={s.id}
                         type="button"
-                        onClick={() => {
-                          speakChinese(s.hanzi, 0.9);
-                          if (!hskkResponseText.includes(s.hanzi)) {
-                            setHskkResponseText((prev) => `${prev}${s.hanzi}`);
-                          }
-                        }}
+                        disabled={hskkIsRecording}
+                        onClick={() => speakChinese(s.hanzi, 0.9)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-surface border border-border hover:border-primary/40 text-xs cursor-pointer"
                       >
                         <span lang="zh-CN" className="font-hanzi font-bold text-primary">
@@ -1518,9 +1314,13 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     ))}
                   </div>
                 </div>
-                <div className="text-xs text-ink-muted bg-surface/80 rounded-xl p-2.5 border border-border">
-                  Gợi ý mẫu: <span lang="zh-CN" className="font-hanzi text-ink font-medium">{activePictureSlide.exampleHanzi}</span> ({activePictureSlide.exampleMeaning})
-                </div>
+                {activePictureSlide.exampleHanzi && (
+                  <details key={hskkQuestionIdx} className="text-sm text-ink-muted bg-surface/80 rounded-xl p-2.5 border border-border">
+                    <summary className="font-medium text-primary cursor-pointer">Xem câu mẫu</summary>
+                    <p lang="zh-CN" className="font-hanzi text-ink text-lg">{activePictureSlide.exampleHanzi}</p>
+                    {activePictureSlide.exampleMeaning}
+                  </details>
+                )}
               </div>
             </div>
           )}
@@ -1535,7 +1335,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                 <span className="text-xs font-bold uppercase tracking-wider text-primary">
                   Phần 3 · Trả lời câu hỏi mở trong 45 giây (回答问题)
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div
                     data-testid="hskk-countdown-timer"
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-bold tabular-nums ${
@@ -1545,50 +1345,57 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     }`}
                   >
                     <Clock className="w-3.5 h-3.5" />
-                    <span>Đồng hồ đếm ngược: {hskkCountdownSec}s / 45s</span>
+                    <span>{hskkCountdownSec ? hskkCountdownSec + ' / 45 giây' : 'Hết giờ'}</span>
                   </div>
                   <button
                     type="button"
                     data-testid="hskk-timer-toggle-btn"
+                    disabled={hskkIsRecording}
                     onClick={() => {
                       if (hskkCountdownSec === 0) setHskkCountdownSec(45);
                       setHskkTimerRunning((r) => !r);
                     }}
                     className="px-2.5 py-1 rounded-xl bg-surface border border-border text-xs font-semibold text-ink hover:bg-surface-2 cursor-pointer"
                   >
-                    {hskkTimerRunning ? 'Tạm dừng' : 'Bắt đầu 45s'}
+                    {hskkTimerRunning ? 'Tạm dừng' : hskkCountdownSec > 0 && hskkCountdownSec < 45 ? 'Tiếp tục' : 'Bắt đầu'}
                   </button>
                   <button
                     type="button"
+                    disabled={hskkIsRecording}
                     onClick={() => {
                       setHskkCountdownSec(45);
-                      setHskkTimerRunning(true);
+                      setHskkTimerRunning(false);
                     }}
                     className="px-2.5 py-1 rounded-xl bg-surface border border-border text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
                   >
-                    Đặt lại 45s
+                    Đặt lại
                   </button>
                 </div>
               </div>
 
               <div className="rounded-xl bg-surface border border-border p-3.5 space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <p lang="zh-CN" className="font-hanzi text-lg font-bold text-ink">
                     {activeOpenQuestion.questionZh}
                   </p>
                   <button
                     type="button"
+                    disabled={hskkIsRecording}
                     onClick={() => speakChinese(activeOpenQuestion.questionZh, 0.9)}
                     className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-soft text-primary text-xs font-semibold cursor-pointer"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
                     <span>Nghe câu hỏi</span>
                   </button>
+                  <button type="button" onClick={() => chooseHskkPrompt(hskkPart, hskkQuestionIdx + 1)}
+                    className="px-2.5 py-1 rounded-lg text-primary text-xs font-semibold cursor-pointer">
+                    Đổi câu hỏi
+                  </button>
                 </div>
                 <p className="text-xs text-primary">{activeOpenQuestion.questionPinyin}</p>
                 <p className="text-xs text-ink-muted">{activeOpenQuestion.questionVi}</p>
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[11px] text-ink-subtle">Từ vựng HSK 3.0 gợi ý:</span>
+                  <span className="text-xs text-ink-muted">Từ gợi ý</span>
                   {activeOpenQuestion.targetWords.map((w) => (
                     <span
                       key={w}
@@ -1599,154 +1406,88 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     </span>
                   ))}
                 </div>
+                <details key={hskkQuestionIdx} data-testid="hskk-open-sample">
+                  <summary className="text-sm font-medium text-primary cursor-pointer py-1">Xem câu trả lời mẫu</summary>
+                  <p lang="zh-CN" className="font-hanzi text-lg text-ink">{activeOpenQuestion.sampleAnswerZh}</p>
+                </details>
               </div>
             </div>
           )}
 
-          {/* Recording & Response Input Controls */}
-          <div className="space-y-3">
-            <input
-              type="text"
+          <div className="space-y-2">
+            <label htmlFor="hskk-response" className="block text-sm font-semibold text-ink">Câu trả lời của bạn</label>
+            <textarea
+              id="hskk-response"
               lang="zh-CN"
+              rows={3}
+              maxLength={600}
               data-testid="hskk-response-input"
+              aria-describedby="hskk-help hskk-status"
+              readOnly={hskkIsRecording}
               value={hskkResponseText}
-              onChange={(e) => setHskkResponseText(e.target.value)}
-              placeholder="Bản ghi âm tiếng Trung (hoặc nhập câu trả lời để chấm thử)..."
-              className="w-full h-11 rounded-2xl bg-surface-2 border border-border px-3.5 text-sm font-hanzi text-ink focus:outline-none focus:border-primary"
+              onChange={(event) => {
+                setHskkResponseText(event.target.value);
+                setHskkEvalResult(null);
+                setHskkMessage('');
+              }}
+              placeholder="Nhập chữ Hán hoặc dùng micro"
+              className="block w-full resize-y rounded-2xl bg-surface-2 border border-border px-3.5 py-2 text-lg font-hanzi text-ink focus:border-primary"
             />
-            <div className="flex flex-wrap items-center justify-start gap-2.5">
+            <p id="hskk-help" className="text-xs leading-relaxed text-ink-muted">
+              Góp ý dựa trên văn bản bạn nhập hoặc lời nói được chuyển thành chữ. Phần này chưa đo cao độ hay độ trôi chảy của giọng nói.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-testid="hskk-record-btn"
                 onClick={handleToggleHskkRecording}
-                className={`inline-flex items-center justify-center gap-2 h-11 px-4 rounded-2xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+                className={`inline-flex items-center justify-center gap-2 h-11 px-4 rounded-2xl text-sm font-semibold transition cursor-pointer ${
                   hskkIsRecording
-                    ? 'bg-rose-500 text-white animate-pulse shadow-lg'
-                    : 'bg-primary text-on-primary hover:bg-primary-hover shadow-sm'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-primary text-on-primary hover:bg-primary-hover'
                 }`}
               >
-                {hskkIsRecording ? (
-                  <>
-                    <MicOff className="w-4 h-4" />
-                    <span>Dừng thu âm &amp; Chấm điểm</span>
-                  </>
-                ) : (
-                  <>
-                    <Mic className="w-4 h-4" />
-                    <span>Thu âm trả lời HSKK</span>
-                  </>
-                )}
+                {hskkIsRecording ? <><MicOff size={17} /> Dừng nói</> : <><Mic size={17} /> Trả lời bằng giọng nói</>}
               </button>
-
               <button
                 type="button"
                 data-testid="hskk-submit-eval-btn"
+                disabled={hskkIsRecording || !hasResponse}
                 onClick={() => handleEvaluateHskk()}
-                className="inline-flex items-center justify-center gap-1.5 h-11 px-4 rounded-2xl bg-surface-2 hover:bg-primary-soft border border-primary/35 text-primary text-xs sm:text-sm font-bold transition cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 h-11 px-4 rounded-2xl bg-surface-2 enabled:hover:bg-primary-soft border border-primary/35 text-primary text-sm font-semibold enabled:cursor-pointer disabled:opacity-60"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Chấm 3 tiêu chí HSKK</span>
+                <Sparkles size={17} /> Xem góp ý
               </button>
             </div>
+            <p id="hskk-status" role="status" className="text-sm text-ink-muted">
+              {hskkIsRecording ? 'Đang nghe… Bấm Dừng nói khi bạn trả lời xong.'
+                : hskkMessage || (hskkResponseText.trim() && !hasResponse ? 'Hãy nhập câu trả lời bằng chữ Hán.' : '')}
+            </p>
           </div>
 
-          {/* 3-Criteria HSKK Scorecard: Độ trôi chảy · Chuẩn thanh điệu (Tone Sandhi) · Số lượng từ vựng HSK 3.0 */}
           {hskkEvalResult && (
-            <div
-              data-testid="hskk-scorecard"
-              className="rounded-2xl bg-surface-2/90 border border-primary/30 p-4 sm:p-5 space-y-4 animate-rise-in"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <Award className="w-5 h-5 text-amber-500" />
-                  <span className="text-base font-bold text-ink">
-                    Kết quả chấm thi HSKK: {hskkEvalResult.totalScore}/100 điểm
+            <div data-testid="hskk-scorecard" aria-live="polite"
+              className="rounded-2xl bg-surface-2 border border-border p-4 space-y-3 text-sm text-ink">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-base font-bold">
+                  {hskkPart === 'part1-repeat' ? 'Độ khớp với câu mẫu · ' + hskkEvalResult.totalScore + '%'
+                    : 'Đã dùng ' + hskkEvalResult.targetHits.length + '/' + hskkEvalResult.targetCount + ' từ gợi ý'}
+                </h4>
+                <span data-testid="hskk-metric-fluency" className="text-ink-muted">{hskkEvalResult.hanziCount} chữ Hán</span>
+              </div>
+              <p>{hskkEvalResult.feedbackVi}</p>
+              <div data-testid="hskk-metric-hsk3-vocab" className="flex flex-wrap gap-2 items-center">
+                <span className="text-ink-muted">Từ trong bài bạn đã dùng</span>
+                {hskkEvalResult.hsk3VocabCount ? hskkEvalResult.hsk3VocabMatched.map((word) => (
+                  <span key={word} lang="zh-CN" className="font-hanzi text-base px-2 py-0.5 rounded-lg bg-surface text-primary">
+                    {word}
                   </span>
-                </div>
-                <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-xs font-bold">
-                  {hskkEvalResult.totalScore >= 85 ? 'Đạt chuẩn HSKK Xuất sắc' : 'Đạt yêu cầu HSKK'}
-                </span>
+                )) : '0'}
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Tiêu chí 1: Độ trôi chảy */}
-                <div
-                  data-testid="hskk-metric-fluency"
-                  className="rounded-2xl bg-surface border border-border p-3.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-                    <span>1. Độ trôi chảy (Fluency)</span>
-                    <span className="text-sm font-bold text-primary tabular-nums">
-                      {hskkEvalResult.fluencyScore}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
-                    <div
-                      className="h-full bg-primary rounded-full"
-                      style={{ width: `${hskkEvalResult.fluencyScore}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-ink-muted">
-                    Nhịp nói liên tục, ngắt nghỉ tự nhiên đúng cụm ý.
-                  </p>
-                </div>
-
-                {/* Tiêu chí 2: Chuẩn thanh điệu (Tone Sandhi) */}
-                <div
-                  data-testid="hskk-metric-tone-sandhi"
-                  className="rounded-2xl bg-surface border border-border p-3.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-                    <span>2. Chuẩn thanh điệu (Tone Sandhi)</span>
-                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                      {hskkEvalResult.toneSandhiScore}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full"
-                      style={{ width: `${hskkEvalResult.toneSandhiScore}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-ink-muted line-clamp-2">
-                    {hskkEvalResult.toneSandhiNotes[0]}
-                  </p>
-                </div>
-
-                {/* Tiêu chí 3: Số lượng từ vựng HSK 3.0 đã vận dụng */}
-                <div
-                  data-testid="hskk-metric-hsk3-vocab"
-                  className="rounded-2xl bg-surface border border-border p-3.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-                    <span>3. Từ vựng HSK 3.0 vận dụng</span>
-                    <span className="text-sm font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                      {hskkEvalResult.hsk3VocabCount} từ ({hskkEvalResult.hsk3VocabScore}%)
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    {hskkEvalResult.hsk3VocabMatched.length > 0 ? (
-                      hskkEvalResult.hsk3VocabMatched.map((w) => (
-                        <span
-                          key={w}
-                          lang="zh-CN"
-                          className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-hanzi font-bold"
-                        >
-                          {w} ✓
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-[11px] text-ink-muted">
-                        Hãy thêm các từ khóa HSK 3.0 vào câu nói
-                      </span>
-                    )}
-                  </div>
-                </div>
+              <div data-testid="hskk-metric-tone-sandhi" className="rounded-xl bg-surface px-3 py-2 leading-relaxed">
+                <h5 className="font-semibold text-primary">Gợi ý luyện đọc</h5>
+                <p>{hskkEvalResult.toneSandhiNotes[0]}</p>
               </div>
-
-              <p className="text-xs text-ink leading-relaxed bg-surface/80 rounded-xl p-3 border border-border">
-                {hskkEvalResult.feedbackVi}
-              </p>
             </div>
           )}
         </section>

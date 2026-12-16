@@ -8,6 +8,8 @@ import {
 } from './assignmentParser';
 import { getHsk3VocabStandard } from './hsk3Engine';
 import { recordDailyQuestProgress } from './storageService';
+import { alignPinyinToChars, getPinyinTone } from './pinyinSyllables';
+import { analyzeConnectedTones } from './toneSandhi';
 
 export interface ToneSandhiAnalysis {
   hasSandhi: boolean;
@@ -19,164 +21,86 @@ export interface ToneSandhiAnalysis {
   exampleHint: string;
 }
 
-const THIRD_TONE_CHARS = /[ǎǒěǐǔǚ]/;
-const FOURTH_TONE_CHARS = /[àòèìùǜ]/;
-
 export function getToneNumberFromPinyin(syllable: string): 1 | 2 | 3 | 4 | 0 {
-  if (/[āōēīūǖ]/.test(syllable)) return 1;
-  if (/[áóéíúǘ]/.test(syllable)) return 2;
-  if (/[ǎǒěǐǔǚ]/.test(syllable)) return 3;
-  if (/[àòèìùǜ]/.test(syllable)) return 4;
-  return 0; // neutral tone (轻声)
+  const tone = getPinyinTone(syllable);
+  return tone === 5 ? 0 : tone;
 }
 
-function convertThirdToSecondTone(syllable: string): string {
-  return syllable
-    .replace('ǎ', 'á')
-    .replace('ǒ', 'ó')
-    .replace('ě', 'é')
-    .replace('ǐ', 'í')
-    .replace('ǔ', 'ú')
-    .replace('ǚ', 'ǘ');
-}
-
-/**
- * Analyzes Tone Sandhi (Biến điệu thanh điệu - 变调规则) for a Chinese word and its example sentence.
- * Strictly adheres to standard Beijing phonological rules:
- * - T3 + T3 -> 2 + 3 (Biến điệu thanh 3: Âm tiết đầu đọc thành thanh 2)
- * - T3 + (T1 / T2 / T4 / neutral) -> Nửa thanh 3 (211): Chỉ khi thanh 3 đứng TRƯỚC âm khác
- * - (T1 / T2 / T4) + T3 (như 温暖 wēn nuǎn) -> Giữ nguyên thanh điệu chuẩn, KHÔNG biến điệu âm đầu
- * - "一 (yī)" & "不 (bù)" tone sandhi rules
- * - Neutral tone (轻声)
- */
+/** Analyze the word itself, never borrowing a following tone from an example. */
 export function analyzeToneSandhi(
   hanzi: string,
   pinyin: string,
-  exampleHanzi = '',
-  examplePinyin = ''
+  _exampleHanzi = '',
+  _examplePinyin = ''
 ): ToneSandhiAnalysis {
   const cleanHanzi = (hanzi || '').trim();
   const cleanPinyin = (pinyin || '').trim();
-  const syllables = cleanPinyin.split(/\s+/).filter(Boolean);
-  const toneNumbers = syllables.map(getToneNumberFromPinyin);
-
-  // 1. Check "一 (yī)" tone sandhi ONLY when the vocabulary word itself contains 一
-  if (cleanHanzi.includes('一')) {
-    const yiIndex = Array.from(cleanHanzi).indexOf('一');
-    const nextSyl = syllables[yiIndex + 1];
-    const nextTone = nextSyl ? getToneNumberFromPinyin(nextSyl) : 0;
-    const isFollowedByFourth = nextTone === 4 || FOURTH_TONE_CHARS.test(cleanPinyin);
-
+  const readings = alignPinyinToChars(cleanPinyin, cleanHanzi.match(/[\u3400-\u9fff]/g)?.length ?? 0);
+  if (!readings?.length) {
+    return {
+      hasSandhi: false, ruleBadge: '', ruleTitle: '',
+      originalPinyin: cleanPinyin, spokenPinyin: cleanPinyin,
+      explanationVi: '', exampleHint: '',
+    };
+  }
+  const { citation, spoken, sandhiRules, connected } = analyzeConnectedTones(cleanHanzi, readings);
+  const originalPinyin = citation.join(' ');
+  const spokenPinyin = spoken.join(' ');
+  if (sandhiRules.length) {
+    const first = sandhiRules[0];
+    const title = sandhiRules.length > 1
+      ? 'Biến điệu khi đọc liền'
+      : {
+        'yi-sandhi': 'Biến điệu chữ 一',
+        'bu-sandhi': 'Biến điệu chữ 不',
+        'third-tone': first.phrase.length === 2 ? 'Biến điệu 3 + 3 → 2 + 3' : 'Biến điệu nhóm thanh 3',
+      }[first.ruleType];
     return {
       hasSandhi: true,
-      ruleBadge: 'Biến điệu chữ “一 (yī)”',
-      ruleTitle: 'Quy tắc biến điệu của “一” trong từ vựng',
-      originalPinyin: cleanPinyin,
-      spokenPinyin: isFollowedByFourth
-        ? `${cleanPinyin} (一 đọc thành yí trước thanh 4)`
-        : `${cleanPinyin} (一 đọc thành yì trước thanh 1, 2, 3)`,
-      explanationVi:
-        'Chữ “一 (yī)” khi đứng trước âm tiết mang thanh 4 sẽ biến điệu thành thanh 2 (yí, ví dụ: 一个 yí gè, 一定 yí dìng); khi đứng trước thanh 1, 2, 3 sẽ biến điệu thành thanh 4 (yì, ví dụ: 一起 yì qǐ, 一杯 yì bēi). Khi đứng độc lập hoặc đếm số thì giữ nguyên thanh 1 (yī).',
-      exampleHint: 'Ứng dụng trực tiếp khi đọc từ vựng chứa “一” trên lớp.',
+      ruleBadge: title,
+      ruleTitle: title,
+      originalPinyin,
+      spokenPinyin,
+      explanationVi: sandhiRules.map(rule => rule.explanationVi).join(' '),
+      exampleHint: `${cleanHanzi} (${originalPinyin} → ${spokenPinyin})`,
     };
   }
 
-  // 2. Check "不 (bù)" tone sandhi ONLY when the vocabulary word itself contains 不
-  if (cleanHanzi.includes('不')) {
-    const buIndex = Array.from(cleanHanzi).indexOf('不');
-    const nextSyl = syllables[buIndex + 1];
-    const nextTone = nextSyl ? getToneNumberFromPinyin(nextSyl) : 0;
-    const isFollowedByFourth = nextTone === 4 || FOURTH_TONE_CHARS.test(nextSyl || '');
-
+  const toneNumbers = citation.map(getToneNumberFromPinyin);
+  const half = toneNumbers.findIndex((tone, i) => tone === 3 && connected[i] && toneNumbers[i + 1] !== 3);
+  if (half !== -1) {
     return {
       hasSandhi: true,
-      ruleBadge: 'Biến điệu chữ “不 (bù)”',
-      ruleTitle: 'Quy tắc biến điệu của “不” trước thanh 4',
-      originalPinyin: cleanPinyin,
-      spokenPinyin: isFollowedByFourth
-        ? `${cleanPinyin} (不 + thanh 4 → bú)`
-        : `${cleanPinyin} (不 giữ thanh 4 → bù)`,
-      explanationVi: isFollowedByFourth
-        ? 'Chữ “不 (bù)” khi đứng trước âm tiết mang thanh 4 sẽ biến điệu đọc thành thanh 2 “bú” (ví dụ: 不是 bú shì, 不对 bú duì).'
-        : 'Chữ “不 (bù)” khi đứng trước âm tiết mang thanh 1, 2, 3 hoặc đứng cuối câu thì giữ nguyên thanh 4 “bù” (ví dụ: 不吃 bù chī, 不来 bù lái, 不好 bù hǎo).',
-      exampleHint: 'Giúp giọng đọc tự nhiên, mượt mà chuẩn Bắc Kinh (zh-CN).',
+      ruleBadge: 'Nửa thanh 3 (半三声)',
+      ruleTitle: 'Nửa thanh 3',
+      originalPinyin,
+      spokenPinyin,
+      explanationVi: `Hạ giọng ở “${citation[half]}” rồi nối sang “${citation[half + 1]}”, không cần nâng giọng ở cuối âm.`,
+      exampleHint: '首都 (shǒudū) · 语言 (yǔyán) · 努力 (nǔlì)',
     };
   }
 
-  // 3. Check 3rd tone + 3rd tone -> 2nd tone + 3rd tone (3 + 3 -> 2 + 3)
-  if (syllables.length >= 2) {
-    for (let i = 0; i < syllables.length - 1; i++) {
-      if (toneNumbers[i] === 3 && toneNumbers[i + 1] === 3) {
-        const spokenSyllables = [...syllables];
-        spokenSyllables[i] = convertThirdToSecondTone(syllables[i]);
-        return {
-          hasSandhi: true,
-          ruleBadge: 'Biến điệu 3 + 3 → 2 + 3',
-          ruleTitle: 'Quy tắc hai thanh 3 đi liền (三声变调)',
-          originalPinyin: cleanPinyin,
-          spokenPinyin: spokenSyllables.join(' '),
-          explanationVi: `Hai âm tiết mang thanh 3 đi liền nhau: âm tiết thứ ${i + 1} “${syllables[i]}” biến điệu đọc thành thanh 2 “${spokenSyllables[i]}” (${cleanPinyin} → ${spokenSyllables.join(' ')}).`,
-          exampleHint: 'Ví dụ chuẩn: 你好 (nǐ hǎo → ní hǎo) · 可以 (kě yǐ → ké yǐ) · 了解 (liǎojiě → liáojiě)',
-        };
-      }
-    }
-  }
-
-  // 4. Check Half 3rd Tone (Nửa thanh 3 - 半三声 211):
-  // ONLY occurs when a 3rd tone syllable stands BEFORE a 1st, 2nd, 4th, or neutral tone syllable!
-  // If the 3rd tone is in the LAST syllable (e.g. 温暖 wēn nuǎn - T1 + T3), it does NOT turn into half 3rd tone!
-  if (syllables.length >= 2) {
-    for (let i = 0; i < syllables.length - 1; i++) {
-      if (toneNumbers[i] === 3 && toneNumbers[i + 1] !== 3) {
-        const nextToneName =
-          toneNumbers[i + 1] === 0 ? 'thanh nhẹ' : `thanh ${toneNumbers[i + 1]}`;
-        return {
-          hasSandhi: true,
-          ruleBadge: 'Quy tắc Nửa thanh 3 (半三声)',
-          ruleTitle: 'Biến điệu Nửa thanh 3 (211) trước thanh khác',
-          originalPinyin: cleanPinyin,
-          spokenPinyin: `${cleanPinyin} (âm “${syllables[i]}” hạ trầm 211)`,
-          explanationVi: `Âm tiết “${syllables[i]}” (thanh 3) đứng trước âm tiết “${syllables[i + 1]}” (${nextToneName}): chỉ đọc phần hạ trầm (cao độ 211 - nửa thanh 3) rồi nối liền sang âm sau, không lượn cao lên 214.`,
-          exampleHint: 'Ví dụ chuẩn: 首都 (shǒudū) · 语言 (yǔyán) · 努力 (nǔlì)',
-        };
-      }
-    }
-  }
-
-  // 5. Check Neutral Tone (Thanh nhẹ - 轻声) when the last syllable has no tone mark
-  if (syllables.length >= 2 && toneNumbers[toneNumbers.length - 1] === 0) {
-    const lastSyl = syllables[syllables.length - 1];
+  if (connected[citation.length - 2] && toneNumbers.at(-1) === 0) {
     return {
       hasSandhi: true,
-      ruleBadge: 'Quy tắc Thanh nhẹ (轻声)',
-      ruleTitle: 'Âm tiết sau đọc lướt nhẹ & ngắn (轻声规则)',
-      originalPinyin: cleanPinyin,
-      spokenPinyin: `${syllables.slice(0, -1).join(' ')} · ${lastSyl} (thanh nhẹ)`,
-      explanationVi: `Âm tiết “${lastSyl}” trong từ “${cleanHanzi}” mang thanh nhẹ (轻声): đọc ngắn, nhẹ và nương theo độ cao của âm tiết đứng trước.`,
-      exampleHint: 'Ví dụ chuẩn: 咱们 (zánmen) · 朋友 (péngyou) · 暖和 (nuǎnhuo)',
+      ruleBadge: 'Thanh nhẹ (轻声)',
+      ruleTitle: 'Thanh nhẹ',
+      originalPinyin,
+      spokenPinyin,
+      explanationVi: `Đọc “${citation.at(-1)}” ngắn và nhẹ theo cao độ của âm trước.`,
+      exampleHint: '咱们 (zánmen) · 朋友 (péngyou) · 暖和 (nuǎnhuo)',
     };
   }
 
-  // 6. Default standard tone contour guidance (e.g. 温暖 wēn nuǎn: T1 + T3 - KHÔNG BIẾN ĐIỆU)
-  const toneDescription = syllables
-    .map((s, idx) => {
-      const t = toneNumbers[idx];
-      return t === 0 ? 'Thanh nhẹ' : `Thanh ${t}`;
-    })
-    .join(' + ');
-
+  const toneDescription = toneNumbers.map(t => t === 0 ? 'Thanh nhẹ' : `Thanh ${t}`).join(' + ');
   return {
     hasSandhi: false,
     ruleBadge: 'Chuẩn thanh điệu HSK 3.0',
-    ruleTitle: `Giữ trọn cao độ gốc (${toneDescription})`,
-    originalPinyin: cleanPinyin,
-    spokenPinyin: cleanPinyin,
-    explanationVi: `Từ “${cleanHanzi}” (${cleanPinyin}) có cấu trúc thanh điệu [${toneDescription}]: Giữ nguyên thanh điệu chuẩn của từng âm tiết khi phát âm. ${
-      toneNumbers[toneNumbers.length - 1] === 3
-        ? `Âm tiết cuối “${syllables[syllables.length - 1]}” mang thanh 3 giữ trọn đường cong cao độ chuẩn (214).`
-        : 'Phát âm rõ âm đầu và trường độ chuẩn Bắc Kinh.'
-    }`,
-    exampleHint: 'Đọc mẫu rõ ràng, kết hợp luyện câu ví dụ để rèn ngữ điệu đàm thoại tự nhiên.',
+    ruleTitle: `Giữ thanh gốc (${toneDescription})`,
+    originalPinyin,
+    spokenPinyin,
+    explanationVi: `Giữ thanh gốc khi đọc “${cleanHanzi}” (${originalPinyin}).`,
+    exampleHint: 'Nghe mẫu rồi nhắc lại.',
   };
 }
 
@@ -291,6 +215,11 @@ export function mergeRemoteFirestoreSrsIntoLocal(
       slideById.get(docId) ||
       slideByHanzi.get(remote.hanzi);
     const targetSlideId = matchedSlide?.id || remote.wordId || docId;
+    // A first review undone on another device has no due date and no repetitions.
+    if (remote.repetitions === 0 && remote.dueAt === 0) {
+      delete next[targetSlideId];
+      continue;
+    }
     const prev = next[targetSlideId];
 
     const inferredRating: SrsRating = remote.learned

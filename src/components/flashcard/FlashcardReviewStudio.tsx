@@ -155,7 +155,7 @@ interface SessionState {
 
 interface UndoSnapshot {
   prevSession: SessionState;
-  slide: VocabSlide;
+  slideId: string;
   prevRecord: SrsWordRecord | undefined;
   wasLearned: boolean;
 }
@@ -304,7 +304,7 @@ export function FlashcardReviewStudio({
       if (!current || !flipped) return;
       setUndoHistory((prev) => [
         ...prev,
-        { prevSession: session, slide: current, prevRecord: srsRecords[current.id], wasLearned: Boolean(current.learned) },
+        { prevSession: session, slideId: current.id, prevRecord: srsRecords[current.id], wasLearned: Boolean(current.learned) },
       ]);
       if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
@@ -331,16 +331,18 @@ export function FlashcardReviewStudio({
     [current, flipped, onRate, pronunciation, session, srsRecords]
   );
 
+  // Grading replaces the slide. Compare its live learned flag with the pre-grade snapshot.
+  const lastUndoItem = undoHistory[undoHistory.length - 1];
+  const undoSlide = lastUndoItem && slideById.get(lastUndoItem.slideId);
   const undoLastGrade = useCallback(() => {
-    if (undoHistory.length === 0) return;
-    const last = undoHistory[undoHistory.length - 1];
+    if (!undoSlide) return;
     setUndoHistory((prev) => prev.slice(0, -1));
     cancelChineseSpeech();
     pronunciation.clearResult();
     setFlipped(false);
-    setSession(last.prevSession);
-    onUndoRate?.(last.slide, last.prevRecord, last.wasLearned);
-  }, [undoHistory, onUndoRate, pronunciation]);
+    setSession(lastUndoItem.prevSession);
+    onUndoRate?.(undoSlide, lastUndoItem.prevRecord, lastUndoItem.wasLearned);
+  }, [lastUndoItem, undoSlide, onUndoRate, pronunciation]);
 
   const chooseFilter = (filter: ReviewFilter) => {
     cancelChineseSpeech();
@@ -364,7 +366,7 @@ export function FlashcardReviewStudio({
       }
 
       if ((e.key === 'z' || e.key === 'Z') && !e.altKey) {
-        if (undoHistory.length > 0) {
+        if (undoSlide) {
           e.preventDefault();
           undoLastGrade();
         }
@@ -405,7 +407,7 @@ export function FlashcardReviewStudio({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flip, gradeCard, speakWord, undoHistory.length, undoLastGrade, toggleFocusMode, focusMode]);
+  }, [flip, gradeCard, speakWord, undoSlide, undoLastGrade, toggleFocusMode, focusMode]);
 
   /* ------------------------------ summary ------------------------------ */
   const summary = useMemo(() => {
@@ -432,7 +434,6 @@ export function FlashcardReviewStudio({
     return n >= 4 ? 'text-5xl sm:text-7xl' : n === 3 ? 'text-6xl sm:text-8xl' : 'text-7xl sm:text-[7.5rem]';
   };
 
-  const lastUndoItem = undoHistory.length > 0 ? undoHistory[undoHistory.length - 1] : null;
   const progressDone = finished ? session.queue.length : session.pos;
   const progressPct = Math.round((progressDone / Math.max(1, session.queue.length)) * 100);
 
@@ -538,7 +539,7 @@ export function FlashcardReviewStudio({
                   <h2 className="text-[15px] font-semibold text-ink">Xong lượt ôn</h2>
                   <p className="text-xs text-ink-muted">{session.singleWord ? `Ôn riêng · ${session.singleWord}` : FILTERS.find((f) => f.id === session.filter)?.label}</p>
                 </div>
-                {lastUndoItem && (
+                {undoSlide && (
                   <button
                     type="button"
                     data-testid="flashcard-undo-btn"
@@ -546,7 +547,7 @@ export function FlashcardReviewStudio({
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
                   >
                     <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Hoàn tác {lastUndoItem.slide.hanzi}
+                    Hoàn tác {undoSlide.hanzi}
                   </button>
                 )}
               </div>
@@ -639,9 +640,9 @@ export function FlashcardReviewStudio({
               <button
                 type="button"
                 data-testid="flashcard-undo-btn"
-                disabled={!lastUndoItem}
+                disabled={!undoSlide}
                 onClick={undoLastGrade}
-                aria-label={lastUndoItem ? `Hoàn tác thẻ ${lastUndoItem.slide.hanzi} (phím Z)` : 'Hoàn tác (phím Z)'}
+                aria-label={undoSlide ? `Hoàn tác thẻ ${undoSlide.hanzi} (phím Z)` : 'Hoàn tác (phím Z)'}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />

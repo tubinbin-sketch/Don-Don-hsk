@@ -1435,7 +1435,7 @@ export function subscribeToStudentSrs(
           intervalDays: Number(d.intervalDays || 0),
           easeFactor: Number(d.easeFactor || 2.5),
           repetitions: Number(d.repetitions || 0),
-          dueAt: Number(d.dueAt || Date.now()),
+          dueAt: Number(d.dueAt ?? Date.now()),
         };
       });
       onUpdate(map);

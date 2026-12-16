@@ -15,57 +15,7 @@ import { getHsk3VocabStandard, hasCuratedHsk3Meta } from './hsk3Engine';
 /* Pinyin helpers                                                              */
 /* -------------------------------------------------------------------------- */
 
-export type ToneNumber = 1 | 2 | 3 | 4 | 5;
-
-const TONE_MARKS: Record<string, ToneNumber> = {
-  ā: 1, ē: 1, ī: 1, ō: 1, ū: 1, ǖ: 1,
-  á: 2, é: 2, í: 2, ó: 2, ú: 2, ǘ: 2,
-  ǎ: 3, ě: 3, ǐ: 3, ǒ: 3, ǔ: 3, ǚ: 3,
-  à: 4, è: 4, ì: 4, ò: 4, ù: 4, ǜ: 4,
-};
-
-/** Tone of one pinyin syllable; unmarked syllables are the neutral tone (5). */
-export function getPinyinTone(syllable: string): ToneNumber {
-  for (const ch of syllable.normalize('NFC')) {
-    const tone = TONE_MARKS[ch.toLowerCase()];
-    if (tone) return tone;
-  }
-  const numbered = syllable.match(/([1-5])$/);
-  return numbered ? (Number(numbered[1]) as ToneNumber) : 5;
-}
-
-const VOWEL = 'aeiouüvāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ';
-const SYLLABLE_RE = new RegExp(
-  `(?:zh|ch|sh|[bpmfdtnlgkhjqxzcsrwy])?[${VOWEL}]+(?:ng(?![${VOWEL}])|n(?![${VOWEL}])|r(?![${VOWEL}]))?`,
-  'gi'
-);
-
-/**
- * Splits a pinyin string into syllables. Space-separated input is kept as is;
- * joined words ("wēnnuǎn") are split with a syllable pattern. Punctuation is
- * dropped.
- */
-export function splitPinyinSyllables(pinyin: string): string[] {
-  const clean = (pinyin || '').normalize('NFC').replace(/[^\p{L}\s'’-]/gu, ' ').trim();
-  if (!clean) return [];
-  const out: string[] = [];
-  for (const token of clean.split(/[\s'’-]+/)) {
-    if (!token) continue;
-    const parts = token.match(SYLLABLE_RE);
-    if (!parts || parts.join('').length !== token.length) {
-      out.push(token);
-    } else {
-      out.push(...parts);
-    }
-  }
-  return out;
-}
-
-/** Per-character pinyin when the syllable count matches the character count. */
-export function alignPinyinToChars(pinyin: string, charCount: number): string[] | null {
-  const syllables = splitPinyinSyllables(pinyin);
-  return syllables.length === charCount ? syllables : null;
-}
+export { alignPinyinToChars, changeSyllableTone, getPinyinTone, splitPinyinSyllables, type ToneNumber } from './pinyinSyllables';
 
 /** Per-character Hán Việt reading when the word count matches the character count. */
 export function alignHanVietToChars(hanViet: string, charCount: number): string[] | null {

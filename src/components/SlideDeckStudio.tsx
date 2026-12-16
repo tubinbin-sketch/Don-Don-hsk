@@ -107,13 +107,24 @@ const TONE_COLORS_KEY = 'hanu_tone_colors_v1';
 
 const GuidedStudy = React.lazy(() => import('./lesson/GuidedStudy'));
 
+function syncPersonalReview(slide: VocabSlide, learned: boolean, previous?: SrsWordRecord) {
+  const uid = currentFirebaseUid();
+  if (!uid) return;
+  // Undo on a previously unrated card restores an empty schedule, not a new "hard" review.
+  const schedule = previous ?? { reviewCount: 0, nextReviewTimestamp: 0, intervalDays: 0 };
+  void loadFirebase().then(({ saveStudentSrsWordToFirestore }) => {
+    if (currentFirebaseUid() !== uid) return;
+    return saveStudentSrsWordToFirestore(uid, slide.id, { ...schedule, hanzi: slide.hanzi, learned });
+  }).catch(() => {});
+}
+
 interface SlideDeckStudioProps {
   sectionTabs?: React.ReactNode;
   slides: VocabSlide[];
   activeSlideIndex: number;
   onSelectSlideIndex: (index: number) => void;
   onOpenWritingModal?: (slide: VocabSlide) => void;
-  onToggleLearned: (slideId: string) => void;
+  onToggleLearned: (slideId: string, source?: 'review') => void;
   onAddSlides: (newSlides: VocabSlide[]) => void;
   onUpdateSlide?: (updatedSlide: VocabSlide) => void;
   onReplaceAllSlides?: (nextSlides: VocabSlide[]) => void;
@@ -351,49 +362,15 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       appStore.notifySrsUpdated();
       recordFlashcardReview(currentSlide.id, slides);
 
-      const signedInUid = currentFirebaseUid();
-      if (signedInUid && nextRecords[currentSlide.id]) {
-        const isLearnedRating = rating === 'good' || rating === 'mastered';
-        const wordId = currentSlide.id;
-        const record = { ...nextRecords[wordId], learned: isLearnedRating };
-        void loadFirebase()
-          .then(({ saveStudentSrsWordToFirestore }) =>
-            saveStudentSrsWordToFirestore(signedInUid, wordId, record)
-          )
-          .catch(() => {});
-      }
+      const learned = rating === 'good' || rating === 'mastered';
+      syncPersonalReview(currentSlide, learned, nextRecords[currentSlide.id]);
 
       playGentleChime(
         rating === 'good' || rating === 'mastered' ? 783.99 : rating === 'hard' ? 587.33 : 440,
         0.18
       );
 
-      // 2-Way Sync: Sync student's Sổ từ khó (错题本) words to Teacher's Gradebook in localStorage
-      try {
-        const updatedMistakes = getMistakeNotebookList(nextRecords).map((m) => m.hanzi);
-        const rawRoster = localStorage.getItem('hanu_classroom_students_roster_v2');
-        if (rawRoster) {
-          const parsedRoster = JSON.parse(rawRoster);
-          if (Array.isArray(parsedRoster) && parsedRoster.length > 0) {
-            const nextRoster = parsedRoster.map((st, idx) =>
-              idx === 0 ? { ...st, reviewWords: updatedMistakes } : st
-            );
-            localStorage.setItem('hanu_classroom_students_roster_v2', JSON.stringify(nextRoster));
-            window.dispatchEvent(new CustomEvent('hanu_students_updated', { detail: nextRoster.length }));
-          }
-        }
-      } catch {
-        // ignore storage errors
-      }
-
-      if ((rating === 'good' || rating === 'mastered') && !currentSlide.learned) {
-        onToggleLearned(currentSlide.id);
-      } else if (
-        (rating === 'forgot' || rating === 'again' || rating === 'hard') &&
-        currentSlide.learned
-      ) {
-        onToggleLearned(currentSlide.id);
-      }
+      if (learned !== Boolean(currentSlide.learned)) onToggleLearned(currentSlide.id, 'review');
       const labelMap: Record<SrsRating, string> = {
         again: `Đã lưu “${currentSlide.hanzi}” vào nhóm Hay quên.`,
         forgot: `Đã lưu “${currentSlide.hanzi}” vào nhóm Hay quên.`,
@@ -421,24 +398,18 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   const restoreSrsRecord = useCallback(
     (slide: VocabSlide, prevRecord: SrsWordRecord | undefined, wasLearned: boolean) => {
-      setSrsRecords((prev) => {
-        const next = { ...prev };
-        if (prevRecord) {
-          next[slide.id] = prevRecord;
-        } else {
-          delete next[slide.id];
-        }
-        saveStoredSrsRecords(next);
-        window.dispatchEvent(new CustomEvent('hanu_srs_updated'));
-        appStore.notifySrsUpdated();
-        return next;
-      });
-      if (Boolean(slide.learned) !== wasLearned) {
-        onToggleLearned(slide.id);
-      }
+      const next = { ...srsRecords };
+      if (prevRecord) next[slide.id] = prevRecord;
+      else delete next[slide.id];
+      setSrsRecords(next);
+      saveStoredSrsRecords(next);
+      window.dispatchEvent(new CustomEvent('hanu_srs_updated'));
+      appStore.notifySrsUpdated();
+      syncPersonalReview(slide, wasLearned, prevRecord);
+      if (Boolean(slide.learned) !== wasLearned) onToggleLearned(slide.id, 'review');
       setToastMessage(`Đã hoàn tác thẻ "${slide.hanzi}".`);
     },
-    [onToggleLearned]
+    [onToggleLearned, srsRecords]
   );
 
   // Synchronize stroke speed and AI voice speed across components

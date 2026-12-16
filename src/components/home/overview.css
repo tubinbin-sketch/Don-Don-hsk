@@ -409,7 +409,10 @@ html[data-theme="classic"] .overview-mascot img {
 .roadmap-full { background:var(--token-surface); padding:1rem 1.25rem; border:1px solid var(--token-border); border-radius:1.4rem; }
 .roadmap-full p,.journey-sync { font-size:.86rem; color:var(--token-ink-muted); }
 .roadmap-full p { flex-basis:100%; }
-.roadmap-short { border-top:1px solid var(--token-border); margin-top:.3rem; }
+.overview-tools { border-top:1px solid var(--token-border); margin-top:.3rem; display:flex; gap:0 .75rem; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+.overview-tools > a { display:inline-flex; align-items:center; gap:.45rem; min-height:44px; color:var(--token-primary-text); font-size:.88rem; font-weight:600; }
+.overview-tools .roadmap-short:empty { display:none; }
+.overview-tools > a:hover { text-decoration:underline; text-underline-offset:4px; }
 :is(.roadmap-short,.roadmap-full) :is(a,button),.journey-sync button { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; font-size:.88rem; color:var(--token-primary-text); font-weight:600; cursor:pointer; }
 .journey-sync { gap:.4rem; margin-left:auto; }
 .don-reward .journey-sync { justify-content:center; margin-top:.5rem; }

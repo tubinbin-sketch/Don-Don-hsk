@@ -4,6 +4,7 @@ import { INITIAL_VOCAB_SLIDES, VocabSlide } from '../data/chineseData';
 import {
   alignHanVietToChars,
   alignPinyinToChars,
+  changeSyllableTone,
   compactChineseSentence,
   getCharacterInsight,
   getPinyinTone,
@@ -32,6 +33,24 @@ test('pinyin: tones and syllable splitting', () => {
   assert.deepEqual(alignPinyinToChars('kā fēi', 2), ['kā', 'fēi']);
   assert.equal(alignPinyinToChars('kāfēi', 3), null);
   assert.deepEqual(alignHanVietToChars('ôn noãn', 2), ['ôn', 'noãn']);
+});
+
+test('numbered pinyin keeps a tone per syllable, including joined input', () => {
+  assert.deepEqual(alignPinyinToChars('Ni3hao3!', 2), ['Nǐ', 'hǎo']);
+  assert.deepEqual(splitPinyinSyllables('shui3, liu2 kou3 xue2'), ['shuǐ', 'liú', 'kǒu', 'xué']);
+  assert.deepEqual(splitPinyinSyllables('lü4 lv4 lu:4'), ['lǜ', 'lǜ', 'lǜ']);
+  assert.deepEqual(splitPinyinSyllables('ma1ma2ma3ma4ma5').map(getPinyinTone), [1, 2, 3, 4, 5]);
+  assert.deepEqual(splitPinyinSyllables('HSK3 2025 ni 3 hao12 shuǐ'), ['HSK', 'ni', 'hao', 'shuǐ']);
+});
+
+test('changing tone preserves vowel quality and letter case', () => {
+  assert.equal(changeSyllableTone('Yī', 4), 'Yì');
+  assert.equal(changeSyllableTone('QǏNG', 2), 'QÍNG');
+  assert.equal(changeSyllableTone('Lǚ', 4), 'Lǜ');
+  assert.equal(changeSyllableTone('lǜ', 5), 'lü');
+  assert.equal(changeSyllableTone('ni3', 2), 'ní');
+  assert.equal(changeSyllableTone('ge5', 4), 'gè');
+  assert.equal(changeSyllableTone('', 3), '');
 });
 
 test('radical label and structure inference', () => {

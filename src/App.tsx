@@ -789,7 +789,7 @@ export default function App() {
     }
   };
 
-  const handleToggleLearnedSlide = (slideId: string) => {
+  const handleToggleLearnedSlide = (slideId: string, source?: 'review') => {
     const roster = getStoredStudentRoster();
     const matched = roster.find(
       (s) => s.studentCode === userProfile.studentCode || s.name === selectedStudentName
@@ -810,7 +810,8 @@ export default function App() {
       saveStudentLearnedSlideIds(learnedIds, studentKey);
       persistCustomSlides(updated);
       const signedInUid = currentFirebaseUid();
-      if (signedInUid && targetSlide) {
+      // The review flow already syncs the complete schedule in one write.
+      if (signedInUid && targetSlide && source !== 'review') {
         const record = {
           slideId,
           hanzi: targetSlide.hanzi,

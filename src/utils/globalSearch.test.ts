@@ -24,6 +24,8 @@ test('tìm trang theo tên hoặc từ khóa, không cần dấu', () => {
   );
   assert.ok(run('on tap').pages.some((p) => p.id === 'flashcard'));
   assert.ok(run('viết chữ').pages.some((p) => p.id === 'writing'));
+  assert.equal(run('thanh dieu').pages[0].path, '/luyen-tap/phan-xa-thanh');
+  assert.equal(run('hskk').pages[0].path, '/luyen-tap/luyen-thi-hskk');
   assert.ok(run('youtube').pages.some((p) => p.id === 'shadowing-video'));
 });
 

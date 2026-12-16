@@ -85,7 +85,7 @@ test('Daily Quests & Streak: tracks Flashcard (10), Writing (3), and Shadowing (
   assert.equal(Boolean(memoryStore.get(DAILY_QUESTS_KEY)), true);
 });
 
-test('HSKK & 60s Reflex Evaluator: grades Fluency, Tone Sandhi, and HSK 3.0 Vocabulary Usage', () => {
+test('HSKK identifies vocabulary and offers a reading hint without claiming to hear pitch', () => {
   const res = evaluateHskkSpeakingResponse({
     partId: 'part3-open-45s',
     transcript: '我每天都努力学习汉语，遇到不认识的生词我会查汉越词典，朋友也给我很多温暖的帮助。',
@@ -101,6 +101,44 @@ test('HSKK & 60s Reflex Evaluator: grades Fluency, Tone Sandhi, and HSK 3.0 Voca
   assert.equal(res.hsk3VocabMatched.includes('词典'), true);
   assert.equal(res.hsk3VocabMatched.includes('温暖'), true);
   assert.equal(res.toneSandhiNotes.length > 0, true);
+  assert.doesNotMatch(res.feedbackVi, /chuẩn thanh điệu|đạt yêu cầu|trôi chảy/i);
+});
+
+test('HSKK gives no credit to an empty, whitespace-only or non-Hanzi answer', () => {
+  for (const transcript of ['', '  ', 'shui3', '...123']) {
+    const result = evaluateHskkSpeakingResponse({
+      partId: 'part3-open-45s', transcript, targetWords: ['水'], lessonWords: [], spokenSeconds: 8,
+    });
+    assert.equal(result.totalScore, 0);
+    assert.equal(result.hsk3VocabCount, 0);
+    assert.deepEqual(result.toneSandhiNotes, []);
+    assert.match(result.feedbackVi, /chữ Hán/);
+  }
+});
+
+test('HSKK repeat compares ordered characters and gives no bonus for time or duplicates', () => {
+  function compare(transcript: string, spokenSeconds = 1) {
+    return evaluateHskkSpeakingResponse({
+      partId: 'part1-repeat', transcript, expectedSentence: '你好吗？', spokenSeconds,
+      targetWords: ['你好'], lessonWords: [],
+    });
+  }
+  assert.equal(compare('你好 吗').totalScore, 100);
+  assert.ok(compare('好吗你').totalScore < 100);
+  assert.ok(compare('你好好吗').totalScore < 100);
+  assert.match(compare('你好').feedbackVi, /吗/);
+  assert.equal(compare('花茶').totalScore, 0);
+  assert.deepEqual(compare('你好', 2), compare('你好', 45));
+});
+
+test('HSKK does not score unrelated lesson words as open prompt targets', () => {
+  const result = evaluateHskkSpeakingResponse({
+    partId: 'part3-open-45s', transcript: '我买了一杯水。', targetWords: ['词典', '学习'],
+    lessonWords: ['水', '买'],
+  });
+  assert.equal(result.totalScore, 0);
+  assert.deepEqual(result.hsk3VocabMatched, ['水', '买']);
+  assert.match(result.toneSandhiNotes[0], /yì/);
 });
 
 test('Gemini Client Optimizer: caches responses, dedupes in-flight calls, debounces lookups, and retries on 429', async () => {

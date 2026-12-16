@@ -216,6 +216,11 @@ async function runE2EFlows() {
 
     await page.getByTestId('flashcard-speak-btn').click();
 
+    // Self-study must never edit a classroom student's mistake list.
+    const rosterKey = 'hanu_classroom_students_roster_v2';
+    const rosterBefore = await page.evaluate(key => localStorage.getItem(key), rosterKey);
+    const untouched = JSON.stringify([{ id: 'fixture', name: 'Fixture', reviewWords: ['好'] }]);
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [rosterKey, untouched]);
     // Rate card as "Quên" (srs-rate-again-btn) and verify Mistake Notebook updates
     await page.getByTestId('srs-rate-again-btn').click();
     const updatedMistakeText = (await page.getByTestId('mistake-notebook-count').textContent()) || '0';
@@ -226,12 +231,22 @@ async function runE2EFlows() {
       `Expected mistake notebook count >= ${initialMistakeCount}, got '${updatedMistakeText}'`
     );
 
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), rosterKey), untouched);
+    await page.evaluate(([key, value]) => value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value),
+      [rosterKey, rosterBefore]);
+
     // Rate next card as "Nhớ" (srs-rate-good-btn): flip first, the grades appear on the back
     assert.equal(await flipBtn.getAttribute('aria-pressed'), 'false');
     await page.keyboard.press('Space');
     assert.equal(await flipBtn.getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('3');
     await page.getByTestId('srs-session-counter').waitFor({ state: 'visible' });
+    const learnedTea = () => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('hanu_learned_slide_ids_v1') || '[]').includes('intro-茶'));
+    assert.equal(await learnedTea(), true);
+    await page.getByTestId('flashcard-undo-btn').first().click();
+    await page.getByTestId('flashcard-front-hanzi').waitFor({ state: 'visible' });
+    assert.equal(await learnedTea(), false);
     console.log('   ✓ Lật thẻ Flashcard & chấm mức độ nhớ SRS thành công.');
 
     // =========================================================================
@@ -797,19 +812,36 @@ async function runE2EFlows() {
     await page.getByTestId('heatmap-legend').waitFor({ state: 'visible' });
     console.log('   ✓ Bản đồ HSK 1–6 Mastery Heatmap: Thanh tiến độ 6 cấp, lưới chữ Hán 40x40px & Popover 1-Chạm hoạt động mượt.');
 
-    // PracticeStudio: Luyện thi HSKK & Phản xạ 60s (3 phần thi chuẩn HSKK + Chấm điểm 3 tiêu chí)
+    // HSKK: samples are for reference only. Only a real answer should enable feedback.
     await page.goto(`${BASE_URL}/luyen-tap/luyen-thi-hskk`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('practice-hskk-section').waitFor({ state: 'visible', timeout: 10_000 });
+    const hskkInput = page.getByTestId('hskk-response-input');
+    const hskkSubmit = page.getByTestId('hskk-submit-eval-btn');
+    assert.equal(await hskkInput.inputValue(), '');
+    assert.equal(await hskkSubmit.isDisabled(), true);
+    await hskkInput.fill('春天的阳光');
+    await page.getByTestId('hskk-next-prompt-btn').click();
+    assert.equal(await hskkInput.inputValue(), '');
     await page.getByTestId('hskk-part-2-btn').click();
     await page.getByTestId('hskk-part2-panel').waitFor({ state: 'visible' });
+    assert.equal(await hskkInput.inputValue(), '');
     await page.getByTestId('hskk-part-3-btn').click();
     await page.getByTestId('hskk-countdown-timer').waitFor({ state: 'visible' });
-    await page.getByTestId('hskk-submit-eval-btn').click();
+    await page.getByTestId('hskk-open-sample').locator('summary').click();
+    assert.equal(await hskkInput.inputValue(), '');
+    await hskkInput.fill('shui3');
+    assert.equal(await hskkSubmit.isDisabled(), true);
+    await hskkInput.fill('我学习汉语时喜欢查词典。');
+    await hskkSubmit.click();
     await page.getByTestId('hskk-scorecard').waitFor({ state: 'visible' });
     await page.getByTestId('hskk-metric-fluency').waitFor({ state: 'visible' });
     await page.getByTestId('hskk-metric-tone-sandhi').waitFor({ state: 'visible' });
     await page.getByTestId('hskk-metric-hsk3-vocab').waitFor({ state: 'visible' });
-    console.log('   ✓ Phòng luyện HSKK & Phản xạ 60s: 3 phần thi, đồng hồ 45s & chấm điểm 3 tiêu chí hoạt động mượt.');
+    assert.match(await page.getByTestId('hskk-scorecard').innerText(), /Đã dùng 2\/4 từ gợi ý/);
+    assert.doesNotMatch(await page.getByTestId('hskk-metric-tone-sandhi').innerText(), /%/);
+    await hskkInput.fill('我学习汉语。');
+    assert.equal(await page.getByTestId('hskk-scorecard').count(), 0);
+    console.log('   ✓ HSKK mở câu mẫu riêng, chỉ góp ý khi nhận được câu trả lời bằng chữ Hán.');
 
     // =========================================================================
     // Reading a word from its last character must preserve the passage and hidden hints.
@@ -883,6 +915,28 @@ async function runE2EFlows() {
     await page.waitForURL('**/luyen-tap/sach/4/listening');
     await page.getByTestId('hsk-exam-runner').waitFor();
     console.log('   ✓ Đề HSK 4 có phân tích câu bỏ trống và mở đúng kỹ năng cần ôn.');
+
+    // Enter from the home link, miss exactly one tone, then practise only that tone again.
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('home-tone-practice').click();
+    const lab = page.getByTestId('practice-tone-drill-section');
+    await lab.getByTestId('tone-play').waitFor();
+    const toneByChar = { '书': 1, '茶': 2, '水': 3, '换': 4 };
+    let missedChar;
+    for (let i = 0; i < 4; i++) {
+      assert.equal(await lab.locator('.tone-word').count(), 0);
+      await lab.getByRole('button', { name: 'Gợi ý chữ Hán' }).click();
+      const char = await lab.locator('.tone-word b').innerText();
+      const tone = toneByChar[char];
+      if (!i) missedChar = char;
+      await lab.getByTestId('tone-option-' + (i ? tone : tone % 4 + 1)).click();
+      assert.equal(await lab.getByTestId('tone-option-' + tone).getAttribute('data-mark'), 'right');
+      await lab.getByRole('button', { name: i === 3 ? 'Xem kết quả' : 'Câu tiếp' }).click();
+    }
+    await lab.getByRole('button', { name: 'Ôn 1 câu sai' }).click();
+    await lab.getByRole('button', { name: 'Gợi ý chữ Hán' }).click();
+    assert.equal(await lab.locator('.tone-word b').innerText(), missedChar);
+    console.log('   ✓ Luyện thanh điệu không lộ đáp án và chỉ ôn lại câu sai.');
 
     // FLOW 4: Kiểm tra Ghi lỗi trình duyệt (POST /api/client-errors) & 0 lỗi runtime
     // =========================================================================

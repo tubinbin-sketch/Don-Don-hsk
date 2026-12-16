@@ -9,7 +9,7 @@
  */
 import { CHAR_META_DICTIONARY, SMART_HANZI_DICTIONARY } from './chineseEngine';
 import { INITIAL_VOCAB_SLIDES } from '../data/chineseData';
-import { alignPinyinToChars, getPinyinTone, splitPinyinSyllables } from './lessonInsights';
+import { alignPinyinToChars, getPinyinTone, splitPinyinSyllables } from './pinyinSyllables';
 import { SHADOWING_LIBRARY } from './shadowing';
 
 export type SyllableStatus = 'good' | 'warn' | 'bad';
@@ -124,9 +124,8 @@ export function normalizeTranscript(text: string): string {
 export function toneless(syllable: string): string {
   return (syllable || '')
     .normalize('NFD')
+    .replace(/u\u0308|u:/gi, 'v')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ü/g, 'v')
-    .replace(/u:/g, 'v')
     .toLowerCase()
     .replace(/[1-5]$/, '');
 }
@@ -169,8 +168,9 @@ function compareSyllables(target: string, heardChar: string, targetChar: string)
     const tone = getPinyinTone(r);
     let cand: { score: number; reason: SyllableReason } = { score: 40, reason: 'substituted' };
     if (base === tBase) {
-      // Neutral tone / pinyin without marks counts as matching.
-      cand = tone === tTone || tone === 5 || tTone === 5 ? { score: 95, reason: 'homophone' } : { score: 72, reason: 'tone' };
+      // Unmarked input is optional, but an explicit 5 specifies a neutral tone.
+      const unspecified = (tone === 5 && !r.endsWith('5')) || (tTone === 5 && !target.endsWith('5'));
+      cand = tone === tTone || unspecified ? { score: 95, reason: 'homophone' } : { score: 72, reason: 'tone' };
     } else {
       const a = splitInitialFinal(target);
       const b = splitInitialFinal(r);
