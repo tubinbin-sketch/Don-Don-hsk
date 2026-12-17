@@ -206,9 +206,13 @@ async function runE2EFlows() {
     await back.getByTestId('open-word-model').click();
     const viewer = page.locator('dialog.model-dialog');
     await viewer.locator('.toy-objects[data-model="water"]').waitFor();
-    assert.equal(await viewer.locator('select option').count(), 100);
+    assert.equal(await viewer.locator('select option').count(), 110);
+    assert.equal(await viewer.locator('optgroup[label="Trái cây"] option').count(), 10);
     await viewer.getByRole('button', { name: 'Vật mẫu tiếp theo' }).click();
     assert.notEqual(await viewer.locator('.toy[data-model]').getAttribute('data-model'), 'water');
+    await viewer.getByTestId('model-quiz-start').click();
+    assert.equal(await viewer.locator('.model-quiz-choices button').count(), 4);
+    await viewer.getByTestId('model-quiz-back').click();
     await page.keyboard.press('3');
     await page.keyboard.press('Escape');
     await viewer.waitFor({ state: 'detached' });

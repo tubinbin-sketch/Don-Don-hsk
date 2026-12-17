@@ -26,7 +26,10 @@ test('Each selectable word, city and achievement has a distinct model and a stat
     streakDays: 0, learnedWords: 0, reviewedToday: 0, dailyGoal: 10, questsDone: 0, questsTotal: 3,
   });
   assert.equal(cities.length, 6);
-  assert.equal(new Set(objects.map(o => o.model)).size, 100);
+  assert.equal(new Set(objects.map(o => o.model)).size, 110);
+  for (const item of objects.filter(o => o.file === 'fruit')) {
+    assert.equal(item.image, '/models/' + item.model + '.webp');
+  }
   assert.deepEqual(Object.keys(medals).sort(), achievements.map(a => a.id).sort());
   const collections = {
     ...Object.fromEntries(Object.keys(wordPacks).map(file => [file, objects.filter(o => o.file === file).map(o => o.model)])),

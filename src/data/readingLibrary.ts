@@ -1,5 +1,6 @@
 import type { LiteratureWorkEntry } from '../utils/hskContentEngine';
 import { EXTRA_LITERATURE_WORKS } from './literatureLibrary';
+import { EVERYDAY_PASSAGES } from './readingEveryday';
 /**
  * Kho bài đọc Shadowing, phân tầng theo năng lực HSK.
  *
@@ -48,7 +49,7 @@ export interface ReadingPassage {
 export const TIER_LABELS: Record<ReadingTier, { label: string; hint: string }> = {
   'so-cap': { label: 'Sơ cấp', hint: 'HSK 1–2 · hội thoại ngắn, đọc chậm' },
   'trung-cap': { label: 'Trung cấp', hint: 'HSK 3–4 · đoạn văn, tin tức đời sống' },
-  'cao-cap': { label: 'Cao cấp & Văn thơ', hint: 'HSK 5–6 · thơ Đường, Tống từ, thành ngữ' },
+  'cao-cap': { label: 'Cao cấp & Văn thơ', hint: 'HSK 5–6 · văn xuôi, thơ Đường, Tống từ, thành ngữ' },
 };
 
 export const GENRE_LABELS: Record<ReadingGenre, string> = {
@@ -510,7 +511,8 @@ READING_PASSAGES.push(
       lines: work.lines.map((line) => ({ hanzi: line.hanzi, pinyin: line.pinyin, meaning: line.vi })),
       note: work.culturalNoteVi,
     })
-  )
+  ),
+  ...EVERYDAY_PASSAGES,
 );
 
 export function passagesForLevel(level: number): ReadingPassage[] {

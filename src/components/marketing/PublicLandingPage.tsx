@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { PictureWordCard, type PictureWordCardProps } from '../home/PictureWordCard';
 import { ProgressiveImage } from '../ProgressiveImage';
-import { WelcomeSheep } from '../toys/WelcomeSheep';
+import { objects } from '../toys/collection';
+import { SceneLesson } from '../toys/SceneLesson';
 import { useHeroParallax, usePointerFlashlight } from '../../hooks/usePointerFlashlight';
 import { useReveal } from '../../hooks/useReveal';
 import { lookupDestination } from '../../utils/lookupIntent';
@@ -225,11 +226,11 @@ export function PublicLandingPage({
             </p>
             <h1>
               Học tiếng Trung
-              <span>nhớ lâu hơn nhờ hình ảnh &amp; ngữ cảnh</span>
+              <span>qua hình ảnh 3D</span>
             </h1>
+            <SceneLesson file="welcome" label="Cừu DonDon đeo cặp bên tàu điện, đèn lồng và cánh diều" />
             <p className="academy-intro">
-              Nhìn tranh nhớ từ, tra từ điển kèm chiết tự và âm Hán Việt, luyện nét chữ{' '}
-              <span className="whitespace-nowrap font-hanzi" lang="zh-Hans">米字格</span> và nghe đọc theo video song ngữ. Mở ra là học được ngay.
+              Đoán từ qua {objects.length} mô hình, tập viết từng nét và luyện nói với những câu hội thoại dùng hằng ngày.
             </p>
 
             <form
@@ -298,7 +299,6 @@ export function PublicLandingPage({
             </ul>
           </div>
         </div>
-        <WelcomeSheep />
       </section>
 
       <div id="hoc-qua-tranh" className="public-picture-section reveal mx-auto max-w-6xl px-4 sm:px-6">

@@ -1,4 +1,5 @@
 import lessonTracks from '../data/lessonAudio.json';
+import sceneTracks from '../data/sceneAudio.json';
 
 export const LESSON_VOICES = [
   { id: 'xiaoxiao', label: 'Xiaoxiao · Nữ' },
@@ -23,8 +24,10 @@ export function setLessonVoice(value: LessonVoice): void {
 // Only match an exact built-in phrase. A teacher's edited sentence must never play old audio.
 export function lessonRecording(text: string, voice: LessonVoice = pack): string | null {
   const key = text.normalize('NFC').replace(/\s+/g, '');
-  if (!Object.hasOwn(lessonTracks, key)) return null;
-  return `/voices/${voice}/${lessonTracks[key as keyof typeof lessonTracks]}.mp3`;
+  if (Object.hasOwn(lessonTracks, key)) return `/voices/${voice}/${lessonTracks[key as keyof typeof lessonTracks]}.mp3`;
+  // Supplemental scene words have one Mandarin recording shared by both packs.
+  if (Object.hasOwn(sceneTracks, key)) return `/voices/scenes/${sceneTracks[key as keyof typeof sceneTracks]}.mp3`;
+  return null;
 }
 
 const storedRate = Number(readSetting(RATE_KEY));

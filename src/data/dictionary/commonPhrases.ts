@@ -33,6 +33,13 @@ export const COMMON_PHRASE_ROWS: RawDictRow[] = [
   ['写字', 'xiě zì', 'tả tự', 0, 'viết chữ', 'v', '', 0, '寫字'],
   ['打篮球', 'dǎ lán qiú', 'đả lam cầu', 0, 'chơi bóng rổ', 'v', '', 0, '打籃球'],
   ['雨伞', 'yǔ sǎn', 'vũ tản', 0, 'ô che mưa', 'n', '', 0, '雨傘'],
+  ['橙子', 'chéng zi', 'tranh tử', 0, 'quả cam', 'n', '', 0, ''],
+  ['草莓', 'cǎo méi', 'thảo môi', 0, 'dâu tây', 'n', '', 0, ''],
+  ['芒果', 'máng guǒ', 'mang quả', 0, 'quả xoài', 'n', '', 0, ''],
+  ['桃子', 'táo zi', 'đào tử', 0, 'quả đào', 'n', '', 0, ''],
+  ['柠檬', 'níng méng', 'ninh mông', 0, 'chanh vàng', 'n', '', 0, '檸檬'],
+  ['樱桃', 'yīng táo', 'anh đào', 0, 'quả anh đào', 'n', '', 0, '櫻桃'],
+  ['菠萝', 'bō luó', 'ba la', 0, 'quả dứa, thơm', 'n', '', 0, '菠蘿'],
 
   phrase('你好', 'nǐ hǎo', 'nhĩ hảo', 'xin chào'),
   phrase('您好', 'nín hǎo', 'nâm hảo', 'xin chào (kính trọng)'),

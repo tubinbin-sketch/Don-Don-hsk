@@ -117,7 +117,7 @@ export default defineConfig(() => {
               // Only install the 3D viewer and scenes the learner actually visits.
               urlPattern: ({ url }) =>
                 url.origin === self.location.origin &&
-                /^\/(?:models\/[\w-]+\.(?:webp|glb)|assets\/(?:stage|vendor-three)-[\w-]+\.js)$/i.test(url.pathname),
+                /^\/(?:models\/[\w-]+\.glb|assets\/(?:stage|vendor-three)-[\w-]+\.js)$/i.test(url.pathname),
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'dondon-3d',
@@ -127,12 +127,12 @@ export default defineConfig(() => {
             },
             {
               urlPattern: ({ url }) =>
-                url.origin === self.location.origin && /^\/illustrations\/.+\.webp$/i.test(url.pathname),
+                url.origin === self.location.origin && /^\/(?:illustrations|models)\/.+\.webp$/i.test(url.pathname),
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'vocab-illustrations-cache',
                 expiration: {
-                  maxEntries: 250,
+                  maxEntries: 360,
                   maxAgeSeconds: 60 * 60 * 24 * 60,
                 },
                 cacheableResponse: {

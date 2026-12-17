@@ -3,7 +3,7 @@ import { Armchair, Smile } from 'lucide-react';
 import type { SharedDesk, RoomSignal } from '../../utils/liveRoom';
 import { useJourney, writeJourney } from '../../utils/journeyStore';
 import { cities } from './collection';
-import { Toy } from './Toy';
+import { SceneLesson } from './SceneLesson';
 
 const avatars = ['Gấu trúc', 'Mèo vàng', 'Thỏ trắng'];
 const decorations = ['Chậu cây', 'Đèn bàn', 'Chồng sách'];
@@ -47,7 +47,7 @@ export function StudyCorner({ owner, desks = [], onShare }: {
     try { localStorage.setItem(key + '.' + slot, String(next)); } catch { /* session only */ }
   }
   return <section className="study-corner" aria-label="Góc học 3D">
-    <Toy file="classroom" avatar={current.avatar} decor={current.decor} souvenir={current.souvenir} interactive
+    <SceneLesson file="classroom" avatar={current.avatar} decor={current.decor} souvenir={current.souvenir}
       label={avatars[current.avatar] + ' ngồi học cùng gấu nâu, trên bàn có ' + (memento?.stop || decorations[current.decor].toLowerCase())} />
     <div className="corner-tools" aria-live="polite">
       {desks.some(d => d.uid !== owner) && <select className="desk-picker" value={viewed?.uid ?? ''} aria-label="Xem góc học" onChange={e => setGuest(e.target.value)}>

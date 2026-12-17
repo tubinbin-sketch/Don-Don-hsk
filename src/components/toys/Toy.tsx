@@ -1,30 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCcw, RotateCw } from 'lucide-react';
+import { LocateFixed, RotateCcw, RotateCw } from 'lucide-react';
 import type { createStage, Pose, ToyFile } from './stage';
+import type { SceneWord } from './sceneWords';
 
 type Stage = Awaited<ReturnType<typeof createStage>>;
 interface Props extends Pose {
   file: ToyFile;
   label: string;
   interactive?: boolean;
+  onPick?: (word: SceneWord) => void;
+  onReady?: (active: boolean) => void;
 }
 
-export function Toy({ file, label, interactive, ...pose }: Props) {
+export function Toy({ file, label, interactive, onPick, onReady, ...pose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Stage>(undefined);
   const [status, setStatus] = useState<'poster' | 'ready' | 'failed'>('poster');
   const angle = useRef(0);
-  const drag = useRef<number | null>(null);
+  const drag = useRef<{x: number; y: number; angle: number; moved: boolean} | null>(null);
   const latest = useRef(pose);
-  const { item, avatar, decor, souvenir, open, wave } = pose;
+  const { item, avatar, decor, souvenir, open, wave, focusWord } = pose;
+  useEffect(() => { onReady?.(status === 'ready'); }, [status, onReady]);
   useEffect(() => {
-    latest.current = { item, avatar, decor, souvenir, open, wave };
+    latest.current = { item, avatar, decor, souvenir, open, wave, focusWord };
     scene.current?.pose(latest.current);
-  }, [item, avatar, decor, souvenir, open, wave]);
-  useEffect(() => { angle.current = 0; scene.current?.rotate(0); }, [item]);
+  }, [item, avatar, decor, souvenir, open, wave, focusWord]);
+  useEffect(() => { angle.current = 0; scene.current?.rotate(0); }, [item, file]);
 
   useEffect(() => {
     const el = canvas.current!;
+    setStatus('poster');
     const abort = new AbortController();
     const { signal } = abort;
     let pending = false, inView = false;
@@ -76,30 +81,57 @@ export function Toy({ file, label, interactive, ...pose }: Props) {
     return () => { observer.disconnect(); abort.abort(); scene.current = undefined; };
   }, [file]);
 
-  const rotate = (by: number) => {
-    angle.current += by;
+  const rotateTo = (next: number) => {
+    // The two back walls obscure the classroom at extreme angles.
+    angle.current = file === 'classroom' ? Math.max(-1.14, Math.min(.98, next)) : next;
     scene.current?.rotate(angle.current);
   };
+  const canRotate = interactive && status === 'ready';
   const poster = file === 'classroom' && (avatar || decor) ? 'desk' + avatar + decor
     : item || (file === 'chest' && open ? 'opened' : file);
   return (
     <div className={'toy toy-' + file} data-state={status} data-model={poster}>
       {status !== 'ready' && <img src={'/models/' + poster + '.webp'} loading={file === 'welcome' ? 'eager' : 'lazy'} alt="" aria-hidden="true" />}
-      <canvas ref={canvas} role="img" aria-label={label} data-rotate={!!interactive}
+      <canvas ref={canvas} role="img" aria-label={label} data-rotate={!!canRotate}
+        tabIndex={canRotate ? 0 : undefined}
+        aria-keyshortcuts={canRotate ? 'ArrowLeft ArrowRight Home' : undefined}
+        onKeyDown={e => {
+          if (!canRotate || e.altKey || e.ctrlKey || e.metaKey) return;
+          if (e.key === 'Home') rotateTo(0);
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+            rotateTo(angle.current + (e.key === 'ArrowRight' ? 1 : -1) * Math.PI / 8);
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         onPointerDown={e => {
-          if (!interactive || !e.isPrimary || e.button !== 0) return;
+          if (!canRotate || !e.isPrimary || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = e.clientX;
+          drag.current = { x: e.clientX, y: e.clientY, angle: angle.current, moved: false };
         }}
         onPointerMove={e => {
-          if (!interactive || drag.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-          rotate((e.clientX - drag.current) * 6 / e.currentTarget.clientWidth);
-          drag.current = e.clientX;
+          const start = drag.current;
+          if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          const dx = e.clientX - start.x;
+          if (!start.moved && Math.hypot(dx, e.clientY - start.y) < 7) return;
+          start.moved = true;
+          rotateTo(start.angle + dx * 6 / e.currentTarget.clientWidth);
         }}
+        onPointerUp={e => {
+          const start = drag.current;
+          if (!start || !e.isPrimary) return;
+          drag.current = null;
+          if (!onPick || start.moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 7) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const word = scene.current?.pick((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2);
+          if (word) onPick(word);
+        }}
+        onPointerCancel={() => { drag.current = null; }}
         onLostPointerCapture={() => { drag.current = null; }} />
-      {interactive && status === 'ready' && <div className="toy-turn">
-        <button type="button" aria-label="Xoay trái" onClick={() => rotate(-Math.PI / 4)}><RotateCcw size={18}/></button>
-        <button type="button" aria-label="Xoay phải" onClick={() => rotate(Math.PI / 4)}><RotateCw size={18}/></button>
+      {canRotate && <div className="toy-turn">
+        <button type="button" aria-label="Xoay trái" onClick={() => rotateTo(angle.current - Math.PI / 4)}><RotateCcw size={18}/></button>
+        <button type="button" className="toy-reset" aria-label="Về góc ban đầu" title="Về góc ban đầu" onClick={() => rotateTo(0)}><LocateFixed size={18}/></button>
+        <button type="button" aria-label="Xoay phải" onClick={() => rotateTo(angle.current + Math.PI / 4)}><RotateCw size={18}/></button>
       </div>}
       {interactive && status === 'failed' && <small>Đang xem ảnh tĩnh</small>}
     </div>

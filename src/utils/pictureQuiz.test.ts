@@ -16,11 +16,11 @@ test('Tra được từng thẻ tranh và từng từ trong các cặp dễ nh�
   }
 });
 
-test('Một chu kỳ 100 ngày đi qua đúng 100 thẻ, ổn định trong ngày', () => {
-  const days = Array.from({ length: 100 }, (_, i) => dailyPictureIndex(new Date(2026, 1, i + 1)));
-  assert.equal(new Set(days).size, 100);
+test('Một chu kỳ đi qua đúng mỗi thẻ một lần, ổn định trong ngày', () => {
+  const days = PICTURE_WORDS.map((_, i) => dailyPictureIndex(new Date(2026, 1, i + 1)));
+  assert.equal(new Set(days).size, PICTURE_WORDS.length);
   assert.equal(days[0], dailyPictureIndex(new Date(2026, 1, 1, 23, 59)));
-  assert.equal(days[0], dailyPictureIndex(new Date(2026, 1, 101)));
+  assert.equal(days[0], dailyPictureIndex(new Date(2026, 1, PICTURE_WORDS.length + 1)));
 });
 
 test('Mỗi chủ đề tạo 5 câu khác nhau với đúng một đáp án, ôn lại chỉ các từ đã chọn sai', () => {

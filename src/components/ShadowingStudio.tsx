@@ -359,6 +359,9 @@ export const ShadowingStudio: React.FC<{
   const safeIndex = sentences.length ? Math.min(index, sentences.length - 1) : 0;
   const current: (ShadowSentence & { speaker?: string; speakerName?: string; startTimeSec?: number; endTimeSec?: number }) | undefined =
     sentences[safeIndex];
+  // Jump to a group without filtering the practice queue. The dictionary's
+  // return link and progress both refer to positions in the complete list.
+  const sources = useMemo(() => Array.from(new Set(sentences.map(s => s.source))), [sentences]);
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [autoMode, setAutoMode] = useState(false);
@@ -1474,10 +1477,31 @@ export const ShadowingStudio: React.FC<{
                       Vai {current.speaker}
                     </span>
                   )}
-                  <span className="glass-pill px-2 py-0.5 font-medium text-ink-muted">
-                    {SOURCE_LABELS[current.source]}
-                  </span>
-                  <span lang="zh-CN" className="truncate max-w-[12rem] hidden sm:block">
+                  {mode === 'level' && sources.length > 1 ? (
+                    <select
+                      aria-label="Chuyển đến nhóm câu"
+                      data-testid="shadowing-jump-source"
+                      className="min-h-10 max-w-full min-w-0 rounded-xl bg-surface-2 px-1 font-medium text-ink cursor-pointer"
+                      value={current.source}
+                      onChange={event => {
+                        const first = sentences.findIndex(s => s.source === event.target.value);
+                        if (first < 0) return;
+                        setSearchText('');
+                        setInlineLookupWord(null);
+                        setAbLoopEnabled(false);
+                        goTo(first);
+                      }}
+                    >
+                      {sources.map(source => (
+                        <option key={source} value={source}>{SOURCE_LABELS[source]}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="glass-pill px-2 py-0.5 font-medium text-ink-muted">
+                      {SOURCE_LABELS[current.source]}
+                    </span>
+                  )}
+                  <span lang={current.source === 'everyday' ? 'vi' : 'zh-CN'} className="truncate max-w-[12rem] hidden sm:block">
                     {current.sourceLabel}
                   </span>
                 </span>
@@ -1529,8 +1553,11 @@ export const ShadowingStudio: React.FC<{
                         const isStressed = Boolean(
                           tokenizedSentence.prosody?.stressedHanziIndices.includes(t.hanziIndex)
                         );
+                        // The short dialogues use punctuation for the intended
+                        // pauses. Automatic five-character breaks can split 一下.
                         const pauseMarker =
                           showSandhiNotes &&
+                          (current.source !== 'everyday' || tokens[i + 1]?.hanziIndex === -1) &&
                           tokenizedSentence.prosody?.pauseAfterHanziIndices[t.hanziIndex];
 
                         const content = (

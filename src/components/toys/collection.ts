@@ -18,6 +18,7 @@ export const wordPacks = {
   animals: { 熊猫: 'panda', 龙: 'dragon', 狗: 'dog', 猫: 'cat', 鸟: 'bird', 兔子: 'rabbit', 大象: 'elephant', 马: 'horse', 鱼: 'fish', 羊: 'sheep' },
   play: { 跑步: 'run', 游泳: 'swim', 看书: 'read', 睡觉: 'sleep', 吃饭: 'eat', 喝水: 'drink', 跳舞: 'dance', 唱歌: 'sing', 写字: 'write', 打篮球: 'hoops' },
   belongings: { 雨伞: 'umbrella', 手表: 'watch', 眼镜: 'glasses', 钥匙: 'key', 帽子: 'hat', 鞋: 'shoes' },
+  fruit: { 西瓜: 'watermelon', 葡萄: 'grapes', 梨: 'pear', 橙子: 'orange', 草莓: 'strawberry', 芒果: 'mango', 桃子: 'peach', 柠檬: 'lemon', 樱桃: 'cherry', 菠萝: 'pineapple' },
 };
 
 export type WordPack = keyof typeof wordPacks;

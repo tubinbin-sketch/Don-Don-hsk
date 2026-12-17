@@ -3,6 +3,8 @@ import { statSync } from 'node:fs';
 import test from 'node:test';
 import { generateContextualDialogue } from './hskStudyHelpers';
 import { STARTER_DECK } from './starterDeck';
+import { sceneWord, sceneWords } from '../components/toys/sceneWords';
+import { objects } from '../components/toys/collection';
 import {
   LESSON_VOICES, cancelChineseSpeech, getIsSpeaking, guessVoiceGender, lessonRecording,
   selectBestChineseVoice, setLessonVoice, speakChineseAsync,
@@ -23,6 +25,19 @@ test('each starter word, character, example and dialogue turn has both audio fil
   assert.equal(lessonRecording(' 水 '), lessonRecording('水'));
   assert.equal(lessonRecording('水是透明的。'), null);
   assert.equal(lessonRecording('constructor'), null);
+});
+
+test('Hai cảnh tương tác và chủ đề trái cây đều có âm thanh cục bộ', () => {
+  const words = [
+    ...Object.values(sceneWords).flat().map(key => sceneWord(key).hanzi),
+    ...objects.filter(item => item.file === 'fruit').map(item => item.word),
+  ];
+  for (const word of new Set(words)) {
+    const url = lessonRecording(word);
+    assert.ok(url && statSync('public' + url).size > 1000, word);
+  }
+  assert.equal(lessonRecording('你好！'), '/voices/scenes/hello.mp3');
+  assert.equal(lessonRecording('书', 'yunxi')?.startsWith('/voices/yunxi/'), true);
 });
 
 test('device voices are Mandarin and the female label is unambiguous', () => {

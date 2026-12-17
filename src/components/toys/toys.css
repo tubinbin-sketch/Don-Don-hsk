@@ -4,29 +4,61 @@
 .toy:not([data-state="ready"]) canvas { opacity:0; }
 .toy[data-state="ready"] canvas[data-rotate=true] { cursor:grab; touch-action:pan-y pinch-zoom; }
 .toy canvas[data-rotate=true]:active { cursor:grabbing; }
-.toy-turn { position:absolute; inset:auto .6rem .6rem; display:flex; justify-content:space-between; pointer-events:none; }
-.toy-turn button { pointer-events:auto; width:42px; height:42px; display:grid; place-items:center; border-radius:50%; background:var(--token-surface); border:1px solid var(--token-border); color:var(--token-ink); cursor:pointer; }
-.toy-turn button:hover { color:var(--token-primary-text); background:var(--token-primary-soft); }
+.toy-turn { position:absolute; inset:0; pointer-events:none; }
+.toy-turn button { position:absolute; pointer-events:auto; display:grid; place-items:center; bottom:.6rem; width:44px; height:44px; border-radius:50%; background:color-mix(in srgb,var(--token-surface) 94%,transparent); border:1px solid var(--token-border); color:var(--token-ink); cursor:pointer; }
+.toy-turn button:first-child { left:.55rem; }
+.toy-turn button:last-child { right:.55rem; }
+.toy-turn .toy-reset { top:.55rem; bottom:auto; right:.55rem; }
+.toy-turn button:hover,.scene-vocab button:hover { color:var(--token-primary-text); background:var(--token-primary-soft); }
+.toy canvas:focus-visible,.scene-vocab button:focus-visible,.toy-turn button:focus-visible { outline:3px solid var(--token-primary); outline-offset:1px; }
+.toy canvas:focus-visible { outline-offset:-3px; border-radius:1rem; }
 .toy small { position:absolute; bottom:.25rem; right:.5rem; padding:.1rem .45rem; border-radius:.65rem; font-size:.7rem; color:var(--token-ink-muted); background:var(--token-surface); }
 .toy-classroom small { bottom:auto; top:0; }
-.don-welcome { position:absolute; inset:2% 1% 2% auto; width:48%; border:0; cursor:pointer; padding:0; background:transparent; border-radius:35%; }
-.don-welcome::before { content:""; position:absolute; inset:5% 2% 8%; border-radius:50%; background:color-mix(in srgb, #fbc164 22%, var(--token-surface)); }
-.don-welcome::after { content:""; position:absolute; z-index:-1; inset:auto 12% 2%; height:17%; border-radius:50%; background:radial-gradient(ellipse,#803e2442,transparent 70%); }
-.don-welcome span { position:absolute; top:5%; right:7%; background:var(--token-surface); color:var(--token-primary-text); border:1px solid var(--token-border); border-radius:1.6rem 1.6rem 1.6rem .3rem; box-shadow:0 4px 10px #5a36230f; padding:.45rem 1rem; font-size:clamp(1.1rem,2.2vw,1.7rem); font-weight:700; transform:rotate(6deg); }
-@media (width > 760px) {
-  .don-welcome { max-height:46vw; margin-block:auto; }
+
+.scene-lesson { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; text-align:center; gap:.5rem; }
+.scene-welcome {
+  position:absolute; inset:2.5% 3.6% 3.5% auto; width:46%; max-width:42rem;
+  grid-template-rows:minmax(0,1fr) auto auto; max-height:calc(41vw + 5rem); margin-block:auto;
 }
+.scene-welcome .toy::before {
+  content:""; position:absolute; inset:3% 5% 5%; border-radius:50%;
+  background:linear-gradient(155deg,color-mix(in srgb,#f5b843 32%,var(--token-surface)),color-mix(in srgb,#ffa458 9%,var(--token-surface)) 78%);
+}
+.scene-welcome .toy::after {
+  content:""; position:absolute; z-index:-1; inset:auto 8% 0; height:14%; border-radius:50%;
+  background:radial-gradient(ellipse,#91441c3b,transparent 68%);
+}
+.scene-welcome .toy { width:min(100%,36rem); }
+.scene-vocab {
+  display:flex; justify-content:space-between; align-items:center; width:min(100%,21rem); padding:.25rem;
+  background:var(--token-surface); color:var(--token-ink); border:1px solid var(--token-border);
+  box-shadow:0 .3rem 1.1rem #803c1710; border-radius:2.5rem;
+}
+.scene-vocab button { display:flex; align-items:center; justify-content:center; border-radius:2rem; min-width:44px; min-height:44px; cursor:pointer; }
+.scene-vocab .scene-listen { flex:1; gap:.7rem; padding:.2rem .3rem; }
+.scene-speaker { display:grid; place-items:center; width:2.25rem; aspect-ratio:1; flex-shrink:0; border-radius:50%; background:var(--token-primary); color:var(--token-on-primary); }
+.scene-word-label { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.12rem .65rem; text-align:left; font-size:.84rem; line-height:1.45; }
+.scene-word-label strong { font-size:1.65rem; font-weight:700; }
+.scene-word-label b { display:block; color:var(--token-primary-text); font-weight:650; }
+.scene-hint { color:var(--token-ink-muted); font-size:.79rem; line-height:1.55; }
 @media (width <= 760px) {
-  .don-welcome { display:block; position:relative; inset:auto; width:min(100%,25rem); aspect-ratio:1.12; margin:.65rem auto .75rem; }
+  .scene-welcome { position:relative; inset:auto; width:min(100%,24rem); margin:1rem auto; max-height:none; grid-template-rows:auto auto auto; }
+  .scene-welcome .toy { aspect-ratio:1.19; height:auto; }
+  .scene-welcome .toy-turn button:first-child { left:0; }
+  .scene-welcome .toy-turn button:last-child,.scene-welcome .toy-reset { right:0; }
+  .scene-welcome .toy-turn button { bottom:0; }
+  .scene-welcome .toy-turn .toy-reset { top:0; bottom:auto; }
 }
-@media (prefers-reduced-motion:no-preference) {
-  .don-welcome span { animation:hello-pop .42s cubic-bezier(.22,1,.36,1); }
-  @keyframes hello-pop { from { transform:scale(.72) rotate(0);opacity:.3; } }
+@media (width <= 385px) {
+  .scene-word-label strong { font-size:1.35rem; }
+  .scene-vocab .scene-listen { gap:.35rem; }
+  .scene-word-label { font-size:.78rem; column-gap:.4rem; }
+  .scene-speaker { width:1.9rem; }
 }
 
 .room-corner summary { padding:1rem; cursor:pointer; font-weight:600; }
 .study-corner { padding:1rem .6rem; max-width:38rem; margin:auto; width:100%; min-width:0; }
-.toy-classroom { aspect-ratio:1.54; height:auto; }
+.toy-classroom { aspect-ratio:1.35; height:auto; }
 .corner-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.4rem; margin-top:.5rem; }
 .corner-tools button,.toy-link { display:inline-flex; align-items:center; justify-content:center; gap:.42rem; padding:.38rem .75rem; min-height:42px; border-radius:1rem; background:var(--token-surface-2); color:var(--token-ink); font-weight:600; font-size:.84rem; cursor:pointer; }
 .corner-tools button:hover,.toy-link:hover { background:var(--token-primary-soft); color:var(--token-primary-text); }

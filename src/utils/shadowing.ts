@@ -9,11 +9,12 @@ import type { UploadedAssignmentPackage } from './assignmentParser';
 import type { SmartDictEntry } from './chineseEngine';
 import { recordDailyQuestProgress } from './storageService';
 import { SHADOWING_EXTRA_SENTENCES } from '../data/shadowingExtraSentences';
+import { EVERYDAY_SHADOWING } from '../data/shadowingEveryday';
 
 export type HskLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export const HSK_LEVELS: HskLevel[] = [1, 2, 3, 4, 5, 6];
 
-export type ShadowSource = 'lesson' | 'assignment' | 'dictionary' | 'library' | 'custom';
+export type ShadowSource = 'lesson' | 'assignment' | 'dictionary' | 'library' | 'custom' | 'everyday';
 
 export interface ShadowSentence {
   id: string;
@@ -246,6 +247,7 @@ export function buildShadowingLibrary(params: {
   SHADOWING_EXTRA_SENTENCES.forEach((item, i) =>
     push({ ...item, id: `lib2-${item.level}-${i}`, source: 'library', sourceLabel: `Câu mẫu HSK ${item.level}` })
   );
+  EVERYDAY_SHADOWING.forEach(item => push({ ...item, source: 'everyday' }));
 
   return out;
 }
@@ -255,6 +257,7 @@ export const SOURCE_LABELS: Record<ShadowSource, string> = {
   assignment: 'Bài tập',
   dictionary: 'Từ điển',
   library: 'Câu mẫu',
+  everyday: 'Giao tiếp',
   custom: 'Của bạn',
 };
 

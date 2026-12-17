@@ -238,6 +238,28 @@ export const PICTURE_TOPICS = [
     picture('illustrations/words/cup', '杯子', 'bēizi', 'cốc', 'Cốc có quai đặt trên bàn',
       '杯子里有水吗？', 'Bēizi lǐ yǒu shuǐ ma?', 'Trong cốc có nước không?'),
   ] },
+  { name: 'Trái cây', cards: [
+    picture('models/watermelon', '西瓜', 'xīguā', 'dưa hấu', 'Miếng dưa hấu ruột đỏ, hạt đen và vỏ xanh',
+      '请给我一块西瓜。', 'Qǐng gěi wǒ yí kuài xīguā.', 'Cho tôi xin một miếng dưa hấu.'),
+    picture('models/grapes', '葡萄', 'pútao', 'nho', 'Chùm nho tím có lá xanh',
+      '这串葡萄很甜。', 'Zhè chuàn pútao hěn tián.', 'Chùm nho này rất ngọt.'),
+    picture('models/pear', '梨', 'lí', 'quả lê', 'Quả lê vàng xanh có cuống cong',
+      '我买了三个梨。', 'Wǒ mǎi le sān ge lí.', 'Tôi đã mua ba quả lê.'),
+    picture('models/orange', '橙子', 'chéngzi', 'quả cam', 'Quả cam tròn với hai chiếc lá',
+      '这些橙子多少钱？', 'Zhèxiē chéngzi duōshao qián?', 'Những quả cam này giá bao nhiêu?'),
+    picture('models/strawberry', '草莓', 'cǎoméi', 'dâu tây', 'Quả dâu tây đỏ có đài xanh và hạt vàng',
+      '我们周末去摘草莓吧！', 'Wǒmen zhōumò qù zhāi cǎoméi ba!', 'Cuối tuần mình đi hái dâu tây nhé!'),
+    picture('models/mango', '芒果', 'mángguǒ', 'quả xoài', 'Quả xoài chín vàng phớt đỏ',
+      '这个芒果真香！', 'Zhège mángguǒ zhēn xiāng!', 'Quả xoài này thơm quá!'),
+    picture('models/peach', '桃子', 'táozi', 'quả đào', 'Quả đào hồng với hai lá xanh',
+      '我把桃子洗好了。', 'Wǒ bǎ táozi xǐ hǎo le.', 'Tôi rửa đào xong rồi.'),
+    picture('models/lemon', '柠檬', 'níngméng', 'chanh vàng', 'Quả chanh vàng có hai đầu hơi nhọn',
+      '茶里加一片柠檬吧。', 'Chá lǐ jiā yí piàn níngméng ba.', 'Thêm một lát chanh vào trà nhé.'),
+    picture('models/cherry', '樱桃', 'yīngtáo', 'quả anh đào', 'Hai quả anh đào đỏ có cuống dài',
+      '碗里还剩两颗樱桃。', 'Wǎn lǐ hái shèng liǎng kē yīngtáo.', 'Trong bát còn hai quả anh đào.'),
+    picture('models/pineapple', '菠萝', 'bōluó', 'quả dứa, thơm', 'Quả dứa có mắt vàng và chùm lá nhọn',
+      '请把菠萝切成小块。', 'Qǐng bǎ bōluó qiē chéng xiǎo kuài.', 'Làm ơn cắt dứa thành từng miếng nhỏ.'),
+  ] },
 ];
 
 export const PICTURE_WORDS = PICTURE_TOPICS.flatMap((topic) => topic.cards);
