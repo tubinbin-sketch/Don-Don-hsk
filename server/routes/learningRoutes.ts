@@ -5,6 +5,10 @@ import { adminDb } from '../services/storeAndGradingService';
 import { mergeJourney } from '../../src/utils/journey';
 import { buildRoomQuiz, leaderboard, studyDay, type RoomResult } from '../../src/utils/roomQuiz';
 import { liveRoom, type RoomSignal } from '../../src/utils/liveRoom';
+import {
+  isShortcutList, isShortcutRole, isShortcutSnapshot, sameShortcuts,
+  type ShortcutRole, type ShortcutSnapshot,
+} from '../../src/utils/shortcutModel';
 
 type Event = Parameters<typeof liveRoom>[0][number];
 type Arena = { events: Event[]; scores: RoomResult[] };
@@ -49,7 +53,53 @@ export function playTurn(arena: Arena, members: string[], player: { uid: string;
   return { ...arena, events: [...events, { ...player, id: randomUUID(), time: now, signal }] };
 }
 
+function storedShortcuts(data: unknown, role: ShortcutRole): ShortcutSnapshot {
+  if (data === undefined) return { ids: [], revision: 0 };
+  // Do not replace a damaged or newer-format record with device defaults.
+  if (!isShortcutSnapshot(data, role)) throw new Error('Invalid shortcut snapshot');
+  return { ids: data.ids, revision: data.revision };
+}
+
 export function registerLearningRoutes(app: Express, store = adminDb) {
+  app.post('/api/learning/shortcuts', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const user = await authenticateBearerRequest(req, res);
+    if (!user) return;
+    if (user.uid.includes('/')) { res.sendStatus(400); return; }
+
+    const body = req.body ?? {};
+    const { role, ids, revision } = body;
+    const keys = Object.keys(body);
+    const readOnly = keys.length === 1;
+    if (!keys.includes('role') || !isShortcutRole(role) || (!readOnly && (
+      keys.length !== 3 || !keys.includes('ids') || !keys.includes('revision') ||
+      !isShortcutList(ids, role) || !Number.isSafeInteger(revision) || revision < 0
+    ))) {
+      res.sendStatus(400);
+      return;
+    }
+
+    try {
+      // Role selects a UI preference set only. The verified token owns both sets.
+      const ref = store.collection('users').doc(user.uid).collection('private').doc('shortcuts-' + role);
+      if (readOnly) {
+        res.json(storedShortcuts((await ref.get()).data(), role));
+        return;
+      }
+      const result = await store.runTransaction(async tx => {
+        const current = storedShortcuts((await tx.get(ref)).data(), role);
+        // A successful write whose acknowledgement was lost may arrive again.
+        if (sameShortcuts(current.ids, ids)) return { status: 200, snapshot: current };
+        if (current.revision !== revision) return { status: 409, snapshot: current };
+        const snapshot = { ids, revision: current.revision + 1 };
+        if (!Number.isSafeInteger(snapshot.revision)) throw new Error('Revision exhausted');
+        tx.set(ref, snapshot);
+        return { status: 200, snapshot };
+      });
+      res.status(result.status).json(result.snapshot);
+    } catch { res.sendStatus(503); }
+  });
+
   app.post('/api/learning/sync', async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const user = await authenticateBearerRequest(req, res);

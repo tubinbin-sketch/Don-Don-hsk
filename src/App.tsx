@@ -1252,7 +1252,7 @@ export default function App() {
     ] },
     { id: 'account', label: 'Cá nhân', icon: User, items: [navProfile, navSettings, ...(isTeacherRole ? [navAdmin] : [])] },
   ];
-  const navigation = useNavigation(navSections, userProfile.role);
+  const navigation = useNavigation(navSections, userProfile.role, firebaseUid);
   const sidebarActiveId = isTeacherRole && activeNavId === 'practice' ? 'teacher-exams' : activeNavId;
 
   const syncLabel = syncStatus === 'syncing'
@@ -1448,7 +1448,7 @@ export default function App() {
           </button>
         </header>
         {/* Các tab cố định ở cạnh dưới trên điện thoại. */}
-        <AppTabBar key={location.key + userProfile.role} navigation={navigation} activeId={sidebarActiveId} />
+        <AppTabBar key={JSON.stringify([location.key, firebaseUid, userProfile.role])} navigation={navigation} activeId={sidebarActiveId} />
         {/* Top bar */}
         <header
           data-testid="floating-glass-dock"

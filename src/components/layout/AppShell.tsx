@@ -159,7 +159,7 @@ export function AppSidebar({
           )}
         </div>
 
-        <SidebarNavigation key={navigation.role} navigation={navigation} activeId={activeId}
+        <SidebarNavigation key={JSON.stringify([navigation.uid, navigation.role])} navigation={navigation} activeId={activeId}
           afterPick={() => { if (!pinned) onOpenChange?.(false); }}/>
         <div className="shrink-0 border-t border-border/80 px-3 py-2.5">{footer}</div>
       </aside>
@@ -172,6 +172,7 @@ export function AppSidebar({
 /* -------------------------------------------------------------------------- */
 export function AppTabBar({ navigation, activeId }: { navigation: Navigation; activeId: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const { items, remaining } = navigation;
   const moreItems = remaining.flatMap(section => section.items);
   const hasMore = moreItems.length > 0;
@@ -182,7 +183,20 @@ export function AppTabBar({ navigation, activeId }: { navigation: Navigation; ac
 
   return (
     <>
-      {navigation.temporary && <div role="status" className="nav-temporary">Trình duyệt không cho lưu. Lối tắt chỉ dùng trong phiên này.</div>}
+      {navigation.temporary && (!navigation.uid || navigation.sync.data.pending || navigation.sync.alternate) && (
+        <div role="status" className="nav-temporary">Trình duyệt không cho lưu. Lối tắt có thể mất khi đóng trang.</div>
+      )}
+      {navigation.sync.data.pending && navigation.sync.status === 'waiting' && !navigation.temporary && (
+        <div role="status" className="nav-temporary">Đã lưu lối tắt trên máy. Sẽ thử đồng bộ lại khi có mạng.</div>
+      )}
+      {navigation.sync.alternate && (
+        <div className="nav-temporary nav-recovery">
+          <span role="status">Máy khác đã đổi lối tắt. Máy này còn bản nháp.</span>
+          <button type="button" data-testid="nav-review-draft" onClick={() => setReviewOpen(true)}>Xem bản nháp</button>
+          <button type="button" data-testid="nav-discard-draft" onClick={navigation.discardAlternate}>Bỏ bản nháp</button>
+        </div>
+      )}
+      {reviewOpen && <NavigationDialog navigation={navigation} activeId={activeId} customize reviewDraft onClose={() => setReviewOpen(false)}/>}
       {moreOpen && <NavigationDialog navigation={navigation} activeId={activeId} onClose={() => setMoreOpen(false)}/>}
       <nav
         data-testid="app-tabbar"

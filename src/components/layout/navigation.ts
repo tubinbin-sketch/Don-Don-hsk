@@ -1,17 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { MAX_SHORTCUTS, type ShortcutRole } from '../../utils/shortcutModel';
+import { createShortcutSession } from '../../utils/shortcutSync';
 import type { NavSection } from './AppShell';
 
-export const MAX_SHORTCUTS = 4;
-type Role = 'student' | 'teacher';
-
-function readShortcuts(role: Role): unknown {
-  try {
-    const value = localStorage.getItem('tabBarIds:' + role) ?? localStorage.getItem('tabBarIds');
-    return value ? JSON.parse(value) : null;
-  } catch {
-    return null;
-  }
-}
+export { MAX_SHORTCUTS };
 
 // The first group contains the defaults. Older versions shared one unsanitized
 // list between roles. Only keep destinations available in the current menu.
@@ -29,22 +21,14 @@ export function organizeNavigation(sections: NavSection[], saved: unknown) {
   return { items, remaining, sections, defaults };
 }
 
-export function useNavigation(sections: NavSection[], role: Role) {
-  const [saved, setSaved] = useState(() => ({
-    student: readShortcuts('student'),
-    teacher: readShortcuts('teacher'),
-  }));
-  const [temporary, setTemporary] = useState(false);
-  function save(ids: string[]) {
-    setSaved(previous => ({ ...previous, [role]: ids }));
-    try {
-      localStorage.setItem('tabBarIds:' + role, JSON.stringify(ids));
-      setTemporary(false);
-    } catch {
-      setTemporary(true);
-    }
-  }
-  return { ...organizeNavigation(sections, saved[role]), save, temporary, role };
+export function useNavigation(sections: NavSection[], role: ShortcutRole, uid: string | null) {
+  const session = useMemo(() => createShortcutSession(uid, role), [uid, role]);
+  const view = useSyncExternalStore(session.subscribe, session.read, session.read);
+  useEffect(session.connect, [session]);
+  return {
+    ...organizeNavigation(sections, view.data.ids), role, uid, sync: view,
+    temporary: view.temporary, save: session.save, refresh: session.refresh, discardAlternate: session.discardAlternate,
+  };
 }
 
 export type Navigation = ReturnType<typeof useNavigation>;

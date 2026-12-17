@@ -32,6 +32,7 @@
 .nav-quantity { font-size: .73rem; font-weight: 650; color: var(--token-primary-text); background: var(--token-primary-soft); border-radius: 1rem; padding: .08rem .42rem; }
 html:has(.nav-sheet[open]) { overflow: hidden; }
 .nav-sheet {
+  container-type: inline-size;
   padding: 0;
   background: var(--token-surface);
   color: var(--token-ink);
@@ -50,9 +51,16 @@ html:has(.nav-sheet[open]) { overflow: hidden; }
 }
 .nav-sheet :is(header,footer) { flex-shrink: 0; padding: .65rem 1rem; }
 .nav-sheet header { border-bottom: 1px solid var(--token-border); }
-.nav-sheet h2 { margin-right: auto; font-size: 1.12rem; font-weight: 700; letter-spacing: -.02em; outline: none; }
+.nav-sheet-title { margin-right: auto; min-width: 0; }
+.nav-sheet-title > span { display: block; color: var(--token-ink-muted); font-size: .76rem; }
+.nav-sheet-refresh { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; color: var(--token-primary-text); }
+.nav-recovery { display: flex; align-items: center; justify-content: space-between; gap: .35rem; flex-wrap: wrap; }
+.nav-recovery button { min-height: 40px; color: var(--token-primary-text); font-weight: 650; text-decoration: underline; }
+.nav-sheet h2 { font-size: 1.12rem; font-weight: 700; letter-spacing: -.02em; outline: none; }
 .nav-sheet .nav-edit, .nav-sheet .nav-reset { color: var(--token-primary-text); min-height: 44px; font-weight: 600; font-size: .875rem; }
-.nav-sheet-close { display: grid; place-items: center; height: 44px; width: 44px; border-radius: 1rem; margin-right: -.5rem; }
+.nav-sheet-close, .nav-sheet-back { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 1rem; }
+.nav-sheet-close { margin-right: -.5rem; }
+.nav-sheet-back { margin-left: -.5rem; }
 .nav-sheet-content { padding: 0 1rem 1rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nav-sheet h3 { margin: 1rem 0 .45rem .15rem; }
 .nav-sheet ul { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
@@ -64,17 +72,32 @@ html:has(.nav-sheet[open]) { overflow: hidden; }
 .nav-sheet li button > span:first-of-type { flex: 1; }
 .nav-sheet li button svg:first-child { color: var(--skill-fg, var(--token-primary-text)); }
 .nav-sheet li button svg { flex-shrink: 0; }
-.nav-sheet :is(li button:not([aria-disabled=true]), .nav-sheet-close):hover { background: var(--token-surface-2); }
+.nav-sheet :is(li button:not([aria-disabled=true]), .nav-sheet-close, .nav-sheet-back):hover { background: var(--token-surface-2); }
 .nav-sheet li button:is([aria-current=page], [aria-pressed=true]) {
   color: var(--token-primary-text); background: var(--token-primary-soft); border-color: var(--token-primary-text);
 }
 .nav-sheet li button[aria-disabled=true] { color: var(--token-ink-muted); cursor: not-allowed; }
-.nav-pin-help { padding: .7rem 1rem; background: var(--token-canvas); font-size: .84rem; }
-.nav-pin-preview { display: flex; gap: .35rem; flex-wrap: wrap; }
-.nav-pin-preview button {
-  font-size: .79rem; display: flex; align-items: center; padding: .35rem .55rem; gap: .35rem; min-height: 36px;
-  border-radius: .65rem; margin-top: .4rem; background: var(--token-primary-soft); color: var(--token-primary-text); font-weight: 600;
+.nav-pin-help { padding: .6rem 1rem .25rem; background: var(--token-canvas); font-size: .84rem; color: var(--token-ink-muted); }
+.nav-pin-preview {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  margin-top: .45rem; padding: .2rem; background: var(--token-surface);
+  border: 1px solid var(--token-border); border-radius: 1rem;
 }
+.nav-pin-preview button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .3rem; min-height: 52px; padding: .35rem .1rem; border-radius: .8rem;
+  font-size: .78rem; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere;
+}
+.nav-pin-preview button[aria-pressed=true] { color: var(--token-primary-text); background: var(--token-primary-soft); }
+.nav-pin-preview button[aria-pressed=false]:hover, .nav-pin-actions button[aria-disabled=false]:hover { background: var(--token-surface-2); }
+.nav-pin-actions { display: flex; align-items: stretch; justify-content: space-between; margin-top: .15rem; }
+.nav-pin-actions button {
+  min-height: 44px; border-radius: .65rem; font-size: .82rem; font-weight: 600; color: var(--token-ink);
+  display: flex; align-items: center; justify-content: center; gap: .3rem; padding-inline: .45rem;
+}
+.nav-pin-actions button[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.nav-pin-actions button:last-child { color: var(--token-primary-text); }
+.nav-pin-actions svg { flex-shrink: 0; }
 .nav-sheet footer { border-top: 1px solid var(--token-border); justify-content: space-between; }
 .nav-save { padding: .6rem 1rem; min-height: 44px; font-size: .9rem; font-weight: 600; background: var(--token-primary); color: var(--token-on-primary); border-radius: .8rem; }
 .nav-save:disabled { opacity: .5; cursor: not-allowed; }
@@ -89,11 +112,26 @@ html:has(.nav-sheet[open]) { overflow: hidden; }
 @media (width < 22rem) {
   .nav-sheet .nav-edit { font-size: .78rem; }
   .nav-sheet h2 { font-size: 1rem; }
-  .nav-sheet-content, .nav-sheet header { padding-inline: .65rem; }
+  .nav-sheet-content, .nav-sheet header, .nav-pin-help { padding-inline: .65rem; }
+  .nav-pin-actions button { padding-inline: .25rem; }
+  .nav-pin-preview button { font-size: .72rem; }
   .nav-sheet li button { padding-inline: .45rem; }
 }
-@media (height < 30rem) {
-  .nav-pin-preview { display: none; }
+@media (height < 35rem) {
+  .nav-sheet-inner { display: block; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 4rem; }
+  .nav-sheet-content { overflow: visible; }
+  .nav-sheet :is(header, footer) { position: sticky; z-index: 1; background: var(--token-surface); }
+  .nav-sheet header { top: 0; }
+  .nav-sheet footer { bottom: 0; }
   .nav-sheet :is(header, footer), .nav-pin-help { padding-block: .15rem; }
 }
 .nav-sheet li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container (width < 15rem) {
+  .nav-sheet-inner { display: block; overflow-y: auto; }
+  .nav-sheet-content { overflow: visible; }
+  .nav-pin-actions button { min-width: 0; padding-inline: 0; overflow-wrap: anywhere; }
+  .nav-pin-actions svg, .nav-sheet footer svg { display: none; }
+  .nav-sheet ul { grid-template-columns: minmax(0, 1fr); }
+  .nav-sheet footer { padding-inline: .5rem; }
+  .nav-save { padding-inline: .45rem; }
+}

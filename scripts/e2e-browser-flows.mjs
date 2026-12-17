@@ -967,8 +967,12 @@ async function runE2EFlows() {
       await nav('tabbar-customize').click();
       await nav('pin-lesson').click();
       await nav('pin-tones').click();
+      await nav('nav-order-tones').press('ArrowLeft');
+      await nav('nav-move-left').click();
       await nav('nav-save').click();
       await guest.reload({ waitUntil: 'domcontentloaded' });
+      await nav('nav-tones-tab').waitFor();
+      assert.equal(await nav('app-tabbar').getByRole('button').nth(1).getAttribute('data-testid'), 'nav-tones-tab');
       await nav('nav-tones-tab').click();
       await nav('practice-tone-drill-section').waitFor();
       await more.click();
