@@ -71,8 +71,9 @@ export function Toy({ file, label, interactive, onPick, onReady, ...pose }: Prop
       document.addEventListener('visibilitychange', visibility, { signal });
     }
     if (file === 'welcome') {
-      window.addEventListener('pointermove', e => {
-        if (!inView || e.pointerType !== 'mouse') return;
+      el.addEventListener('pointerleave', () => scene.current?.look(0, 0), { signal });
+      el.addEventListener('pointermove', e => {
+        if (!inView || e.buttons || e.pointerType !== 'mouse') return;
         const rect = el.getBoundingClientRect();
         const clamp = (v: number) => Math.min(1, Math.max(-1, v));
         scene.current?.look(clamp((e.clientX - rect.left) / rect.width * 2 - 1), clamp((e.clientY - rect.top) / rect.height * 2 - 1));

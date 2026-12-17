@@ -365,7 +365,7 @@ export function HomeDashboard({
   const lesson = pending ? { slide: slides[pending.index], index: pending.index } : resume || (current ? { slide: current, index: currentIndex } : null);
   const primaryAction = !lesson ? { label: 'Thêm từ mới', onClick: onOpenDictionary }
     : !resume && !pending ? { label: 'Ôn lại bộ từ', onClick: onOpenFlashcard }
-    : { label: firstLesson && !pending ? 'Bắt đầu học' : 'Học tiếp', onClick: () => onPickSlide(lesson.index, true) };
+    : { label: firstLesson && !pending ? 'Bắt đầu học' : pending ? 'Tiếp tục học' : 'Học tiếp', onClick: () => onPickSlide(lesson.index, true) };
 
   return (
     <div className="overview" data-testid="home-dashboard">

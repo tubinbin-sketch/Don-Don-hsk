@@ -14,7 +14,7 @@ export type LearningSkillKey =
 
 export interface UserLearningProfile {
   targetHskLevel: 1 | 2 | 3 | 4 | 5 | 6;
-  dailyGoalMinutes: 10 | 20 | 30 | 45 | 60;
+  dailyGoalMinutes: 5 | 10 | 15 | 20 | 30 | 45 | 60;
   weeklyGoalDays: 3 | 5 | 7;
   focusSkills: LearningSkillKey[];
   /** Giờ (0–23, giờ máy) bắt đầu nhắc giữ chuỗi nếu hôm nay chưa học. Mặc định 18. */
@@ -170,8 +170,8 @@ export function normalizeLearningProfile(
       : DEFAULT_LEARNING_PROFILE.targetHskLevel;
 
   const mins = raw?.dailyGoalMinutes;
-  const dailyGoalMinutes: 10 | 20 | 30 | 45 | 60 =
-    mins === 10 || mins === 20 || mins === 30 || mins === 45 || mins === 60
+  const dailyGoalMinutes: 5 | 10 | 15 | 20 | 30 | 45 | 60 =
+    mins === 5 || mins === 10 || mins === 15 || mins === 20 || mins === 30 || mins === 45 || mins === 60
       ? mins
       : DEFAULT_LEARNING_PROFILE.dailyGoalMinutes;
 
@@ -467,32 +467,35 @@ export function buildDailyLearningPlan(params: {
       actionPath: '/bai-tap',
       actionLabel: 'Làm bài tập',
     });
-    remainingBudget = Math.max(5, remainingBudget - 10);
+    remainingBudget -= items[0].estimatedMinutes;
+    if (!remainingBudget) return items;
   }
 
   // 2. Từ vựng SRS đến hạn hoặc học từ mới
-  const flashcardDone = (dailyQuests?.flashcardCount || 0) >= 10;
+  const vocabMinutes = Math.min(remainingBudget, profile.dailyGoalMinutes <= 10 ? 5 : 8);
+  const targetWords = vocabMinutes <= 5 ? 5 : 10;
+  const flashcardDone = (dailyQuests?.flashcardCount || 0) >= targetWords;
   items.push({
     id: 'plan-vocab-srs',
     skill: 'vocabulary',
     title:
       stats.dueReviewWords > 0
-        ? `Ôn ${Math.min(stats.dueReviewWords, 20)} từ đến hạn SRS`
-        : `Học 10 từ mới mục tiêu HSK ${profile.targetHskLevel}`,
+        ? `Ôn ${Math.min(stats.dueReviewWords, targetWords)} từ đến hạn SRS`
+        : `Học ${targetWords} từ mới mục tiêu HSK ${profile.targetHskLevel}`,
     subtitle:
       weaknesses.weakWords.length > 0
         ? `Tập trung củng cố ${weaknesses.weakWords.length} từ hay quên trong sổ lỗi.`
         : 'Củng cố trí nhớ dài hạn theo thuật toán lặp lại ngắt quãng.',
-    estimatedMinutes: profile.dailyGoalMinutes <= 10 ? 5 : 8,
+    estimatedMinutes: vocabMinutes,
     priority: 1,
     completed: flashcardDone,
     actionPath: '/flashcard',
     actionLabel: flashcardDone ? 'Ôn thêm' : 'Ôn Flashcard',
   });
-  remainingBudget -= profile.dailyGoalMinutes <= 10 ? 5 : 8;
+  remainingBudget -= vocabMinutes;
 
   // 3. Nếu mục tiêu >= 15 phút: thêm kỹ năng yếu nhất hoặc kỹ năng ưu tiên (viết / nghe nói)
-  if (remainingBudget >= 4) {
+  if (remainingBudget >= 5) {
     const weakestSkill = weaknesses.weakSkills[0];
     if (weakestSkill) {
       items.push({

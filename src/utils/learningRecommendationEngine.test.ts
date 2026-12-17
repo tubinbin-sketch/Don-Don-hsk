@@ -180,6 +180,15 @@ describe('Intelligent Learning Dashboard Recommendation Engine (Prompt 04)', () 
     });
     const weaknesses = analyzeWeaknesses({ slides: sampleSlides, srsRecords: {} });
 
+    for (const dailyGoalMinutes of [5, 10, 15, 20, 30, 45, 60] as const) {
+      for (const hasPendingAssignment of [true, false]) {
+        const plan = buildDailyLearningPlan({
+          profile: { ...DEFAULT_LEARNING_PROFILE, dailyGoalMinutes }, stats, weaknesses, hasPendingAssignment,
+        });
+        assert.ok(plan.length && plan.reduce((total, step) => total + step.estimatedMinutes, 0) <= dailyGoalMinutes);
+      }
+    }
+
     const shortPlan = buildDailyLearningPlan({
       profile: { ...DEFAULT_LEARNING_PROFILE, dailyGoalMinutes: 10 },
       stats,

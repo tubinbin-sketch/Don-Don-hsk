@@ -69,11 +69,28 @@ export default defineConfig(() => {
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
             'illustrations/**/*.webp', 'illustrations/**/*.svg',
             'models/**/*.webp', '**/stage-*.js', '**/vendor-three-*.js',
+            '**/ClassroomManager-*.js', '**/LiveTeachingToolkit-*.js', '**/YouTubeOpenQuizHub-*.js',
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
+            {
+              urlPattern: ({ url }) => url.origin === self.location.origin &&
+                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub)-[\w-]+\.js$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: { cacheName: 'dondon-optional-tools', expiration: { maxEntries: 12 } },
+            },
+            {
+              // OfflinePack stores whole MP3s. Browsers can request a byte range for playback.
+              urlPattern: ({ url }) => url.origin === self.location.origin &&
+                /^\/voices\/(?:scenes|xiaoxiao|yunxi)\/[\w-]+\.mp3$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'dondon-voices-v1', rangeRequests: true,
+                cacheableResponse: { statuses: [200] },
+              },
+            },
             {
               // Never cache authenticated or private API endpoints in Service Worker CacheStorage.
               // (Workbox tests a RegExp against the full URL, so match on pathname.)

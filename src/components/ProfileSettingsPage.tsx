@@ -354,7 +354,7 @@ export function ProfileSettingsPage({
                   data-testid="settings-minutes-goal"
                   className="flex flex-wrap gap-2"
                 >
-                  {([10, 20, 30, 45, 60] as const).map((mins) => {
+                  {([5, 10, 15, 20, 30, 45, 60] as const).map((mins) => {
                     const active = learningProfile.dailyGoalMinutes === mins;
                     return (
                       <button
