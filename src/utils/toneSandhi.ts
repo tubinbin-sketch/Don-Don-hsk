@@ -15,6 +15,10 @@ export interface ToneSandhiRuleHit {
 // reconstruct citation tones for known third tones, never any rising tone.
 const THIRD_TONES = new Set('你好我很小可以水果老早起跑洗澡手表管理展览馆演讲草稿友理解永远美只有旅买米雨伞体检产品处理影响勇敢感想法语请等哪里几口姐每晚冷把写给打久尺本笔五九两百秒');
 
+// Prosodic word boundaries in the practice recordings. For example, the
+// tones in 影响 | 理解 change within each word, not across the two words.
+const PHRASE_BREAKS = ['上午|九点', '下午|五点|以前', '也|可以', '正好|可以', '采访里|有几', '影响|理解'];
+
 /** Apply connected speech only within an unbroken run of aligned Hanzi. */
 export function analyzeConnectedTones(hanzi: string, readings: readonly string[]) {
   const matches = Array.from(hanzi.matchAll(/[\u3400-\u9fff]/g));
@@ -27,6 +31,22 @@ export function analyzeConnectedTones(hanzi: string, readings: readonly string[]
   );
   const result = { citation, spoken, sandhiRules, connected };
   if (chars.length !== readings.length) return result;
+
+  // Only separate adjacent third tones at these boundaries. Keep all
+  // character indices stable for highlighting, even across punctuation.
+  const plain = chars.join('');
+  for (const phrase of PHRASE_BREAKS) {
+    const parts = phrase.split('|');
+    const joined = parts.join('');
+    for (let i = plain.indexOf(joined); i >= 0; i = plain.indexOf(joined, i + 1)) {
+      if (!connected.slice(i, i + joined.length - 1).every(Boolean)) continue;
+      let cursor = i - 1;
+      for (const part of parts.slice(0, -1)) {
+        cursor += part.length;
+        connected[cursor] = false;
+      }
+    }
+  }
 
   // Work right to left so a pre-marked group like qíng géi wǒ is recognized
   // before deciding where its third-tone sequence begins.
@@ -61,7 +81,7 @@ export function analyzeConnectedTones(hanzi: string, readings: readonly string[]
       const prev = connected[i - 1] ? chars[i - 1] : '';
       const weekday = prev === '周' || (connected[i - 2] && /^(星期|礼拜|禮拜)$/.test(chars[i - 2] + prev));
       const grade = next === '年' && connected[i + 1] && /[级級]/.test(chars[i + 2]);
-      if (weekday || grade || /[第初唯统統〇零一二三四五六七八九十]/.test(prev) ||
+      if (weekday || grade || prev === '万' || prev === '萬' || /[第初唯统統〇零一二三四五六七八九十]/.test(prev) ||
           /[〇零一二三四五六七八九月号號楼樓]/.test(next) || (prev === '月' && next === '日')) continue;
       // 个 can be unstressed in 一个, but its citation tone still governs 一.
       const following = nextTone === 5 && /[个個]/.test(next) ? 4 : nextTone;

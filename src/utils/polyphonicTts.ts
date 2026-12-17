@@ -1,11 +1,6 @@
-/**
- * Polyphonic Character (`多音字`) Context-Aware Speech & Pinyin Engine (`src/utils/polyphonicTts.ts`)
- *
- * Ensures that polyphonic characters (`行`, `长`, `得`, `着`, `乐`, `重`, `还`, `觉`, `发`, `都`, `为`, `教`, `正`, `传`, `弹`, `省`)
- * are always pronounced and annotated with their exact contextual reading in compounds and sentences.
- */
-
+/** Context-dependent Mandarin readings used by subtitles and word lookup. */
 import { pinyin } from 'pinyin-pro';
+import { getPreferredSpeechRate, speakChinese } from './speech';
 import type { PolyphonicReading } from '../types/vocabulary';
 
 export interface PolyphonicCharacterSpec {
@@ -108,6 +103,8 @@ export const POLYPHONIC_DICTIONARY: Record<string, PolyphonicCharacterSpec> = {
       记得: { compoundPinyin: 'jìde', charPinyin: 'de', sinoViet: 'ký đắc', meaning: 'nhớ' },
       得到: { compoundPinyin: 'dédào', charPinyin: 'dé', sinoViet: 'đắc đáo', meaning: 'đạt được, nhận được' },
       取得: { compoundPinyin: 'qǔdé', charPinyin: 'dé', sinoViet: 'thủ đắc', meaning: 'giành được' },
+      得走: { compoundPinyin: 'děi zǒu', charPinyin: 'děi', sinoViet: 'đắc', meaning: 'phải đi' },
+      总得: { compoundPinyin: 'zǒngděi', charPinyin: 'děi', sinoViet: 'tổng đắc', meaning: 'dù sao cũng phải' },
       值得: { compoundPinyin: 'zhídé', charPinyin: 'dé', sinoViet: 'trị đắc', meaning: 'đáng giá' },
     },
   },
@@ -209,6 +206,8 @@ export const POLYPHONIC_DICTIONARY: Record<string, PolyphonicCharacterSpec> = {
       还有: { compoundPinyin: 'háiyǒu', charPinyin: 'hái', sinoViet: 'hoàn hữu', meaning: 'còn có, ngoài ra' },
       还是: { compoundPinyin: 'háishì', charPinyin: 'hái', sinoViet: 'hoàn thị', meaning: 'vẫn là / hay là' },
       还书: { compoundPinyin: 'huánshū', charPinyin: 'huán', sinoViet: 'hoàn thư', meaning: 'trả sách' },
+      还钱: { compoundPinyin: 'huán qián', charPinyin: 'huán', sinoViet: 'hoàn tiền', meaning: 'trả tiền đã vay' },
+      还给: { compoundPinyin: 'huán gěi', charPinyin: 'huán', sinoViet: 'hoàn cấp', meaning: 'trả lại cho' },
       归还: { compoundPinyin: 'guīhuán', charPinyin: 'huán', sinoViet: 'quy hoàn', meaning: 'hoàn trả' },
     },
   },
@@ -260,25 +259,18 @@ export function analyzePolyphonicWord(hanzi: string): {
     readings: PolyphonicReading[];
   }> = [];
   let contextualPinyin: string | undefined;
-
-  for (const ch of Array.from(clean)) {
+  const syllables = getPinyinSyllableArrayForHanzi(clean);
+  let index = 0;
+  for (const ch of clean) {
+    if (!SINGLE_HANZI_RE.test(ch)) continue;
+    const reading = syllables[index++];
     const spec = POLYPHONIC_DICTIONARY[ch];
     if (!spec) continue;
-
-    let activeReading: string | undefined;
-    for (const [compound, info] of Object.entries(spec.compoundOverrides)) {
-      if (clean.includes(compound)) {
-        activeReading = info.charPinyin;
-        if (clean === compound) {
-          contextualPinyin = info.compoundPinyin;
-        }
-        break;
-      }
-    }
-
+    const exact = spec.compoundOverrides[clean];
+    if (exact) contextualPinyin = exact.compoundPinyin;
     matchedChars.push({
       char: ch,
-      activeReading: activeReading || spec.defaultPinyin,
+      activeReading: exact?.charPinyin || (clean === ch ? spec.defaultPinyin : reading),
       readings: spec.readings,
     });
   }
@@ -302,51 +294,34 @@ export function getPinyinSyllableArrayForHanzi(text: string): string[] {
   const clean = (text || '').trim();
   if (!clean) return [];
 
-  // Precompute explicit compound override syllables per Hanzi character index
-  const hanziChars = Array.from(clean).filter((ch) => SINGLE_HANZI_RE.test(ch));
-  if (hanziChars.length === 0) return [];
-
   const syllables: string[] = [];
-  const matches = clean.matchAll(HANZI_SEGMENT_RE);
-  for (const match of matches) {
-    const segment = match[0];
-    if (!segment) continue;
-    const segArray = pinyin(segment, {
-      toneType: 'symbol',
-      type: 'array',
-    });
-    const segChars = Array.from(segment);
-    for (let i = 0; i < segChars.length; i++) {
-      const syl = (segArray[i] || '').trim();
-      syllables.push(syl || segChars[i]);
-    }
-  }
-
-  // Apply explicit POLYPHONIC_DICTIONARY compound overrides if matched in the pure-Hanzi stream
-  const joinedHanzi = hanziChars.join('');
-  for (let i = 0; i < hanziChars.length; i++) {
-    const ch = hanziChars[i];
-    const spec = POLYPHONIC_DICTIONARY[ch];
-    if (!spec) continue;
-    for (const [compound, info] of Object.entries(spec.compoundOverrides)) {
-      if (joinedHanzi.slice(i).startsWith(compound)) {
-        const charIdxInCompound = Array.from(compound).indexOf(ch);
-        if (charIdxInCompound >= 0 && i + charIdxInCompound < syllables.length) {
-          syllables[i + charIdxInCompound] = info.charPinyin;
+  for (const [segment] of clean.matchAll(HANZI_SEGMENT_RE)) {
+    const readings = pinyin(segment, { toneType: 'symbol', type: 'array' });
+    for (let i = 0; i < segment.length; i++) {
+      const ch = segment[i];
+      const spec = POLYPHONIC_DICTIONARY[ch];
+      let reading = readings[i]?.trim() || ch;
+      if (spec) {
+        // Anchor both 银行 and 行业 at this occurrence of 行. Do not allow a
+        // compound to cross punctuation, or reuse the first hit for later 行.
+        for (const [compound, info] of Object.entries(spec.compoundOverrides)) {
+          const start = i - compound.indexOf(ch);
+          if (start < 0 || !segment.startsWith(compound, start)) continue;
+          // These are ambiguous in longer phrases, e.g. 穿着衣服, 我还给你买了.
+          if ((compound === '穿着' || compound === '同行') && segment !== compound) continue;
+          if (compound === '还给' && segment !== compound && !/(把.+|[书钱卡笔包伞物票匙])$/.test(segment.slice(0, i))) continue;
+          if (compound === '得走' && i > 0 && !/[我你他她它们都也就还]/.test(segment[i - 1])) continue;
+          reading = info.charPinyin;
+          break;
         }
-        break;
       }
+      syllables.push(reading);
     }
   }
-
   return syllables;
 }
 
-/**
- * Resolves the complete context-aware Pinyin string for a Chinese word or sentence
- * using `pinyin-pro` (`{ toneType: 'symbol', type: 'array' }`), ensuring 100% of Chinese
- * characters are converted to accurate contextual Pinyin (e.g. `音乐 -> yīn yuè`, `银行 -> yín háng`).
- */
+/** Preserve Latin words and punctuation around contextual pinyin. */
 export function getContextualPinyin(text: string): string {
   const clean = (text || '').trim();
   if (!clean) return '';
@@ -392,23 +367,27 @@ export function getContextualPinyin(text: string): string {
   return tokens.join(' ').replace(/\s+/g, ' ').trim();
 }
 
-/**
- * Speaks a word using context-aware polyphonic pronunciation at normal (1.0x) or slow (0.75x) speed.
- */
+/** Replay the cue if the token would change its reading outside the sentence. */
+export function contextualPlaybackText(word: string, sentence: string, spokenPinyin?: string): string {
+  if (!word) return sentence;
+  const offset = sentence.indexOf(word);
+  if (offset < 0 || word === sentence) return word;
+  const isolated = getPinyinSyllableArrayForHanzi(word);
+  const start = (sentence.slice(0, offset).match(/[\u3400-\u9fff]/g) ?? []).length;
+  const target = spokenPinyin?.trim()
+    ? spokenPinyin
+    : getPinyinSyllableArrayForHanzi(sentence).slice(start, start + isolated.length).join(' ');
+  const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/\s+/g, '');
+  return normalize(isolated.join('')) === normalize(target) ? word : sentence;
+}
+
 export function speakWordWithContext(
   word: string,
   sentenceContext = '',
-  speedMode: 'normal' | 'slow' = 'normal'
+  speedMode: 'normal' | 'slow' = 'normal',
+  spokenPinyin?: string
 ): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(word || sentenceContext);
-    utterance.lang = 'zh-CN';
-    utterance.rate = speedMode === 'slow' ? 0.68 : 0.95;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // ignore speechSynthesis errors in headless browser
-  }
+  const rate = getPreferredSpeechRate();
+  speakChinese(contextualPlaybackText(word, sentenceContext, spokenPinyin),
+    speedMode === 'slow' ? Math.min(rate, 0.7) : rate);
 }
-

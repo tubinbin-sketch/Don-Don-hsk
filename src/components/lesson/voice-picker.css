@@ -1,0 +1,34 @@
+.lesson-voice {
+  display: inline-flex;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+}
+.lesson-voice select {
+  appearance: none;
+  cursor: pointer;
+  field-sizing: content;
+  min-width: 0;
+  max-width: 100%;
+  padding: .45rem 1.25rem .45rem 1.45rem;
+  min-height: 2.75rem;
+  text-overflow: ellipsis;
+  border-radius: .75rem;
+}
+.lesson-voice select:disabled { cursor: default; opacity: 1; padding-right: 0; }
+.lesson-voice select:focus-visible { outline-offset: 0; }
+.lesson-voice option, .lesson-voice optgroup { color: var(--token-ink); background: var(--token-surface); }
+.lesson-voice svg { position: absolute; pointer-events: none; }
+.lesson-voice svg:last-child { right: 0; }
+.voice-settings .lesson-voice svg:first-child { display: none; }
+.voice-settings .lesson-voice svg:last-child { right: .65rem; }
+.voice-settings .lesson-voice select, .voice-settings .speed-control {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--token-border-strong);
+  padding-left: .65rem;
+  border-radius: .75rem;
+  background: var(--token-surface-2);
+}
+.voice-settings .lesson-voice select { padding-right: 1.75rem; }

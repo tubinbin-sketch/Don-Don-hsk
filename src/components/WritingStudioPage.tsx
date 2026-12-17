@@ -14,6 +14,8 @@ import {
 import { useReveal } from '../hooks/useReveal';
 import type { StrokeData, VocabSlide } from '../data/chineseData';
 import { fetchHanziWriterCharacter } from '../utils/chineseEngine';
+import { alignPinyinToChars } from '../utils/pinyinSyllables';
+import { tonePlaybackText } from '../utils/tonePlayback';
 import {
   getPreferredSpeechRate,
   getPreferredStrokeSpeedMs,
@@ -88,11 +90,11 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   useEffect(() => {
     if (!currentSlide) return;
     let cancelled = false;
-    const pinyinParts = (currentSlide.pinyin || '').split(/\s+/);
+    const pinyinParts = alignPinyinToChars(currentSlide.pinyin, currentSlide.characters.length);
     currentSlide.characters.forEach((chObj, idx) => {
       fetchHanziWriterCharacter(
         chObj.char,
-        pinyinParts[idx] || chObj.pinyin,
+        pinyinParts?.[idx] || chObj.pinyin,
         chObj.radical
       ).then((cdnData) => {
         if (cancelled) return;
@@ -157,6 +159,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   const currentChar = hydratedChars[safeCharIdx];
 
   if (!currentSlide) return null;
+  const readings = alignPinyinToChars(currentSlide.pinyin, hydratedChars.length);
 
   const goPrevWord = () => {
     const prevIdx = (safeSlideIndex - 1 + slides.length) % slides.length;
@@ -339,17 +342,20 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex max-w-full flex-wrap items-center gap-2">
                 {hydratedChars.map((ch, idx) => {
                   const active = idx === safeCharIdx;
+                  const playback = tonePlaybackText(currentSlide.hanzi, ch.char, readings?.[idx] || ch.pinyin);
                   return (
                     <button
                       key={`${ch.char}-${idx}`}
                       type="button"
                       data-testid={`writing-hero-char-${idx}`}
+                      aria-pressed={active}
+                      aria-label={`Luyện viết chữ ${ch.char}, nghe ${playback}`}
                       onClick={() => {
                         setActiveCharIdx(idx);
-                        speakChinese(ch.char, speechRate);
+                        speakChinese(playback, speechRate);
                       }}
                       className={`relative w-16 h-16 rounded-2xl border overflow-hidden grid place-items-center transition-all cursor-pointer ${
                         active
@@ -392,6 +398,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
             <StrokeWritingStudio
               ref={studioRef}
               word={currentSlide.hanzi}
+              pinyin={currentSlide.pinyin}
               characters={hydratedChars}
               activeIndex={safeCharIdx}
               onActiveIndexChange={setActiveCharIdx}

@@ -10,6 +10,7 @@ import {
   STRUCTURE_LABELS,
 } from '../../utils/lessonInsights';
 import { speakChinese } from '../../utils/speech';
+import { tonePlaybackText } from '../../utils/tonePlayback';
 import { EqualizerBars, MiZiGeBackdrop } from '../ui/MiZiGe';
 
 /* -------------------------------------------------------------------------- */
@@ -65,6 +66,7 @@ export function PinyinText({
 
 function CharInfoPopover({
   stroke,
+  playback,
   pinyin,
   hanViet,
   toneColors,
@@ -74,6 +76,7 @@ function CharInfoPopover({
   onPractice,
 }: {
   stroke: StrokeData;
+  playback: string;
   pinyin: string;
   hanViet: string;
   toneColors: boolean;
@@ -182,11 +185,11 @@ function CharInfoPopover({
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => speakChinese(info.char, speechRate)}
+          onClick={() => speakChinese(playback, speechRate)}
           className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
         >
           <Volume2 className="h-4 w-4 text-primary" />
-          Nghe chữ
+          {playback === info.char ? 'Nghe chữ' : 'Nghe cả từ'}
         </button>
         <button
           type="button"
@@ -239,6 +242,9 @@ export function LessonWordHero({
   const chars = characters.length > 0 ? characters : slide.characters;
   const partOfSpeech = slide.partOfSpeech?.normalize('NFC').toLocaleLowerCase('vi') || '';
   const perCharPinyin = alignPinyinToChars(slide.pinyin, chars.length);
+  const playback = chars.map((ch, idx) =>
+    tonePlaybackText(slide.hanzi, ch.char, perCharPinyin?.[idx] || ch.pinyin)
+  );
   const perCharHanViet = alignHanVietToChars(slide.hanViet, chars.length);
   const tileSize = chars.length >= 4 ? 'h-[72px] w-[72px] sm:h-[84px] sm:w-[84px] text-[48px] sm:text-[56px]' : chars.length === 3 ? 'h-[84px] w-[84px] sm:h-24 sm:w-24 text-[56px] sm:text-[64px]' : 'h-24 w-24 sm:h-28 sm:w-28 text-[64px] sm:text-[76px]';
 
@@ -350,7 +356,7 @@ export function LessonWordHero({
                     data-testid={`hero-char-tile-${idx}`}
                     aria-expanded={openIdx === idx}
                     aria-haspopup="dialog"
-                    aria-label={`Chữ ${ch.char}${perCharPinyin ? ` (${perCharPinyin[idx]})` : ''} — xem nghĩa và bộ thủ`}
+                    aria-label={`Chữ ${ch.char}${perCharPinyin ? ` (${perCharPinyin[idx]})` : ''} — xem nghĩa và bộ thủ, nghe ${playback[idx]}`}
                     onMouseMove={handleTilePointerMove}
                     onMouseLeave={handleTilePointerLeave}
                     onClick={() => {
@@ -362,7 +368,7 @@ export function LessonWordHero({
                       bounceTimerRef.current = window.setTimeout(() => {
                         setBouncingIdx(null);
                       }, 700);
-                      speakChinese(ch.char, speechRate);
+                      speakChinese(playback[idx], speechRate);
                     }}
                     style={{ '--syl-idx': bouncingIdx === 'all' ? idx : 0 } as React.CSSProperties}
                     className={`mizige-tile group cursor-pointer ${tileSize} ${
@@ -387,6 +393,7 @@ export function LessonWordHero({
         {openIdx !== null && chars[openIdx] && (
           <CharInfoPopover
             stroke={chars[openIdx]}
+            playback={playback[openIdx]}
             pinyin={perCharPinyin?.[openIdx] || chars[openIdx].pinyin}
             hanViet={perCharHanViet?.[openIdx] || ''}
             toneColors={toneColors}

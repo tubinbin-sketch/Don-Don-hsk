@@ -59,6 +59,7 @@ import {
   cancelChineseSpeech,
   describeSpeechFailure,
   estimateChineseSpeechMs,
+  getPreferredSpeechRate,
   isSpeechRecognitionSupported,
   MAX_RECORDING_SECONDS,
   playGentleChime,
@@ -128,15 +129,9 @@ function modeShortLabel(mode: StudioTabMode): string {
 }
 type Phase = 'idle' | 'playing' | 'listening' | 'pause' | 'self';
 
+const CLOSING_PUNCTUATION = /[，。！？、；：,.!?]/;
 const HANZI_RE = /[㐀-鿿]/;
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
-
-function nearestSpeed(rate: number): number {
-  return SHADOWING_SPEED_OPTIONS.reduce(
-    (best, s) => (Math.abs(s.value - rate) < Math.abs(best - rate) ? s.value : best),
-    1
-  );
-}
 
 function scoreTone(score: number): string {
   if (score >= 85) return 'text-success';
@@ -240,8 +235,9 @@ export const ShadowingStudio: React.FC<{
   }, [library]);
 
   const [level, setLevel] = useState<HskLevel>(() => loadShadowLevel() || 1);
-  const preset = LEVEL_PRESETS[level];
-  const [rate, setRate] = useState(() => nearestSpeed(preset.rate));
+  // Keep the learner's preferred pace across levels and sources. Recorded
+  // dialogues sound most natural at their original speed by default.
+  const [rate, setRate] = useState(getPreferredSpeechRate);
   const [showMeaning, setShowMeaning] = useState(true);
 
   // Feature 1: Adaptive Pinyin & HSK Highlighter state
@@ -369,6 +365,7 @@ export const ShadowingStudio: React.FC<{
   const [threeMetrics, setThreeMetrics] = useState<ThreeMetricShadowScore | null>(null);
   const [selectedSyl, setSelectedSyl] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [offerSamples, setOfferSamples] = useState(false);
   const [micIssue, setMicIssue] = useState<MicIssue | null>(null);
   const [selfMode, setSelfMode] = useState(false);
   const [selfRated, setSelfRated] = useState<string | null>(null);
@@ -501,9 +498,15 @@ export const ShadowingStudio: React.FC<{
     const row = list?.querySelector<HTMLElement>(`[data-row="${safeIndex}"]`);
     if (!list || !row) return;
     const top = row.offsetTop - list.offsetTop;
-    if (top < list.scrollTop) list.scrollTop = top;
+    if (top < list.scrollTop) list.scrollTop = Math.max(0, top - 8);
     else if (top + row.offsetHeight > list.scrollTop + list.clientHeight) {
-      list.scrollTop = top + row.offsetHeight - list.clientHeight;
+      // Jump by full rows rather than clipping the first translation below search.
+      let anchor = row;
+      while (anchor.previousElementSibling instanceof HTMLElement &&
+          row.offsetTop + row.offsetHeight - anchor.previousElementSibling.offsetTop <= list.clientHeight - 16) {
+        anchor = anchor.previousElementSibling;
+      }
+      list.scrollTop = anchor.offsetTop - list.offsetTop - 8;
     }
   }, [safeIndex, level]);
 
@@ -512,19 +515,40 @@ export const ShadowingStudio: React.FC<{
     setThreeMetrics(null);
     setSelectedSyl(null);
     setNotice(null);
+    setOfferSamples(false);
     setSelfRated(null);
     setRecordingUrl(null);
     setElapsedRecSec(0);
     setLiveInterimText('');
+    setInlineLookupWord(null);
+  };
+
+  const resetPlaylist = () => {
+    stopAll();
+    setAbLoopEnabled(false);
+    setSelfMode(false);
+    setMicIssue(null);
+    setIndex(0);
+    resetTake();
   };
 
   const changeLevel = (next: HskLevel) => {
-    stopAll();
+    resetPlaylist();
     setLevel(next);
     saveShadowLevel(next);
-    setIndex(0);
-    resetTake();
-    setRate(nearestSpeed(LEVEL_PRESETS[next].rate));
+  };
+
+  const revealPractice = () => {
+    requestAnimationFrame(() => {
+      const panel = practiceRef.current;
+      const deck = panel?.querySelector('.shadow-deck');
+      if (!panel || !deck) return;
+      const bottomBar = window.innerWidth < 1024 ? 80 : 0;
+      if (deck.getBoundingClientRect().bottom > window.innerHeight - bottomBar ||
+          panel.getBoundingClientRect().top < 0) {
+        panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
   };
 
   const goTo = (nextIndex: number) => {
@@ -532,24 +556,32 @@ export const ShadowingStudio: React.FC<{
     if (!sentences.length) return;
     setIndex((nextIndex + sentences.length) % sentences.length);
     resetTake();
+    revealPractice();
+  };
+
+  const jumpToSource = (source: string) => {
+    const first = sentences.findIndex(s => s.source === source);
+    if (first < 0) return;
+    setSearchText('');
+    setAbLoopEnabled(false);
+    goTo(first);
   };
 
   /* ------------------------------- model voice ------------------------------ */
 
   const speakWithKaraoke = async (sentence: ShadowSentence, run: number) => {
     const total = Array.from(sentence.hanzi).filter((c) => HANZI_RE.test(c)).length;
-    const perChar = Math.max(
-      110,
-      (estimateChineseSpeechMs(sentence.hanzi, rate) - 320) / Math.max(1, total)
-    );
     let boundaryIdx = -1;
-    let startedAt = 0;
     setKaraokeIdx(-1);
-    const startTimer = () => {
-      startedAt = performance.now();
+    const startTimer = (durationMs?: number) => {
+      if (run !== runIdRef.current) return;
+      const duration = durationMs || (estimateChineseSpeechMs(sentence.hanzi, rate) - 320);
+      const perChar = Math.max(70, duration / Math.max(1, total));
+      const startedAt = performance.now();
       clearKaraoke();
+      setKaraokeIdx(0);
       karaokeTimerRef.current = window.setInterval(() => {
-        if (run !== runIdRef.current) return clearKaraoke();
+        if (run !== runIdRef.current) return;
         const byTime = Math.min(total - 1, Math.floor((performance.now() - startedAt) / perChar));
         setKaraokeIdx(Math.max(byTime, boundaryIdx));
       }, 55);
@@ -559,7 +591,11 @@ export const ShadowingStudio: React.FC<{
       onUnavailable: () => {
         if (run !== runIdRef.current) return;
         stopAll();
-        setNotice('Chưa phát được câu này. Hãy kiểm tra âm thanh hoặc cài giọng tiếng Trung trên thiết bị.');
+        const canSwitch = sentence.source !== 'everyday' && sources.includes('everyday');
+        setNotice(canSwitch
+          ? 'Chọn Giao tiếp để nghe mẫu có sẵn hoặc cài giọng Phổ thông (zh-CN) trên máy.'
+          : 'Chưa phát được câu này. Hãy kiểm tra âm thanh hoặc cài giọng Phổ thông (zh-CN) trên máy.');
+        setOfferSamples(canSwitch);
       },
       onBoundary: (charIndex) => {
         boundaryIdx = Array.from(sentence.hanzi.slice(0, charIndex)).filter((c) =>
@@ -567,44 +603,36 @@ export const ShadowingStudio: React.FC<{
         ).length;
       },
     });
+    if (run !== runIdRef.current) return;
     clearKaraoke();
-    if (run === runIdRef.current) setKaraokeIdx(total);
+    setKaraokeIdx(total);
   };
 
-  const playModel = async () => {
+  const playModel = async (preview = false) => {
     if (!current) return;
     stopAll();
     const run = runIdRef.current;
     setNotice(null);
+    setOfferSamples(false);
     setInlineLookupWord(null);
 
-    // If A-B Repeat is enabled, loop from abStartIdx to abEndIdx
-    if (abLoopEnabled && sentences.length > 1) {
-      const start = Math.max(0, Math.min(abStartIdx, sentences.length - 1));
-      const end = Math.max(start, Math.min(abEndIdx, sentences.length - 1));
-      setPhase('playing');
+    // Each change to the repeat settings cancels this run. Previewing a new
+    // voice always plays the displayed sentence exactly once.
+    const range = !preview && abLoopEnabled && sentences.length > 1;
+    const start = range ? Math.min(abStartIdx, sentences.length - 1) : safeIndex;
+    const end = range ? Math.max(start, Math.min(abEndIdx, sentences.length - 1)) : start;
+    const repeat = !preview && (loopCurrentSentence || range);
+    setPhase('playing');
+    if (range) resetTake();
+    do {
       for (let i = start; i <= end; i++) {
         if (run !== runIdRef.current) return;
         setIndex(i);
         await speakWithKaraoke(sentences[i], run);
         if (run !== runIdRef.current) return;
-        await wait(350);
+        if (repeat) await wait(i === end ? 650 : 350);
       }
-      if (run === runIdRef.current) {
-        setPhase('idle');
-        setKaraokeIdx(-1);
-      }
-      return;
-    }
-
-    setPhase('playing');
-    do {
-      await speakWithKaraoke(current, run);
-      if (run !== runIdRef.current) return;
-      if (loopCurrentSentence) {
-        await wait(450);
-      }
-    } while (loopCurrentSentence && run === runIdRef.current);
+    } while (repeat && run === runIdRef.current);
 
     if (run === runIdRef.current) {
       setPhase('idle');
@@ -614,7 +642,7 @@ export const ShadowingStudio: React.FC<{
 
   const playMine = () => {
     if (!recordingUrl) return;
-    cancelChineseSpeech();
+    stopAll();
     const audio = mineAudioRef.current || new Audio();
     mineAudioRef.current = audio;
     audio.src = recordingUrl;
@@ -633,7 +661,6 @@ export const ShadowingStudio: React.FC<{
     setPhase('playing');
     await speakWithKaraoke(current, run);
     if (run !== runIdRef.current) return;
-    setPhase('idle');
     setKaraokeIdx(-1);
     await wait(250);
     if (run === runIdRef.current) {
@@ -654,7 +681,8 @@ export const ShadowingStudio: React.FC<{
 
   const listenOnce = async (
     sentence: ShadowSentence,
-    run: number
+    run: number,
+    automatic = false
   ): Promise<ThreeMetricShadowScore | null> => {
     setMicIssue(null);
     setElapsedRecSec(0);
@@ -662,13 +690,14 @@ export const ShadowingStudio: React.FC<{
     let mic: MicSession | null = null;
     try {
       mic = await MicSession.open(levelStore.emit, () => {
+        if (run !== runIdRef.current) return;
         setMicIssue('ended');
         stopRecognitionRef.current?.();
       });
-      micRef.current = mic;
     } catch (err) {
+      if (run !== runIdRef.current) return null;
       const issue = classifyMicError(err);
-      if (issue !== 'unsupported') {
+      if (issue !== 'unsupported' || !recognitionSupported) {
         setMicIssue(issue);
         return null;
       }
@@ -677,6 +706,7 @@ export const ShadowingStudio: React.FC<{
       mic?.release();
       return null;
     }
+    micRef.current = mic;
 
     const recStartMs = performance.now();
     clearRecTimer();
@@ -691,12 +721,21 @@ export const ShadowingStudio: React.FC<{
     const finishRecording = async () => {
       clearRecTimer();
       const blob = mic ? await mic.stop() : null;
-      micRef.current = null;
+      if (micRef.current === mic) micRef.current = null;
       if (run === runIdRef.current && blob && blob.size > 0) setRecordingUrl(URL.createObjectURL(blob));
     };
 
     if (!recognitionSupported) {
-      await wait(estimateChineseSpeechMs(sentence.hanzi, 0.8) * 1.6 + 1200);
+      // Recording without recognition still needs an effective Stop button.
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, MAX_RECORDING_SECONDS * 1000);
+        stopRecognitionRef.current = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+      });
+      if (run !== runIdRef.current) return null;
+      stopRecognitionRef.current = null;
       await finishRecording();
       if (run === runIdRef.current) setSelfMode(true);
       return null;
@@ -706,6 +745,7 @@ export const ShadowingStudio: React.FC<{
     const outcome = await new Promise<{ alternatives: string[] } | { reason: SpeechFailureReason }>(
       (resolve) => {
         let settled = false;
+        let timer: number | undefined;
         const done = (v: { alternatives: string[] } | { reason: SpeechFailureReason }) => {
           if (settled) return;
           settled = true;
@@ -717,21 +757,25 @@ export const ShadowingStudio: React.FC<{
             done({ alternatives: [transcript, ...alternatives].filter(Boolean) }),
           (reason) => done({ reason: reason || 'no-result' }),
           {
-            continuousUntilStop: !autoMode,
+            continuousUntilStop: !automatic,
             maxDurationSeconds: MAX_RECORDING_SECONDS,
-            onInterim: (live) => setLiveInterimText(live),
+            onInterim: (live) => {
+              if (!settled && run === runIdRef.current) setLiveInterimText(live);
+            },
           }
         );
+        if (settled) return;
         stopRecognitionRef.current = () => {
           stop();
           window.setTimeout(() => done({ reason: 'aborted' }), 450);
         };
-        const timer = window.setTimeout(() => {
+        timer = window.setTimeout(() => {
           stop();
           window.setTimeout(() => done({ reason: 'timeout' }), 450);
         }, timeoutMs);
       }
     );
+    if (run !== runIdRef.current) return null;
     stopRecognitionRef.current = null;
     const spokenDurationMs = Math.max(500, performance.now() - recStartMs);
     await finishRecording();
@@ -764,7 +808,8 @@ export const ShadowingStudio: React.FC<{
   const shadowOnce = async () => {
     if (!current) return;
     if (phase === 'listening') {
-      stopRecognitionRef.current?.();
+      if (stopRecognitionRef.current) stopRecognitionRef.current();
+      else stopAll();
       return;
     }
     stopAll();
@@ -810,6 +855,7 @@ export const ShadowingStudio: React.FC<{
     const run = runIdRef.current;
     setAutoMode(true);
     resetTake();
+    revealPractice();
 
     const startIdx = abLoopEnabled ? Math.max(0, Math.min(abStartIdx, sentences.length - 1)) : safeIndex;
     const endIdx = abLoopEnabled
@@ -820,9 +866,7 @@ export const ShadowingStudio: React.FC<{
       if (run !== runIdRef.current) return;
       const sentence = sentences[i];
       setIndex(i);
-      setResult(null);
-      setThreeMetrics(null);
-      setSelectedSyl(null);
+      resetTake();
 
       // Role-Play A/B Mode: If learner only shadows Role B and current line is Role A, machine reads Role A
       const shouldMachineOnly =
@@ -840,7 +884,7 @@ export const ShadowingStudio: React.FC<{
 
       if (recognitionSupported && !selfMode) {
         setPhase('listening');
-        const metrics = await listenOnce(sentence, run);
+        const metrics = await listenOnce(sentence, run, true);
         if (run !== runIdRef.current) return;
         if (!metrics) {
           setPhase('idle');
@@ -857,8 +901,10 @@ export const ShadowingStudio: React.FC<{
         await wait(
           estimateChineseSpeechMs(sentence.hanzi, rate) * LEVEL_PRESETS[level].pauseFactor
         );
+        if (run !== runIdRef.current) return;
         saveAttempt(sentence, null);
       }
+      if (run !== runIdRef.current) return;
       setKaraokeIdx(-1);
     }
     if (run !== runIdRef.current) return;
@@ -875,6 +921,7 @@ export const ShadowingStudio: React.FC<{
     setSelfMode(true);
     setMicIssue(null);
     resetTake();
+    revealPractice();
     for (let k = 0; k < 3; k++) {
       setPhase('playing');
       await speakWithKaraoke(current, run);
@@ -899,10 +946,7 @@ export const ShadowingStudio: React.FC<{
     charText: string,
     wordObj?: TokenizedShadowWord
   ) => {
-    // Pause any active audio so learner can study the word calmly
-    cancelChineseSpeech();
-    clearKaraoke();
-    if (phase === 'playing') setPhase('idle');
+    stopAll();
 
     if (wordObj) {
       setInlineLookupWord(wordObj);
@@ -923,13 +967,15 @@ export const ShadowingStudio: React.FC<{
     : null;
 
   const busy = phase !== 'idle';
+  const canStopModel = autoMode || phase === 'playing' || phase === 'self' || phase === 'pause';
   const statusText =
     phase === 'playing' ? 'Đang phát giọng mẫu…' :
-    phase === 'listening' ? `Đang thu âm · Bấm dừng khi đọc xong (tối đa ${MAX_RECORDING_SECONDS} giây).` :
+    phase === 'listening' && autoMode ? 'Đến lượt bạn. Máy sẽ chấm khi bạn đọc xong.' :
+    phase === 'listening' ? `Đọc xong, bấm Dừng thu (tối đa ${MAX_RECORDING_SECONDS} giây).` :
     phase === 'self' ? 'Đến lượt bạn đọc lại câu vừa nghe.' :
     phase === 'pause' ? 'Chuẩn bị câu tiếp theo…' :
     recordingUrl ? 'Nghe lại để so sánh với giọng mẫu.' :
-    recognitionSupported ? 'Nghe mẫu rồi đọc theo để xem điểm từng âm tiết.' :
+    recognitionSupported ? 'Nghe mẫu, rồi đọc theo để xem điểm.' :
     'Bạn có thể thu và nghe lại. Trình duyệt này chưa hỗ trợ chấm điểm.';
 
   const syllableByHanziIndex = (k: number) => (result && k >= 0 ? result.syllables[k] : undefined);
@@ -965,16 +1011,14 @@ export const ShadowingStudio: React.FC<{
     setPassageTitle('');
     setPassageText('');
     setIsAddOpen(false);
-    setIndex(0);
-    resetTake();
+    resetPlaylist();
   };
 
   const removePassage = (id: string) => {
-    stopAll();
+    resetPlaylist();
     const next = customPassages.filter((p) => p.id !== id);
     setCustomPassages(next);
     saveCustomPassages(next);
-    setIndex(0);
   };
 
   const toggleChip = (pressed: boolean) =>
@@ -983,12 +1027,9 @@ export const ShadowingStudio: React.FC<{
     }`;
 
   const selectMode = (value: StudioTabMode) => {
-    stopAll();
+    resetPlaylist();
     setMode(value);
     setIsSetupOpen(true);
-    setIndex(0);
-    resetTake();
-    setInlineLookupWord(null);
     if (value === 'passage' && !passageId) {
       setPassageId(passagesForTier(tier)[0]?.id || null);
     }
@@ -1088,8 +1129,7 @@ export const ShadowingStudio: React.FC<{
             setSelectedArticleId(newArticle.id);
             setSelectedTopic('all');
             setMode('todaii');
-            setIndex(0);
-            resetTake();
+            resetPlaylist();
             setShowAiGenerator(false);
           }}
         />
@@ -1246,7 +1286,10 @@ export const ShadowingStudio: React.FC<{
                       type="button"
                       data-testid={`shadowing-topic-${topicKey}`}
                       aria-pressed={active}
-                      onClick={() => setSelectedTopic(topicKey)}
+                      onClick={() => {
+                        resetPlaylist();
+                        setSelectedTopic(topicKey);
+                      }}
                       className={`min-h-8 rounded-xl px-3 text-xs font-semibold cursor-pointer ${
                         active
                           ? 'bg-primary text-on-primary'
@@ -1300,10 +1343,8 @@ export const ShadowingStudio: React.FC<{
                       data-testid={`shadowing-article-${art.id}`}
                       aria-pressed={active}
                       onClick={() => {
-                        stopAll();
+                        resetPlaylist();
                         setSelectedArticleId(art.id);
-                        setIndex(0);
-                        resetTake();
                       }}
                       className={`w-full h-full rounded-2xl border p-3 text-left transition-opacity cursor-pointer ${
                         active
@@ -1367,11 +1408,9 @@ export const ShadowingStudio: React.FC<{
                     aria-checked={active}
                     data-testid={`shadowing-tier-${value}`}
                     onClick={() => {
+                      resetPlaylist();
                       setTier(value);
                       setPassageId(passagesForTier(value)[0]?.id || null);
-                      setIndex(0);
-                      setResult(null);
-                      setSelectedSyl(null);
                     }}
                     className={`min-h-10 rounded-xl px-3 text-sm cursor-pointer ${
                       active
@@ -1396,15 +1435,8 @@ export const ShadowingStudio: React.FC<{
                       aria-pressed={active}
                       data-testid={`shadowing-passage-${item.id}`}
                       onClick={() => {
+                        resetPlaylist();
                         setPassageId(item.id);
-                        setIndex(0);
-                        setResult(null);
-                        setSelectedSyl(null);
-                        setRate(
-                          item.genre === 'tho-duong' || item.genre === 'tong-tu'
-                            ? 0.75
-                            : nearestSpeed(LEVEL_PRESETS[level].rate)
-                        );
                       }}
                       className={`w-44 rounded-2xl border p-3 text-left cursor-pointer ${
                         active ? 'border-primary bg-primary-soft/40' : 'border-border bg-surface hover:bg-surface-2'
@@ -1483,14 +1515,7 @@ export const ShadowingStudio: React.FC<{
                       data-testid="shadowing-jump-source"
                       className="min-h-10 max-w-full min-w-0 rounded-xl bg-surface-2 px-1 font-medium text-ink cursor-pointer"
                       value={current.source}
-                      onChange={event => {
-                        const first = sentences.findIndex(s => s.source === event.target.value);
-                        if (first < 0) return;
-                        setSearchText('');
-                        setInlineLookupWord(null);
-                        setAbLoopEnabled(false);
-                        goTo(first);
-                      }}
+                      onChange={event => jumpToSource(event.target.value)}
                     >
                       {sources.map(source => (
                         <option key={source} value={source}>{SOURCE_LABELS[source]}</option>
@@ -1509,12 +1534,12 @@ export const ShadowingStudio: React.FC<{
               <progress className="study-progress" aria-label="Vị trí trong bài" value={safeIndex+1} max={sentences.length}/>
               <div data-testid="shadowing-focus-area" className="shadow-content">
               {/* Karaoke sentence with Adaptive Pinyin, HSK Underline, Tone Sandhi & 1-Tap Lookup */}
-              <div className="text-center space-y-3 py-1 min-h-[9.5rem] flex flex-col justify-center">
-                  <div className="space-y-2">
+              <div className="text-center flex flex-col justify-center gap-3">
+                  <div>
                     <p
                       lang={scriptMode === 'traditional' ? 'zh-Hant' : 'zh-CN'}
                       data-testid="shadowing-hanzi"
-                      className={`flex flex-wrap items-end justify-center gap-x-1 gap-y-3 text-balance transition-opacity ${
+                      className={`shadow-sentence text-center text-balance transition-opacity ${
                         isBlindMasked ? 'blur-md select-none opacity-60' : ''
                       }`}
                       aria-label={isBlindMasked ? 'Câu đang ẩn' : current.hanzi} aria-hidden={isBlindMasked} inert={isBlindMasked}
@@ -1523,6 +1548,8 @@ export const ShadowingStudio: React.FC<{
                         const displayChar =
                           scriptMode === 'traditional' ? t.traditionalChar : t.char;
                         if (t.hanziIndex < 0) {
+                          // Closing punctuation stays with its character on narrow screens.
+                          if (tokens[i - 1]?.hanziIndex >= 0 && CLOSING_PUNCTUATION.test(t.char)) return null;
                           return (
                             <span
                               key={i}
@@ -1553,11 +1580,11 @@ export const ShadowingStudio: React.FC<{
                         const isStressed = Boolean(
                           tokenizedSentence.prosody?.stressedHanziIndices.includes(t.hanziIndex)
                         );
-                        // The short dialogues use punctuation for the intended
-                        // pauses. Automatic five-character breaks can split 一下.
+                        const next = tokens[i + 1];
+                        const punctuation = next?.hanziIndex === -1 && CLOSING_PUNCTUATION.test(next.char) ? next.char : '';
+                        // Only show prosody slashes where there is no written pause.
                         const pauseMarker =
-                          showSandhiNotes &&
-                          (current.source !== 'everyday' || tokens[i + 1]?.hanziIndex === -1) &&
+                          showSandhiNotes && current.source !== 'everyday' && !punctuation &&
                           tokenizedSentence.prosody?.pauseAfterHanziIndices[t.hanziIndex];
 
                         const content = (
@@ -1584,7 +1611,7 @@ export const ShadowingStudio: React.FC<{
                         );
 
                         return (
-                          <React.Fragment key={i}>
+                          <span key={i} className="inline-flex items-end">
                             {syl ? (
                               <button
                                 type="button"
@@ -1621,6 +1648,7 @@ export const ShadowingStudio: React.FC<{
                                 {content}
                               </button>
                             )}
+                            {punctuation && <span className="shadow-punctuation font-hanzi" aria-hidden="true">{punctuation}</span>}
                             {pauseMarker && (
                               <span
                                 aria-hidden="true"
@@ -1629,12 +1657,19 @@ export const ShadowingStudio: React.FC<{
                                 {pauseMarker}
                               </span>
                             )}
-                          </React.Fragment>
+                          </span>
                         );
                       })}
                     </p>
 
-                    <div className="flex justify-center">
+                  </div>
+
+                  {!isBlindMasked && showMeaning && current.meaning && (
+                    <p className="text-ink-muted text-balance" style={{ fontSize: `${Math.max(13, fontSizePx - 2)}px` }}>
+                      {current.meaning}
+                    </p>
+                  )}
+                  <div className="shadow-text-tools">
                       <button
                         type="button"
                         data-testid="shadowing-hide-text-btn"
@@ -1649,34 +1684,24 @@ export const ShadowingStudio: React.FC<{
                         )}
                         {hideText ? 'Hiện chữ' : 'Ẩn chữ'}
                       </button>
-                    </div>
+
+                      {!isBlindMasked && showSandhiNotes &&
+                        tokenizedSentence.prosody &&
+                        tokenizedSentence.prosody.sandhiRules.length > 0 && (
+                          <details className="shadow-sandhi">
+                            <summary>Biến điệu · {tokenizedSentence.prosody.sandhiRules.length}</summary>
+                            <div data-testid="shadowing-sandhi-pills">
+                              {tokenizedSentence.prosody.sandhiRules.map((rule, idx) => (
+                                <p key={idx}>
+                                  <strong lang="zh-Hans">{rule.phrase}</strong> · {rule.originalPinyin} → {rule.spokenPinyin}
+                                  <span>{rule.explanationVi}</span>
+                                </p>
+                              ))}
+                            </div>
+                          </details>
+                        )}
                   </div>
 
-                {/* Tone Sandhi & Prosody Helper Bar directly under sentence */}
-                {!isBlindMasked && showSandhiNotes &&
-                  tokenizedSentence.prosody &&
-                  tokenizedSentence.prosody.sandhiRules.length > 0 && (
-                    <details className="shadow-sandhi">
-                      <summary>Biến điệu · {tokenizedSentence.prosody.sandhiRules.length}</summary>
-                      <div data-testid="shadowing-sandhi-pills">
-                        {tokenizedSentence.prosody.sandhiRules.map((rule, idx) => (
-                          <p key={idx}>
-                            <strong lang="zh-Hans">{rule.phrase}</strong> · {rule.originalPinyin} → {rule.spokenPinyin}
-                            <span>{rule.explanationVi}</span>
-                          </p>
-                        ))}
-                      </div>
-                    </details>
-                  )}
-
-                {!isBlindMasked && showMeaning && current.meaning && (
-                  <p
-                    className="text-ink-muted"
-                    style={{ fontSize: `${Math.max(13, fontSizePx - 2)}px` }}
-                  >
-                    {current.meaning}
-                  </p>
-                )}
               </div>
 
               {/* Feature 6: 1-Tap Inline Word Lookup Popover */}
@@ -1701,6 +1726,41 @@ export const ShadowingStudio: React.FC<{
               )}
 
 
+              <div data-testid="shadowing-control-deck" className="shadow-deck">
+                <button type="button" className="study-btn" data-testid="shadowing-play-btn"
+                  onClick={canStopModel ? stopAll : () => void playModel()} disabled={!autoMode && phase === 'listening'}
+                  aria-pressed={canStopModel}>
+                  {canStopModel ? <Square size={20}/> : <Volume2 size={21}/>}
+                  {canStopModel ? (autoMode ? 'Dừng luyện' : 'Dừng phát') : 'Nghe mẫu'}
+                </button>
+                <button type="button" className="study-btn primary" data-testid="shadowing-record-btn"
+                  onClick={shadowOnce} disabled={autoMode}
+                  aria-pressed={phase === 'listening'}>
+                  {phase === 'listening' && !autoMode ? <Square size={19}/> : <Mic size={21}/>}
+                  {phase === 'listening' ? (autoMode ? 'Đang thu' : 'Dừng thu') : 'Đọc theo'}
+                </button>
+                <button type="button" className="study-btn" data-testid="shadowing-playback-btn"
+                  onClick={playingMine ? stopAll : handleComparePlayback}
+                  disabled={!recordingUrl || autoMode || phase === 'listening'} aria-pressed={playingMine}>
+                  <Headphones size={21}/>{playingMine ? 'Dừng' : 'So sánh'}
+                </button>
+              </div>
+              <div className="shadow-voice" inert={busy || playingMine}>
+                <LessonVoicePicker word={current.hanzi} onPreview={() => void playModel(true)} />
+                <label><span>Tốc độ</span>
+                  <select value={rate} onChange={e => setRate(Number(e.target.value))} aria-label="Tốc độ đọc mẫu">
+                    {!SHADOWING_SPEED_OPTIONS.some(sp => sp.value === rate) && <option value={rate}>{rate}×</option>}
+                    {SHADOWING_SPEED_OPTIONS.map(sp => <option value={sp.value} key={sp.value}>{sp.label}</option>)}
+                  </select>
+                </label>
+              </div>
+              {recordingUrl && <div className="guided-sound">
+                <button type="button" className="study-btn" disabled={busy || autoMode} onClick={playingMine ? stopAll : playMine}>
+                  {playingMine ? 'Dừng phát' : 'Chỉ nghe bản thu'}
+                </button>
+                <label><input type="checkbox" checked={slowTake} disabled={playingMine}
+                  onChange={e => setSlowTake(e.target.checked)}/> Bản thu 0,75×</label>
+              </div>}
               {phase === 'listening' && (
               <WaveformPitchCanvas
                 subscribeLevel={levelStore.subscribe}
@@ -1735,6 +1795,11 @@ export const ShadowingStudio: React.FC<{
                   <p role="alert" className="text-sm text-primary font-medium max-w-md">
                     {notice}
                   </p>
+                )}
+                {offerSamples && (
+                  <button type="button" className="study-btn" onClick={() => jumpToSource('everyday')}>
+                    <Volume2 size={18} aria-hidden="true"/> Câu giao tiếp có sẵn giọng mẫu
+                  </button>
                 )}
               </div>
 
@@ -1807,7 +1872,7 @@ export const ShadowingStudio: React.FC<{
                     <button
                       type="button"
                       onClick={() => {
-                        cancelChineseSpeech();
+                        stopAll();
                         void speakChineseAsync(selectedAudio || selected.char, Math.min(rate, 0.7));
                       }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
@@ -1903,32 +1968,6 @@ export const ShadowingStudio: React.FC<{
               </div>
 
 
-              <div data-testid="shadowing-control-deck" className="shadow-deck">
-                <button type="button" className="study-btn" data-testid="shadowing-play-btn"
-                  onClick={phase === 'playing' ? stopAll : playModel} disabled={autoMode || phase === 'listening'}
-                  aria-pressed={phase === 'playing' && !autoMode}>
-                  {phase === 'playing' ? <Square size={20}/> : <Volume2 size={21}/>}
-                  {phase === 'playing' ? 'Dừng phát' : 'Nghe mẫu'}
-                </button>
-                <button type="button" className="study-btn primary" data-testid="shadowing-record-btn"
-                  onClick={shadowOnce} disabled={autoMode}
-                  aria-pressed={phase === 'listening'}>
-                  {phase === 'listening' ? <Square size={19}/> : <Mic size={21}/>}
-                  {phase === 'listening' ? 'Dừng thu' : 'Đọc theo'}
-                </button>
-                <button type="button" className="study-btn" data-testid="shadowing-playback-btn"
-                  onClick={playingMine ? stopAll : handleComparePlayback}
-                  disabled={!recordingUrl || autoMode || phase === 'listening'} aria-pressed={playingMine}>
-                  <Headphones size={21}/>{playingMine ? 'Dừng' : 'So sánh'}
-                </button>
-              </div>
-              {recordingUrl && <div className="guided-sound">
-                <button type="button" className="study-btn" disabled={busy || autoMode} onClick={playingMine ? stopAll : playMine}>
-                  {playingMine ? 'Dừng phát' : 'Chỉ nghe bản thu'}
-                </button>
-                <label><input type="checkbox" checked={slowTake} disabled={playingMine}
-                  onChange={e => setSlowTake(e.target.checked)}/> Bản thu 0,75×</label>
-              </div>}
               {!busy && !playingMine && !autoMode && <details ref={tonePanel} className="shadow-options" open={toneOpen}
                 onToggle={e => {
                   if (!e.currentTarget.open) cancelChineseSpeech();
@@ -1939,20 +1978,13 @@ export const ShadowingStudio: React.FC<{
                   <ToneCoach key={current.id + '-' + selectedSyl} start={selectedSyl ?? 0} hanzi={current.hanzi} pinyin={current.pinyin}/>
                 </React.Suspense>}
               </details>}
-              <div className="shadow-voice" inert={busy || playingMine}>
-                <LessonVoicePicker word={current.hanzi} />
-                <label>Tốc độ
-                  <select value={rate} onChange={e => setRate(Number(e.target.value))} aria-label="Tốc độ đọc mẫu">
-                    {SHADOWING_SPEED_OPTIONS.map(sp => <option value={sp.value} key={sp.value}>{sp.label}</option>)}
-                  </select>
-                </label>
-              </div>
               <details className="shadow-options" data-testid="shadowing-advanced-options">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium text-ink">
                   <SlidersHorizontal className="h-4 w-4 text-ink-subtle" aria-hidden="true" />
-                  Lặp câu và luyện tự động <ChevronDown className="ml-auto" size={16}/>
+                  {abLoopEnabled ? `Lặp câu ${abStartIdx + 1}–${abEndIdx + 1}` : loopCurrentSentence ? 'Đang bật lặp câu' : 'Lặp câu và luyện tự động'}
+                  <ChevronDown className="ml-auto" size={16}/>
                 </summary>
-                <div className="space-y-3 px-4 pb-4">
+                <div className="space-y-3 pb-3">
               <div className="flex flex-col gap-3 pt-4 border-t border-border">
                 {/* Loop Sentence, A-B Repeat & Auto-Advance Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1961,7 +1993,11 @@ export const ShadowingStudio: React.FC<{
                       type="button"
                       data-testid="shadowing-loop-sentence-btn"
                       aria-pressed={loopCurrentSentence}
-                      onClick={() => setLoopCurrentSentence((v) => !v)}
+                      onClick={() => {
+                        stopAll();
+                        setAbLoopEnabled(false);
+                        setLoopCurrentSentence((v) => !v);
+                      }}
                       className={`inline-flex items-center gap-1.5 min-h-8 rounded-xl px-3 text-xs font-semibold cursor-pointer ${
                         loopCurrentSentence
                           ? 'bg-primary text-on-primary'
@@ -1976,7 +2012,10 @@ export const ShadowingStudio: React.FC<{
                       type="button"
                       data-testid="shadowing-ab-loop-btn"
                       aria-pressed={abLoopEnabled}
+                      disabled={sentences.length < 2}
                       onClick={() => {
+                        stopAll();
+                        setLoopCurrentSentence(false);
                         setAbLoopEnabled((v) => !v);
                         if (!abLoopEnabled) {
                           setAbStartIdx(safeIndex);
@@ -1996,13 +2035,14 @@ export const ShadowingStudio: React.FC<{
                     {abLoopEnabled && sentences.length > 1 && (
                       <div
                         data-testid="shadowing-ab-range-controls"
-                        className="inline-flex items-center gap-1.5 text-xs bg-surface/80 border border-border rounded-xl px-2.5 py-1"
+                        className="shadow-range"
                       >
-                        <span>Từ câu A:</span>
+                        <span>Từ</span>
                         <select
                           aria-label="Câu bắt đầu A"
                           value={abStartIdx}
                           onChange={(e) => {
+                            stopAll();
                             const v = Number(e.target.value);
                             setAbStartIdx(v);
                             if (abEndIdx < v) setAbEndIdx(v);
@@ -2015,11 +2055,14 @@ export const ShadowingStudio: React.FC<{
                             </option>
                           ))}
                         </select>
-                        <span>đến B:</span>
+                        <span>đến</span>
                         <select
                           aria-label="Câu kết thúc B"
                           value={abEndIdx}
-                          onChange={(e) => setAbEndIdx(Math.max(abStartIdx, Number(e.target.value)))}
+                          onChange={(e) => {
+                            stopAll();
+                            setAbEndIdx(Math.max(abStartIdx, Number(e.target.value)));
+                          }}
                           className="rounded bg-surface-2 px-1.5 py-0.5 text-ink font-semibold"
                         >
                           {sentences.map((_, idx) => (
@@ -2065,10 +2108,10 @@ export const ShadowingStudio: React.FC<{
                     <>
                       <Play className="w-4 h-4" aria-hidden="true" />
                       {abLoopEnabled
-                        ? `Luyện lặp đoạn A–B (Câu #${abStartIdx + 1} → #${abEndIdx + 1})`
+                        ? `Luyện câu ${abStartIdx + 1}–${abEndIdx + 1}`
                         : 'Luyện liên tục từ câu này'}
                       <span className="hidden sm:inline font-normal text-ink-muted">
-                        · {recognitionSupported ? 'nghe → đọc → chấm' : 'nghe → nhại'}
+                        · {recognitionSupported && !selfMode ? 'nghe → đọc → chấm' : 'nghe → nhại'}
                       </span>
                     </>
                   )}
@@ -2122,7 +2165,7 @@ export const ShadowingStudio: React.FC<{
                   ? `Phụ đề tương tác · ${activeTodaiiArticle.lines.length} câu`
                   : passage
                   ? `${passage.lines.length} câu`
-                  : preset.label}
+                  : `${sentences.length} câu`}
               </span>
             </div>
             <input className="shadow-search" type="search" placeholder="Tìm chữ Hán, pinyin, nghĩa…" value={searchText}
@@ -2150,12 +2193,7 @@ export const ShadowingStudio: React.FC<{
                       type="button"
                       data-testid={`shadowing-transcript-row-${i}`}
                       aria-current={active ? 'true' : undefined}
-                      onClick={() => {
-                        goTo(i);
-                        if (practiceRef.current && (window.innerWidth < 1024 || practiceRef.current.getBoundingClientRect().top < 0)) {
-                          practiceRef.current.scrollIntoView({ block: 'start' });
-                        }
-                      }}
+                      onClick={() => goTo(i)}
                       className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left cursor-pointer ${
                         active
                           ? 'bg-primary-soft border border-primary/30'
@@ -2173,7 +2211,7 @@ export const ShadowingStudio: React.FC<{
                         <span
                           lang={scriptMode === 'traditional' ? 'zh-Hant' : 'zh-CN'}
                           className={`block truncate font-['Noto_Sans_SC'] ${
-                            active ? 'text-primary font-semibold' : 'text-ink'
+                            active ? 'text-success font-semibold' : 'text-ink'
                           }`}
                         >
                           {lineSpeaker && (

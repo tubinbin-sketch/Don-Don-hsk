@@ -1659,7 +1659,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                           setActiveCueIdx(idx);
                           currentPlayMsRef.current = cue.startMs;
                           setCurrentPlayMs(cue.startMs);
-                          void speakWordWithContext(wTok.hanzi, cue.text, 'normal');
+                          void speakWordWithContext(wTok.hanzi, cue.text, 'normal', wTok.spokenPinyin);
                           setLookupToken({
                             token: wTok,
                             sentenceContext: cue.text,
@@ -2665,7 +2665,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                           onClick={() => {
                             const wasPlaying = isVideoPlaying;
                             pauseVideoPlayback();
-                            void speakWordWithContext(tok.hanzi, currentCue.text, 'normal');
+                            void speakWordWithContext(tok.hanzi, currentCue.text, 'normal', tok.spokenPinyin);
                             setLookupToken({
                               token: tok,
                               sentenceContext: currentCue.text,

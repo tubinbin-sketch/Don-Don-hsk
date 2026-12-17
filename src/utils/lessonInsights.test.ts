@@ -195,12 +195,14 @@ test('speech: a cancelled utterance cannot switch off the sentence that replaced
       pending: false,
       cancel: () => void cancels++,
       speak: (u: { text: string; onerror?: () => void; onend?: () => void }) => void spoken.push(u),
-      getVoices: () => [],
+      // Provide an available Mandarin voice for this interruption scenario.
+      getVoices: () => [{ name: 'Mandarin', lang: 'zh-CN', localService: true }],
     },
   };
   try {
     speakChinese('温暖');
     speakChinese('狗');
+    assert.deepEqual(spoken.map(u => u.text), ['温暖', '狗']);
     assert.equal(cancels, 2, 'every call cancels what is queued');
     assert.equal(getIsSpeaking(), true);
     // Chrome reports the first utterance as "interrupted" after the second starts.

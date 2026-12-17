@@ -34,7 +34,7 @@ function DownloadPack({ audio }: { audio: boolean }) {
         if (!controller.signal.aborted) saved(files.filter(url => paths.has(url)).length);
       }).catch(() => { /* report storage restrictions when requested */ });
     }
-    return () => controller.abort();
+    return () => session.current?.abort();
   }, [files, pack]);
 
   async function download() {
@@ -70,7 +70,7 @@ function DownloadPack({ audio }: { audio: boolean }) {
       await Promise.all(Array.from({ length: 3 }, worker));
       if (!signal.aborted && count < files.length) info('Một số tệp chưa lưu được. Kiểm tra mạng và dung lượng rồi thử lại.');
     } catch {
-      if (!signal.aborted) info('Trình duyệt chưa cho phép lưu tranh trên thiết bị này.');
+      if (!signal.aborted) info(`Trình duyệt chưa cho phép lưu ${label} trên thiết bị này.`);
     } finally {
       if (!signal.aborted) loading(false);
     }
@@ -78,7 +78,7 @@ function DownloadPack({ audio }: { audio: boolean }) {
 
   return <section className="rounded-2xl border border-border bg-surface p-5" aria-label={audio ? 'Phát âm ngoại tuyến' : 'Tranh ngoại tuyến'}>
     <h2 className="font-bold text-ink">{audio ? 'Nghe tiếng Trung khi mất mạng' : 'Học bằng tranh khi mất mạng'}</h2>
-    <p className="my-2 text-sm text-ink-muted">{audio ? 'Bản đọc của bộ từ khởi đầu, hai cảnh 3D và chủ đề trái cây, khoảng 4 MB.' : `Lưu ${files.length} tranh từ vựng trên máy này, khoảng 6 MB. Video và hội thoại AI vẫn cần mạng.`}</p>
+    <p className="my-2 text-sm text-ink-muted">{audio ? 'Lưu các bản đọc của bộ từ khởi đầu, cảnh 3D, trái cây và 30 hội thoại HSK 1–6 trên máy này, khoảng 6 MB.' : `Lưu ${files.length} tranh từ vựng trên máy này, khoảng 6 MB. Video và hội thoại AI vẫn cần mạng.`}</p>
     {busy && <progress className="study-progress" max={files.length} value={count} aria-label={'Đang lưu ' + label}/>}
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" className="study-btn" disabled={busy} onClick={download}>

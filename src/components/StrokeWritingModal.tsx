@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Edit3, Volume2, RotateCcw, Check, X, Sparkles, Sliders } from 'lucide-react';
 import { StrokeData, VocabSlide } from '../data/chineseData';
+import { alignPinyinToChars } from '../utils/pinyinSyllables';
+import { tonePlaybackText } from '../utils/tonePlayback';
 import {
   evaluateStrokeSimilarity,
   fetchHanziWriterCharacter,
@@ -48,6 +50,15 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
   const svgBoxRef = useRef<SVGSVGElement | null>(null);
   const baseChar: StrokeData = slide.characters[activeCharIdx] || slide.characters[0];
   const currentChar: StrokeData = hydratedCharMap[baseChar.char] || baseChar;
+  const pinyinParts = useMemo(
+    () => alignPinyinToChars(slide.pinyin, slide.characters.length),
+    [slide.pinyin, slide.characters.length]
+  );
+  const reading = pinyinParts?.[activeCharIdx] || baseChar.pinyin;
+  const playback = useMemo(
+    () => tonePlaybackText(slide.hanzi, baseChar.char, reading),
+    [slide.hanzi, baseChar.char, reading]
+  );
 
   useEffect(() => {
     return subscribeSlideSettings(() => {
@@ -58,11 +69,10 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    const pinyinParts = slide.pinyin.split(/\s+/);
     slide.characters.forEach((chObj, idx) => {
       fetchHanziWriterCharacter(
         chObj.char,
-        pinyinParts[idx] || chObj.pinyin,
+        pinyinParts?.[idx] || chObj.pinyin,
         chObj.radical
       ).then((cdnData) => {
         if (cancelled) return;
@@ -72,7 +82,7 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [slide]);
+  }, [slide, pinyinParts]);
 
   useEffect(() => {
     setUserStrokes([]);
@@ -132,7 +142,7 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
     setMode('animate');
     setIsAnimating(true);
     setBlindQuizGrade(null);
-    speakChinese(currentChar.char, speechRate);
+    speakChinese(playback, speechRate);
   };
 
   const handleResetPractice = () => {
@@ -324,13 +334,14 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-2">
             {slide.characters.map((ch, idx) => (
               <button
                 key={`${ch.char}-${idx}`}
                 type="button"
                 lang="zh-CN"
+                aria-pressed={activeCharIdx === idx}
                 onClick={() => setActiveCharIdx(idx)}
                 className={`w-10 h-10 rounded-xl font-['Noto_Sans_SC'] text-lg font-bold transition-colors cursor-pointer ${
                   activeCharIdx === idx
@@ -512,6 +523,7 @@ export const StrokeWritingModal: React.FC<StrokeWritingModalProps> = ({
           <button
             type="button"
             onClick={handleStartAnimate}
+            aria-label={`Xem viết mẫu chữ ${baseChar.char}, nghe ${playback}`}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
               mode === 'animate'
                 ? 'bg-primary text-on-primary'

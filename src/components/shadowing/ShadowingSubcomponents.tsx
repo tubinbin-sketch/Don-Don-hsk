@@ -33,7 +33,8 @@ import {
   type TokenizedShadowWord,
   type ToneSandhiRuleHit,
 } from '../../utils/shadowingAdvancedEngine';
-import { cancelChineseSpeech, speakChineseAsync } from '../../utils/speech';
+import { speakChineseAsync } from '../../utils/speech';
+import { contextualPlaybackText } from '../../utils/polyphonicTts';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Adaptive Pinyin, HSK Underline Highlighter, Script & Font Size Toolbar  */
@@ -588,8 +589,7 @@ export const InlineWordLookupPopover: React.FC<{
           <button
             type="button"
             onClick={() => {
-              cancelChineseSpeech();
-              void speakChineseAsync(word.hanzi, 0.65);
+              void speakChineseAsync(contextualPlaybackText(word.hanzi, sentenceContext, word.spokenPinyin), 0.75);
             }}
             className="inline-flex items-center gap-1.5 h-8 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
           >

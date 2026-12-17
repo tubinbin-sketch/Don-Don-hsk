@@ -1,3 +1,4 @@
+import { gradeDictation } from './dictationGrading';
 import lessonTracks from '../data/lessonAudio.json';
 import sceneTracks from '../data/sceneAudio.json';
 
@@ -25,7 +26,7 @@ export function setLessonVoice(value: LessonVoice): void {
 export function lessonRecording(text: string, voice: LessonVoice = pack): string | null {
   const key = text.normalize('NFC').replace(/\s+/g, '');
   if (Object.hasOwn(lessonTracks, key)) return `/voices/${voice}/${lessonTracks[key as keyof typeof lessonTracks]}.mp3`;
-  // Supplemental scene words have one Mandarin recording shared by both packs.
+  // Scene words and everyday dialogues have one recording shared by both packs.
   if (Object.hasOwn(sceneTracks, key)) return `/voices/scenes/${sceneTracks[key as keyof typeof sceneTracks]}.mp3`;
   return null;
 }
@@ -59,48 +60,28 @@ export function subscribeSpeakingState(
 }
 
 function isMandarin(voice: SpeechSynthesisVoice): boolean {
-  return /^(zh|cmn)(?:[-_]|$)/i.test(voice.lang) && !/hk|yue|mo/i.test(voice.lang) && !/cantonese|粤语|粵語/i.test(voice.name);
+  // Avoid regional variants that are not Mandarin, even if the OS labels them "zh".
+  return /^(?:zh|cmn)(?:[-_](?:cmn|Hans|Hant|CN|SG|TW|MY|[0-9]{3}))*$/i.test(voice.lang) &&
+    !/cantonese|[粤粵][语語]|廣東話|广东话|sin[- ]?ji\b|hokkien|閩南|闽南/i.test(voice.name);
+}
+
+function mandarinPriority(voice: SpeechSynthesisVoice): number {
+  const tag = voice.lang.replaceAll('_', '-');
+  const mainland = /-CN\b/i.test(tag) || (/-Hans\b/i.test(tag) && !/-(SG|MY|TW)\b/i.test(tag));
+  const quality = /natural|neural|premium|enhanced|自然|神经|神經/i.test(voice.name) ? 4 : 0;
+  const familiar = /xiaoxiao|yunxi|xiaoyi|yunjian|ting[- ]?ting|google 普通话/i.test(voice.name) ? 2 : 0;
+  return (mainland ? 8 : 0) + quality + familiar;
 }
 
 export function selectBestChineseVoice(
   voices: SpeechSynthesisVoice[]
 ): SpeechSynthesisVoice | null {
-  if (!Array.isArray(voices) || voices.length === 0) return null;
-  const zhVoices = voices.filter(isMandarin);
-  if (zhVoices.length === 0) return null;
-
+  if (!Array.isArray(voices)) return null;
+  const available = voices.filter(isMandarin);
   const chosen = getPreferredChineseVoiceName();
-  if (chosen) {
-    const match = zhVoices.find((v) => v.name === chosen);
-    if (match) return match;
-  }
-
-  const preferredPriority = [
-    'xiaoxiao',
-    'yunxi',
-    'xiaoyi',
-    'yunjian',
-    'ting-ting',
-    'tingting',
-    'google 普通话',
-    'google 國語',
-    'meijia',
-    'sin-ji',
-    'natural',
-    'neural',
-  ];
-
-  for (const keyword of preferredPriority) {
-    const matched = zhVoices.find((v) =>
-      v.name.toLowerCase().includes(keyword)
-    );
-    if (matched) return matched;
-  }
-
-  const mainlandVoice = zhVoices.find((v) =>
-    v.lang.toLowerCase().includes('cn')
-  );
-  return mainlandVoice || zhVoices[0];
+  const explicit = available.find(v => v.name === chosen);
+  if (explicit) return explicit;
+  return available.sort((a, b) => mandarinPriority(b) - mandarinPriority(a))[0] ?? null;
 }
 
 /* ---------------------------- voice preference ---------------------------- */
@@ -147,14 +128,17 @@ export interface ChineseVoiceOption {
   local: boolean;
 }
 
+function readBrowserVoices(): SpeechSynthesisVoice[] {
+  try { return window.speechSynthesis?.getVoices?.() ?? []; }
+  catch { return []; }
+}
+
 /** Mandarin voices this browser offers (zh-CN first). */
 export function listChineseVoices(): ChineseVoiceOption[] {
-  if (typeof window === 'undefined' || !window.speechSynthesis?.getVoices) return [];
-  return window.speechSynthesis
-    .getVoices()
+  return readBrowserVoices()
     .filter(isMandarin)
-    .map((v) => ({ name: v.name, lang: v.lang, gender: guessVoiceGender(v.name), local: v.localService }))
-    .sort((a, b) => Number(/cn/i.test(b.lang)) - Number(/cn/i.test(a.lang)));
+    .sort((a, b) => mandarinPriority(b) - mandarinPriority(a))
+    .map((v) => ({ name: v.name, lang: v.lang, gender: guessVoiceGender(v.name), local: v.localService }));
 }
 
 /** Voices load asynchronously in Chrome; call back when the list changes. */
@@ -231,7 +215,8 @@ export function subscribeSpeechUnavailable(listener: () => void) {
 }
 
 export interface SpeakProgressOptions {
-  onStart?: () => void;
+  /** Actual play time at the chosen speed, if known. */
+  onStart?: (durationMs?: number) => void;
   onBoundary?: (charIndex: number) => void;
   onUnavailable?: () => void;
 }
@@ -245,22 +230,20 @@ export function speakChineseAsync(
   if (typeof window === 'undefined' || !text.trim()) return Promise.resolve();
   cancelChineseSpeech();
   const generation = speechGeneration;
-  const speed = Math.max(0.45, Math.min(1.5, rate));
+  const speed = Number.isFinite(rate) ? Math.max(0.45, Math.min(1.5, rate)) : preferredSpeechRate;
   const url = lessonRecording(text);
   const synth = window.speechSynthesis;
-  const voices = synth?.getVoices?.() ?? [];
-  const voice = selectBestChineseVoice(voices);
-  const useDevice = voice && voice.name === getPreferredChineseVoiceName();
+  const preference = getPreferredChineseVoiceName();
 
   return new Promise<void>((resolve) => {
     let done = false;
     let player: HTMLAudioElement | null = null;
+    let cancelWait: (() => void) | undefined;
     const live = () => !done && generation === speechGeneration;
     const timer = setTimeout(() => {
-      if (live()) {
-        unavailable();
-        synth?.cancel();
-      }
+      if (!live()) return;
+      unavailable();
+      if (generation === speechGeneration) synth?.cancel();
     }, Math.max(10000, estimateChineseSpeechMs(text, speed) * 3 + 3500));
 
     function stopClip() {
@@ -273,6 +256,7 @@ export function speakChineseAsync(
       if (done) return;
       done = true;
       clearTimeout(timer);
+      cancelWait?.();
       stopClip();
       if (generation === speechGeneration) {
         stopActiveAudio = null;
@@ -282,22 +266,25 @@ export function speakChineseAsync(
     }
     function unavailable() {
       if (!live()) return;
+      finish();
       opts.onUnavailable?.();
       playbackErrors.forEach((listener) => listener());
-      finish();
     }
-    function device(fallback: () => void) {
+    function device(voice: SpeechSynthesisVoice, fallback: () => void) {
       if (!live()) return;
-      if (!synth || (!voice && voices.length > 0)) return fallback();
       try {
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = voice?.lang || 'zh-CN';
+        utterance.lang = voice.lang.replaceAll('_', '-');
         utterance.rate = speed;
-        if (voice) utterance.voice = voice;
+        utterance.voice = voice;
         utterance.onstart = () => { if (live()) opts.onStart?.(); };
         utterance.onboundary = (event) => { if (live()) opts.onBoundary?.(event.charIndex); };
         utterance.onend = finish;
-        utterance.onerror = () => { if (live()) fallback(); };
+        utterance.onerror = () => {
+          // A late end event must not interrupt the fallback recording.
+          utterance.onend = utterance.onerror = utterance.onstart = utterance.onboundary = null;
+          if (live()) fallback();
+        };
         synth.speak(utterance);
       } catch { fallback(); }
     }
@@ -311,17 +298,56 @@ export function speakChineseAsync(
       };
       try {
         player = new Audio(url);
+        player.preservesPitch = true;
         player.playbackRate = speed;
         player.onended = finish;
-        player.onplaying = () => { if (live()) opts.onStart?.(); };
+        player.onplaying = () => {
+          if (!live() || !player) return;
+          player.onplaying = null;
+          const ms = player.duration * 1000 / speed;
+          opts.onStart?.(Number.isFinite(ms) && ms > 0 ? Math.round(ms) : undefined);
+        };
         player.onerror = failed;
         void player.play().catch(failed);
       } catch { if (player) failed(); else fallback(); }
     }
+
+    // Chrome may expose an empty list at first. Never let the OS substitute
+    // its default language before the Mandarin voices have loaded.
+    function withVoice(next: (voice: SpeechSynthesisVoice | null) => void) {
+      if (!synth?.getVoices) return next(null);
+      const voices = readBrowserVoices();
+      const choose = (list: SpeechSynthesisVoice[]) => selectBestChineseVoice(
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? list.filter(v => v.localService) : list
+      );
+      if (voices.length) return next(choose(voices));
+      const ready = (final = false) => {
+        if (!live() || !cancelWait) return;
+        const voice = choose(readBrowserVoices());
+        if (!final && !voice) return;
+        cancelWait();
+        next(voice);
+      };
+      const off = subscribeVoicesChanged(() => ready());
+      const timeout = setTimeout(() => ready(true), 850);
+      cancelWait = () => {
+        clearTimeout(timeout);
+        off();
+        cancelWait = undefined;
+      };
+    }
+
     stopActiveAudio = finish;
     notifySpeakingState(true);
-    if (useDevice) device(() => clip(unavailable));
-    else clip(() => device(unavailable));
+    if (!preference && url) {
+      clip(() => withVoice(voice => voice ? device(voice, unavailable) : unavailable()));
+    } else {
+      withVoice(voice => {
+        if (voice && (voice.name === preference || !url)) device(voice, () => clip(unavailable));
+        else clip(() => voice ? device(voice, unavailable) : unavailable());
+      });
+    }
   });
 }
 
@@ -378,8 +404,8 @@ export interface PronunciationEvaluationResult {
 export function stripPinyinTones(input: string): string {
   return (input || '')
     .normalize('NFD')
+    .replace(/u\u0308/gi, 'v')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ü/gi, 'v')
     .toLowerCase()
     .replace(/[^a-z0-9\u4e00-\u9fa5\s]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -398,15 +424,18 @@ export function evaluateChinesePronunciation(
   const cleanTargetHanziOnly = targetChars.join('');
   const cleanSpokenHanziOnly = spokenChars.join('');
 
-  const charMatches = Array.from(cleanTargetText).map((ch) => {
-    if (!/[\u4e00-\u9fa5]/.test(ch)) {
-      return { char: ch, isMatched: true, isPunctuation: true };
+  // Match in order, once per occurrence. Reuse the dictation alignment for
+  // lesson-sized texts and avoid a quadratic table for very long imports.
+  const exact = cleanTargetHanziOnly.length > 0 && cleanSpokenHanziOnly === cleanTargetHanziOnly;
+  const aligned = !exact && targetChars.length * spokenChars.length <= 250_000
+    ? gradeDictation(cleanTargetHanziOnly, cleanSpokenHanziOnly).expected : null;
+  let cursor = 0;
+  const charMatches = Array.from(cleanTargetText).map((char) => {
+    if (!/[\u4e00-\u9fa5]/.test(char)) {
+      return { char, isMatched: true, isPunctuation: true };
     }
-    return {
-      char: ch,
-      isMatched: cleanSpokenHanziOnly.includes(ch),
-      isPunctuation: false,
-    };
+    const i = cursor++;
+    return { char, isMatched: aligned ? aligned[i].ok : spokenChars[i] === char, isPunctuation: false };
   });
 
   if (!cleanSpokenText) {
@@ -421,41 +450,28 @@ export function evaluateChinesePronunciation(
     };
   }
 
-  let matchedCount = 0;
-  const remainingSpoken = [...spokenChars];
-  for (const ch of targetChars) {
-    const idx = remainingSpoken.indexOf(ch);
-    if (idx !== -1) {
-      matchedCount++;
-      remainingSpoken.splice(idx, 1);
-    }
-  }
-
-  let matchRatio = targetChars.length > 0 ? matchedCount / targetChars.length : 0;
+  const matchedCount = charMatches.filter(c => !c.isPunctuation && c.isMatched).length;
+  let matchRatio = matchedCount / Math.max(1, targetChars.length, spokenChars.length);
+  let pinyinMatch = false;
 
   // Check Pinyin fallback if SpeechRecognition returned romanized text
-  if (matchRatio === 0 && targetPinyin) {
+  if (!spokenChars.length && targetPinyin) {
     const normSpoken = stripPinyinTones(cleanSpokenText).replace(/\s+/g, '');
     const normPinyin = stripPinyinTones(targetPinyin).replace(/\s+/g, '');
-    if (normPinyin && normSpoken && (normSpoken === normPinyin || normSpoken.includes(normPinyin))) {
+    if (normPinyin && normSpoken === normPinyin) {
+      pinyinMatch = true;
       matchRatio = 0.92;
     } else if (normPinyin && normSpoken) {
       const syls = stripPinyinTones(targetPinyin).split(' ').filter(Boolean);
-      const hitSyls = syls.filter((s) => normSpoken.includes(s)).length;
-      matchRatio = syls.length > 0 ? (hitSyls / syls.length) * 0.85 : 0;
+      const heard = stripPinyinTones(cleanSpokenText).split(' ');
+      const hitSyls = syls.filter((s, i) => heard[i] === s).length;
+      matchRatio = hitSyls / Math.max(syls.length, heard.length);
     }
   }
 
-  const isExactSubstring =
-    cleanTargetHanziOnly.length > 0 && cleanSpokenHanziOnly.includes(cleanTargetHanziOnly);
-
   let score: number;
-  if (isExactSubstring) {
-    const lengthPenalty = Math.max(
-      0,
-      Math.min(4, Math.abs(cleanSpokenHanziOnly.length - cleanTargetHanziOnly.length))
-    );
-    score = Math.max(92, 98 - lengthPenalty);
+  if (exact) {
+    score = 98;
   } else if (matchRatio >= 0.85) {
     score = Math.round(85 + (matchRatio - 0.85) * 80);
   } else if (matchRatio >= 0.5) {
@@ -466,7 +482,7 @@ export function evaluateChinesePronunciation(
     score = 25;
   }
 
-  score = Math.max(0, Math.min(100, score));
+  score = Math.max(0, Math.min(exact || pinyinMatch ? 100 : 84, score));
 
   if (score >= 85) {
     return {
@@ -475,7 +491,7 @@ export function evaluateChinesePronunciation(
       score,
       tier: 'excellent',
       badgeLabel: 'Chuẩn xác',
-      feedback: `Phát âm "${cleanTargetText}" (${targetPinyin}) khớp với lời đọc đã nhận diện.`,
+      feedback: `Máy nhận ra đúng “${cleanTargetText}”. Hãy nghe lại mẫu để so sánh thanh điệu.`,
       charMatches: charMatches.map((c) => ({ ...c, isMatched: true })),
     };
   }
@@ -712,12 +728,15 @@ export function practiceChinesePronunciationWithMic(options: {
     onUnavailable,
   } = options;
   let finished = false;
-  let accumulatedTranscript = '';
+  let lastTranscript = '';
+  let timer: number | undefined;
+  if (getIsSpeaking()) cancelChineseSpeech();
   const startedAtMs = Date.now();
 
   const finishUnavailable = (reason: SpeechFailureReason) => {
     if (finished) return;
     finished = true;
+    if (timer !== undefined) window.clearTimeout(timer);
     onUnavailable?.(reason);
   };
 
@@ -736,6 +755,7 @@ export function practiceChinesePronunciationWithMic(options: {
       }
     }
     finished = true;
+    if (timer !== undefined) window.clearTimeout(timer);
     playGentleChime(
       bestEval.tier === 'excellent' ? 783.99 : bestEval.tier === 'good' ? 659.25 : 440,
       0.2
@@ -743,52 +763,37 @@ export function practiceChinesePronunciationWithMic(options: {
     onResult(bestEval);
   };
 
+  // The recognition service already accumulates earlier segments on restart.
+  // Interim results replace one another, they must not be appended twice.
+  const updateTranscript = (transcript: string) => {
+    if (finished || !transcript || transcript === lastTranscript) return;
+    lastTranscript = transcript;
+    onInterimTranscript?.(
+      transcript,
+      Math.min(MAX_RECORDING_SECONDS, Math.round((Date.now() - startedAtMs) / 1000))
+    );
+  };
   const stopRec = startChineseSpeechRecognition(
     ({ transcript, alternatives = [] }) => {
-      if (finished) return;
-      accumulatedTranscript = (accumulatedTranscript + ' ' + transcript).trim();
-      onInterimTranscript?.(
-        accumulatedTranscript,
-        Math.min(MAX_RECORDING_SECONDS, Math.round((Date.now() - startedAtMs) / 1000))
-      );
-      evaluateAndFinish([accumulatedTranscript, transcript, ...alternatives]);
+      updateTranscript(transcript);
+      evaluateAndFinish([transcript, ...alternatives]);
     },
-    (reason) => {
-      if (accumulatedTranscript.trim()) {
-        evaluateAndFinish([accumulatedTranscript]);
-      } else {
-        finishUnavailable(reason || 'no-result');
-      }
-    }
+    reason => finishUnavailable(reason || 'no-result'),
+    { continuousUntilStop, maxDurationSeconds: timeoutMs / 1000, onInterim: updateTranscript }
   );
 
-  const fallbackTimer =
-    typeof window !== 'undefined'
-      ? window.setTimeout(() => {
-          if (!finished) {
-            stopRec();
-            window.setTimeout(() => {
-              if (accumulatedTranscript.trim()) {
-                evaluateAndFinish([accumulatedTranscript]);
-              } else {
-                finishUnavailable('timeout');
-              }
-            }, 900);
-          }
-        }, Math.min(MAX_RECORDING_SECONDS * 1000, timeoutMs))
-      : null;
-
-  return () => {
-    if (fallbackTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(fallbackTimer);
-    }
+  function stopAndGrade() {
+    if (finished) return;
+    if (timer !== undefined) window.clearTimeout(timer);
     stopRec();
-    if (!finished && accumulatedTranscript.trim()) {
-      evaluateAndFinish([accumulatedTranscript]);
-    } else {
-      finished = true;
-    }
-  };
+    // Some mobile engines emit only a final event, shortly after stop().
+    if (!finished) timer = window.setTimeout(() => {
+      if (lastTranscript) evaluateAndFinish([lastTranscript]);
+      else finishUnavailable('timeout');
+    }, 900);
+  }
+  if (!finished && typeof window !== 'undefined') {
+    timer = window.setTimeout(stopAndGrade, Math.min(MAX_RECORDING_SECONDS * 1000, timeoutMs));
+  }
+  return stopAndGrade;
 }
-
-

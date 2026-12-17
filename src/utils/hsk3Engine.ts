@@ -199,7 +199,7 @@ const CURATED_HSK3_META: Record<
     grammarTitle: 'Cấu trúc lượng từ đi với động vật & tính từ miêu tả',
     grammarFormula: 'Số từ + 只 / 条 + (Tính từ) + 狗',
     grammarExampleHanzi: '她 养 了 一只 非常 聪明 的 小狗。',
-    grammarExamplePinyin: 'Tā yǎng le yī zhī fēicháng cōngmíng de xiǎogǒu.',
+    grammarExamplePinyin: 'Tā yǎng le yī zhī fēicháng cōngming de xiǎogǒu.',
     grammarExampleMeaning: 'Cô ấy nuôi một chú cún con vô cùng thông minh.',
     synonymDistinction:
       'Lượng từ chuẩn: 一只小狗 (chú chó nhỏ đáng yêu) vs 一条大狗 (con chó lớn).',

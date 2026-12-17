@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
+import { lessonRecording } from './speech';
 import test from 'node:test';
 import { STARTER_DECK } from './starterDeck';
 import { EVERYDAY_SHADOWING } from '../data/shadowingEveryday';
@@ -43,5 +45,29 @@ test('Câu giao tiếp có nghĩa tiếng Việt, pinyin khớp từng chữ và
     const chars = words.flatMap(w => w.chars);
     const start = chars.map(c => c.char).join('').indexOf(word);
     assert.equal(chars.slice(start, start + word.length).map(c => c.spokenPinyin).join(' '), expected);
+  }
+});
+
+test('Cả 30 cặp hỏi đáp và ba câu mở đầu mỗi cấp đều có bản đọc cục bộ', () => {
+  const library = buildShadowingLibrary({ slides: STARTER_DECK, dictionary: SMART_HANZI_DICTIONARY });
+  const opening = HSK_LEVELS.flatMap(level => library.filter(s => s.level === level).slice(0, 3));
+  assert.equal(new Set(EVERYDAY_SHADOWING.map(s => lessonRecording(s.hanzi))).size, 60);
+  for (const { hanzi } of [...EVERYDAY_SHADOWING, ...opening]) {
+    const recording = lessonRecording(hanzi);
+    assert.ok(recording && statSync('public' + recording).size > 1000, hanzi);
+  }
+});
+
+test('Biến điệu tôn trọng nhóm từ trong bản đọc giao tiếp', () => {
+  for (const [phrase, expected] of [
+    ['上午九点', 'shàng wǔ jiú diǎn'], ['也可以', 'yě ké yǐ'],
+    ['下午五点以前', 'xià wǔ wú diǎn yǐ qián'], ['万一', 'wàn yī'],
+    ['影响理解', 'yíng xiǎng lí jiě'], ['正好可以', 'zhèng hǎo ké yǐ'],
+    ['采访里有几', 'cái fáng lǐ yóu jǐ'],
+  ]) {
+    const { hanzi, pinyin } = EVERYDAY_SHADOWING.find(row => row.hanzi.includes(phrase))!;
+    const chars = tokenizeShadowSentenceWithHsk(hanzi, pinyin).words.flatMap(w => w.chars);
+    const start = chars.map(c => c.char).join('').indexOf(phrase);
+    assert.equal(chars.slice(start, start + phrase.length).map(c => c.spokenPinyin.toLowerCase()).join(' '), expected, phrase);
   }
 });

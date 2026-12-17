@@ -1,14 +1,22 @@
 import { currentFirebaseUid } from '../firebaseClient';
 import { readJourney } from '../utils/journeyStore';
 import { OfflinePack } from './OfflinePack';
+import { LessonVoicePicker } from './lesson/LessonVoicePicker';
+import {
+  cancelChineseSpeech, getPreferredSpeechRate, getSpeechGeneration,
+  setPreferredSpeechRate, speakChineseAsync, subscribeSlideSettings,
+} from '../utils/speech';
 import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BellRing,
   CheckCircle2,
   Download,
+  Headphones,
   Palette,
+  Square,
+  Volume2,
   Shield,
   Sliders,
   Trash2,
@@ -65,6 +73,61 @@ const SKILL_OPTIONS: Array<{ key: LearningSkillKey; label: string }> = [
   { key: 'speaking', label: 'Nói & Shadowing' },
   { key: 'writing', label: 'Viết chữ Hán' },
 ];
+
+const VOICE_SAMPLE = '你想喝点什么？';
+const SPEED_PRESETS = [0.75, 1, 1.25];
+
+function VoiceSettings() {
+  const speed = useSyncExternalStore(subscribeSlideSettings, getPreferredSpeechRate);
+  const [playing, setPlaying] = useState(false);
+  const previewId = useRef<number | null>(null);
+
+  function stopPreview() {
+    if (previewId.current === getSpeechGeneration()) cancelChineseSpeech();
+  }
+  useEffect(() => stopPreview, []);
+
+  function playPreview() {
+    const playback = speakChineseAsync(VOICE_SAMPLE);
+    const id = getSpeechGeneration();
+    previewId.current = id;
+    setPlaying(true);
+    void playback.finally(() => {
+      if (previewId.current !== id) return;
+      previewId.current = null;
+      setPlaying(false);
+    });
+  }
+
+  return (
+    <Card as="section" aria-label="Tùy chỉnh phát âm" className="voice-settings">
+      <CardHeader icon={Headphones} title="Giọng đọc tiếng Trung" description="Tự lưu trên trình duyệt này." />
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 text-sm">
+        <span className="text-xs font-semibold text-ink-muted">Giọng đọc</span>
+        <label htmlFor="voice-speed" className="text-xs font-semibold text-ink-muted">Tốc độ đọc</label>
+        <LessonVoicePicker word={VOICE_SAMPLE} onPreview={playPreview} showHelp />
+        <select className="speed-control col-start-2 row-start-2 cursor-pointer pr-2 tabular-nums" id="voice-speed"
+          value={speed} onChange={(event) => {
+            setPreferredSpeechRate(Number(event.target.value));
+            playPreview();
+          }}>
+          {Array.from(new Set([...SPEED_PRESETS, speed])).sort((a, b) => a - b).map(value => (
+            <option key={value} value={value}>{value.toLocaleString('vi-VN')}×</option>
+          ))}
+        </select>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <div>
+          <p lang="zh-Hans" className="font-hanzi text-lg sm:text-xl">{VOICE_SAMPLE}</p>
+          <p className="text-xs text-ink-muted">Bạn muốn uống gì?</p>
+        </div>
+        <Button variant="primary" icon={playing ? Square : Volume2} onClick={playing ? stopPreview : playPreview} className="min-w-[7.25rem]">
+          {playing ? 'Dừng' : 'Nghe thử'}
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
 export function ProfileSettingsPage({
   mode,
@@ -222,11 +285,11 @@ export function ProfileSettingsPage({
     >
       <PageHeader
         skill={isProfile ? 'exam' : undefined}
-        title={isProfile ? 'Hồ sơ & Lộ trình cá nhân' : 'Cài đặt giao diện & Dữ liệu'}
+        title={isProfile ? 'Hồ sơ & Lộ trình cá nhân' : 'Cài đặt học tập'}
         description={
           isProfile
             ? 'Thiết lập cấp độ HSK mục tiêu, thời lượng học mỗi ngày và các kỹ năng ưu tiên để kế hoạch học tập luôn sát nhu cầu thực tế.'
-            : 'Tùy chỉnh chủ đề sáng/tối, sao lưu dữ liệu học tập cá nhân và quản lý quyền riêng tư.'
+            : <>Chọn giọng đọc, đổi giao diện và <a className="font-semibold text-primary-text underline underline-offset-2" href="#hoc-ngoai-tuyen">tải tranh, âm thanh ngoại tuyến</a>.</>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -249,10 +312,10 @@ export function ProfileSettingsPage({
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Cột thông tin tài khoản & mục tiêu học tập */}
-        <div className="space-y-5 lg:col-span-7">
-          {!isProfile && <OfflinePack/>}
+        <div className="min-w-0 space-y-5 lg:col-span-7">
+          {!isProfile && <VoiceSettings />}
           <Card>
             <CardHeader
               icon={User}
@@ -481,7 +544,7 @@ export function ProfileSettingsPage({
         </div>
 
         {/* Cột giao diện & quyền riêng tư / dữ liệu */}
-        <div className="space-y-5 lg:col-span-5">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
           <Card>
             <CardHeader
               icon={Palette}
@@ -499,6 +562,12 @@ export function ProfileSettingsPage({
               />
             </div>
           </Card>
+
+          {!isProfile && (
+            <div id="hoc-ngoai-tuyen" className="scroll-mt-20 space-y-5">
+              <OfflinePack />
+            </div>
+          )}
 
           <Card>
             <CardHeader

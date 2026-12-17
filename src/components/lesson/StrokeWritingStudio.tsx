@@ -21,7 +21,9 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { StrokeData } from '../../data/chineseData';
-import { getCharacterInsight, STRUCTURE_LABELS } from '../../utils/lessonInsights';
+import { alignPinyinToChars, getCharacterInsight, STRUCTURE_LABELS } from '../../utils/lessonInsights';
+import { getPinyinSyllableArrayForHanzi } from '../../utils/polyphonicTts';
+import { tonePlaybackText } from '../../utils/tonePlayback';
 import { checkStroke } from '../../utils/strokeMatcher';
 import { playGentleChime, speakChinese } from '../../utils/speech';
 import {
@@ -90,6 +92,7 @@ export const StrokeWritingStudio = forwardRef<
   StrokeWritingStudioHandle,
   {
     word: string;
+    pinyin?: string;
     characters: StrokeData[];
     activeIndex: number;
     onActiveIndexChange: (index: number) => void;
@@ -99,7 +102,7 @@ export const StrokeWritingStudio = forwardRef<
     onWordPracticed?: (word: string) => void;
   }
 >(function StrokeWritingStudio(
-  { word, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speechRate, onOpenWorksheet, onWordPracticed },
+  { word, pinyin, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speechRate, onOpenWorksheet, onWordPracticed },
   ref
 ) {
   const uid = useId().replace(/:/g, '');
@@ -107,6 +110,11 @@ export const StrokeWritingStudio = forwardRef<
   const svgRef = useRef<SVGSVGElement>(null);
   const safeIndex = Math.min(activeIndex, Math.max(0, characters.length - 1));
   const char = characters[safeIndex];
+  const playback = useMemo(() => {
+    // Stroke data may be cached from another word with a different reading.
+    const readings = alignPinyinToChars(pinyin || '', characters.length) ?? getPinyinSyllableArrayForHanzi(word);
+    return characters.map((c, idx) => tonePlaybackText(word, c.char, readings[idx] || c.pinyin));
+  }, [word, pinyin, characters]);
 
   const [mode, setMode] = useState<WritingMode>('demo');
   const [animIndex, setAnimIndex] = useState(1);
@@ -214,7 +222,7 @@ export const StrokeWritingStudio = forwardRef<
     setMode(next);
     if (next === 'demo') {
       setIsAnimating(true);
-      if (char) speakChinese(char.char, speechRate);
+      if (char) speakChinese(playback[safeIndex], speechRate);
     } else {
       setIsAnimating(false);
       setFeedback({
@@ -441,6 +449,7 @@ export const StrokeWritingStudio = forwardRef<
               type="button"
               role="radio"
               aria-checked={active}
+              aria-description={m.id === 'demo' ? `Nghe ${playback[safeIndex]}` : undefined}
               data-testid={m.testId}
               onClick={() => switchMode(m.id)}
               className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-transform active:scale-[0.96] cursor-pointer ${
@@ -796,9 +805,10 @@ export const StrokeWritingStudio = forwardRef<
                   type="button"
                   data-testid={`char-tab-${c.char}`}
                   aria-pressed={safeIndex === idx}
+                  aria-description={`Nghe ${playback[idx]}`}
                   onClick={() => {
                     onActiveIndexChange(idx);
-                    speakChinese(c.char, speechRate);
+                    speakChinese(playback[idx], speechRate);
                   }}
                   className="mizige-tile relative h-11 w-11 cursor-pointer"
                   title={practiced ? `${c.char} — đã luyện viết` : c.char}

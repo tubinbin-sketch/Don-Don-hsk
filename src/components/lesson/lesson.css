@@ -139,21 +139,6 @@
   box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--token-primary) 70%, transparent);
 }
 .lesson-secondary { margin: .35rem 0 .75rem; font-size: .83rem; color: var(--token-ink-muted); font-weight: 500; }
-.lesson-voice { display: flex; position: relative; min-width: 0; align-items: center; }
-.lesson-voice select {
-  appearance: none;
-  cursor: pointer;
-  field-sizing: content;
-  max-width: 100%;
-  padding: .45rem 1.25rem .45rem 1.45rem;
-  min-height: 2.4rem;
-  text-overflow: ellipsis;
-  border-radius: .75rem;
-}
-.lesson-voice select:focus-visible { outline-offset: 0; }
-.lesson-voice option, .lesson-voice optgroup { color: var(--token-ink); background: var(--token-surface); }
-.lesson-voice svg { position: absolute; pointer-events: none; }
-.lesson-voice svg:last-child { right: 0; }
 .lesson-secondary button { white-space: nowrap; flex: none; }
 .lesson-panels {
   display: flex;
@@ -246,6 +231,11 @@
   .lesson-tiles:has([data-testid="hero-char-tile-3"]) .mizige-tile { max-width: 21cqi; max-height: 21cqi; font-size: 14cqi; }
   .lesson-tiles [data-testid="active-slide-hanzi-tiles"] .font-dondon { font-size: min(6.5cqi,1.25rem); }
   .lesson-meta { column-gap: .8rem; }
+}
+@container (width < 21rem) {
+  .lesson-secondary:has(> :nth-child(3)) { flex-wrap: wrap; row-gap: 0; }
+  .lesson-secondary:has(> :nth-child(3)) .lesson-voice { flex-basis: 100%; order: 1; }
+  .lesson-secondary:has(> :nth-child(3)) .lesson-voice select { width: 100%; }
 }
 @container (width < 19rem) {
   .lesson-pager > button { min-width: 2.1rem; }

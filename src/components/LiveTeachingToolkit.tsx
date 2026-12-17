@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Monitor,
   Dices,
@@ -41,7 +41,7 @@ import {
   getStoredStudentRoster,
   STORAGE_KEY_STUDENTS,
 } from './classroom/classroomRosterData';
-import { playGentleChime, speakChinese } from '../utils/speech';
+import { cancelChineseSpeech, getSpeechGeneration, playGentleChime, speakChinese, speakChineseAsync } from '../utils/speech';
 import {
   ClassroomMiniGameMode,
   DictationEvaluationResult,
@@ -138,6 +138,26 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
   );
   const currentDictationItem =
     dictationDeck[dictationIdx % Math.max(1, dictationDeck.length)] || dictationDeck[0];
+
+  const cadence = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (cadence.current === getSpeechGeneration()) cancelChineseSpeech();
+    cadence.current = null;
+  }, [isDictationOpen, currentDictationItem?.hanzi, dictationIdx]);
+
+  async function playCadence(hanzi: string) {
+    let failed = false;
+    const first = speakChineseAsync(hanzi, 0.92, { onUnavailable: () => { failed = true; } });
+    const generation = getSpeechGeneration();
+    cadence.current = generation;
+    await first;
+    if (failed || cadence.current !== generation || generation !== getSpeechGeneration()) return;
+    await new Promise(resolve => window.setTimeout(resolve, 420));
+    if (cadence.current !== generation || generation !== getSpeechGeneration()) return;
+    speakChinese(hanzi, 0.65);
+    cadence.current = getSpeechGeneration();
+  }
+
 
   const currentHsk3Meta = useMemo(
     () => getHsk3VocabStandard(currentSlide),
@@ -1531,16 +1551,11 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     <button
                       type="button"
                       data-testid="dictation-play-cadence-btn"
-                      onClick={() => {
-                        speakChinese(currentDictationItem.hanzi, 0.92);
-                        window.setTimeout(() => {
-                          speakChinese(currentDictationItem.hanzi, 0.58);
-                        }, 1100);
-                      }}
+                      onClick={() => void playCadence(currentDictationItem.hanzi)}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-highlight hover:bg-highlight text-on-highlight text-xs font-bold cursor-pointer shadow-sm"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>Đọc chuẩn 2 nhịp</span>
+                      <span>Nghe thường rồi chậm</span>
                     </button>
 
                     <button
@@ -1718,7 +1733,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 </button>
 
                 <span className="hidden sm:inline text-xs font-semibold text-ink-muted truncate">
-                  Mẹo: “Đọc chuẩn 2 nhịp” phát âm tốc độ thường (0.9x) kèm chậm (0.6x)
+                  Mẹo: “Nghe thường rồi chậm” phát âm tốc độ thường (0.9x) kèm chậm (0.6x)
                 </span>
 
                 <button
