@@ -1,15 +1,9 @@
-import lessonTracks from '../data/lessonAudio.json';
-import sceneTracks from '../data/sceneAudio.json';
+import { offlineRecordings as voices } from '../utils/recordingCatalog';
 import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { PICTURE_WORDS } from '../data/pictureWords';
 
 const images = [...new Set(PICTURE_WORDS.map(p => p.image))];
-const voices = [...new Set([
-  ...Object.values(sceneTracks).map(name => '/voices/scenes/' + name + '.mp3'),
-  ...Object.values(lessonTracks).flatMap(name => ['xiaoxiao', 'yunxi'].map(voice => '/voices/' + voice + '/' + name + '.mp3')),
-])];
-
 export function OfflinePack() {
   return <>
     <DownloadPack audio={false}/>
@@ -30,7 +24,7 @@ function DownloadPack({ audio }: { audio: boolean }) {
     session.current = controller;
     if ('caches' in window) {
       void caches.open(pack).then(cache => cache.keys()).then(keys => {
-        const paths = new Set(keys.map(req => new URL(req.url).pathname));
+        const paths = new Set(keys.map(req => { const url = new URL(req.url); return url.pathname + url.search; }));
         if (!controller.signal.aborted) saved(files.filter(url => paths.has(url)).length);
       }).catch(() => { /* report storage restrictions when requested */ });
     }
@@ -78,7 +72,7 @@ function DownloadPack({ audio }: { audio: boolean }) {
 
   return <section className="rounded-2xl border border-border bg-surface p-5" aria-label={audio ? 'Phát âm ngoại tuyến' : 'Tranh ngoại tuyến'}>
     <h2 className="font-bold text-ink">{audio ? 'Nghe tiếng Trung khi mất mạng' : 'Học bằng tranh khi mất mạng'}</h2>
-    <p className="my-2 text-sm text-ink-muted">{audio ? 'Lưu các bản đọc của bộ từ khởi đầu, cảnh 3D, trái cây và 30 hội thoại HSK 1–6 trên máy này, khoảng 6 MB.' : `Lưu ${files.length} tranh từ vựng trên máy này, khoảng 6 MB. Video và hội thoại AI vẫn cần mạng.`}</p>
+    <p className="my-2 text-sm text-ink-muted">{audio ? 'Lưu các bản đọc của bộ từ khởi đầu, cảnh 3D, từ điển và 30 hội thoại HSK 1–6 trên máy này, khoảng 6 MB.' : `Lưu ${files.length} tranh từ vựng trên máy này, khoảng 6 MB. Video và hội thoại AI vẫn cần mạng.`}</p>
     {busy && <progress className="study-progress" max={files.length} value={count} aria-label={'Đang lưu ' + label}/>}
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" className="study-btn" disabled={busy} onClick={download}>

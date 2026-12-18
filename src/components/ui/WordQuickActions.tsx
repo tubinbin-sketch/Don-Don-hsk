@@ -17,6 +17,7 @@ import {
 
 export interface WordQuickActionsProps {
   word: UnifiedWordInput;
+  playbackText?: string;
   slides: VocabSlide[];
   onAddSlides?: (newSlides: VocabSlide[]) => void;
   onPracticeWriting?: (hanzi: string) => void;
@@ -33,6 +34,7 @@ export interface WordQuickActionsProps {
  */
 export function WordQuickActions({
   word,
+  playbackText = word.hanzi,
   slides,
   onAddSlides,
   onPracticeWriting,
@@ -76,11 +78,11 @@ export function WordQuickActions({
       <button
         type="button"
         data-testid="word-quick-speak-btn"
-        onClick={() => speakChinese(word.hanzi, 1.0)}
+        onClick={() => speakChinese(playbackText)}
         className={`inline-flex ${btnHeight} items-center gap-1.5 rounded-xl bg-surface hover:bg-primary-soft text-ink font-semibold border border-border active:scale-95 transition cursor-pointer`}
       >
         <Volume2 className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-        <span>Nghe phát âm</span>
+        <span>{playbackText === word.hanzi ? 'Nghe phát âm' : 'Nghe trong câu'}</span>
       </button>
 
       {onPracticeWriting && (

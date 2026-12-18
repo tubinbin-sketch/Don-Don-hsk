@@ -33,7 +33,7 @@ import {
   type TokenizedShadowWord,
   type ToneSandhiRuleHit,
 } from '../../utils/shadowingAdvancedEngine';
-import { speakChineseAsync } from '../../utils/speech';
+import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
 import { contextualPlaybackText } from '../../utils/polyphonicTts';
 
 /* -------------------------------------------------------------------------- */
@@ -468,6 +468,7 @@ export const InlineWordLookupPopover: React.FC<{
   }) => {
     const [notice, setNotice] = useState<string | null>(null);
 
+    const playbackText = contextualPlaybackText(word.hanzi, sentenceContext, word.spokenPinyin);
     const handleSavedToFlashcards = (hanzi: string, alreadyExisted: boolean) => {
       const notebooks = loadPersonalNotebooks();
       const targetNbId = notebooks[0]?.id || 'nb-mistake-focus';
@@ -533,7 +534,7 @@ export const InlineWordLookupPopover: React.FC<{
           <button
             type="button"
             aria-label="Đóng tra từ nhanh"
-            onClick={onClose}
+            onClick={() => { cancelChineseSpeech(); onClose(); }}
             className="grid h-8 w-8 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -571,6 +572,7 @@ export const InlineWordLookupPopover: React.FC<{
 
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <WordQuickActions
+            playbackText={playbackText}
             word={{
               hanzi: word.hanzi,
               pinyin: word.pinyin,
@@ -589,12 +591,12 @@ export const InlineWordLookupPopover: React.FC<{
           <button
             type="button"
             onClick={() => {
-              void speakChineseAsync(contextualPlaybackText(word.hanzi, sentenceContext, word.spokenPinyin), 0.75);
+              void speakChineseAsync(playbackText, getSlowSpeechRate());
             }}
             className="inline-flex items-center gap-1.5 h-8 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
           >
             <Volume2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Chậm 0.75×
+            Nghe chậm
           </button>
         </div>
 

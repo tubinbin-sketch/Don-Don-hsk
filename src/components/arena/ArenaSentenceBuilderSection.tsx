@@ -190,7 +190,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => speakChinese(challenge.targetSentence, 0.88)}
+                    onClick={() => speakChinese(challenge.targetSentence)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-surface border border-border-strong text-xs font-bold text-ink hover:bg-primary/10 cursor-pointer"
                   >
                     <Volume2 className="w-3.5 h-3.5 text-gold" />
@@ -271,7 +271,7 @@ export const ArenaSentenceBuilderSection: React.FC<ArenaSentenceBuilderSectionPr
                     type="button"
                     data-testid={`sentence-tile-${tile.id}`}
                     onClick={() => {
-                      speakChinese(tile.hanzi, 0.95);
+                      speakChinese(tile.hanzi);
                       const nextIds = [...selectedIds, tile.id];
                       onChangeSentenceBuilderSelectedIds((prev) => ({
                         ...prev,

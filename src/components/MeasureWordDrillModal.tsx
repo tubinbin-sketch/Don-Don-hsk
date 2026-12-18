@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -15,7 +15,7 @@ import {
   generateMeasureWordChallenges,
   MeasureWordEvalResult,
 } from '../utils/hskMeasureWordEngine';
-import { playGentleChime, speakChinese } from '../utils/speech';
+import { cancelChineseSpeech, playGentleChime, speakChinese } from '../utils/speech';
 import { Dialog } from './ui/Dialog';
 
 interface MeasureWordDrillModalProps {
@@ -37,6 +37,10 @@ export const MeasureWordDrillModal: React.FC<MeasureWordDrillModalProps> = ({
 
   const currentItem = challenges[currentIdx % challenges.length];
 
+  useEffect(() => {
+    if (isOpen) return () => cancelChineseSpeech();
+  }, [currentIdx, isOpen]);
+
   const handleSelectOption = (measureWord: string) => {
     if (evalResult) return;
     const res = evaluateMeasureWordAttempt(currentItem, measureWord);
@@ -45,10 +49,10 @@ export const MeasureWordDrillModal: React.FC<MeasureWordDrillModalProps> = ({
     if (res.isCorrect) {
       setScore((s) => s + res.scoreDelta);
       playGentleChime(783.99, 0.22);
-      speakChinese(currentItem.fullSentenceHanzi, 0.92);
+      speakChinese(currentItem.fullSentenceHanzi);
     } else {
       playGentleChime(392, 0.16);
-      speakChinese(currentItem.phraseHanzi, 0.9);
+      speakChinese(currentItem.phraseHanzi);
     }
   };
 
@@ -108,7 +112,7 @@ export const MeasureWordDrillModal: React.FC<MeasureWordDrillModalProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => speakChinese(currentItem.fullSentenceHanzi, 0.9)}
+              onClick={() => speakChinese(currentItem.fullSentenceHanzi)}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-primary text-on-primary text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <Volume2 className="w-4 h-4" />

@@ -8,13 +8,27 @@ import { levelLabel, type DictEntry } from '../../utils/dictionarySearch';
 import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
 import { saveLearningReturnContext } from '../../utils/learningReturnContext';
 import { readingMeaning, readingSpan } from '../../utils/readingWord';
-import { speakChinese } from '../../utils/speech';
+import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
+import { alignPinyinToChars } from '../../utils/pinyinSyllables';
+import { analyzeConnectedTones } from '../../utils/toneSandhi';
+import { contextualPlaybackText } from '../../utils/polyphonicTts';
 import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { ReadingQuestion } from './ReadingQuestion';
 
 export interface ReadingDeckProps {
   slides: VocabSlide[];
   onAddSlides: (slides: VocabSlide[]) => void;
+}
+
+// Use the occurrence tapped by the learner. 行 can have two readings even
+// within the same line, and its standalone reading may be the wrong one.
+function readingSample(line: ReadingPassage['lines'][number], from: number, word: string) {
+  const chars = Array.from(line.hanzi);
+  const isHan = (ch: string) => /[\u3400-\u9fff]/.test(ch);
+  const pinyin = alignPinyinToChars(line.pinyin, chars.filter(isHan).length);
+  const start = chars.slice(0, from).filter(isHan).length;
+  const spoken = pinyin && analyzeConnectedTones(line.hanzi, pinyin).spoken;
+  return contextualPlaybackText(word, line.hanzi, spoken?.slice(start, start + word.length).join(' '));
 }
 
 interface Selection {
@@ -115,6 +129,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
           const chars = Array.from(line.hanzi);
           const word = active && (active.single ? chars[active.index] : active.word);
           const from = active ? active.single ? active.index : active.start : -1;
+          const sample = word && readingSample(line, from, word);
           return (
             <li key={li} data-line={li}>
               <div className="reader-line">
@@ -141,8 +156,8 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
                 <section className="reader-lookup" aria-label="Tra nhanh" data-testid="reading-lookup">
                   <div className="flex items-center gap-2">
                     <strong lang="zh-Hans" className="text-xl font-hanzi">{word}</strong>
-                    <button type="button" className="reader-listen" aria-label={`Nghe ${word}`} onClick={() => speakChinese(word)}><Volume2 size={17}/></button>
-                    <button type="button" className="reader-listen ml-auto" aria-label="Đóng tra nhanh" onClick={() => setSelection(null)}><X size={17}/></button>
+                    <button type="button" className="reader-listen" aria-label={sample === word ? `Nghe ${word}` : `Nghe ${word} trong câu`} onClick={() => speakChinese(sample || word)}><Volume2 size={17}/></button>
+                    <button type="button" className="reader-listen ml-auto" aria-label="Đóng tra nhanh" onClick={() => { cancelChineseSpeech(); setSelection(null); }}><X size={17}/></button>
                   </div>
                   <div role="status">
                     {entry ? <>

@@ -17,7 +17,7 @@ export default function ToneCoach({ hanzi, pinyin, start = 0 }: { hanzi: string;
   const [index, setIndex] = useState(start >= 0 && start < chars.length ? start : 0);
   const [scores, setScores] = useState<Record<number, number>>({});
   const weakest = Object.keys(scores).map(Number).sort((a, b) => scores[a] - scores[b])[0];
-  if (!aligned?.length) return <button type="button" className="study-btn" onClick={() => speakChinese(hanzi, .7)}>Nghe và nhắc lại</button>;
+  if (!aligned?.length) return <button type="button" className="study-btn" onClick={() => speakChinese(hanzi)}>Nghe và nhắc lại</button>;
   const { citation: readings, spoken } = analyzeConnectedTones(hanzi, aligned);
   const active = index < chars.length ? index : 0;
   return <div className="tone-coach">
@@ -114,11 +114,11 @@ function PitchSample({ glyph, reading, phrase, spoken, report }: {
       tone === 5 ? 'Thanh nhẹ tùy ngữ cảnh, chỉ nghe đối chiếu.' : 'Nét đứt là mẫu. Điểm ước tính theo độ lên xuống khi đọc riêng một âm.')}</p>
     {result && <p className="tone-hint">{result.score >= 85 ? 'Đường giọng khá sát mẫu. Thử đọc lại trong cả câu.' : contourFeedback(tone, result.points)}</p>}
     <div className="guided-sound">
-      <button type="button" disabled={state !== 'idle'} className="study-btn" onClick={() => { audio.current?.pause(); speakChinese(sample, .72); }}>
+      <button type="button" disabled={state !== 'idle'} className="study-btn" onClick={() => { audio.current?.pause(); speakChinese(sample); }}>
         <Volume2 size={17}/>{sample === glyph ? 'Nghe ' + glyph : 'Nghe trong ngữ cảnh'}
       </button>
       {changed && sample === glyph && <button type="button" disabled={state !== 'idle'} className="study-btn"
-        onClick={() => { audio.current?.pause(); speakChinese(phrase, .72); }}>
+        onClick={() => { audio.current?.pause(); speakChinese(phrase); }}>
         <Volume2 size={17}/>Nghe khi đọc liền
       </button>}
       <button type="button" className="study-btn primary" disabled={state === 'opening' || state === 'decoding'}

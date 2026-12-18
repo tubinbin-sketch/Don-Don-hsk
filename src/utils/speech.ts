@@ -1,6 +1,6 @@
 import { gradeDictation } from './dictationGrading';
-import lessonTracks from '../data/lessonAudio.json';
-import sceneTracks from '../data/sceneAudio.json';
+import { mandarinPhrases, type SpeechPhrase } from './mandarinPhrasing';
+import { recordingFor } from './recordingCatalog';
 
 export const LESSON_VOICES = [
   { id: 'xiaoxiao', label: 'Xiaoxiao · Nữ' },
@@ -24,11 +24,7 @@ export function setLessonVoice(value: LessonVoice): void {
 
 // Only match an exact built-in phrase. A teacher's edited sentence must never play old audio.
 export function lessonRecording(text: string, voice: LessonVoice = pack): string | null {
-  const key = text.normalize('NFC').replace(/\s+/g, '');
-  if (Object.hasOwn(lessonTracks, key)) return `/voices/${voice}/${lessonTracks[key as keyof typeof lessonTracks]}.mp3`;
-  // Scene words and everyday dialogues have one recording shared by both packs.
-  if (Object.hasOwn(sceneTracks, key)) return `/voices/scenes/${sceneTracks[key as keyof typeof sceneTracks]}.mp3`;
-  return null;
+  return recordingFor(text, voice);
 }
 
 const storedRate = Number(readSetting(RATE_KEY));
@@ -61,16 +57,18 @@ export function subscribeSpeakingState(
 
 function isMandarin(voice: SpeechSynthesisVoice): boolean {
   // Avoid regional variants that are not Mandarin, even if the OS labels them "zh".
-  return /^(?:zh|cmn)(?:[-_](?:cmn|Hans|Hant|CN|SG|TW|MY|[0-9]{3}))*$/i.test(voice.lang) &&
+  return /^(?:zh|cmn)(?:[-_](?:cmn|#?Hans|#?Hant|CN|SG|TW|MY|[0-9]{3}))*$/i.test(voice.lang) &&
     !/cantonese|[粤粵][语語]|廣東話|广东话|sin[- ]?ji\b|hokkien|閩南|闽南/i.test(voice.name);
 }
 
 function mandarinPriority(voice: SpeechSynthesisVoice): number {
-  const tag = voice.lang.replaceAll('_', '-');
+  const tag = voice.lang.replaceAll('_', '-').replace('#', '');
   const mainland = /-CN\b/i.test(tag) || (/-Hans\b/i.test(tag) && !/-(SG|MY|TW)\b/i.test(tag));
   const quality = /natural|neural|premium|enhanced|自然|神经|神經/i.test(voice.name) ? 4 : 0;
   const familiar = /xiaoxiao|yunxi|xiaoyi|yunjian|ting[- ]?ting|google 普通话/i.test(voice.name) ? 2 : 0;
-  return (mainland ? 8 : 0) + quality + familiar;
+  // Respect the selected pack's timbre for otherwise equivalent device voices.
+  const matching = guessVoiceGender(voice.name) === (pack === 'yunxi' ? 'male' : 'female');
+  return (mainland ? 16 : 0) + quality * 2 + familiar + (matching ? 3 : 0);
 }
 
 export function selectBestChineseVoice(
@@ -153,6 +151,11 @@ export function getPreferredSpeechRate(): number {
   return preferredSpeechRate;
 }
 
+/** A second, slower model must stay below the learner's chosen pace. */
+export function getSlowSpeechRate(rate = preferredSpeechRate): number {
+  return Math.max(0.45, Math.min(0.8, rate * 0.75));
+}
+
 export function setPreferredSpeechRate(rate: number): void {
   const clamped = Math.max(0.5, Math.min(1.5, Math.round(rate * 100) / 100));
   preferredSpeechRate = clamped;
@@ -231,7 +234,41 @@ export function speakChineseAsync(
   cancelChineseSpeech();
   const generation = speechGeneration;
   const speed = Number.isFinite(rate) ? Math.max(0.45, Math.min(1.5, rate)) : preferredSpeechRate;
-  const url = lessonRecording(text);
+  const recording = lessonRecording(text);
+  const phrases = mandarinPhrases(text, speed);
+  if (!phrases.length) return Promise.resolve();
+
+  // Keep a full-length recording intact. Otherwise play complete sentences
+  // sequentially under one cancellation token and one speaking indicator.
+  if (phrases.length === 1 || recording) {
+    const phrase = phrases.length === 1 ? phrases[0] : { text, offsets: [] };
+    return playPhrase(phrase, recording, speed, opts, generation, true);
+  }
+  return playPassage(phrases, speed, opts, generation);
+}
+
+async function playPassage(phrases: SpeechPhrase[], speed: number, opts: SpeakProgressOptions, generation: number) {
+  let failed = false;
+  for (let i = 0; i < phrases.length; i++) {
+    if (failed || generation !== speechGeneration) break;
+    const phrase = phrases[i];
+    await playPhrase(phrase, lessonRecording(phrase.text), speed, {
+      onStart: () => {
+        if (i === 0) opts.onStart?.();
+        else opts.onBoundary?.(phrase.offsets[0]);
+      },
+      onBoundary: opts.onBoundary,
+      onUnavailable: () => {
+        failed = true;
+        opts.onUnavailable?.();
+      },
+    }, generation, i === phrases.length - 1);
+  }
+}
+
+function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
+  opts: SpeakProgressOptions, generation: number, last: boolean): Promise<void> {
+  const { text, offsets } = phrase;
   const synth = window.speechSynthesis;
   const preference = getPreferredChineseVoiceName();
 
@@ -252,7 +289,7 @@ export function speakChineseAsync(
       player.pause();
       player = null;
     }
-    function finish() {
+    function settle(stop: boolean) {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -260,33 +297,49 @@ export function speakChineseAsync(
       stopClip();
       if (generation === speechGeneration) {
         stopActiveAudio = null;
-        notifySpeakingState(false);
+        if (stop) notifySpeakingState(false);
       }
       resolve();
     }
+    function finish() { settle(last); }
     function unavailable() {
       if (!live()) return;
-      finish();
+      settle(true);
       opts.onUnavailable?.();
       playbackErrors.forEach((listener) => listener());
     }
     function device(voice: SpeechSynthesisVoice, fallback: () => void) {
       if (!live()) return;
+      let started = false;
+      function retry() {
+        if (!live()) return;
+        // When a network voice fails before speaking, try a local Mandarin
+        // voice. Never switch to an unselected cloud voice or replay mid-sentence.
+        if (!started && !url && !voice.localService) {
+          const local = selectBestChineseVoice(readBrowserVoices().filter(v => v.localService));
+          if (local) return device(local, fallback);
+        }
+        fallback();
+      }
       try {
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = voice.lang.replaceAll('_', '-');
+        utterance.lang = voice.lang.includes('#') ? 'zh-CN' : voice.lang.replaceAll('_', '-');
         utterance.rate = speed;
         utterance.voice = voice;
-        utterance.onstart = () => { if (live()) opts.onStart?.(); };
-        utterance.onboundary = (event) => { if (live()) opts.onBoundary?.(event.charIndex); };
+        utterance.onstart = () => {
+          if (!live()) return;
+          started = true;
+          opts.onStart?.();
+        };
+        utterance.onboundary = (event) => { if (live()) opts.onBoundary?.(offsets[event.charIndex] ?? event.charIndex); };
         utterance.onend = finish;
         utterance.onerror = () => {
           // A late end event must not interrupt the fallback recording.
           utterance.onend = utterance.onerror = utterance.onstart = utterance.onboundary = null;
-          if (live()) fallback();
+          retry();
         };
         synth.speak(utterance);
-      } catch { fallback(); }
+      } catch { retry(); }
     }
     function clip(fallback: () => void) {
       if (!live()) return;

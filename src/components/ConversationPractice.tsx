@@ -73,7 +73,7 @@ function Conversation() {
       {turns.map(({ input, reply }, i) => <div key={i}><p lang="zh-Hans">{i ? turns[i - 1].reply.chinesePhrase : first}</p>
         <strong lang="zh-Hans">{input}</strong><p>{reply.replyText}</p></div>)}</details>}
     {current && <p className="talk-feedback" role="status">{current.replyText}</p>}
-    <button type="button" className="model-example" disabled={busy} onClick={() => speakChinese(question, .82)}>
+    <button type="button" className="model-example" disabled={busy} onClick={() => speakChinese(question)}>
       <span lang="zh-Hans" className="font-hanzi">{question} <Volume2 size={17}/></span>
       {current?.pinyinPhrase || reading}
     </button>

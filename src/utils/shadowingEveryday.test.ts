@@ -54,7 +54,7 @@ test('Cả 30 cặp hỏi đáp và ba câu mở đầu mỗi cấp đều có b
   assert.equal(new Set(EVERYDAY_SHADOWING.map(s => lessonRecording(s.hanzi))).size, 60);
   for (const { hanzi } of [...EVERYDAY_SHADOWING, ...opening]) {
     const recording = lessonRecording(hanzi);
-    assert.ok(recording && statSync('public' + recording).size > 1000, hanzi);
+    assert.ok(recording && statSync('public' + recording.split('?')[0]).size > 1000, hanzi);
   }
 });
 

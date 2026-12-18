@@ -1232,7 +1232,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                     type="button"
                     data-testid="hskk-play-model-btn"
                     disabled={hskkIsRecording}
-                    onClick={() => speakChinese(activeRepeatPrompt.hanzi, 0.9)}
+                    onClick={() => speakChinese(activeRepeatPrompt.hanzi)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-hover cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
@@ -1306,7 +1306,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                         key={s.id}
                         type="button"
                         disabled={hskkIsRecording}
-                        onClick={() => speakChinese(s.hanzi, 0.9)}
+                        onClick={() => speakChinese(s.hanzi)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-surface border border-border hover:border-primary/40 text-xs cursor-pointer"
                       >
                         <span lang="zh-CN" className="font-hanzi font-bold text-primary">
@@ -1384,7 +1384,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
                   <button
                     type="button"
                     disabled={hskkIsRecording}
-                    onClick={() => speakChinese(activeOpenQuestion.questionZh, 0.9)}
+                    onClick={() => speakChinese(activeOpenQuestion.questionZh)}
                     className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-soft text-primary text-xs font-semibold cursor-pointer"
                   >
                     <Volume2 className="w-3.5 h-3.5" />

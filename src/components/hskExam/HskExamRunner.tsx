@@ -334,7 +334,7 @@ function QuestionCard({
           {q.audioZh && (
             <button
               type="button"
-              onClick={() => speakChinese(speechText(q), 0.85)}
+              onClick={() => speakChinese(speechText(q))}
               className="inline-flex h-9 items-center gap-2 rounded-xl border border-border-strong px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
             >
               <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" /> Nghe

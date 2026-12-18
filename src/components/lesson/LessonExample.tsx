@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, MessageCircle, Mic, Snail, Square, Volume2 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import { generateContextualDialogue } from '../../utils/hskStudyHelpers';
-import { cancelChineseSpeech, getSpeechGeneration, speakChineseAsync } from '../../utils/speech';
+import { cancelChineseSpeech, getSpeechGeneration, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
 import { PronunciationResultBanner, usePronunciationPractice } from '../PronunciationPracticeWidget';
 import { SlideIllustration } from '../SlideIllustration';
 import { HighlightWord } from './WordInsightTabs';
@@ -123,7 +123,7 @@ export function LessonExample({ slide, showPinyin, showMeaning, rate, onUpdateIm
                   {reading === -1 ? <Square size={15} /> : <Volume2 size={17} />}
                   {reading === -1 ? 'Dừng' : 'Nghe câu'}
                 </button>
-                <button type="button" disabled={practice.isRecording} onClick={() => void play(-2, false, rate * 0.7)}
+                <button type="button" disabled={practice.isRecording} onClick={() => void play(-2, false, getSlowSpeechRate(rate))}
                   aria-label="Nghe chậm câu ví dụ">{reading === -2 ? <Square size={16} /> : <Snail size={17} />}</button>
                 <button type="button" onClick={togglePractice} aria-pressed={practice.isRecording} data-testid="lesson-sentence-practice">
                   <Mic size={16} />{practice.isRecording ? 'Dừng thu' : 'Đọc câu'}

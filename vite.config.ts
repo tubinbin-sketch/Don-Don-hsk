@@ -65,6 +65,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
           // Cache large optional resources on demand, including only pictures the learner visits.
           globIgnores: [
+            'voices/doi-chieu.html',
             '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
             'illustrations/**/*.webp', 'illustrations/**/*.svg',
@@ -73,7 +74,7 @@ export default defineConfig(() => {
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
+          navigateFallbackDenylist: [/^\/voices\//, /^\/api\//, /^\/hanzi-data\//, /^\/dict\//],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === self.location.origin &&

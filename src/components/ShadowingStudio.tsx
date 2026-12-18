@@ -60,6 +60,7 @@ import {
   describeSpeechFailure,
   estimateChineseSpeechMs,
   getPreferredSpeechRate,
+  getSlowSpeechRate,
   isSpeechRecognitionSupported,
   MAX_RECORDING_SECONDS,
   playGentleChime,
@@ -1628,7 +1629,7 @@ export const ShadowingStudio: React.FC<{
                                     return;
                                   }
                                   stopAll();
-                                  void speakChineseAsync(tonePlaybackText(current.hanzi, t.char, t.spokenPinyin), Math.min(rate, 0.7));
+                                  void speakChineseAsync(tonePlaybackText(current.hanzi, t.char, t.spokenPinyin), getSlowSpeechRate(rate));
                                 }}
                                 className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer ${cls}`}
                               >
@@ -1873,7 +1874,7 @@ export const ShadowingStudio: React.FC<{
                       type="button"
                       onClick={() => {
                         stopAll();
-                        void speakChineseAsync(selectedAudio || selected.char, Math.min(rate, 0.7));
+                        void speakChineseAsync(selectedAudio || selected.char, getSlowSpeechRate(rate));
                       }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
                     >

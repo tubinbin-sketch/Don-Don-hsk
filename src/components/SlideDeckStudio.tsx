@@ -51,6 +51,7 @@ const LiveTeachingToolkit = React.lazy(() =>
 import {
   getIsSpeaking,
   getPreferredSpeechRate,
+  getSlowSpeechRate,
   getPreferredStrokeSpeedMs,
   setPreferredSpeechRate,
   setPreferredStrokeSpeedMs,
@@ -503,7 +504,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         cancelChineseSpeech();
         return;
       }
-      const rate = source === 'slow' ? Math.max(0.45, speechRate * 0.7) : speechRate;
+      const rate = source === 'slow' ? getSlowSpeechRate(speechRate) : speechRate;
       speakChinese(currentSlide.hanzi, rate);
       wordAudioGeneration.current = getSpeechGeneration();
       setAudioSource(source);

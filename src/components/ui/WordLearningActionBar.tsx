@@ -9,7 +9,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { UnifiedWordStatus } from '../../utils/unifiedVocab';
-import { speakChinese } from '../../utils/speech';
+import { getSlowSpeechRate, speakChinese } from '../../utils/speech';
 
 interface WordLearningActionBarProps {
   hanzi: string;
@@ -68,7 +68,7 @@ export function WordLearningActionBar({
         <button
           type="button"
           data-testid="dictionary-speak-btn"
-          onClick={() => speakChinese(hanzi, 1.0)}
+          onClick={() => speakChinese(hanzi)}
           className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink text-xs font-semibold border border-border active:scale-95 transition cursor-pointer"
         >
           <Volume2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
@@ -78,12 +78,12 @@ export function WordLearningActionBar({
         <button
           type="button"
           data-testid="dictionary-speak-slow-btn"
-          onClick={() => speakChinese(hanzi, 0.75)}
-          title="Nghe chậm 0.75x rõ từng thanh điệu"
+          onClick={() => speakChinese(hanzi, getSlowSpeechRate())}
+          title="Nghe chậm hơn tốc độ đã chọn"
           className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl bg-surface hover:bg-primary-soft text-ink text-xs font-semibold border border-border transition cursor-pointer"
         >
           <Volume2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-          0.75×
+          Nghe chậm
         </button>
 
         {onPracticeWriting && (

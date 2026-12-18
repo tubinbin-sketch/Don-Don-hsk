@@ -65,7 +65,7 @@ function Placement({ close }: { close: () => void }) {
     <p role="status">Câu {i + 1}/12 · {focusLabels[q.kind]}</p>
     <progress value={i} max={12} className="study-progress" aria-label="Số câu đã làm"/>
     {q.kind === 'listening' && <>
-      <button type="button" className="study-btn" onClick={() => speakChinese(q.text, .86)}><Volume2 size={18}/> Nghe câu</button>
+      <button type="button" className="study-btn" onClick={() => speakChinese(q.text)}><Volume2 size={18}/> Nghe câu</button>
       <button type="button" className="guided-skip" onClick={() => show(!transcript)}>{transcript ? 'Ẩn chữ' : 'Xem chữ nếu không nghe được'}</button>
     </>}
     {(q.kind !== 'listening' || transcript) && <h3 lang="zh-Hans" className="font-hanzi">{q.text}</h3>}

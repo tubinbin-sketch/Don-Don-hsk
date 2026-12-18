@@ -1,6 +1,6 @@
 /** Context-dependent Mandarin readings used by subtitles and word lookup. */
 import { pinyin } from 'pinyin-pro';
-import { getPreferredSpeechRate, speakChinese } from './speech';
+import { getPreferredSpeechRate, getSlowSpeechRate, speakChinese } from './speech';
 import type { PolyphonicReading } from '../types/vocabulary';
 
 export interface PolyphonicCharacterSpec {
@@ -95,7 +95,7 @@ export const POLYPHONIC_DICTIONARY: Record<string, PolyphonicCharacterSpec> = {
         pinyin: 'děi',
         sinoViet: 'đắc (phải)',
         meaning: 'phải, cần phải (động từ năng nguyện)',
-        contextWords: ['非去不可 / 我得走了 (wǒ děi zǒu le)', '总得 (zǒngděi)'],
+        contextWords: ['我得走了 (wǒ děi zǒu le)', '总得 (zǒngděi)'],
       },
     ],
     compoundOverrides: {
@@ -389,5 +389,5 @@ export function speakWordWithContext(
 ): void {
   const rate = getPreferredSpeechRate();
   speakChinese(contextualPlaybackText(word, sentenceContext, spokenPinyin),
-    speedMode === 'slow' ? Math.min(rate, 0.7) : rate);
+    speedMode === 'slow' ? getSlowSpeechRate(rate) : rate);
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Headphones, RotateCcw, Snail, Volume2, X } from 'lucide-react';
-import { cancelChineseSpeech, speakChineseAsync } from '../../utils/speech';
+import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
 import { buildRound, optionReading, pairedTones, singleTones, type ToneWord } from './toneDrill';
 import './tone-practice.css';
 
@@ -46,7 +46,7 @@ export default function TonePractice() {
     setPlaying('');
     setUnavailable(false);
   }
-  function play(word: ToneWord, id: string, speed = .92) {
+  function play(word: ToneWord, id: string, speed?: number) {
     const request = ++generation.current;
     setPlaying(id);
     setUnavailable(false);
@@ -123,7 +123,7 @@ export default function TonePractice() {
                 <button className="tone-main" type="button" data-testid="tone-play" onClick={() => play(question.word, 'normal')}>
                   <Volume2 size={20}/> {playing === 'normal' ? 'Đang phát' : 'Nghe mẫu'}
                 </button>
-                <button type="button" onClick={() => play(question.word, 'slow', .66)}>
+                <button type="button" onClick={() => play(question.word, 'slow', getSlowSpeechRate())}>
                   <Snail size={18}/> {playing === 'slow' ? 'Đang phát' : 'Nghe chậm'}
                 </button>
               </div>

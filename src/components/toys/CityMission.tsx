@@ -58,7 +58,7 @@ function Turn({ row, title, next }: {
   const passed = checked && matchReply(row, text);
   return <>
     <p>{title}</p>
-    <button type="button" className="model-example" disabled={speak.isRecording} onClick={() => speakChinese(row.prompt, .83)}>
+    <button type="button" className="model-example" disabled={speak.isRecording} onClick={() => speakChinese(row.prompt)}>
       <span className="font-hanzi" lang="zh-Hans">{row.prompt} <Volume2 size={16}/></span>{row.translation}
     </button>
     <h3>{row.task}</h3>
@@ -73,7 +73,7 @@ function Turn({ row, title, next }: {
       {speak.error && <p role="alert">{describeSpeechFailure(speak.error)}</p>}
       <div aria-live="polite">
         {checked && <p>{passed ? 'Đúng rồi! ' : 'Chưa khớp các cách trả lời mẫu. '}{row.tip}</p>}
-        {(hint || passed) && <button type="button" disabled={speak.isRecording} className="model-example" onClick={() => speakChinese(row.sample, .76)}>
+        {(hint || passed) && <button type="button" disabled={speak.isRecording} className="model-example" onClick={() => speakChinese(row.sample)}>
           <span className="font-hanzi" lang="zh-Hans">{row.sample} <Volume2 size={16}/></span>{row.pinyin}
         </button>}
       </div>

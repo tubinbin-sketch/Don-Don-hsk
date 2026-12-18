@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Ear, Eye, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
 import { RoomHeader } from '../ui/RoomHeader';
 import { useReveal } from '../../hooks/useReveal';
 import { READING_PASSAGES, TIER_LABELS, type ReadingTier } from '../../data/readingLibrary';
 import { gradeDictation, type DictationGrade } from '../../utils/dictationGrading';
-import { speakChinese } from '../../utils/speech';
+import { cancelChineseSpeech, getSlowSpeechRate, speakChinese } from '../../utils/speech';
 
 /** Chính tả: nghe một câu, gõ lại bằng chữ Hán, chấm từng ký tự. */
 export function DictationStudio() {
@@ -22,6 +22,8 @@ export function DictationStudio() {
   const [grade, setGrade] = useState<DictationGrade | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const current = sentences[index % Math.max(sentences.length, 1)];
+
+  useEffect(() => () => cancelChineseSpeech(), [index, tier]);
 
   const next = () => {
     setIndex((i) => (i + 1) % sentences.length);
@@ -73,10 +75,10 @@ export function DictationStudio() {
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-ink-subtle">Câu {index + 1}/{sentences.length} · {current.source}</p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => speakChinese(current.hanzi, 1)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary cursor-pointer">
+              <button type="button" onClick={() => speakChinese(current.hanzi)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary cursor-pointer">
                 <Volume2 className="w-4 h-4" aria-hidden="true" /> Nghe
               </button>
-              <button type="button" onClick={() => speakChinese(current.hanzi, 0.7)} className="h-10 rounded-xl border border-border px-3 text-xs font-semibold text-ink-muted cursor-pointer">
+              <button type="button" onClick={() => speakChinese(current.hanzi, getSlowSpeechRate())} className="h-10 rounded-xl border border-border px-3 text-xs font-semibold text-ink-muted cursor-pointer">
                 Chậm
               </button>
             </div>

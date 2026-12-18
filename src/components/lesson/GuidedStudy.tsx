@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import type { VocabSlide } from '../../data/chineseData';
 import { useJourney } from '../../utils/journeyStore';
 import { answerOptions, steps, saveStep, resumeStep } from '../../utils/guidedStudy';
-import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
+import { cancelChineseSpeech, getSlowSpeechRate, speakChinese } from '../../utils/speech';
 import { pictureByWord } from '../../data/pictureWords';
 import { WordModel } from '../toys/WordModel';
 import { ProgressiveImage } from '../ProgressiveImage';
@@ -44,7 +44,7 @@ export default function GuidedStudy({ word, words, exit, next, rate, children }:
     saveStep(word, n);
     setWrong(''); setHint(false); setListened(false); setStep(n);
   }
-  const sound = (speed = .85) => {
+  const sound = (speed?: number) => {
     speakChinese(word.hanzi, speed);
     if (step === 1) setListened(true);
   };
@@ -79,7 +79,7 @@ export default function GuidedStudy({ word, words, exit, next, rate, children }:
     {step === 1 && <>
       <div className="guided-sound">
         <button type="button" className="study-btn primary" onClick={() => sound()}><Headphones size={20}/> Nghe từ</button>
-        <button type="button" className="study-btn" onClick={() => sound(.6)}>Nghe chậm</button>
+        <button type="button" className="study-btn" onClick={() => sound(getSlowSpeechRate())}>Nghe chậm</button>
       </div>
       {listened && choices[0].length > 1 && <div className="guided-choices">
         {choices[0].map(x => <button type="button" key={x} lang="zh-Hans" className="study-btn font-hanzi"

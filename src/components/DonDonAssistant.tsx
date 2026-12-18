@@ -38,6 +38,7 @@ import {
   generateBinBinSmartReply,
 } from '../utils/chineseEngine';
 import {
+  cancelChineseSpeech,
   getIsSpeaking,
   describeSpeechFailure,
   isSpeechRecognitionSupported,
@@ -415,11 +416,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   }, [messages.length, isLoading, isOpen, activeSlide?.hanzi]);
 
   const handleSpeakPhrase = (hanzi: string) => {
-    setMood('speaking');
-    speakChinese(hanzi, 0.85);
-    setTimeout(() => {
-      setMood('happy');
-    }, 1400);
+    if (!isListeningMic) speakChinese(hanzi);
   };
 
   const triggerAction = async (
@@ -538,6 +535,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
       return;
     }
 
+    cancelChineseSpeech();
     setIsListeningMic(true);
     setMood('thinking');
     const stopFn = startChineseSpeechRecognition(

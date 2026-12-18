@@ -163,7 +163,7 @@ const LiteratureAndGrammarBrowser = React.lazy(() =>
   }))
 );
 import { usePageSeo } from './utils/seoManager';
-import { speakChinese } from './utils/speech';
+import { cancelChineseSpeech, getIsSpeaking, speakChinese } from './utils/speech';
 import {
   BinBinSlidePayload,
   createCustomVocabSlide,
@@ -263,6 +263,11 @@ function AssignmentRouteWrapper({
 export default function App() {
   const location = useLocation();
   usePageSeo(location.pathname);
+  // Stop an outgoing lesson, including pending voice discovery. Query-only
+  // changes such as showing pinyin or translating a line keep the audio.
+  useEffect(() => () => {
+    if (getIsSpeaking()) cancelChineseSpeech();
+  }, [location.pathname]);
   const pageEnterRef = usePageEnterAnimation<HTMLDivElement>(location.pathname);
   const navigate = useNavigate();
 

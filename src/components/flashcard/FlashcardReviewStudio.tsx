@@ -25,7 +25,7 @@ import {
   SrsWordRecord,
 } from '../../utils/hskStudyHelpers';
 import { compactChineseSentence } from '../../utils/lessonInsights';
-import { cancelChineseSpeech, speakChinese, subscribeSpeakingState } from '../../utils/speech';
+import { cancelChineseSpeech, getIsSpeaking, speakChinese, subscribeSpeakingState } from '../../utils/speech';
 import { EqualizerBars, MiZiGeBackdrop } from '../ui/MiZiGe';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { PronunciationResultBanner, usePronunciationPractice } from '../PronunciationPracticeWidget';
@@ -276,10 +276,10 @@ export function FlashcardReviewStudio({
   useEffect(() => () => cancelChineseSpeech(), []);
 
   const speakWord = useCallback(() => {
-    if (!current) return;
+    if (!current || pronunciation.isRecording) return;
     speakChinese(current.hanzi, speechRate);
-    setSpeaking('word');
-  }, [current, speechRate]);
+    setSpeaking(getIsSpeaking() ? 'word' : null);
+  }, [current, pronunciation.isRecording, speechRate]);
 
 
   const flip = useCallback(() => {
@@ -695,7 +695,7 @@ export function FlashcardReviewStudio({
                     <h2>{current.meaning}</h2>
                     <p>Từ này nói thế nào trong tiếng Trung?</p>
                   </> : <>
-                    <button type="button" className="study-icon review-play" onClick={speakWord} aria-label="Nghe từ cần đoán">
+                    <button type="button" className="study-icon review-play" disabled={pronunciation.isRecording} onClick={speakWord} aria-label="Nghe từ cần đoán">
                       {speaking === 'word' ? <EqualizerBars className="h-9"/> : <Volume2 size={42}/>}
                     </button>
                     <p>Nghe và đoán từ tiếng Trung</p>
@@ -728,7 +728,7 @@ export function FlashcardReviewStudio({
                     </div>
                     <button
                       type="button"
-                      onClick={speakWord}
+                      disabled={pronunciation.isRecording} onClick={speakWord}
                       aria-label={`Nghe ${current.hanzi} (phím R)`}
                       data-testid="flashcard-speak-btn"
                       className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full cursor-pointer ${
@@ -750,8 +750,9 @@ export function FlashcardReviewStudio({
                           type="button"
                           onClick={() => {
                             speakChinese(compactChineseSentence(current.exampleHanzi), speechRate);
-                            setSpeaking('example');
+                            setSpeaking(getIsSpeaking() ? 'example' : null);
                           }}
+                          disabled={pronunciation.isRecording}
                           aria-label="Nghe câu ví dụ"
                           className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-primary hover:bg-surface-2 cursor-pointer"
                         >
@@ -789,7 +790,7 @@ export function FlashcardReviewStudio({
                 </kbd>
               </button>
               {!flipped && prompt === 'hanzi' && (
-                <button className="study-btn" type="button" onClick={speakWord}><Volume2 size={17}/> Nghe</button>
+                <button className="study-btn" type="button" disabled={pronunciation.isRecording} onClick={speakWord}><Volume2 size={17}/> Nghe</button>
               )}
               {flipped && (
                 <button
@@ -861,7 +862,7 @@ export function FlashcardReviewStudio({
             'flashcard-autoplay-switch',
             'switch'
           )}
-          {current && <LessonVoicePicker word={current.hanzi}/>}
+          {current && <LessonVoicePicker word={current.hanzi} onPreview={speakWord}/>}
         </section>
       <aside
         data-testid="student-mistake-notebook-panel"
@@ -886,6 +887,7 @@ export function FlashcardReviewStudio({
                 <button
                   type="button"
                   data-testid={`mistake-word-${item.hanzi}`}
+                  disabled={pronunciation.isRecording}
                   onClick={() => speakChinese(item.hanzi, speechRate)}
                   className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-surface-2 cursor-pointer"
                 >

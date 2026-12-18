@@ -50,6 +50,8 @@ import { DictionarySearchBar } from './DictionarySearchBar';
 import { SentenceTranslator } from './SentenceTranslator';
 import { lookupIntent, type TextIntent } from '../../utils/lookupIntent';
 import type { TranslationDirection } from '../../utils/sentenceTranslation';
+import { HanziiLookup } from './HanziiLookup';
+import { subscribeSpeechUnavailable, subscribeSpeakingState } from '../../utils/speech';
 import { WordDetailCard, type WordExample } from './WordDetailCard';
 import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
 import { loadStoredSrsRecords, type SrsWordRecord } from '../../utils/hskStudyHelpers';
@@ -233,6 +235,13 @@ export function DictionaryStudio({
   const [cursor, setCursor] = useState(0);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [missingVoice, setMissingVoice] = useState(false);
+  useEffect(() => {
+    const off = subscribeSpeechUnavailable(() => setMissingVoice(true));
+    const stop = subscribeSpeakingState(playing => { if (playing) setMissingVoice(false); });
+    return () => { off(); stop(); };
+  }, []);
+  useEffect(() => setMissingVoice(false), [query, activeMode]);
   const [notebooks, setNotebooks] = useState<PersonalNotebook[]>(() => loadPersonalNotebooks());
   const [newNotebookName, setNewNotebookName] = useState('');
   const [pastedWords, setPastedWords] = useState('');
@@ -654,6 +663,9 @@ export function DictionaryStudio({
           levels={levels} onToggleLevel={toggleLevel} busy={busy}
           resultCount={hits.length} inputRef={inputRef}
         />
+        {isWord && !busy && !composing && !hits.some(h => h.entry.hanzi === term) && (
+          <HanziiLookup word={term} />
+        )}
         {!term && <div className="lookup-samples" data-testid="dictionary-placeholder">
           <span>Thử tra</span>
           <button type="button" lang="zh-CN" onClick={() => openByHanzi('温暖')}>温暖</button>
@@ -699,6 +711,11 @@ export function DictionaryStudio({
         </Suspense>
       )}
 
+      {missingVoice && (
+        <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink" role="status">
+          Chưa phát được âm thanh. Hãy kiểm tra mạng hoặc cài giọng Phổ thông (zh-CN) trên thiết bị.
+        </p>
+      )}
       {notice && (
         <p
           role="status"
@@ -1103,7 +1120,9 @@ export function DictionaryStudio({
 
       <details className="text-xs text-ink-muted leading-relaxed" data-testid="dictionary-license-attribution">
         <summary className="cursor-pointer py-2">Nguồn dữ liệu và giấy phép từ điển</summary>
-        Nguồn kho từ mở (tải lười theo phân mảnh): nghĩa tiếng Việt từ{' '}
+        <p className="mb-2">Khi bạn chọn “Tra trên Hanzii”, từ tiếng Trung sẽ mở trên trang Hanzii trong thẻ mới.
+          Kết quả hiển thị trong DonDon HSK đến từ kho từ riêng và các nguồn mở bên dưới.</p>
+        Nghĩa tiếng Việt từ{' '}
         <span className="font-medium text-ink-muted">CVDICT</span> (CC BY-SA 4.0) · nghĩa tiếng Anh, lượng từ &amp; biến thể từ{' '}
         <span className="font-medium text-ink-muted">CC-CEDICT</span> (CC BY-SA 4.0) · danh mục HSK 2.0 &amp; 3.0 từ{' '}
         <span className="font-medium text-ink-muted">complete-hsk-vocabulary</span> (MIT) · âm Hán Việt từ{' '}

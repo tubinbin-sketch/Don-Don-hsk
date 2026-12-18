@@ -37,6 +37,8 @@ import { getContextualPinyin, speakWordWithContext } from '../../utils/polyphoni
 import {
   cancelChineseSpeech,
   describeSpeechFailure,
+  getPreferredSpeechRate,
+  getSpeechGeneration,
   estimateChineseSpeechMs,
   isSpeechRecognitionSupported,
   speakChineseAsync,
@@ -231,7 +233,10 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   const [learningMode, setLearningMode] = useState<VideoLearningMode>('shadowing');
   const [activeCueIdx, setActiveCueIdx] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
-  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
+  const [playbackSpeed, setPlaybackSpeed] = useState(getPreferredSpeechRate);
+  const [modelVoice, setModelVoice] = useState(false);
+  const playingModel = useRef(false);
+  const cueTimer = useRef<number | undefined>(undefined);
   // 4 lớp hiển thị phụ đề bật/tắt độc lập & đồng bộ: Chữ Hán · Pinyin · Tiếng Việt · Che phụ đề
   const [showHanziLayer, setShowHanziLayer] = useState(true);
   const [maskSubtitles, setMaskSubtitles] = useState(false);
@@ -588,10 +593,19 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       try {
         const data = JSON.parse(event.data);
         if (data?.event === 'infoDelivery' && data?.info) {
+          // The embedded player can report its old position after pause.
+          if (playingModel.current) {
+            // If the learner presses play inside the iframe, yield to it.
+            if (data.info.playerState !== 1) return;
+            playingModel.current = false;
+            playGeneration.current++;
+            cancelChineseSpeech();
+          }
           if (typeof data.info.playerState === 'number') {
             if (data.info.playerState === 1) {
               setIsVideoPlaying(true);
             } else if (data.info.playerState === 2 || data.info.playerState === 0) {
+              window.clearTimeout(cueTimer.current);
               setIsVideoPlaying(false);
             }
           }
@@ -637,7 +651,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
   // Bộ đếm thời gian thực mỗi 150ms để tự động nhảy câu, cuộn transcript và highlight Karaoke từng từ
   useEffect(() => {
-    if (!isVideoPlaying || learningMode === 'dictation') return;
+    if (!isVideoPlaying || learningMode === 'dictation' || playingModel.current) return;
     const stepMs = 150;
     const timer = window.setInterval(() => {
       try {
@@ -690,8 +704,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
 
 
   const playGeneration = useRef(0);
-  useEffect(() => () => { playGeneration.current++; cancelChineseSpeech(); }, []);
+  useEffect(() => () => {
+    playGeneration.current++;
+    window.clearTimeout(cueTimer.current);
+    cancelChineseSpeech();
+  }, []);
   const pauseVideoPlayback = () => {
+    window.clearTimeout(cueTimer.current);
+    playingModel.current = false;
     setIsVideoPlaying(false);
     playGeneration.current++;
     cancelChineseSpeech();
@@ -699,50 +719,64 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
   };
 
   const playCueSegment = (cue: ParsedSubtitleCue, autoPauseForDictation = false) => {
-    if (!cue?.text) return;
+    if (!cue?.text?.trim() || isRecording) return;
+    window.clearTimeout(cueTimer.current);
     const generation = ++playGeneration.current;
     cancelChineseSpeech();
     currentPlayMsRef.current = cue.startMs;
     setCurrentPlayMs(cue.startMs);
     setIsVideoPlaying(true);
 
-    // Check SponsorBlock skip segment overlap
-    const sponsorHit = activeLesson.skipSegments.find(
-      (seg) => cue.startMs >= seg.startMs && cue.startMs < seg.endMs
-    );
-    const targetStartSec = sponsorHit
-      ? Math.ceil(sponsorHit.endMs / 1000)
-      : Math.floor(cue.startMs / 1000);
-
-    if (sponsorHit) {
-      setSkippedNotice(
-        `SponsorBlock đã tự động bỏ qua đoạn ${sponsorHit.category} (${formatMsTimestamp(
-          sponsorHit.startMs
-        )} → ${formatMsTimestamp(sponsorHit.endMs)})`
+    const useModel = modelVoice || social;
+    playingModel.current = useModel;
+    setSkippedNotice(null);
+    if (!useModel) {
+      const sponsor = activeLesson.skipSegments.find(
+        seg => cue.startMs >= seg.startMs && cue.startMs < seg.endMs
       );
-    }
-
-    if (!activeLesson.platform || activeLesson.platform === 'youtube') {
-      sendYouTubePlayerCommand('seekTo', [targetStartSec, true]);
+      const start = sponsor?.endMs ?? cue.startMs;
+      if (sponsor) setSkippedNotice(`Đã bỏ qua đoạn ${sponsor.category} đến ${formatMsTimestamp(start)}.`);
+      // Native audio and synthesized Mandarin must never play together.
+      sendYouTubePlayerCommand('seekTo', [start / 1000, true]);
       sendYouTubePlayerCommand('setPlaybackRate', [playbackSpeed]);
       sendYouTubePlayerCommand('playVideo');
+      if (autoPauseForDictation || loopCurrentCue) {
+        cueTimer.current = window.setTimeout(() => {
+          if (generation !== playGeneration.current) return;
+          if (autoPauseForDictation || start >= cue.endMs) pauseVideoPlayback();
+          else playCueSegment(cue);
+        }, Math.max(350, (cue.endMs - start) / playbackSpeed));
+      }
+      return;
     }
 
-    // Also speak via contextual TTS so headless/offline/social learners hear crisp Mandarin audio synchronized with the cue
-    void speakChineseAsync(
-      cue.text,
-      Math.min(1.2, Math.max(0.5, playbackSpeed * 0.92)),
-      { onUnavailable: () => {
-        if (generation !== playGeneration.current || !social) return;
+    sendYouTubePlayerCommand('pauseVideo');
+    const playback = speakChineseAsync(cue.text, playbackSpeed, {
+      onStart: durationMs => {
+        if (generation !== playGeneration.current) return;
+        const start = performance.now();
+        const duration = durationMs || estimateChineseSpeechMs(cue.text, playbackSpeed);
+        const tick = () => {
+          if (generation !== playGeneration.current || !playingModel.current) return;
+          const progress = Math.min(1, (performance.now() - start) / duration);
+          currentPlayMsRef.current = cue.startMs + progress * (cue.endMs - cue.startMs);
+          setCurrentPlayMs(currentPlayMsRef.current);
+          if (progress < 1) cueTimer.current = window.setTimeout(tick, 150);
+        };
+        tick();
+      },
+      onUnavailable: () => {
+        if (generation !== playGeneration.current) return;
         pauseVideoPlayback();
-        setAddVideoError('Thiết bị chưa phát được câu này. Hãy cài giọng tiếng Trung hoặc mở bài gốc.');
-      } }
-    ).then(() => {
+        setSkippedNotice('Chưa phát được giọng mẫu. Hãy cài giọng Phổ thông hoặc nghe video gốc.');
+      },
+    });
+    const request = getSpeechGeneration();
+    void playback.then(() => {
       if (generation !== playGeneration.current) return;
-      if (autoPauseForDictation) {
-        pauseVideoPlayback();
-      } else if (loopCurrentCue) {
-        playCueSegment(cue, false);
+      playingModel.current = false;
+      if (request === getSpeechGeneration() && loopCurrentCue && !autoPauseForDictation) {
+        playCueSegment(cue);
       } else {
         setIsVideoPlaying(false);
       }
@@ -1297,6 +1331,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
       return;
     }
 
+    pauseVideoPlayback();
     setIsRecording(true);
 
     const startMs = performance.now();
@@ -1747,7 +1782,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   role="tab"
                   aria-selected={active}
                   data-testid={`openquiz-tab-${tabKey}`}
-                  onClick={() => setHubTab(tabKey)}
+                  onClick={() => { pauseVideoPlayback(); setHubTab(tabKey); }}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
                     active ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                   }`}
@@ -1865,6 +1900,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 type="button"
                 data-testid="shorts-prev-btn"
                 onClick={() => {
+                  pauseVideoPlayback();
                   setActiveShortIdx((i) => (i - 1 + shortsList.length) % shortsList.length);
                   setShortCueIdx(0);
                   setShortDictationResult(null);
@@ -1881,6 +1917,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 type="button"
                 data-testid="shorts-next-btn"
                 onClick={() => {
+                  pauseVideoPlayback();
                   setActiveShortIdx((i) => (i + 1) % shortsList.length);
                   setShortCueIdx(0);
                   setShortDictationResult(null);
@@ -1898,6 +1935,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             <div className="lg:col-span-5 flex justify-center">
               <div className="relative w-full max-w-[360px] aspect-[9/16] rounded-3xl overflow-hidden border border-white/20 bg-slate-950 shadow-xl flex flex-col justify-between">
                 <iframe
+                  ref={iframeRef}
                   title={activeShortLesson.title}
                   src={`https://www.youtube-nocookie.com/embed/${activeShortLesson.videoId}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1`}
                   className="absolute inset-0 w-full h-full object-cover opacity-85"
@@ -1973,7 +2011,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/15">
                     <button
                       type="button"
-                      onClick={() => void speakChineseAsync(activeShortCue.text, 0.9)}
+                      onClick={() => { pauseVideoPlayback(); void speakChineseAsync(activeShortCue.text); }}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:underline cursor-pointer"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1984,7 +2022,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                         <button
                           key={c.id}
                           type="button"
-                          onClick={() => setShortCueIdx(cIdx)}
+                          onClick={() => { pauseVideoPlayback(); setShortCueIdx(cIdx); }}
                           className={`h-2 rounded-full transition-all cursor-pointer ${
                             cIdx === shortCueIdx ? 'w-6 bg-amber-400' : 'w-2 bg-white/40'
                           }`}
@@ -2333,7 +2371,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   role="tab"
                   aria-selected={active}
                   data-testid={`openquiz-mode-${mKey}`}
-                  onClick={() => setLearningMode(mKey)}
+                  onClick={() => { pauseVideoPlayback(); setLearningMode(mKey); }}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium transition-colors cursor-pointer ${
                     active ? 'bg-surface text-ink shadow-(--ds-shadow-flat)' : 'text-ink-muted hover:text-ink'
                   }`}
@@ -2544,11 +2582,11 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-xs">
                     <div className="flex items-center gap-1">
                       <span className="text-ink-muted">Tốc độ:</span>
-                      {[0.5, 0.75, 1.0, 1.25].map((spd) => (
+                      {Array.from(new Set([0.5, 0.75, 1.0, 1.25, getPreferredSpeechRate()])).sort((a, b) => a - b).map((spd) => (
                         <button
                           key={spd}
                           type="button"
-                          onClick={() => setPlaybackSpeed(spd)}
+                          onClick={() => { pauseVideoPlayback(); setPlaybackSpeed(spd); }}
                           className={`rounded-lg px-2 py-0.5 font-semibold cursor-pointer ${
                             playbackSpeed === spd
                               ? 'bg-primary text-on-primary'
@@ -2561,10 +2599,18 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {!social && (
+                        <select aria-label="Nguồn âm thanh khi phát câu" value={modelVoice ? 'model' : 'video'}
+                          className="min-h-9 rounded-lg bg-surface-2 px-2 font-semibold text-ink"
+                          onChange={event => { pauseVideoPlayback(); setModelVoice(event.target.value === 'model'); }}>
+                          <option value="video">Âm gốc</option>
+                          <option value="model">Giọng mẫu</option>
+                        </select>
+                      )}
                       <button
                         type="button"
                         aria-pressed={loopCurrentCue}
-                        onClick={() => setLoopCurrentCue((v) => !v)}
+                        onClick={() => { pauseVideoPlayback(); setLoopCurrentCue((v) => !v); }}
                         className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold cursor-pointer ${
                           loopCurrentCue
                             ? 'bg-primary text-on-primary'
@@ -2766,7 +2812,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                     onClose={() => {
                       const resume = lookupToken.wasPlayingBeforeLookup;
                       setLookupToken(null);
-                      if (resume) {
+                      if (resume && (social || modelVoice || loopCurrentCue || learningMode === 'dictation')) {
+                        playCueSegment(currentCue, learningMode === 'dictation');
+                      } else if (resume) {
                         sendYouTubePlayerCommand('playVideo');
                         setIsVideoPlaying(true);
                       }
@@ -3008,6 +3056,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                               type="button"
                               data-testid={`openquiz-cloze-option-${oIdx}`}
                               onClick={() => {
+                                pauseVideoPlayback();
                                 setClozeSelectedWord(opt);
                                 void speakWordWithContext(opt, currentCue.text, 'normal');
                                 if (opt === currentCueCloze.targetWord && !dictationInput) {

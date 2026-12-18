@@ -30,7 +30,8 @@ import {
   type HanziCharInfo,
 } from '../../utils/hanziDecompClient';
 import { findGrammarForWord } from '../../utils/grammarSearch';
-import { speakChinese } from '../../utils/speech';
+import { getSlowSpeechRate, speakChinese } from '../../utils/speech';
+import { HanziiLookup } from './HanziiLookup';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { MiZiGeBackdrop } from '../ui/MiZiGe';
 import { CURATED_LEXICON_ENTRIES } from '../../services/lexiconDb';
@@ -401,6 +402,7 @@ export function WordDetailCard({
                 {formatDefinition(meanings[0] || entry.meaning)}
               </p>
 
+              <HanziiLookup word={entry.hanzi} />
               {lexicon?.pinyinNormalized && (
                 <p className="text-[11px] text-ink-subtle max-lg:order-2">
                   Mã tra nhanh: <code className="font-mono">{lexicon.pinyinNormalized.noTone}</code> ·{' '}
@@ -740,7 +742,7 @@ export function WordDetailCard({
                     </div>
                     <button
                       type="button"
-                      onClick={() => speakChinese(ex.hanzi, 1.0)}
+                      onClick={() => speakChinese(ex.hanzi)}
                       aria-label={`Nghe câu ví dụ: ${ex.hanzi}`}
                       className="w-9 h-9 rounded-full bg-primary-soft text-primary hover:bg-primary hover:text-on-primary grid place-items-center shrink-0 transition-colors cursor-pointer"
                     >
@@ -851,7 +853,7 @@ export function WordDetailCard({
                         type="button"
                         onClick={() =>
                           speakChinese(
-                            reading.contextWords[0]?.replace(/\s*\(.*?\)/g, '') || entry.hanzi
+                            reading.contextWords[0]?.replace(/\s*\(.*?\)/g, '').trim() || entry.hanzi
                           )
                         }
                         className="inline-flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer"
@@ -1286,7 +1288,7 @@ export function WordDetailCard({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => speakChinese(ex.hanzi, 1.0)}
+                  onClick={() => speakChinese(ex.hanzi)}
                   aria-label={`Nghe câu ví dụ: ${ex.hanzi}`}
                   className="w-9 h-9 rounded-full bg-primary-soft text-primary hover:bg-primary hover:text-on-primary grid place-items-center transition-colors cursor-pointer"
                 >
@@ -1294,11 +1296,11 @@ export function WordDetailCard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => speakChinese(ex.hanzi, 0.75)}
+                  onClick={() => speakChinese(ex.hanzi, getSlowSpeechRate())}
                   className="h-9 px-2 rounded-full bg-surface text-[11px] font-semibold text-ink-muted hover:text-primary border border-border cursor-pointer"
-                  title="Nghe chậm 0.75x"
+                  aria-label={`Nghe chậm câu ví dụ ${ex.hanzi}`}
                 >
-                  0.75x
+                  Chậm
                 </button>
               </div>
             </div>

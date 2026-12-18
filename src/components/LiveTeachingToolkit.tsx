@@ -41,7 +41,7 @@ import {
   getStoredStudentRoster,
   STORAGE_KEY_STUDENTS,
 } from './classroom/classroomRosterData';
-import { cancelChineseSpeech, getSpeechGeneration, playGentleChime, speakChinese, speakChineseAsync } from '../utils/speech';
+import { cancelChineseSpeech, getSpeechGeneration, getSlowSpeechRate, playGentleChime, speakChinese, speakChineseAsync } from '../utils/speech';
 import {
   ClassroomMiniGameMode,
   DictationEvaluationResult,
@@ -147,14 +147,14 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
 
   async function playCadence(hanzi: string) {
     let failed = false;
-    const first = speakChineseAsync(hanzi, 0.92, { onUnavailable: () => { failed = true; } });
+    const first = speakChineseAsync(hanzi, undefined, { onUnavailable: () => { failed = true; } });
     const generation = getSpeechGeneration();
     cadence.current = generation;
     await first;
     if (failed || cadence.current !== generation || generation !== getSpeechGeneration()) return;
     await new Promise(resolve => window.setTimeout(resolve, 420));
     if (cadence.current !== generation || generation !== getSpeechGeneration()) return;
-    speakChinese(hanzi, 0.65);
+    speakChinese(hanzi, getSlowSpeechRate());
     cadence.current = getSpeechGeneration();
   }
 
@@ -499,7 +499,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                   setDictationEval(null);
                   setDictationBonusBanner(null);
                   setIsDictationOpen(true);
-                  speakChinese(currentSlide.hanzi, 0.9);
+                  speakChinese(currentSlide.hanzi);
                 }}
                 className="w-full flex items-center justify-between gap-2 h-10 px-2.5 rounded-xl hover:bg-surface-2 text-ink text-sm transition-colors cursor-pointer"
               >
@@ -1561,7 +1561,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     <button
                       type="button"
                       data-testid="dictation-play-context-btn"
-                      onClick={() => speakChinese(currentDictationItem.exampleHanzi, 0.85)}
+                      onClick={() => speakChinese(currentDictationItem.exampleHanzi)}
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
                     >
                       <span>Đọc câu ngữ cảnh</span>
@@ -1637,7 +1637,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                         onClick={() => {
                           setIsDictationRevealed((v) => !v);
                           if (!isDictationRevealed) {
-                            speakChinese(currentDictationItem.hanzi, 0.9);
+                            speakChinese(currentDictationItem.hanzi);
                           }
                         }}
                         className="shrink-0 px-3 py-2 rounded-xl bg-primary-soft hover:bg-surface-2 text-ink border border-border-strong/50 text-xs font-bold cursor-pointer whitespace-nowrap"
@@ -1724,7 +1724,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     setIsDictationRevealed(false);
                     setDictationEval(null);
                     setDictationBonusBanner(null);
-                    speakChinese(dictationDeck[prevIdx].hanzi, 0.9);
+                    speakChinese(dictationDeck[prevIdx].hanzi);
                   }}
                   className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-surface border border-primary/20 text-xs font-bold text-ink cursor-pointer whitespace-nowrap"
                 >
@@ -1733,7 +1733,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                 </button>
 
                 <span className="hidden sm:inline text-xs font-semibold text-ink-muted truncate">
-                  Mẹo: “Nghe thường rồi chậm” phát âm tốc độ thường (0.9x) kèm chậm (0.6x)
+                  Lượt đầu theo tốc độ đã chọn, lượt sau chậm hơn.
                 </span>
 
                 <button
@@ -1746,7 +1746,7 @@ export const LiveTeachingToolkit: React.FC<LiveTeachingToolkitProps> = ({
                     setIsDictationRevealed(false);
                     setDictationEval(null);
                     setDictationBonusBanner(null);
-                    speakChinese(dictationDeck[nextIdx].hanzi, 0.9);
+                    speakChinese(dictationDeck[nextIdx].hanzi);
                   }}
                   className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
