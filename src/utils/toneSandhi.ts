@@ -1,3 +1,4 @@
+import { isLayoutGap } from './mandarinPhrasing';
 import { alignPinyinToChars, changeSyllableTone, getPinyinTone } from './pinyinSyllables';
 
 export interface ToneSandhiRuleHit {
@@ -39,7 +40,7 @@ export function analyzeConnectedTones(hanzi: string, readings: readonly string[]
   const spoken = [...readings];
   const sandhiRules: ToneSandhiRuleHit[] = [];
   const connected = matches.map((m, i) =>
-    i + 1 < matches.length && /^[ \t\u3000]*$/.test(hanzi.slice(m.index + m[0].length, matches[i + 1].index))
+    i + 1 < matches.length && isLayoutGap(hanzi.slice(m.index + m[0].length, matches[i + 1].index))
   );
   const result = { citation, spoken, sandhiRules, connected };
   if (chars.length !== readings.length) return result;

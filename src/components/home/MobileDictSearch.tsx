@@ -15,6 +15,7 @@ export function MobileDictSearch({ includeTeacher = false }: { includeTeacher?: 
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
+  const [active, setActive] = useState(false);
   const [composing, setComposing] = useState(false);
   const [result, setResult] = useState<LookupResult | null>(null);
   const [retry, setRetry] = useState(0);
@@ -23,7 +24,7 @@ export function MobileDictSearch({ includeTeacher = false }: { includeTeacher?: 
   const q = composing ? '' : query.trim();
   const dictionaryPath = '/tu-dien?q=' + encodeURIComponent(q);
   const pages = useMemo(() => {
-    if (q.length < 3 && !hasHanzi(q)) return [];
+    if (q.length < 3 && !/^3d$/i.test(q) && !hasHanzi(q)) return [];
     return searchPages(q, includeTeacher, 2);
   }, [q, includeTeacher]);
 
@@ -69,7 +70,14 @@ export function MobileDictSearch({ includeTeacher = false }: { includeTeacher?: 
 
   const hits = result?.query === q ? result.hits : undefined;
   return (
-    <section className="lg:hidden space-y-2" data-testid="home-mobile-dict-search" aria-label="Tìm nhanh">
+    <section className="lg:hidden space-y-2" data-testid="home-mobile-dict-search" aria-label="Tìm nhanh"
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActive(false); }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+        changeQuery('');
+        input.current?.focus();
+        setActive(false);
+      }}>
       <div className="flex h-12 items-center gap-1 rounded-2xl border border-border bg-surface pl-4 pr-1 shadow-(--ds-shadow-card) has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-focus">
         <Search className="mr-1 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
         <input
@@ -77,15 +85,16 @@ export function MobileDictSearch({ includeTeacher = false }: { includeTeacher?: 
           type="search"
           enterKeyHint="search"
           value={query}
+          onFocus={() => setActive(true)}
+          onClick={() => setActive(true)}
           onChange={e => changeQuery(e.target.value)}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === 'Enter' && q) navigate(dictionaryPath);
-            if (event.key === 'Escape') changeQuery('');
           }}
-          placeholder="Tìm từ, tính năng…"
+          placeholder="Tra từ, tìm tính năng…"
           aria-label="Tra từ, pinyin hoặc tìm tính năng"
           data-testid="home-mobile-dict-input"
           className="h-full min-w-0 flex-1 bg-transparent text-base text-ink focus-visible:outline-none! focus-visible:shadow-none! placeholder:text-ink-subtle [&::-webkit-search-cancel-button]:hidden"
@@ -111,6 +120,13 @@ export function MobileDictSearch({ includeTeacher = false }: { includeTeacher?: 
           </button>
         )}
       </div>
+      {active && !query && !listening && !voiceError && (
+        <nav className="overview-suggestions" aria-label="Mở nhanh">
+          <Link to="/shadowing?city=beijing">Nhập vai 3D</Link>
+          <Link to="/doc">Đọc truyện</Link>
+          <Link to="/van-hoc">Ngữ pháp</Link>
+        </nav>
+      )}
       {(listening || voiceError) && (
         <p role="status" className="px-2 text-sm text-ink-muted">
           {listening ? 'Đang nghe… Hãy đọc từ tiếng Trung.' : voiceError}

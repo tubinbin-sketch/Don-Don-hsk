@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import express from 'express';
@@ -7,7 +7,6 @@ import {
   setAppCheckVerifierForTest,
   setFirebaseTokenVerifierForTest,
 } from '../../server/middleware/authAndRateLimitMiddleware';
-import type { ShortcutSnapshot } from './shortcutModel';
 
 function testStore() {
   const docs = new Map<string, unknown>();
@@ -30,7 +29,7 @@ function testStore() {
   type Ref = ReturnType<ReturnType<typeof collection>['doc']>;
   const tx = {
     get: (ref: Ref) => ref.get(),
-    set(ref: Ref, value: ShortcutSnapshot) {
+    set(ref: Ref, value: unknown) {
       docs.set(ref.path, value);
       writes++;
     },
@@ -43,7 +42,7 @@ function testStore() {
   return store;
 }
 
-test('Đồng bộ lối tắt qua API riêng của tài khoản', async t => {
+async function learningApi(t: TestContext, endpoint: 'shortcuts' | 'sync') {
   const app = express();
   app.use(express.json());
   const store = testStore();
@@ -70,7 +69,7 @@ test('Đồng bộ lối tắt qua API riêng của tài khoản', async t => {
   await once(server, 'listening');
   const addr = server.address();
   assert.ok(addr && typeof addr === 'object');
-  const url = 'http://127.0.0.1:' + addr.port + '/api/learning/shortcuts';
+  const url = 'http://127.0.0.1:' + addr.port + '/api/learning/' + endpoint;
 
   async function post(body: unknown, token = 'first', appCheck = 'test-app') {
     const res = await fetch(url, {
@@ -85,6 +84,11 @@ test('Đồng bộ lối tắt qua API riêng của tài khoản', async t => {
     assert.equal(res.headers.get('cache-control'), 'private, no-store');
     return { status: res.status, data: await res.json().catch(() => null) };
   }
+  return { store, post };
+}
+
+test('Đồng bộ lối tắt qua API riêng của tài khoản', async t => {
+  const { store, post } = await learningApi(t, 'shortcuts');
   const student = { role: 'student' };
   const initial = { ...student, ids: ['tones', 'flashcard'], revision: 0 };
   const saved = { ids: initial.ids, revision: 1 };
@@ -143,4 +147,94 @@ test('Đồng bộ lối tắt qua API riêng của tài khoản', async t => {
     assert.equal((await post(initial, 'second')).status, 503);
     assert.equal(store.writes, before);
   });
+});
+
+test('Đồng bộ gia sư chỉ nhận phiên Firebase và App Check hợp lệ', async t => {
+  const { store, post } = await learningApi(t, 'sync');
+  const body = { tutor: { answers: [], exams: [] } };
+  assert.equal((await post(body, '')).status, 401);
+  assert.equal((await post(body, 'invalid')).status, 401);
+  assert.equal((await post(body, 'first', 'invalid')).status, 401);
+  for (const tutor of [null, [], 'unexpected', { history: 'x'.repeat(60000) }]) {
+    assert.equal((await post({ tutor })).status, 400);
+  }
+  assert.equal(store.writes, 0);
+  store.offline = true;
+  assert.equal((await post(body)).status, 503);
+  assert.equal(store.writes, 0);
+});
+
+test('Gia sư lưu đúng tài khoản, loại câu nháp và giữ dữ liệu khi máy cũ đồng bộ', async t => {
+  const { store, post } = await learningApi(t, 'sync');
+  const at = Date.now() - 5000;
+  const answer = { word: '水', mode: 'listen', missed: true, at };
+  const skill = { skill: 'reading', correct: 2, total: 3 };
+  const exam = { id: 'hsk1-de-1', level: 1, max: 200, score: 125, pass: 120, at, skills: [skill] };
+  const selected = { level: 1, at };
+  const expected = { answers: [answer], exams: [exam], selected };
+  const a = 'users/account-a/private/journey';
+  const b = 'users/account-b/private/journey';
+  const saved = await post({
+    uid: 'account-b', stamps: [1],
+    tutor: {
+      uid: 'account-b', history: ['private'], selected: { ...selected, email: 'private' },
+      answers: [{ ...answer, sentence: 'private', replyText: 'private' }],
+      exams: [{ ...exam, answers: ['private'], skills: [{ ...skill, response: 'private' }] }],
+    },
+  });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.data.tutor, expected);
+  assert.deepEqual(saved.data.journey.stamps, [1]);
+  assert.equal(saved.data.journey.uid, undefined);
+  assert.equal(saved.data.journey.tutor, undefined);
+  assert.deepEqual(store.docs.get(a), { ...saved.data.journey, tutor: expected });
+  assert.equal(store.docs.has(b), false);
+  const other = await post({ tutor: { answers: [], exams: [] } }, 'second');
+  assert.equal(other.status, 200);
+  assert.deepEqual(other.data.tutor, { answers: [], exams: [] });
+  assert.deepEqual(other.data.journey.stamps, []);
+
+  // An older client sends only a Journey, without tutor history.
+  const legacy = await post({ stamps: [3] });
+  assert.equal(legacy.status, 200);
+  assert.deepEqual(legacy.data.journey.stamps, [1, 3]);
+  assert.equal(legacy.data.tutor, undefined);
+  assert.equal(legacy.data.journey.tutor, undefined);
+  const restored = await post({ tutor: { answers: [], exams: [] } });
+  assert.deepEqual(restored.data.tutor, expected);
+  assert.deepEqual(restored.data.journey.stamps, [1, 3]);
+});
+
+test('Hai máy hợp nhất lịch sử theo thời gian, gửi lại không ghi trùng, máy cũ không hồi sinh dữ liệu đã xóa', async t => {
+  const { store, post } = await learningApi(t, 'sync');
+  const at = Date.now() - 5000;
+  const early = { word: '茶', mode: 'character', missed: true, at };
+  const late = { ...early, missed: false, at: at + 1000 };
+  const selected = { level: 2, at: late.at };
+  const exam = {
+    id: 'hsk2-de-1', level: 2, score: 160, max: 200, pass: 120, at,
+    skills: [{ skill: 'listening', correct: 4, total: 5 }],
+  };
+  const phone = { tutor: { answers: [late], exams: [exam], selected } };
+  const laptop = { tutor: { answers: [early], exams: [exam], selected: { level: 1, at } } };
+  assert.equal((await post(phone)).status, 200);
+  const merged = await post(laptop);
+  assert.equal(merged.status, 200);
+  assert.deepEqual(merged.data.tutor, { answers: [early, late], exams: [exam], selected });
+  const before = store.writes;
+  assert.deepEqual(await post(phone), merged);
+  assert.deepEqual(await post(laptop), merged);
+  assert.equal(store.writes, before);
+
+  const clearedAt = at + 2000;
+  const cleared = await post({ tutor: { answers: [], exams: [], clearedAt } });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.data.tutor.clearedAt, clearedAt);
+  const stale = await post(laptop);
+  assert.deepEqual(stale.data.tutor, { answers: [], exams: [], clearedAt });
+  const next = { ...early, at: clearedAt + 1 };
+  const fresh = await post({ tutor: { answers: [early, next], exams: [exam] } });
+  assert.deepEqual(fresh.data.tutor.answers, [next]);
+  assert.deepEqual(fresh.data.tutor.exams, []);
+  assert.equal(fresh.data.tutor.clearedAt, clearedAt);
 });

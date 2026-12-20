@@ -235,14 +235,13 @@ export function speakChineseAsync(
   const generation = speechGeneration;
   const speed = Number.isFinite(rate) ? Math.max(0.45, Math.min(1.5, rate)) : preferredSpeechRate;
   const recording = lessonRecording(text);
-  const phrases = mandarinPhrases(text, speed);
+  const phrases = mandarinPhrases(text, speed, { keepTogether: !!recording });
   if (!phrases.length) return Promise.resolve();
 
   // Keep a full-length recording intact. Otherwise play complete sentences
   // sequentially under one cancellation token and one speaking indicator.
-  if (phrases.length === 1 || recording) {
-    const phrase = phrases.length === 1 ? phrases[0] : { text, offsets: [] };
-    return playPhrase(phrase, recording, speed, opts, generation, true);
+  if (phrases.length === 1) {
+    return playPhrase(phrases[0], recording, speed, opts, generation, true);
   }
   return playPassage(phrases, speed, opts, generation);
 }
@@ -274,6 +273,7 @@ function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
 
   return new Promise<void>((resolve) => {
     let done = false;
+    let started = false;
     let player: HTMLAudioElement | null = null;
     let cancelWait: (() => void) | undefined;
     const live = () => !done && generation === speechGeneration;
@@ -310,15 +310,9 @@ function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
     }
     function device(voice: SpeechSynthesisVoice, fallback: () => void) {
       if (!live()) return;
-      let started = false;
       function retry() {
         if (!live()) return;
-        // When a network voice fails before speaking, try a local Mandarin
-        // voice. Never switch to an unselected cloud voice or replay mid-sentence.
-        if (!started && !url && !voice.localService) {
-          const local = selectBestChineseVoice(readBrowserVoices().filter(v => v.localService));
-          if (local) return device(local, fallback);
-        }
+        if (started) return unavailable();
         fallback();
       }
       try {
@@ -347,6 +341,7 @@ function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
       const failed = () => {
         if (!player || !live()) return;
         stopClip();
+        if (started) return unavailable();
         fallback();
       };
       try {
@@ -356,6 +351,7 @@ function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
         player.onended = finish;
         player.onplaying = () => {
           if (!live() || !player) return;
+          started = true;
           player.onplaying = null;
           const ms = player.duration * 1000 / speed;
           opts.onStart?.(Number.isFinite(ms) && ms > 0 ? Math.round(ms) : undefined);
@@ -367,14 +363,16 @@ function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
 
     // Chrome may expose an empty list at first. Never let the OS substitute
     // its default language before the Mandarin voices have loaded.
-    function withVoice(next: (voice: SpeechSynthesisVoice | null) => void) {
+    function withVoice(next: (voice: SpeechSynthesisVoice | null) => void, clipAvailable = false) {
       if (!synth?.getVoices) return next(null);
       const voices = readBrowserVoices();
       const choose = (list: SpeechSynthesisVoice[]) => selectBestChineseVoice(
         typeof navigator !== 'undefined' && navigator.onLine === false
           ? list.filter(v => v.localService) : list
       );
-      if (voices.length) return next(choose(voices));
+      // Some WebViews announce English voices first, then Mandarin.
+      const voice = choose(voices);
+      if (voice || (clipAvailable && voices.length)) return next(voice);
       const ready = (final = false) => {
         if (!live() || !cancelWait) return;
         const voice = choose(readBrowserVoices());
@@ -391,15 +389,29 @@ function playPhrase(phrase: SpeechPhrase, url: string | null, speed: number,
       };
     }
 
+    // Try each eligible source at most once. A failed network voice
+    // may use a local Mandarin voice, never a second cloud provider.
+    function localFallback() {
+      const local = selectBestChineseVoice(readBrowserVoices().filter(v => v.localService));
+      if (local) device(local, unavailable);
+      else unavailable();
+    }
+    function voiceAfterClip(voice: SpeechSynthesisVoice | null) {
+      if (voice) device(voice, voice.localService ? unavailable : localFallback);
+      else unavailable();
+    }
+
     stopActiveAudio = finish;
     notifySpeakingState(true);
     if (!preference && url) {
-      clip(() => withVoice(voice => voice ? device(voice, unavailable) : unavailable()));
+      clip(() => withVoice(voiceAfterClip));
     } else {
       withVoice(voice => {
-        if (voice && (voice.name === preference || !url)) device(voice, () => clip(unavailable));
-        else clip(() => voice ? device(voice, unavailable) : unavailable());
-      });
+        if (voice && voice.name === preference) {
+          device(voice, () => clip(voice.localService ? unavailable : localFallback));
+        } else if (url) clip(() => voice ? voiceAfterClip(voice) : withVoice(voiceAfterClip));
+        else voiceAfterClip(voice);
+      }, !!url);
     }
   });
 }

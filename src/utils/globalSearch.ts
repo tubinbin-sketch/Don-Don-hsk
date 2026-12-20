@@ -195,6 +195,20 @@ export const SITE_PAGES: SitePage[] = [
     keywords: ['cham viet', 'bai viet', 'dat cau', 'sua cau'],
   },
   {
+    id: 'tutor',
+    title: 'Gia sư cá nhân',
+    subtitle: 'Ôn từ hay nhầm và đặt câu với AI',
+    path: '/?muc=gia-su',
+    keywords: ['gia su', 'gia su ai', 'ai chua cau', 'chua cau', 'sua cau ai', 'dat cau', 'on tu sai', 'on tu hay nham', 'tutor'],
+  },
+  {
+    id: 'city-roleplay',
+    title: 'Nhập vai 3D',
+    subtitle: 'Nghe và đáp khi gọi món ở Bắc Kinh',
+    path: '/shadowing?city=beijing',
+    keywords: ['nhap vai', 'hoi thoai 3d', '3d', '3 d', 'goi mon', 'bac kinh', 'nghe va dap', 'roleplay'],
+  },
+  {
     id: 'studyroom',
     title: 'Học cùng bạn',
     subtitle: 'Tạo phòng hoặc tham gia phòng học',

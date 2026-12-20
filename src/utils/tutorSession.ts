@@ -1,6 +1,7 @@
 import type { VocabSlide } from '../data/chineseData';
 import type { SrsWordRecord } from './hskStudyHelpers';
 import type { DrillMode, Recall } from './tutorProgress';
+import { wordMemory } from './tutorCoach';
 import { recordingFor } from './recordingCatalog';
 
 export type TutorWord = Pick<VocabSlide, 'hanzi' | 'pinyin' | 'meaning' | 'exampleHanzi' | 'exampleMeaning' | 'hskLevel'>;
@@ -23,26 +24,30 @@ function shuffled<T>(items: T[], random: () => number) {
 export function makeSession(slides: TutorWord[], records: Record<string, SrsWordRecord>, history: Recall[],
   level: number, focus: string, random = Math.random, now = Date.now()): TutorQuestion[] {
   const seen = new Set<string>();
-  const last = new Map(history.map(row => [row.word, row]));
+  const { memory } = wordMemory(history, now);
   const srs = new Map(Object.values(records).filter(Boolean).map(row => [row.hanzi, row]));
   const candidates = slides.flatMap(word => {
     const key = word.hanzi;
     if (!/^\p{Script=Han}{1,16}$/u.test(key) || seen.has(key) || !shortMeaning(word)) return [];
     seen.add(key);
-    const recall = last.get(key);
+    const state = memory.get(key);
+    const recall = state?.last;
     const card = srs.get(key);
     const atLevel = Number(word.hskLevel?.match(/\d+/)?.[0]) === level;
     const due = !!card && card.nextReviewTimestamp > 0 && card.nextReviewTimestamp <= now;
     const mistake = card?.inMistakeBook || card?.rating === 'forgot' || card?.rating === 'again';
-    const priority = recall?.missed ? 6 : recall && now - recall.at < 86400000 ? 0
-      : mistake ? 5 : due ? 4 : atLevel && !recall ? 3 : !recall ? 2 : 1;
-    const reason = ['Củng cố từ vừa ôn', 'Ôn lại sau một ngày', 'Từ trong bộ học',
-      'Từ ở mức HSK ' + level, 'Thẻ đã đến hạn ôn', 'Từ khó trong Flashcard', 'Bạn đã nhầm từ này lần trước'][priority];
-    return [{ word, priority, reason, at: recall?.at ?? 0 }];
+    const spaced = state && state.next <= now;
+    const priority = recall?.missed ? 7 : state && !spaced ? 0
+      : mistake ? 6 : due ? 5 : spaced ? 4 : atLevel ? 3 : 2;
+    const reason = ['Củng cố từ vừa ôn', '', 'Từ trong bộ học',
+      'Từ ở mức HSK ' + level, 'Đến lịch ôn cách quãng', 'Thẻ đã đến hạn ôn', 'Từ khó trong Flashcard',
+      state && state.errors > 1 ? 'Bạn đã nhầm từ này ' + state.errors + ' lần' : 'Bạn đã nhầm từ này lần trước'][priority];
+    const repeat = recall?.missed && (state?.errors ?? 0) >= 2 ? recall.mode : undefined;
+    return [{ word, priority, reason, repeat, errors: priority === 7 ? state?.errors ?? 0 : 0, at: state?.next ?? 0 }];
   });
-  const sorted = candidates.sort((a, b) => b.priority - a.priority || a.at - b.at);
+  const sorted = candidates.sort((a, b) => b.priority - a.priority || b.errors - a.errors || a.at - b.at);
   const round: TutorQuestion[] = [];
-  for (const { word, reason } of sorted) {
+  for (const { word, reason, repeat } of sorted) {
     const options = [word];
     const used = new Set(senses(word));
     for (const other of shuffled(sorted.slice(0, 40), random)) {
@@ -53,8 +58,8 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
     }
     if (options.length < 2) continue;
     const modes: DrillMode[] = focus === 'listening' ? ['listen', 'meaning', 'listen', 'character']
-      : focus === 'writing' ? ['character', 'meaning', 'character', 'listen'] : ['meaning', 'listen', 'character'];
-    let mode = modes[round.length % modes.length];
+      : focus === 'reading' || focus === 'writing' ? ['character', 'meaning', 'character', 'listen'] : ['meaning', 'listen', 'character'];
+    let mode = repeat ?? modes[round.length % modes.length];
     if (mode === 'listen' && !recordingFor(word.hanzi, 'xiaoxiao')) mode = 'meaning';
     round.push({ word, reason, mode, choices: shuffled(options, random) });
     if (round.length === 5) break;

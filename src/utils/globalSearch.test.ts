@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SITE_PAGES, foldForSearch, searchSite } from './globalSearch';
+import { SITE_PAGES, foldForSearch, searchPages, searchSite } from './globalSearch';
 import { READING_PASSAGES } from '../data/readingLibrary';
 
 const SLIDES = [
@@ -57,6 +57,25 @@ test('tìm theo việc cần làm, mở thẳng bài học và đúng mục trê
     ['luyen de HSK4', '/luyen-tap/sach/4'],
     ['HSK 6', '/luyen-tap/sach/6'],
   ]) assert.equal(run(query).pages[0]?.path, path, query);
+});
+
+test('ô tìm chung và hai gợi ý trên điện thoại mở đúng gia sư và nhập vai 3D', () => {
+  for (const [path, queries] of [
+    ['/?muc=gia-su', ['Gia sư cá nhân', 'gia su', 'AI  CHỮA CÂU', 'chua cau', 'ôn từ sai', 'đặt câu với AI']],
+    ['/shadowing?city=beijing', ['Nhập vai 3D', 'nhap vai', 'hội thoại 3D', '3D', 'gọi món', 'nghe va dap']],
+  ] as const) {
+    for (const query of queries) {
+      assert.equal(run(query).pages[0]?.path, path, query);
+      assert.equal(searchPages(query, false, 2)[0]?.path, path, query);
+    }
+  }
+});
+
+test('các từ khóa dùng chung vẫn ưu tiên bài viết HSK và mục hội thoại cũ', () => {
+  assert.deepEqual(searchPages('đặt câu', false, 2).map(p => p.id), ['practice-writing', 'tutor']);
+  assert.equal(searchPages('hội thoại')[0]?.id, 'shadowing-todaii');
+  assert.equal(searchPages('ghép câu')[0]?.id, 'practice-builder');
+  assert.equal(searchPages('nhập vai trò giáo viên').length, 0);
 });
 
 test('tên tính năng không khớp nhầm từ trong từ khác hay số cấp không có', () => {

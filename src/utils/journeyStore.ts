@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { currentFirebaseUid, loadFirebase } from '../firebaseClient';
 import { getStudentSrsStorageKey } from './hskStudyHelpers';
+import { applyTutorProgress, readTutorProgress, tutorKey, tutorPending } from './tutorProgress';
 import { mergeJourney, outfits, type Journey } from './journey';
 
 export const journeyEvent = 'dondon-passport-change';
@@ -80,8 +81,9 @@ export function useJourneySync(uid: string | null) {
   useEffect(() => {
     window.dispatchEvent(new Event(journeyEvent));
     if (!uid) { announce('device'); return; }
+    const owner = tutorKey();
     const controller = new AbortController();
-    const valid = () => !controller.signal.aborted && currentFirebaseUid() === uid;
+    const valid = () => !controller.signal.aborted && currentFirebaseUid() === uid && tutorKey() === owner;
     let timer = 0, busy = false, queued = false, failures = 0;
     const schedule = () => {
       if (!valid()) return;
@@ -101,7 +103,7 @@ export function useJourneySync(uid: string | null) {
         if (!valid() || auth.currentUser !== user) return;
         const response = await fetch('/api/learning/sync', {
           method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify(readJourney()), signal: controller.signal,
+          body: JSON.stringify({ ...readJourney(), tutor: readTutorProgress(owner) }), signal: controller.signal,
         });
         if (!response.ok) throw new Error('Sync unavailable');
         const remote = await response.json();
@@ -109,6 +111,7 @@ export function useJourneySync(uid: string | null) {
         const local = readJourney();
         const merged = mergeJourney(remote.journey, local);
         if (JSON.stringify(local) !== JSON.stringify(merged)) persist(merged);
+        if (!remote.tutor || !applyTutorProgress(owner, remote.tutor, true)) throw new Error('Tutor sync unavailable');
         failures = 0;
         announce('saved');
       } catch {
@@ -125,12 +128,14 @@ export function useJourneySync(uid: string | null) {
     schedule();
     window.addEventListener('online', schedule);
     window.addEventListener(pending, schedule);
+    window.addEventListener(tutorPending, schedule);
     document.addEventListener('visibilitychange', resume);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
       window.removeEventListener('online', schedule);
       window.removeEventListener(pending, schedule);
+      window.removeEventListener(tutorPending, schedule);
       document.removeEventListener('visibilitychange', resume);
     };
   }, [uid]);

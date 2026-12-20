@@ -18,11 +18,12 @@ export function Phrase({ text, meaning, pinyin }: { text: string; meaning: strin
   </div>;
 }
 
-export function TutorWriting({ words, start, scope, focus, level }: {
-  words: TutorWord[]; start: TutorWord; scope: string; focus: string; level: number;
+export function TutorWriting({ words, start, scope, focus, level, drafts }: {
+  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focus: string; level: number;
 }) {
   const [word, select] = useState(start);
-  const [sentence, write] = useState('');
+  const [sentence, write] = useState(() => drafts?.get(start.hanzi) ?? '');
+  const input = useRef<HTMLTextAreaElement>(null);
   const [feedback, setFeedback] = useState<Feedback>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,12 +66,16 @@ export function TutorWriting({ words, start, scope, focus, level }: {
     <div className="tutor-actions" role="group" aria-label="Chọn từ để đặt câu">
       {words.map(w => <button type="button" lang="zh-Hans" key={w.hanzi} disabled={busy}
         className="font-hanzi" aria-pressed={w === word}
-        onClick={() => { select(w); setFeedback(undefined); setError(''); }}>{w.hanzi}</button>)}
+        onClick={() => {
+          if (w === word) return;
+          select(w); write(drafts?.get(w.hanzi) ?? ''); setFeedback(undefined); setError('');
+        }}>{w.hanzi}</button>)}
     </div>
     <Phrase text={word.hanzi} pinyin={word.pinyin} meaning={word.meaning}/>
     <label htmlFor="tutor-draft">Câu tiếng Trung của bạn</label>
-    <textarea id="tutor-draft" lang="zh-Hans" className="font-hanzi" rows={3} autoComplete="off"
+    <textarea ref={input} id="tutor-draft" lang="zh-Hans" className="font-hanzi" rows={3} autoComplete="off"
       readOnly={busy} maxLength={220} value={sentence} onChange={e => {
+        drafts?.set(word.hanzi, e.target.value);
         write(e.target.value); setError(''); setFeedback(undefined);
       }}/>
     <p className="tutor-note" aria-live="polite">{sentence.trim() && (issue || 'Câu đã có từ cần luyện.')}</p>
@@ -86,6 +91,10 @@ export function TutorWriting({ words, start, scope, focus, level }: {
         <h3>Gợi ý từ AI</h3>
         <p>{feedback.replyText}</p>
         <Phrase text={feedback.chinesePhrase} pinyin={feedback.pinyinPhrase} meaning={feedback.vietnamesePhrase}/>
+        <button type="button" className="tutor-redraft" onClick={() => {
+          input.current?.focus();
+          input.current?.select();
+        }}>Viết lại theo gợi ý</button>
       </div>}
     </div>
     {word.exampleHanzi && <details key={word.hanzi}>

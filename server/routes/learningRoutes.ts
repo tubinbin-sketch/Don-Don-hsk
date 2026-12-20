@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import { randomUUID } from 'node:crypto';
 import { authenticateBearerRequest } from '../middleware/authAndRateLimitMiddleware';
 import { adminDb } from '../services/storeAndGradingService';
+import { mergeTutorProgress } from '../../src/utils/tutorHistory';
 import { mergeJourney } from '../../src/utils/journey';
 import { buildRoomQuiz, leaderboard, studyDay, type RoomResult } from '../../src/utils/roomQuiz';
 import { liveRoom, type RoomSignal } from '../../src/utils/liveRoom';
@@ -104,19 +105,30 @@ export function registerLearningRoutes(app: Express, store = adminDb) {
     res.set('Cache-Control', 'private, no-store');
     const user = await authenticateBearerRequest(req, res);
     if (!user) return;
-    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || JSON.stringify(req.body).length > 100000) {
+    if (user.uid.includes('/') || !req.body || typeof req.body !== 'object' || Array.isArray(req.body)
+        || JSON.stringify(req.body).length > 150000) {
+      res.sendStatus(400);
+      return;
+    }
+    const includeTutor = Object.hasOwn(req.body, 'tutor');
+    if (includeTutor && (!req.body.tutor || typeof req.body.tutor !== 'object' || Array.isArray(req.body.tutor)
+        || JSON.stringify(req.body.tutor).length > 60000)) {
       res.sendStatus(400);
       return;
     }
     try {
       const ref = store.collection('users').doc(user.uid).collection('private').doc('journey');
-      const journey = await store.runTransaction(async tx => {
+      const result = await store.runTransaction(async tx => {
         const previous = (await tx.get(ref)).data() || null;
-        const merged = mergeJourney(previous, req.body);
-        if (JSON.stringify(previous) !== JSON.stringify(merged)) tx.set(ref, merged);
-        return merged;
+        const journey = mergeJourney(previous, req.body);
+        // One transaction for both device histories. Older clients neither
+        // receive nor erase the tutor data when updating their passport.
+        const tutor = mergeTutorProgress(previous?.tutor, req.body.tutor);
+        const snapshot = previous?.tutor || includeTutor ? { ...journey, tutor } : journey;
+        if (JSON.stringify(previous) !== JSON.stringify(snapshot)) tx.set(ref, snapshot);
+        return includeTutor ? { journey, tutor } : { journey };
       });
-      res.json({ journey });
+      res.json(result);
     } catch { res.sendStatus(503); }
   });
 

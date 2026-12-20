@@ -1,0 +1,45 @@
+import { recentExams, type DrillMode, type Recall, type TutorProgress } from './tutorProgress';
+
+const day = 86400000;
+const intervals = [1, 3, 7, 14, 30];
+
+export function wordMemory(answers: Recall[], now = Date.now()) {
+  type Memory = { streak: number; errors: number; last: Recall; next: number };
+  const memory = new Map<string, Memory>();
+  for (const answer of answers) {
+    const previous = memory.get(answer.word);
+    const errors = (previous?.errors ?? 0) + Number(answer.missed);
+    // A quick repeat after a mistake is useful, but drilling a word many
+    // times on the same day should not push the next review a month away.
+    const spaced = previous && answer.at >= previous.next;
+    const streak = answer.missed ? 0 : !previous || !previous.streak ? 1
+      : Math.min(intervals.length, previous.streak + Number(spaced));
+    const next = !streak ? answer.at : spaced || !previous?.streak
+      ? answer.at + day * intervals[streak - 1] : previous.next;
+    memory.set(answer.word, { streak, errors, last: answer, next });
+  }
+  return { memory, due: [...memory.values()].filter(v => v.next <= now) };
+}
+
+const modes: DrillMode[] = ['listen', 'character', 'meaning'];
+const skills = { listen: 'listening', character: 'reading', meaning: 'vocabulary' } as const;
+
+export function tutorPlan(progress: TutorProgress, level: number, focus: string, now = Date.now()) {
+  const exams = recentExams(progress.exams, level, now);
+  const recent = progress.answers.filter(a => a.at > now - 14 * day).slice(-30);
+  const stats = modes.map(mode => {
+    const answers = recent.filter(a => a.mode === mode);
+    const missed = answers.filter(a => a.missed).length;
+    return { mode, total: answers.length, missed, rate: missed / (answers.length || 1) };
+  });
+  const practice = stats.filter(x => x.total >= 3 && x.missed >= 2)
+    .sort((a, b) => b.rate - a.rate || b.missed - a.missed)[0];
+  // New practice can supersede an old test once there is enough evidence.
+  const useDrill = practice && (!exams.weakest ||
+    recent.filter(a => a.at > exams.recent[0].at && a.mode === practice.mode && a.missed).length >= 2);
+  return {
+    ...exams, practice: useDrill ? practice : undefined,
+    skill: useDrill ? skills[practice.mode] : exams.weakest?.skill ?? focus,
+    total: recent.length, correct: recent.filter(a => !a.missed).length,
+  };
+}

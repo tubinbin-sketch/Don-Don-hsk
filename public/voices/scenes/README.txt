@@ -11,6 +11,11 @@ opening exercises. Each line was synthesized as a whole utterance
 using its context-specific readings, neutral tones and connected-speech tone
 changes. The original pinyin remains visible for study.
 
+The 35 city-* recordings cover the remaining lines for the 18 roleplay
+turns in src/data/cityMissions.ts. The request 请给我一杯水。 uses the
+existing dual-voice starter deck recording. The six listening exercises
+reuse the corresponding dialog-* pairs.
+
 Only rendered audio is included. The exact phrase and filename pairs are
 listed in src/data/sceneAudio.json.
 

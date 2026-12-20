@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Trophy, Users } from 'lucide-react';
 import { PicturePreview } from './home/PicturePreview';
 import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
@@ -384,6 +384,7 @@ export function HomeDashboard({
 
   return (
     <div className="overview" data-testid="home-dashboard">
+      <MobileDictSearch includeTeacher={userProfile.role === 'teacher'} />
       <WelcomeCenter
         primaryAction={primaryAction}
         stepIndex={pending?.step ?? (resume ? 0 : undefined)}
@@ -407,14 +408,6 @@ export function HomeDashboard({
         }
       />
 
-      <Link to="/?muc=gia-su" className="overview-tutor" data-testid="home-tutor-link">
-        <Sparkles size={21} aria-hidden="true" />
-        <span><strong>Gia sư cá nhân</strong>
-          <small>{mistakeList.length ? 'Ôn từ hay nhầm' : 'Ôn theo trình độ'} · Đặt câu cùng AI</small>
-        </span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </Link>
-
       {hasRealAssignment && (
         <section data-testid="home-assignment-overview" className="overview-assignment" aria-label="Bài tập được giao">
           <button type="button" onClick={onOpenHomework} data-testid="home-homework-btn">
@@ -429,9 +422,8 @@ export function HomeDashboard({
         </section>
       )}
 
-      <MobileDictSearch includeTeacher={userProfile.role === 'teacher'} />
       <div className="overview-today" data-testid="home-today-zone">
-        <TodayPlanCard quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
+        <TodayPlanCard hasMistakes={mistakeList.length > 0} quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
           onOpen={id => {
             if (id === 'flashcard_10') onOpenFlashcard();
             else if (id === 'writing_3') lesson ? onPracticeWriting(lesson.slide) : onContinueLesson();

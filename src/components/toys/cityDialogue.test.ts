@@ -17,12 +17,28 @@ test('Tất cả 18 lượt nhập vai và sáu lượt luyện nghe ghép đư�
       assert.deepEqual(order.sort((a,b) => a-b), line.parts.map((_, n) => n));
       assert.ok(!matchReply(line, '没关系'));
     }
-    const lesson = dialogueAt(index, 0, true);
-    for (const text of [lesson.prompt, lesson.sample]) {
-      const url = recordingFor(text, 'yunxi');
-      assert.ok(url && offlineRecordings.includes(url), text);
+  }
+});
+
+test('Tất cả lời thoại nhập vai và bài nghe đều có bản đọc trong gói ngoại tuyến', () => {
+  const files = new Map<string, string>();
+  for (const [index, mission] of missions.entries()) {
+    const lessons = [...mission.turns, dialogueAt(index, 0, true)];
+    for (const { prompt, sample } of lessons) {
+      for (const text of [prompt, sample]) {
+        for (const voice of ['xiaoxiao', 'yunxi'] as const) {
+          const url = recordingFor(text, voice);
+          assert.ok(url && offlineRecordings.includes(url), text);
+          assert.equal(recordingFor(text.split('').join(' '), voice), url);
+          assert.equal(files.get(url) ?? text, text, 'Hai câu khác nhau không thể dùng cùng bản đọc');
+          files.set(url, text);
+        }
+      }
     }
   }
+  // This line is already in the starter deck with a separate recording per voice.
+  assert.match(recordingFor('请给我一杯水。', 'xiaoxiao')!, /^\/voices\/xiaoxiao\//);
+  assert.match(recordingFor('请给我一杯水。', 'yunxi')!, /^\/voices\/yunxi\//);
 });
 
 test('Gợi ý đúng chỗ cho câu phủ định, lượng từ, từ hỏi và vị trí cụm từ', () => {

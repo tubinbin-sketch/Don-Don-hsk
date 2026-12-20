@@ -1,5 +1,7 @@
 /** Context-dependent Mandarin readings used by subtitles and word lookup. */
 import { pinyin } from 'pinyin-pro';
+import { isNumberSeparator, joinHanzi } from './mandarinPhrasing';
+import { analyzeConnectedTones } from './toneSandhi';
 import { getPreferredSpeechRate, getSlowSpeechRate, speakChinese } from './speech';
 import type { PolyphonicReading } from '../types/vocabulary';
 
@@ -295,7 +297,7 @@ export function getPinyinSyllableArrayForHanzi(text: string): string[] {
   if (!clean) return [];
 
   const syllables: string[] = [];
-  for (const [segment] of clean.matchAll(HANZI_SEGMENT_RE)) {
+  for (const [segment] of joinHanzi(clean).matchAll(HANZI_SEGMENT_RE)) {
     const readings = pinyin(segment, { toneType: 'symbol', type: 'array' });
     for (let i = 0; i < segment.length; i++) {
       const ch = segment[i];
@@ -347,7 +349,7 @@ export function getContextualPinyin(text: string): string {
       const syl = hanziSyllables[hanziCursor] || '';
       if (syl) tokens.push(syl);
       hanziCursor += 1;
-    } else if (/[A-Za-z0-9]/.test(ch)) {
+    } else if (/[A-Za-z0-9０-９]/.test(ch) || isNumberSeparator(chars[i - 1], ch, chars[i + 1])) {
       latinBuffer += ch;
     } else {
       flushLatin();
@@ -370,15 +372,20 @@ export function getContextualPinyin(text: string): string {
 /** Replay the cue if the token would change its reading outside the sentence. */
 export function contextualPlaybackText(word: string, sentence: string, spokenPinyin?: string): string {
   if (!word) return sentence;
-  const offset = sentence.indexOf(word);
+  const context = joinHanzi(sentence);
+  const offset = context.indexOf(joinHanzi(word));
   if (offset < 0 || word === sentence) return word;
   const isolated = getPinyinSyllableArrayForHanzi(word);
-  const start = (sentence.slice(0, offset).match(/[\u3400-\u9fff]/g) ?? []).length;
+  const start = (context.slice(0, offset).match(/[\u3400-\u9fff]/g) ?? []).length;
   const target = spokenPinyin?.trim()
     ? spokenPinyin
-    : getPinyinSyllableArrayForHanzi(sentence).slice(start, start + isolated.length).join(' ');
+    : analyzeConnectedTones(context, getPinyinSyllableArrayForHanzi(context))
+      .spoken.slice(start, start + isolated.length).join(' ');
   const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/\s+/g, '');
-  return normalize(isolated.join('')) === normalize(target) ? word : sentence;
+  // Compare the whole word as it would actually be spoken. 水果 keeps
+  // its internal tone change when isolated, whereas 水 alone loses it.
+  const standalone = analyzeConnectedTones(word, isolated).spoken;
+  return normalize(standalone.join('')) === normalize(target) ? word : sentence;
 }
 
 export function speakWordWithContext(

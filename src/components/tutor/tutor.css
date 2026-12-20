@@ -101,3 +101,11 @@
   .tutor-count { font-size: .8rem; }
   .tutor-count span:last-child { text-align: right; }
 }
+.tutor-sync { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .85rem; }
+.tutor-sync [role=status] { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.tutor-sync button { color: var(--leaf); text-decoration: underline; text-underline-offset: .15rem; }
+.tutor-sync .tutor-actions button { text-decoration: none; margin-top: .6rem; }
+.tutor-evidence { display: grid; margin-top: .9rem; gap: .25rem; clear: both; }
+.tutor-evidence strong { color: var(--token-ink); }
+.tutor-evidence small { font-size: .8rem; }
+.tutor-redraft { color: var(--leaf); text-decoration: underline; text-underline-offset: .2rem; }
