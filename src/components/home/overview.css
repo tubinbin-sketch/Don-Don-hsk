@@ -451,3 +451,17 @@ html[data-theme="classic"] .overview-mascot img {
 .placement summary { cursor:pointer; min-height:44px; }
 .placement .placement-pick { white-space:normal; min-height:52px; }
 .placement .placement-pick[lang="zh-Hans"] { font:500 1.3rem var(--font-hanzi); }
+
+.overview-tutor {
+  display: flex;
+  gap: .8rem;
+  align-items: center;
+  padding: .8rem 1.1rem;
+  background: color-mix(in srgb, var(--leaf) 6%, var(--paper));
+  color: var(--leaf);
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+}
+.overview-tutor:hover { border-color: var(--leaf); }
+.overview-tutor span { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .8rem; }
+.overview-tutor small { color: var(--quiet); font-size: .86rem; }

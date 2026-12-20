@@ -1,3 +1,5 @@
+import { getAuthBearerHeaders, hasAiCredentials } from '../../utils/chineseEngine';
+import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -626,17 +628,22 @@ export const BinBinAiShadowingGenerator: React.FC<{
   const [loading, setLoading] = useState(false);
 
   const weakWords = React.useMemo(() => {
-    const unlearned = slides.filter((s) => !s.learned).map((s) => s.hanzi);
-    return (unlearned.length > 0 ? unlearned : slides.map((s) => s.hanzi)).slice(0, 4);
+    const reviews = Object.values(loadStoredSrsRecords(slides));
+    const missed = new Set(reviews.filter(r => r?.inMistakeBook).map(r => r.hanzi));
+    const candidates = [...slides.filter(s => missed.has(s.hanzi)), ...slides.filter(s => !s.learned), ...slides];
+    return [...new Set(candidates.map(s => s.hanzi.trim()).filter(w => /^\p{Script=Han}{1,16}$/u.test(w)))].slice(0, 4);
   }, [slides]);
 
   const handleGenerate = async () => {
     setLoading(true);
     const targetWords = includeSrsWords ? weakWords : [];
     try {
+      const credentials = await getAuthBearerHeaders();
+      if (!hasAiCredentials(credentials)) throw new Error('local practice');
       const res = await fetch('/api/ai/shadowing-passage', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...credentials },
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           hskLevel,
           topic: SHADOWING_TOPIC_LABELS[topic],
@@ -761,9 +768,9 @@ export const BinBinAiShadowingGenerator: React.FC<{
             className="rounded accent-primary"
           />
           <span>
-            Lồng ghép từ vựng Flashcard SRS của bạn:{' '}
+            Dùng từ trong bộ học, ưu tiên từ hay quên ·{' '}
             <strong lang="zh-CN" className="text-primary">
-              {weakWords.join(' · ') || '温暖 · 坚持 · 学习'}
+              {weakWords.join(' · ') || 'Chưa có từ'}
             </strong>
           </span>
         </label>

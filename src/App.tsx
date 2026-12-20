@@ -6,8 +6,8 @@ import { SheepLogo } from './components/brand/SheepLogo';
 
 import { lookupDestination } from './utils/lookupIntent';
 import { SelectionLookup } from './components/ui/SelectionLookup';
-import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/HeaderQuickSearch';
-import { READING_PASSAGES } from './data/readingLibrary';
+import type { QuickSearchTarget } from './components/layout/HeaderQuickSearch';
+import type { DonDonAssistantProps } from './components/DonDonAssistant';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
 import { PomodoroTimer } from './components/layout/PomodoroTimer';
 import { useNavigation } from './components/layout/navigation';
@@ -86,7 +86,12 @@ import {
 } from './components/classroom/classroomRosterData';
 import type { UserProfile, UserRole } from './components/AuthModal';
 import { LazyErrorBoundary } from './components/LazyErrorBoundary';
-import { HomeDashboard } from './components/HomeDashboard';
+const HomeDashboard = React.lazy(() =>
+  import('./components/HomeDashboard').then(m => ({ default: m.HomeDashboard }))
+);
+const HeaderQuickSearch = React.lazy(() =>
+  import('./components/layout/HeaderQuickSearch').then(m => ({ default: m.HeaderQuickSearch }))
+);
 import { StreakReminderScheduler } from './components/StreakReminderScheduler';
 import { StudyTimeTracker } from './components/StudyTimeTracker';
 import { PageSkeleton, HomeSkeleton } from './components/ui/PageSkeleton';
@@ -261,8 +266,42 @@ function AssignmentRouteWrapper({
   );
 }
 
+const wideScreen = typeof window === 'undefined' ? null : window.matchMedia('(min-width: 64rem)');
+function subscribeWidth(update: () => void) {
+  wideScreen?.addEventListener('change', update);
+  return () => wideScreen?.removeEventListener('change', update);
+}
+const isWide = () => wideScreen?.matches ?? false;
+
+// The assistant used to download immediately even though its closed widget
+// was invisible. The store preserves the initial question during loading and
+// keeps the conversation mounted after the first open until account changes.
+function AssistantLauncher(props: DonDonAssistantProps) {
+  const requested = useAppStoreSelector(st => st.binbinOpenTick > 0 || st.binbinIsOpen);
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    if (requested) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat ||
+          !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      setKeyboard(true);
+      appStore.openBinBinAssistant();
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [requested]);
+  if (!requested) return null;
+  return (
+    <Suspense fallback={<span role="status" className="sr-only">Đang mở trợ giảng…</span>}>
+      <DonDonAssistant {...props} focusOnFirstOpen={keyboard} />
+    </Suspense>
+  );
+}
+
 export default function App() {
   const location = useLocation();
+  const desktop = React.useSyncExternalStore(subscribeWidth, isWide, () => false);
   usePageSeo(location.pathname);
   // Stop an outgoing lesson, including pending voice discovery. Query-only
   // changes such as showing pinyin or translating a line keep the audio.
@@ -1493,13 +1532,13 @@ export default function App() {
               </h1>
             )}
 
-            <HeaderQuickSearch
-              hidden={location.pathname.startsWith('/tu-dien')}
-              slides={slides}
-              passages={READING_PASSAGES}
-              includeTeacher={isTeacherRole}
-              onSelect={openSearchTarget}
-            />
+            {desktop && !location.pathname.startsWith('/tu-dien') && (
+              <LazyErrorBoundary compact>
+                <Suspense fallback={<div aria-hidden="true" className="skeleton h-10 flex-1 max-w-[34rem]" />}>
+                  <HeaderQuickSearch slides={slides} includeTeacher={isTeacherRole} onSelect={openSearchTarget} />
+                </Suspense>
+              </LazyErrorBoundary>
+            )}
 
             {/* Bảng màu và nút cài app đã chuyển vào bảng Cài đặt ở góc phải —
                 thanh trên chỉ còn ô tìm kiếm và hai hành động chính. */}
@@ -1605,30 +1644,36 @@ export default function App() {
           <Route
             path="/"
             element={
-              isRestoringSession ? <HomeSkeleton /> : <HomeDashboard
-                key={firebaseUid || 'local'}
-                onAddSlides={handleAddSlides}
-                userProfile={userProfile}
-                slides={slides}
-                activeSlideIndex={activeSlideIndex}
-                dueReviewCount={dueReviewCount}
-                classroomStudentCount={classroomStudentCount}
-                onContinueLesson={() => goStudent('/hoc')}
-                onPracticeWriting={(slide) => setWritingModalSlide(slide)}
-                onOpenFlashcard={() => goStudent('/flashcard')}
-                onOpenHomework={() => goStudent('/bai-tap')}
-                onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
-                onOpenShadowing={() => goStudent('/shadowing')}
-                onOpenDictionary={() => goStudent('/tu-dien')}
-                onPickSlide={(index, guided) => {
-                  setActiveSlideIndex(index);
-                  goStudent(guided ? '/hoc?luyen=5' : '/hoc');
-                }}
-                isSelfStudy={isSelfStudy}
-                isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}
-                onRenameSelf={handleRenameSelf}
-                onJoinClass={() => setAuthModalOpen(true)}
-              />
+              <LazyErrorBoundary fallbackLabel="Không thể tải trang chủ.">
+                <Suspense fallback={<HomeSkeleton />}>
+                  {isRestoringSession ? <HomeSkeleton /> : (
+                    <HomeDashboard
+                      key={firebaseUid || 'local'}
+                      onAddSlides={handleAddSlides}
+                      userProfile={userProfile}
+                      slides={slides}
+                      activeSlideIndex={activeSlideIndex}
+                      dueReviewCount={dueReviewCount}
+                      classroomStudentCount={classroomStudentCount}
+                      onContinueLesson={() => goStudent('/hoc')}
+                      onPracticeWriting={(slide) => setWritingModalSlide(slide)}
+                      onOpenFlashcard={() => goStudent('/flashcard')}
+                      onOpenHomework={() => goStudent('/bai-tap')}
+                      onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
+                      onOpenShadowing={() => goStudent('/shadowing')}
+                      onOpenDictionary={() => goStudent('/tu-dien')}
+                      onPickSlide={(index, guided) => {
+                        setActiveSlideIndex(index);
+                        goStudent(guided ? '/hoc?luyen=5' : '/hoc');
+                      }}
+                      isSelfStudy={isSelfStudy}
+                      isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}
+                      onRenameSelf={handleRenameSelf}
+                      onJoinClass={() => setAuthModalOpen(true)}
+                    />
+                  )}
+                </Suspense>
+              </LazyErrorBoundary>
             }
           />
 
@@ -2183,15 +2228,13 @@ export default function App() {
 
       {/* Trợ giảng 墩墩 — Mở từ nút trên thanh header cạnh Pomodoro hoặc phím tắt Ctrl+K (ẩn nút nổi FAB góc dưới để không che nút trên mobile) */}
       <LazyErrorBoundary compact>
-        <Suspense fallback={null}>
-          <DonDonAssistant
-            key={firebaseUid || 'local'}
-            variant="floating"
-            hideFloatingTrigger
-            activeSlide={slides[activeSlideIndex] || slides[0]}
-            onApplyToSlide={handleApplyBinBinSlidePayload}
-          />
-        </Suspense>
+        <AssistantLauncher
+          key={firebaseUid || 'local'}
+          variant="floating"
+          hideFloatingTrigger
+          activeSlide={slides[activeSlideIndex] || slides[0]}
+          onApplyToSlide={handleApplyBinBinSlidePayload}
+        />
       </LazyErrorBoundary>
 
       {/* Login & Role Selection Portal Modal (loaded on first open) */}

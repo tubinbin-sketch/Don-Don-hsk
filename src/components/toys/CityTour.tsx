@@ -41,7 +41,7 @@ export function CityTour({ level, study }: { level: HskLevelNumber; study: (leve
       </div>
       <button type="button" className="study-btn mission-start" onClick={() => {
         cancelChineseSpeech(); setMission(true);
-      }}>{stamps.includes(index) ? '✓ Luyện lại' : 'Nhập vai'} · {missions[index].name}</button>
+      }}>{stamps.includes(index) ? '✓ Luyện lại' : 'Nhập vai 3D'} · {missions[index].name}</button>
       <footer>
         <button type="button" className="study-icon" aria-label="Trạm trước" onClick={() => select(index - 1)}><ChevronLeft size={19}/></button>
         <button type="button" className="study-btn primary" onClick={() => {

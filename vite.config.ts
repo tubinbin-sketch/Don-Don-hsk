@@ -69,8 +69,10 @@ export default defineConfig(() => {
             '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
             'illustrations/**/*.webp', 'illustrations/**/*.svg',
-            'models/**/*.webp', '**/stage-*.js', '**/vendor-three-*.js',
+            // Ship small character posters for the six offline city dialogues.
+            'models/!(waiter|police|student|teacher|journalist).webp', '**/stage-*.js', '**/vendor-three-*.js',
             '**/ClassroomManager-*.js', '**/LiveTeachingToolkit-*.js', '**/YouTubeOpenQuizHub-*.js',
+            '**/vendor-exam-pdf-*.js',
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
           navigateFallback: '/index.html',
@@ -78,7 +80,7 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === self.location.origin &&
-                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub)-[\w-]+\.js$/.test(url.pathname),
+                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub|vendor-exam-pdf)-[\w-]+\.js$/.test(url.pathname),
               handler: 'CacheFirst',
               options: { cacheName: 'dondon-optional-tools', expiration: { maxEntries: 12 } },
             },
@@ -230,6 +232,9 @@ export default defineConfig(() => {
             : 'assets/[name]-[hash][extname]',
           manualChunks(moduleId) {
             if (moduleId.includes('node_modules')) {
+              // Only the exam PDF exporter needs this library. Its default
+              // "es" filename was ambiguous and forced a download on every PWA install.
+              if (/\/node_modules\/(?:@pdf-lib|pdf-lib)\//.test(moduleId)) return 'vendor-exam-pdf';
               if (moduleId.endsWith('/three/build/three.core.js')) return 'vendor-three';
               if (
                 moduleId.includes('@firebase/firestore') ||

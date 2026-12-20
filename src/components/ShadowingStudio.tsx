@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
@@ -110,9 +111,7 @@ import {
   ThreeMetricScorePanel,
   WaveformPitchCanvas,
 } from './shadowing/ShadowingSubcomponents';
-import {
-  YouTubeOpenQuizHub,
-} from './video/YouTubeOpenQuizHub';
+import { LazyErrorBoundary } from './LazyErrorBoundary';
 import { GlassIcon } from './ui/GlassIcon';
 
 type StudioTabMode = 'level' | 'todaii' | 'video' | 'passage';
@@ -140,6 +139,10 @@ function scoreTone(score: number): string {
   return 'text-accent';
 }
 
+// The optional video bundle is not in the offline cache. Normal shadowing
+// and city missions must work even if the video tab has never been opened.
+const YouTubeOpenQuizHub = React.lazy(() => import('./video/YouTubeOpenQuizHub')
+  .then(m => ({ default: m.YouTubeOpenQuizHub })));
 const MissionLauncher = React.lazy(() => import('./toys/CityMission').then(m => ({ default: m.MissionLauncher })));
 const ToneCoach = React.lazy(() => import('./lesson/ToneCoach'));
 
@@ -262,7 +265,8 @@ export const ShadowingStudio: React.FC<{
   const [abEndIdx, setAbEndIdx] = useState<number>(2);
 
   // Feature 5: Content Hub (Level / Todaii Graded Articles / Video Shadowing / Classical Passages)
-  const [mode, setMode] = useState<StudioTabMode>('level');
+  const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<StudioTabMode>(searchParams.has('city') ? 'todaii' : 'level');
   // Trên điện thoại, khu thiết lập gấp gọn để thẻ luyện câu là tiêu điểm duy nhất.
   const [isSetupOpen, setIsSetupOpen] = useState(true);
   const [searchText, setSearchText] = useState('');
@@ -1057,6 +1061,7 @@ export const ShadowingStudio: React.FC<{
       typeof initialSentenceIndex === 'number' && initialSentenceIndex >= 0
         ? initialSentenceIndex
         : null;
+    if (searchParams.has('city')) return;
     if (initialPassage) {
       selectMode('passage');
     } else if (initialMode && initialMode in MODE_SHORT_LABELS) {
@@ -1120,6 +1125,8 @@ export const ShadowingStudio: React.FC<{
         </button>
       </header>
 
+      {mode === 'todaii' && <React.Suspense fallback={null}><MissionLauncher stop={stopAll} /></React.Suspense>}
+
       {/* BinBin AI Shadowing Generator Panel */}
       {showAiGenerator && (
         <BinBinAiShadowingGenerator
@@ -1138,45 +1145,49 @@ export const ShadowingStudio: React.FC<{
 
       {/* Full YouTube & Shorts Hub (OpenQuiz + Todaii + YTXTube) when mode === 'video' */}
       {mode === 'video' && (
-        <YouTubeOpenQuizHub
-          slides={slides}
-          defaultHskLevel={level}
-          pinyinFilter={pinyinFilter}
-          onChangePinyinFilter={setPinyinFilter}
-          underlineMode={underlineMode}
-          scriptMode={scriptMode}
-          fontSizePx={fontSizePx}
-          showSandhiNotes={showSandhiNotes}
-          showMeaning={showMeaning}
-          onToggleMeaning={() => setShowMeaning((v) => !v)}
-          onAddSlides={onAddSlides}
-          onPracticeWriting={
-            onPracticeWriting
-              ? (hanzi, ctx) =>
-                  onPracticeWriting(hanzi, {
-                    mode: 'video',
-                    itemId: ctx?.itemId,
-                    timestamp: ctx?.timestamp,
-                    sentenceIndex: ctx?.sentenceIndex,
-                  })
-              : undefined
-          }
-          onLookupWordInDictionary={
-            onLookupWord
-              ? (word, ctx) =>
-                  onLookupWord(word, {
-                    mode: 'video',
-                    itemId: ctx?.itemId,
-                    timestamp: ctx?.timestamp,
-                    sentenceIndex: ctx?.sentenceIndex,
-                  })
-              : undefined
-          }
-          initialVideoUrlOrId={initialVideoId || null}
-          initialTimestampSec={initialVideoTimestamp ?? null}
-          initialCueIndex={initialSentenceIndex ?? null}
-          initialHubTab="explore"
-        />
+        <LazyErrorBoundary compact fallbackLabel="Cần kết nối mạng để tải video lần đầu.">
+          <React.Suspense fallback={<p role="status">Đang mở thư viện video…</p>}>
+            <YouTubeOpenQuizHub
+              slides={slides}
+              defaultHskLevel={level}
+              pinyinFilter={pinyinFilter}
+              onChangePinyinFilter={setPinyinFilter}
+              underlineMode={underlineMode}
+              scriptMode={scriptMode}
+              fontSizePx={fontSizePx}
+              showSandhiNotes={showSandhiNotes}
+              showMeaning={showMeaning}
+              onToggleMeaning={() => setShowMeaning((v) => !v)}
+              onAddSlides={onAddSlides}
+              onPracticeWriting={
+                onPracticeWriting
+                  ? (hanzi, ctx) =>
+                      onPracticeWriting(hanzi, {
+                        mode: 'video',
+                        itemId: ctx?.itemId,
+                        timestamp: ctx?.timestamp,
+                        sentenceIndex: ctx?.sentenceIndex,
+                      })
+                  : undefined
+              }
+              onLookupWordInDictionary={
+                onLookupWord
+                  ? (word, ctx) =>
+                      onLookupWord(word, {
+                        mode: 'video',
+                        itemId: ctx?.itemId,
+                        timestamp: ctx?.timestamp,
+                        sentenceIndex: ctx?.sentenceIndex,
+                      })
+                  : undefined
+              }
+              initialVideoUrlOrId={initialVideoId || null}
+              initialTimestampSec={initialVideoTimestamp ?? null}
+              initialCueIndex={initialSentenceIndex ?? null}
+              initialHubTab="explore"
+            />
+          </React.Suspense>
+        </LazyErrorBoundary>
       )}
 
       {mode !== 'video' && (
@@ -1276,7 +1287,6 @@ export const ShadowingStudio: React.FC<{
             {/* Feature 5A: Todaii Graded News & Dialogues Picker */}
             {mode === 'todaii' && (
           <div className="space-y-3" data-testid="shadowing-todaii-hub">
-            <React.Suspense fallback={null}><MissionLauncher stop={stopAll} /></React.Suspense>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div role="group" aria-label="Bộ lọc chủ đề" className="flex flex-wrap gap-1.5">
                 {(Object.keys(SHADOWING_TOPIC_LABELS) as ShadowingTopicCategory[]).map((topicKey) => {

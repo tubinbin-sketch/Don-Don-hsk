@@ -71,6 +71,7 @@ const ASSISTANT_TO_PANDA_MOOD: Record<AssistantMood, PandaMood> = {
 };
 
 export interface DonDonAssistantProps {
+  focusOnFirstOpen?: boolean;
   /** 'floating' renders the bottom-right copilot widget; 'inline' embeds a trigger + copilot workspace */
   variant?: 'floating' | 'inline';
   /** Current vocabulary slide for contextual help */
@@ -293,6 +294,7 @@ function AnswerBlock({
 
 export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   variant = 'floating',
+  focusOnFirstOpen,
   activeSlide,
   quizContext,
   externalMood,
@@ -1251,7 +1253,11 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
           3. FLEX-WRAP QUICK-ACTION CHIPS + INPUT BOX + FOOTER LABEL
           ===================================================================== */}
       <div className="px-3 py-2 bg-surface/95 border-t border-primary/12 space-y-1.5 shrink-0">
-        {!isListeningMic && !isLoading && <ConversationPractice/>}
+        {!isListeningMic && !isLoading && <div className="flex flex-wrap items-center gap-x-3">
+          <Link className="inline-flex min-h-11 gap-1 items-center text-primary-text font-semibold text-sm"
+            to="/?muc=gia-su" onClick={() => setIsOpen(false)}><Sparkles size={16} /> Gia sư cá nhân</Link>
+          <ConversationPractice/>
+        </div>}
         {/* Questions about the word on screen (1 tap) */}
         {activeSlide?.hanzi && (
           <div className="space-y-1" data-testid="binbin-context-suggestions">
@@ -1300,6 +1306,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         <form onSubmit={handleFormSubmit} className="flex items-center gap-1.5">
           <input
             ref={chatInputRef}
+            autoFocus={focusOnFirstOpen}
             type="text"
             aria-label="Nhập câu hỏi hoặc từ vựng cho trợ giảng 墩墩"
             data-testid="binbin-chat-input"

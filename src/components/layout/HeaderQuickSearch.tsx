@@ -42,17 +42,22 @@ function isTypingTarget(el: EventTarget | null): boolean {
 export function HeaderQuickSearch({
   onSelect,
   slides,
-  passages,
   includeTeacher,
-  hidden = false,
 }: {
   onSelect: (target: QuickSearchTarget) => void;
   slides: LessonWordLike[];
-  passages: PassageLike[];
   includeTeacher: boolean;
-  /** Ẩn khi đang ở chính trang Tra từ (ở đó đã có ô tìm lớn). */
-  hidden?: boolean;
 }) {
+  const [passages, setPassages] = useState<PassageLike[]>([]);
+  const loadPassages = async () => {
+    if (passages.length) return;
+    try {
+      const { READING_PASSAGES } = await import('../../data/readingLibrary');
+      setPassages(READING_PASSAGES);
+    } catch {
+      // Keep page, word and dictionary search available if the library is offline.
+    }
+  };
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -162,7 +167,6 @@ export function HeaderQuickSearch({
 
   // "/" đưa con trỏ vào ô tìm khi người học không đang gõ ở ô khác.
   useEffect(() => {
-    if (hidden) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
       if (!inputRef.current?.getClientRects().length) return;
@@ -171,7 +175,7 @@ export function HeaderQuickSearch({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hidden]);
+  }, []);
 
   const showList = open && query.length > 0;
   const activeOption = showList ? options[activeIdx] : undefined;
@@ -179,8 +183,6 @@ export function HeaderQuickSearch({
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
   }, [activeId]);
-
-  if (hidden) return null;
 
   const close = () => {
     setOpen(false);
@@ -240,6 +242,7 @@ export function HeaderQuickSearch({
         }}
         onFocus={() => {
           prefetchDictionary();
+          void loadPassages();
           setOpen(true);
         }}
         onBlur={close}

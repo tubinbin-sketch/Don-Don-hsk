@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Sparkles, Trophy, Users } from 'lucide-react';
 import { PicturePreview } from './home/PicturePreview';
 import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
@@ -53,6 +53,8 @@ import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { DailyHanziCard } from './home/DailyHanziCard';
 
 import { resumeStep } from '../utils/guidedStudy';
+
+const PersonalTutor = React.lazy(() => import('./tutor/PersonalTutor'));
 
 interface HomeDashboardProps {
   userProfile: UserProfile;
@@ -135,7 +137,7 @@ export function HomeDashboard({
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
 
   const [params] = useSearchParams();
-  const view = params.has('tranh') ? 'pictures' : params.get('muc') === 'tien-do' ? 'progress' : 'today';
+  const view = params.has('tranh') ? 'pictures' : params.get('muc') === 'gia-su' ? 'tutor' : params.get('muc') === 'tien-do' ? 'progress' : 'today';
   const previousView = React.useRef(view);
   // These views share a route. Changing cards inside the reader must not reset scroll.
   useEffect(() => {
@@ -301,6 +303,19 @@ export function HomeDashboard({
     </Link>
   );
 
+  if (view === 'tutor') {
+    return (
+      <div className="overview overview-secondary" data-testid="home-dashboard">
+        {back}
+        <React.Suspense fallback={<p role="status">Đang chuẩn bị bài ôn…</p>}>
+          <PersonalTutor slides={slides} records={srsRecords}
+            level={journey.plan?.level ?? learningProfile.targetHskLevel}
+            focus={journey.plan?.focus ?? learningProfile.focusSkills[0] ?? 'vocabulary'} />
+        </React.Suspense>
+      </div>
+    );
+  }
+
   if (view === 'pictures') {
     return (
       <div className="overview overview-secondary" data-testid="home-dashboard">
@@ -391,6 +406,14 @@ export function HomeDashboard({
           </Link>
         }
       />
+
+      <Link to="/?muc=gia-su" className="overview-tutor" data-testid="home-tutor-link">
+        <Sparkles size={21} aria-hidden="true" />
+        <span><strong>Gia sư cá nhân</strong>
+          <small>{mistakeList.length ? 'Ôn từ hay nhầm' : 'Ôn theo trình độ'} · Đặt câu cùng AI</small>
+        </span>
+        <ChevronRight size={18} aria-hidden="true" />
+      </Link>
 
       {hasRealAssignment && (
         <section data-testid="home-assignment-overview" className="overview-assignment" aria-label="Bài tập được giao">

@@ -6,6 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { batchClay } from './batchClay';
 import { prepareWelcome, prepareClassroom } from './diorama';
+import { bindClassroom, bindWelcome } from './gestures';
 import type { SceneWord } from './sceneWords';
 
 export type ToyFile = 'welcome' | 'classroom' | WordPack | 'wardrobe' | 'cities' | 'chest' | 'medals';
@@ -40,7 +41,9 @@ export async function createStage(
   if (!response.ok) throw new Error('Model unavailable');
   const { scene: model } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
   if (signal.aborted) { disposeModel(model); return; }
-  const weak = navigator.hardwareConcurrency <= 4 || window.innerWidth < 600;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const weak = navigator.hardwareConcurrency <= 4 || (memory != null && memory <= 4)
+    || window.innerWidth < 600 || (canvas.clientWidth > 0 && canvas.clientWidth < 200);
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   const scene = new Scene();
   const camera = new OrthographicCamera(-3, 3, 3, -3, .01, 60);
@@ -54,8 +57,9 @@ export async function createStage(
   const room = file === 'classroom';
   const chest = file === 'chest';
   const single = hero || room || chest;
-  const kite = hero ? prepareWelcome(model) : null;
+  const actor = file === 'jobs' || file === 'campus';
   if (room) prepareClassroom(model);
+  const react = hero ? bindWelcome(model, prepareWelcome(model)) : room ? bindClassroom(model) : null;
   const optimized = new WeakSet<Object3D>();
   const pitch = hero ? .15 : room ? .36 : file === 'cities' ? .32 : file === 'medals' ? .04 : .19;
   pivot.rotation.x = pitch;
@@ -79,12 +83,8 @@ export async function createStage(
     }
   });
 
-  const head = model.getObjectByName('Head');
-  const hand = model.getObjectByName('Wave');
   const lid = model.getObjectByName('Lid');
   const prize = model.getObjectByName('Prize');
-  const eyes = ['Eye1', 'Eye-1', 'EyeLight1', 'EyeLight-1'].map(n => model.getObjectByName(n));
-  const eyeHeights = eyes.map(o => o?.scale.y || 1);
   const motion = matchMedia(calm);
   const ray = new Raycaster();
   // Keep occlusion accurate, even with a desk ornament or a hidden avatar.
@@ -98,9 +98,9 @@ export async function createStage(
     return hit?.userData.word;
   }
   let yaw = 0, lookX = 0, lookY = 0, targetX = 0, targetY = 0, opening = 0;
-  let visible = false, pose: Pose = {}, frame = 0, timer = 0, waveStart = -5000, blinkStart = -5000;
+  let visible = false, pose: Pose = {}, frame = 0, waveStart = -Infinity;
   let spanX = 5.88, spanY = 5.5;
-  let previous = 0, drawn = false;
+  let previous = 0, drawn = false, continuous = false, slowFrames = 0, lowPower = false;
 
   // Only fetch city meshes when the first souvenir is placed on this desk.
   const stands = new Map<number, Group>();
@@ -147,6 +147,15 @@ export async function createStage(
   function draw(now: number) {
     frame = 0;
     if (!visible || signal.aborted) return;
+    // Measure consecutive animation frames only. An idle tab or a slow first
+    // shader compile should never lower the quality of the scene.
+    if (!lowPower && continuous && now - previous > 40) {
+      if (++slowFrames >= 5) {
+        lowPower = true;
+        key.castShadow = renderer.shadowMap.enabled = false;
+        size();
+      }
+    } else slowFrames = 0;
     const speed = motion.matches ? 1 : 1 - Math.exp(-Math.min(50, now - previous) / 68);
     previous = now;
     const target = pose.open ? 1 : 0;
@@ -160,36 +169,23 @@ export async function createStage(
       prize.rotation.y = -Math.PI * 2 * opening;
       prize.visible = opening > .18;
     }
-    const waveTime = (now - waveStart) / 1050;
-    const greeting = !motion.matches && waveTime >= 0 && waveTime < 1;
-    const blinkTime = (now - blinkStart) / 185;
-    const blinking = !motion.matches && blinkTime >= 0 && blinkTime < 1;
-    if (hero && head && hand) {
-      const lift = greeting ? Math.sin(Math.PI * waveTime) : 0;
-      head.rotation.y = lookX * .23;
-      head.rotation.x = lookY * .13;
-      head.rotation.z = .045 + lift * .08;
-      hand.rotation.z = .42 + lift * (1.07 + .44 * Math.sin(waveTime * Math.PI * 5));
-      if (kite) {
-        kite.position.y = 3.34 + lift * .17;
-        kite.rotation.z = -.26 + lift * .23 * Math.sin(4 * Math.PI * waveTime);
-      }
-      eyes.forEach((eye, i) => {
-        if (eye) eye.scale.y = eyeHeights[i] * (blinking ? 1 - .95 * Math.sin(blinkTime * Math.PI) : 1);
-      });
+    const progress = Math.max(0, now - waveStart) / (actor ? 760 : 1050);
+    const greeting = !motion.matches && progress < 1;
+    const phase = greeting ? Math.PI * progress : 0;
+    react?.(pose.focusWord, phase, lookX, lookY);
+    if (actor) {
+      const lift = Math.sin(phase);
+      pivot.rotation.x = pitch + .16 * lift * Math.sin(phase * 3);
+      pivot.rotation.z = .09 * lift;
+      turn.rotation.y += .19 * lift;
     }
     renderer.render(scene, camera);
     if (!drawn) { drawn = true; onFirstDraw(); }
-    if (blinking || greeting || Math.abs(target - opening) + Math.abs(targetX - lookX) + Math.abs(targetY - lookY) > .003) requestDraw();
+    continuous = greeting || Math.abs(target - opening) + Math.abs(targetX - lookX) + Math.abs(targetY - lookY) > .003;
+    if (continuous) requestDraw();
   }
   function requestDraw() {
     if (visible && !frame && !signal.aborted) frame = requestAnimationFrame(draw);
-  }
-  function blink() {
-    window.clearTimeout(timer);
-    if (hero && visible && !motion.matches) {
-      timer = window.setTimeout(() => { blinkStart = performance.now(); requestDraw(); blink(); }, 4200);
-    }
   }
   function size() {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -200,19 +196,25 @@ export async function createStage(
     camera.right = camera.top * w / h;
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(weak ? 1.2 : 2, devicePixelRatio, 1280 / Math.max(w, h)));
-    renderer.setSize(w, h, false);
+    const cap = lowPower ? 1 : weak ? 1.2 : 2;
+    const ratio = Math.min(cap, devicePixelRatio, (lowPower ? 800 : 1280) / Math.max(w, h));
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) renderer.setSize(w, h, false);
     requestDraw();
   }
   const observer = new ResizeObserver(size);
   observer.observe(canvas);
-  function resetMotion() { targetX = targetY = 0; blink(); requestDraw(); }
+  function resetMotion() {
+    lookX = lookY = targetX = targetY = 0;
+    waveStart = -Infinity;
+    continuous = false;
+    requestDraw();
+  }
   motion.addEventListener('change', resetMotion);
   signal.addEventListener('abort', () => {
     observer.disconnect();
     motion.removeEventListener('change', resetMotion);
     cancelAnimationFrame(frame);
-    window.clearTimeout(timer);
     disposeModel(model);
     key.shadow.dispose();
     renderer.dispose();
@@ -225,7 +227,11 @@ export async function createStage(
     show(value: boolean) {
       visible = value;
       if (visible) size();
-      blink();
+      else {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        resetMotion();
+      }
     },
     pick,
     pose(next: Pose) {
@@ -239,9 +245,9 @@ export async function createStage(
           node.material.emissive.setHex(parent && parent.userData.word === next.focusWord ? 0x52330c : 0);
         });
       }
+      if ((react || actor) && next.wave && pose.wave !== next.wave && !motion.matches) waveStart = performance.now();
       if (hero) {
         model.position.y = -1.67;
-        if (next.wave && pose.wave !== next.wave) waveStart = performance.now();
       } else if (room) {
         model.position.y = -1.75;
         spanX = 7.65; spanY = 6.55;

@@ -1,3 +1,4 @@
+import { examSnapshot, rememberPractice, tutorKey } from '../../utils/tutorProgress';
 import { Link } from 'react-router-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Clock, RotateCcw, Volume2, X } from 'lucide-react';
@@ -59,6 +60,9 @@ export function HskExamRunner({
   const [secondsLeft, setSecondsLeft] = useState(exam.durationMin * 60);
   const topRef = useRef<HTMLDivElement>(null);
 
+  const owner = useRef(tutorKey());
+  const sawAnswers = useRef(instant);
+  const recorded = useRef(false);
   const submitted = result !== null;
   const timed = mode === 'exam' && !instant && exam.durationMin > 0;
   const answeredCount = questions.filter((q) => isAnswered(q, answers[q.id])).length;
@@ -80,6 +84,7 @@ export function HskExamRunner({
   }, [secondsLeft]);
 
   const toggleInstant = (next: boolean) => {
+    if (next) sawAnswers.current = true;
     setInstant(next);
     try {
       localStorage.setItem(INSTANT_KEY, next ? '1' : '0');
@@ -98,11 +103,20 @@ export function HskExamRunner({
     cancelChineseSpeech();
     const r = scoreExam(exam, answers);
     setResult(r);
+    // Only use independent, timed full mocks with sufficient attempts as evidence.
+    if (!recorded.current && timed && !sawAnswers.current && exam.source === 'original' &&
+        questions.length > 0 && answeredCount >= questions.length * .8) {
+      recorded.current = true;
+      rememberPractice(owner.current, examSnapshot(exam.id, exam.level, r));
+    }
     if (mode === 'exam') saveBestScore(exam.id, r.score);
     topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   const restart = () => {
+    owner.current = tutorKey();
+    sawAnswers.current = instant;
+    recorded.current = false;
     setAnswers({});
     setLocked({});
     setResult(null);

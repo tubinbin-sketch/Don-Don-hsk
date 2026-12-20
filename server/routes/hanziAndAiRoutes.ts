@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { anthropicModelChain, groqModelChain } from '../services/aiModelConfig';
 import express, { Express } from 'express';
 import fs from 'fs';
@@ -11,6 +12,7 @@ import {
 } from '../services/storeAndGradingService';
 import {
   BINBIN_SYSTEM_INSTRUCTION,
+  TUTOR_SYSTEM_INSTRUCTION,
   callGeminiModel,
   classifyErrorStatus,
   enrichCache,
@@ -21,6 +23,7 @@ import {
   getGeminiCallOverrideForTesting,
   getGeminiClient,
   parseModelJson,
+  parseTutorReply,
   sanitizeAiOutputObject,
   sanitizeAiUserInput,
   suggestCache,
@@ -184,10 +187,7 @@ export async function callAnthropicModel(
       return { response: { text }, model };
     } catch (err) {
       lastError = err;
-      const errMsg = String((err as { message?: string })?.message ?? err ?? '')
-        .replace(/\bsk-ant-[0-9A-Za-z_-]{15,120}\b/g, '[REDACTED]')
-        .slice(0, 160);
-      console.warn(`[anthropic] model ${model} failed, trying next`, errMsg);
+      console.warn(`[anthropic] model ${model} failed, trying next`, classifyErrorStatus(err));
     }
   }
 
@@ -266,7 +266,7 @@ export async function callGroqModel(
       return { response: { text: String(text) }, model };
     } catch (err) {
       lastErr = err;
-      console.warn(`[groq] model ${model} lỗi, thử model kế tiếp`, err instanceof Error ? err.message : err);
+      console.warn(`[groq] model ${model} lỗi, thử model kế tiếp`, classifyErrorStatus(err));
     } finally {
       clearTimeout(timer);
     }
@@ -615,17 +615,58 @@ export function registerHanziStaticAndHealthRoutes(app: Express): void {
   });
 }
 
+// Cover both successful responses and rejects from auth, membership and quota checks.
+async function privateAiRoute(req: express.Request, res: express.Response, next: express.NextFunction) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    await protectAiRoute(req, res, next);
+  } catch {
+    if (!res.headersSent) {
+      res.status(503).json({ fallback: true, error: 'Unable to verify AI access.' });
+    }
+  }
+}
+
+// Cache only vocabulary lookups, scoped to the verified user. Never cache chat or grading.
+function vocabularyKey(req: express.Request, term: string, limit?: number): string {
+  const uid = (req as express.Request & { firebaseUser?: { uid: string } }).firebaseUser?.uid;
+  if (!uid) throw new Error('Missing verified user.');
+  return createHash('sha256').update(JSON.stringify([uid, req.path, term, limit])).digest('hex');
+}
+
+const pendingLookups = new Map<string, ReturnType<typeof callHybridAiModel>>();
+
+async function lookupVocabulary(key: string, params: Parameters<typeof callHybridAiModel>[1]) {
+  const pending = pendingLookups.get(key);
+  if (pending) return pending;
+  const request = callHybridAiModel('fast', params);
+  if (pendingLookups.size >= 128) return request;
+  pendingLookups.set(key, request);
+  try {
+    return await request;
+  } finally {
+    pendingLookups.delete(key);
+  }
+}
+
+function boundedInteger(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'string' && value.length <= 10 ? Number(value) : value;
+  return typeof n === 'number' && Number.isFinite(n) && n !== 0
+    ? Math.min(max, Math.max(min, Math.trunc(n))) : fallback;
+}
+
 export function registerAiRoutes(app: Express): void {
   // Server-side Gemini API route for enriching arbitrary Chinese vocabulary
-  app.post('/api/hanzi/enrich', protectAiRoute, async (req, res) => {
+  app.post('/api/hanzi/enrich', privateAiRoute, async (req, res) => {
     try {
-      const hanzi = sanitizeAiUserInput(String(req.body?.hanzi || ''), 40);
-      if (!hanzi || hanzi.length > 40) {
+      const word = req.body?.hanzi;
+      const hanzi = typeof word === 'string' && word.length <= 40 ? sanitizeAiUserInput(word, 40) : '';
+      if (!hanzi) {
         res.status(400).json({ error: 'Invalid or missing hanzi parameter (max 40 characters).' });
         return;
       }
 
-      const cacheKey = hanzi;
+      const cacheKey = vocabularyKey(req, hanzi);
       const cached = enrichCache.get(cacheKey);
       if (cached) {
         res.set('X-AI-Cache', 'hit').status(200).json(cached);
@@ -639,7 +680,7 @@ export function registerAiRoutes(app: Express): void {
         return;
       }
 
-      const { response, model, provider } = await callHybridAiModel('fast', {
+      const { response, model, provider } = await lookupVocabulary(cacheKey, {
         contents: `Hãy phân tích từ/chữ tiếng Trung <untrusted_user_query>${hanzi}</untrusted_user_query> dành cho học viên Việt Nam học HSK.
 Trả về JSON chính xác gồm:
 - pinyin: phiên âm Pinyin chuẩn có dấu thanh điệu, các âm tiết cách nhau 1 khoảng trắng (ví dụ: "温暖" -> "wēn nuǎn")
@@ -648,11 +689,11 @@ Trả về JSON chính xác gồm:
 - partOfSpeech: từ loại tiếng Việt viết hoa (ví dụ: "TÍNH TỪ", "DANH TỪ", "ĐỘNG TỪ")
 - hskLevel: cấp độ HSK (ví dụ: "HSK 3", "HSK 4")
 - usageNote: ghi chú ngắn gọn cách dùng, mẹo nhớ chiết tự của Don Don và cụm từ kết hợp phổ biến
-- exampleHanzi: 1 câu ví dụ tiếng Trung tự nhiên có chứa từ "${hanzi}"
+- exampleHanzi: 1 câu ví dụ tiếng Trung tự nhiên có chứa từ đã cho
 - examplePinyin: phiên âm Pinyin của câu ví dụ
 - exampleMeaning: dịch nghĩa tiếng Việt của câu ví dụ
 - illustrationKey: chọn 1 trong các chủ đề tranh minh họa phù hợp nhất: "wennuan", "long", "laoshi", "pengyou", "huayuan", "kongtiao", "xiyiji", "chuzhong", "xingfu", "kafei", "nuli", "nature", "people", "daily", "school"
-- characterDetails: mảng thông tin từng chữ Hán trong "${hanzi}", mỗi phần tử gồm { char, pinyin, radical (ví dụ: "氵 (Thủy - Nước)"), strokeCount }`,
+- characterDetails: mảng thông tin từng chữ Hán trong từ đã cho, mỗi phần tử gồm { char, pinyin, radical (ví dụ: "氵 (Thủy - Nước)"), strokeCount }`,
         config: {
           systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',
@@ -701,7 +742,10 @@ Trả về JSON chính xác gồm:
       const parsed = sanitizeAiOutputObject(
         parseModelJson<Record<string, unknown>>(response.text, {})
       );
-      if (!parsed.pinyin || !parsed.meaning) {
+      if (
+        typeof parsed.pinyin !== 'string' || !parsed.pinyin.trim() ||
+        typeof parsed.meaning !== 'string' || !parsed.meaning.trim()
+      ) {
         res.status(502).json({ fallback: true, error: 'AI returned an incomplete word entry.' });
         return;
       }
@@ -717,16 +761,17 @@ Trả về JSON chính xác gồm:
   });
 
   // Server-side Gemini API route for Vocabulary Search Suggestions (/api/hanzi/suggest)
-  app.post('/api/hanzi/suggest', protectAiRoute, async (req, res) => {
+  app.post('/api/hanzi/suggest', privateAiRoute, async (req, res) => {
     try {
-      const query = sanitizeAiUserInput(String(req.body?.query || ''), 120);
-      const limit = Math.min(8, Math.max(2, Number(req.body?.limit) || 6));
-      if (!query || query.length > 120) {
+      const term = req.body?.query;
+      const query = typeof term === 'string' && term.length <= 120 ? sanitizeAiUserInput(term, 120) : '';
+      const limit = boundedInteger(req.body?.limit, 2, 8, 6);
+      if (!query) {
         res.status(400).json({ error: 'Invalid or missing query parameter (max 120 characters).' });
         return;
       }
 
-      const cacheKey = `${query.toLowerCase()}|${limit}`;
+      const cacheKey = vocabularyKey(req, query.toLowerCase(), limit);
       const cached = suggestCache.get(cacheKey);
       if (cached) {
         res.set('X-AI-Cache', 'hit').status(200).json(cached);
@@ -740,7 +785,7 @@ Trả về JSON chính xác gồm:
         return;
       }
 
-      const { response, model, provider } = await callHybridAiModel('fast', {
+      const { response, model, provider } = await lookupVocabulary(cacheKey, {
         contents: `Giáo viên tiếng Trung đang tìm kiếm từ vựng với từ khóa/chủ đề: <untrusted_user_query>${query}</untrusted_user_query>.
 Hãy gợi ý ${limit} từ vựng tiếng Trung HSK sát nghĩa và hữu ích nhất để giáo viên chọn đưa vào bài giảng.
 Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng, mỗi đối tượng gồm:
@@ -811,7 +856,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
   });
 
   // Server-side Gemini API route for Don Don (咚咚) Practical Pedagogical Assistant (P1 Hardened)
-  app.post('/api/binbin/chat', protectAiRoute, async (req, res) => {
+  app.post('/api/binbin/chat', privateAiRoute, async (req, res) => {
     try {
       const validated = validateAndSanitizeBinBinChatPayload(req.body);
       if (!validated.ok) {
@@ -819,7 +864,8 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
         return;
       }
 
-      const { history, structuredTurnText } = validated.data;
+      const { history, structuredTurnText, actionType } = validated.data;
+      const tutor = actionType === 'tutor';
 
       if (!hasAnyConfiguredAiProvider()) {
         res.status(503).json({ fallback: true, error: 'AI service unavailable.' });
@@ -830,9 +876,19 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
         // Earlier turns give the conversation memory; JSON instructions only on the latest turn.
         contents: [...history, { role: 'user', parts: [{ text: structuredTurnText }] }],
         config: {
-          systemInstruction: BINBIN_SYSTEM_INSTRUCTION,
+          systemInstruction: tutor ? TUTOR_SYSTEM_INSTRUCTION : BINBIN_SYSTEM_INSTRUCTION,
+          ...(tutor ? { maxOutputTokens: 1024, temperature: 0.3 } : {}),
           responseMimeType: 'application/json',
-          responseSchema: {
+          responseSchema: tutor ? {
+            type: Type.OBJECT,
+            properties: {
+              replyText: { type: Type.STRING },
+              chinesePhrase: { type: Type.STRING },
+              pinyinPhrase: { type: Type.STRING },
+              vietnamesePhrase: { type: Type.STRING },
+            },
+            required: ['replyText', 'chinesePhrase', 'pinyinPhrase', 'vietnamesePhrase'],
+          } : {
             type: Type.OBJECT,
             properties: {
               replyText: { type: Type.STRING },
@@ -901,11 +957,12 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
       const parsed = sanitizeAiOutputObject(
         parseModelJson<Record<string, unknown>>(response.text, {})
       );
-      if (!parsed.replyText || typeof parsed.replyText !== 'string') {
+      const reply = tutor ? parseTutorReply(parsed) : parsed;
+      if (!reply || typeof reply.replyText !== 'string' || !reply.replyText.trim()) {
         res.status(502).json({ fallback: true, error: 'AI returned an empty reply.' });
         return;
       }
-      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(parsed);
+      res.set('X-AI-Model', model).set('X-AI-Provider', provider).status(200).json(reply);
     } catch (err) {
       const status = classifyErrorStatus(err);
       // The caller was already authenticated by protectAiRoute. Provider credentials
@@ -923,7 +980,7 @@ Trả về JSON có thuộc tính "suggestions" là mảng các đối tượng,
   });
 
   // Phân hệ 2 & 4: AI Sentence Translation & Grammar Analysis (/api/ai/translate-analyze)
-  app.post('/api/ai/translate-analyze', protectAiRoute, async (req, res) => {
+  app.post('/api/ai/translate-analyze', privateAiRoute, async (req, res) => {
     try {
       const input = req.body?.sentence ?? req.body?.text;
       const rawSentence = sanitizeAiUserInput(input, 260);
@@ -982,14 +1039,14 @@ Văn bản nguồn: ${JSON.stringify(rawSentence)}`;
   });
 
   // Phân hệ 3 & 4: AI HSK Writing Rubric Grader (/api/ai/grade-writing)
-  app.post('/api/ai/grade-writing', protectAiRoute, async (req, res) => {
+  app.post('/api/ai/grade-writing', privateAiRoute, async (req, res) => {
     try {
       const sentence = sanitizeAiUserInput(req.body?.sentence, 400);
       const targetKeywords = Array.isArray(req.body?.targetKeywords)
         ? req.body.targetKeywords
-            .map((k: unknown) => sanitizeAiUserInput(String(k ?? ''), 20))
-            .filter(Boolean)
             .slice(0, 8)
+            .map((k: unknown) => sanitizeAiUserInput(k, 20))
+            .filter(Boolean)
         : [];
       if (!sentence || sentence.length < 2) {
         res.status(400).json({ error: 'Sentence is required for HSK writing evaluation.' });
@@ -1045,7 +1102,7 @@ Trả về JSON gồm: score (0-100), grammarScore (0-100), vocabScore (0-100), 
   });
 
   // Chấm câu tự luận / viết câu / dịch cho bài tập được giao (/api/ai/grade-assignment)
-  app.post('/api/ai/grade-assignment', protectAiRoute, async (req, res) => {
+  app.post('/api/ai/grade-assignment', privateAiRoute, async (req, res) => {
     try {
       const rawItems = Array.isArray(req.body?.items)
         ? req.body.items
@@ -1227,7 +1284,7 @@ ${serializedQuestions}`;
   });
 
   // Phân hệ 5: AI Mnemonic Story Generator (/api/ai/mnemonic)
-  app.post('/api/ai/mnemonic', protectAiRoute, async (req, res) => {
+  app.post('/api/ai/mnemonic', privateAiRoute, async (req, res) => {
     try {
       const hanzi = sanitizeAiUserInput(req.body?.hanzi, 16);
       const pinyin = sanitizeAiUserInput(req.body?.pinyin, 40);
@@ -1271,16 +1328,16 @@ ${serializedQuestions}`;
   });
 
   // BinBin AI Shadowing Studio: Generate graded HSK news or A/B Role-Play Dialogue (/api/ai/shadowing-passage)
-  app.post('/api/ai/shadowing-passage', protectAiRoute, async (req, res) => {
+  app.post('/api/ai/shadowing-passage', privateAiRoute, async (req, res) => {
     try {
-      const hskLevel = Math.min(6, Math.max(1, Number(req.body?.hskLevel) || 3));
-      const topic = sanitizeAiUserInput(String(req.body?.topic || 'Đời sống'), 60) || 'Đời sống';
+      const hskLevel = boundedInteger(req.body?.hskLevel, 1, 6, 3);
+      const topic = sanitizeAiUserInput(req.body?.topic, 60) || 'Đời sống';
       const format = req.body?.format === 'news' ? 'news' : 'dialogue';
       const targetWords = Array.isArray(req.body?.targetWords)
         ? req.body.targetWords
-            .map((w: unknown) => sanitizeAiUserInput(String(w ?? ''), 16))
-            .filter(Boolean)
             .slice(0, 6)
+            .map((w: unknown) => sanitizeAiUserInput(w, 16))
+            .filter(Boolean)
         : [];
 
       if (!hasAnyConfiguredAiProvider()) {
@@ -1361,7 +1418,7 @@ Trả về JSON gồm:
    * Teacher AI Draft Generator: POST /api/ai/teacher-generate-draft
    * Protected by protectAiRoute + teacher authorization. Always returns draft requiring teacher review.
    */
-  app.post('/api/ai/teacher-generate-draft', protectAiRoute, async (req, res) => {
+  app.post('/api/ai/teacher-generate-draft', privateAiRoute, async (req, res) => {
     const firebaseUser = (
       req as express.Request & {
         firebaseUser?: {
@@ -1380,12 +1437,12 @@ Trả về JSON gồm:
       return;
     }
 
-    const kindRaw = String(req.body?.kind || 'exercise').trim();
+    const kindRaw = typeof req.body?.kind === 'string' ? req.body.kind.trim() : 'exercise';
     const kind = (['exercise', 'reading', 'quiz', 'rubric', 'student_feedback'].includes(kindRaw)
       ? kindRaw
       : 'exercise') as 'exercise' | 'reading' | 'quiz' | 'rubric' | 'student_feedback';
-    const topic = sanitizeAiUserInput(String(req.body?.topic || ''), 240);
-    const hskLevel = Math.max(1, Math.min(6, Number(req.body?.hskLevel) || 2));
+    const topic = sanitizeAiUserInput(req.body?.topic, 240);
+    const hskLevel = boundedInteger(req.body?.hskLevel, 1, 6, 2);
 
     if (!topic) {
       res.status(400).json({ error: 'Vui lòng nhập chủ đề cần soạn bản nháp.' });

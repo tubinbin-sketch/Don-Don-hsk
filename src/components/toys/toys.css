@@ -1,3 +1,4 @@
+@import "./cityMission.css";
 .toy { width:100%; height:100%; position:relative; isolation:isolate; }
 .toy canvas,.toy img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
 .toy img { pointer-events:none; }
