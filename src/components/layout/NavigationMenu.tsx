@@ -1,8 +1,8 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Pencil, PinOff, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Pencil, PinOff, RotateCcw, User, X } from 'lucide-react';
 import type { NavItem, NavSection } from './AppShell';
 import { SKILL_BY_SECTION_ID, skillOfNav } from '../brand/skillAccent';
-import { MAX_SHORTCUTS, type Navigation } from './navigation';
+import { MAX_SHORTCUTS, studentMenus, type StudentMenu, type Navigation } from './navigation';
 import { sameShortcuts } from '../../utils/shortcutModel';
 import { getLoadedFirebase } from '../../firebaseClient';
 import './navigation.css';
@@ -29,9 +29,10 @@ interface DialogProps extends MenuProps {
   onClose: () => void;
   customize?: boolean;
   reviewDraft?: boolean;
+  group?: { label: string; sections: NavSection[] };
 }
 
-export function NavigationDialog({ navigation, activeId, onClose, customize = false, reviewDraft = false }: DialogProps) {
+export function NavigationDialog({ navigation, activeId, onClose, customize = false, reviewDraft = false, group }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const content = useRef<HTMLDivElement>(null);
@@ -53,7 +54,7 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
   }[status];
   const focusAfterMove = useRef<HTMLButtonElement | null>(null);
   const full = draft.length >= MAX_SHORTCUTS;
-  const sections = editing ? navigation.sections : navigation.remaining;
+  const sections = editing ? navigation.sections : group?.sections ?? navigation.remaining;
   const options = navigation.sections.flatMap(section => section.items);
   const picked = draft.flatMap(id => options.find(item => item.id === id) ?? []);
   const selectedPin = picked.find(item => item.id === selectedId) ?? picked[0];
@@ -135,7 +136,7 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
             </button>
           )}
           <div className="nav-sheet-title">
-            <h2 id={title} tabIndex={-1}>{editing ? 'Chọn lối tắt' : 'Thêm công cụ'}</h2>
+            <h2 id={title} tabIndex={-1}>{editing ? 'Chọn lối tắt' : group?.label ?? 'Thêm công cụ'}</h2>
             {editing && <span role="status" data-testid="nav-sync-status">{syncLabel}</span>}
           </div>
           {editing && navigation.uid && status !== 'loading' && status !== 'saving' && (
@@ -244,6 +245,29 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
   );
 }
 
+export function useStudentMenu(navigation: Navigation, activeId: string) {
+  const [opened, setOpened] = useState<StudentMenu | null>(null);
+  const groups = studentMenus(navigation);
+  const labels = { study: 'Học tập', personal: 'Cá nhân' };
+  if (!groups) return null;
+  let current = activeId;
+  function trigger(id: StudentMenu, icon: NavItem['icon']): NavItem {
+    const links = groups![id].flatMap(s => s.items);
+    if (links.some(link => link.id === activeId)) current = id;
+    return {
+      id, icon, label: labels[id], testId: 'menu-' + id, badge: badgeCount(links),
+      onSelect: () => setOpened(id), menuExpanded: opened === id,
+    };
+  }
+  const items = navigation.items.map(item => item.id === 'lesson' ? trigger('study', item.icon) : item);
+  items.push(trigger('personal', User));
+  return {
+    items, activeId: current,
+    dialog: opened && <NavigationDialog navigation={navigation} activeId={activeId}
+      group={{ label: labels[opened], sections: groups[opened] }} onClose={() => setOpened(null)} />,
+  };
+}
+
 function SidebarLinks({ items, activeId, afterPick }: {
   items: NavItem[]; activeId: string; afterPick: () => void;
 }) {
@@ -254,11 +278,13 @@ function SidebarLinks({ items, activeId, afterPick }: {
         return <li key={item.id}>
           <button type="button" data-testid={item.testId} aria-current={item.id === activeId ? 'page' : undefined}
             data-skill={skillOfNav(item.id)} className="app-nav-link"
-            onClick={() => { item.onSelect(); afterPick(); }}>
+            aria-haspopup={item.menuExpanded != null ? 'dialog' : undefined} aria-expanded={item.menuExpanded}
+            onClick={() => { item.onSelect(); if (item.menuExpanded == null) afterPick(); }}>
             <Icon aria-hidden="true" />
             <span>{item.label}</span>
             {item.locked && <Lock className="!w-3.5 !h-3.5" aria-label="Cần đăng nhập giáo viên" />}
             {!item.locked && <Badge value={item.badge}/>}
+            {item.menuExpanded != null && <ChevronDown className="!size-4" aria-hidden="true"/>}
           </button>
         </li>;
       })}
@@ -295,6 +321,7 @@ function SidebarSection({ section, activeId, afterPick }: {
 
 export function SidebarNavigation({ navigation, activeId, afterPick }: MenuProps & { afterPick: () => void }) {
   const [editing, setEditing] = useState(false);
+  const menu = useStudentMenu(navigation, activeId);
   return (
     <nav className="nav-compact" aria-label="Mục chính">
       <div className="nav-zone">
@@ -302,9 +329,10 @@ export function SidebarNavigation({ navigation, activeId, afterPick }: MenuProps
         <button type="button" data-testid="nav-customize" aria-haspopup="dialog" aria-label="Sửa lối tắt"
           onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true"/>Sửa</button>
       </div>
-      <SidebarLinks items={navigation.items} activeId={activeId} afterPick={afterPick}/>
-      <div className="nav-zone"><h2>Công cụ</h2></div>
-      {navigation.remaining.map(section => (
+      <SidebarLinks items={menu?.items ?? navigation.items} activeId={menu?.activeId ?? activeId} afterPick={afterPick}/>
+      {menu?.dialog}
+      {!menu && <div className="nav-zone"><h2>Công cụ</h2></div>}
+      {!menu && navigation.remaining.map(section => (
         <SidebarSection key={section.id} section={section} activeId={activeId} afterPick={afterPick}/>
       ))}
       {editing && <NavigationDialog navigation={navigation} activeId={activeId} customize onClose={() => setEditing(false)}/>}

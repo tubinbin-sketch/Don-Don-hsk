@@ -14,7 +14,7 @@ changes. The original pinyin remains visible for study.
 Only rendered audio is included. The exact phrase and filename pairs are
 listed in src/data/sceneAudio.json.
 
-The 48 dict-* tracks cover common words and contrasting polyphonic readings
+The 60 dict-* tracks cover common words, connected tones and polyphonic readings
 in src/data/dictionaryAudio.json. They are synthetic Mandarin audio from
 the same MeloTTS model. The recordings are packaged locally with DonDon HSK.
 Hanzii only provides an optional external search destination.

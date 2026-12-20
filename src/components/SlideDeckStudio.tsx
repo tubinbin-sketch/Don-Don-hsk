@@ -1405,6 +1405,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                       isRecording={wordPronunciation.isRecording}
                       onTogglePractice={() => { cancelChineseSpeech(); wordPronunciation.startOrStopPractice(); }} />
                     <PronunciationResultBanner result={wordPronunciation.result} error={wordPronunciation.error}
+                      showPitchPractice={!wordPronunciation.isRecording}
                       targetHanzi={currentSlide.hanzi} onRetry={wordPronunciation.startOrStopPractice}
                       onClose={wordPronunciation.clearResult} testId="lesson-pronunciation-result" />
                     <div className="lesson-secondary">

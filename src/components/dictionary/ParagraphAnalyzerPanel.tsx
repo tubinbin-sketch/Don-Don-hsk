@@ -5,6 +5,9 @@ import {
   segmentChineseParagraph,
   type SegmentedParagraphResult,
 } from '../../utils/sentenceSegmenter';
+import { SentenceGrammar } from './SentenceGrammar';
+import { findLessonTranslation } from '../../utils/sentenceTranslation';
+import { getContextualPinyin } from '../../utils/polyphonicTts';
 import { speakChinese } from '../../utils/speech';
 
 const SAMPLE_PARAGRAPHS = [
@@ -27,31 +30,22 @@ export function ParagraphAnalyzerPanel({
   const [result, setResult] = useState<SegmentedParagraphResult | null>(null);
 
   const [error, setError] = useState(false);
+  const [request, setRequest] = useState<{ input: string } | null>(null);
+  const input = (submittedText ?? request?.input ?? '').trim();
+  const lesson = input && input.length <= 260 ? findLessonTranslation(input, 'zh-vi', []) : null;
 
   useEffect(() => {
-    if (!submittedText) return;
     let active = true;
     setResult(null);
     setError(false);
-    setBusy(true);
-    segmentChineseParagraph(submittedText)
+    setBusy(Boolean(input));
+    if (!input) return;
+    segmentChineseParagraph(input)
       .then(next => { if (active) setResult(next); })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [submittedText]);
-
-  const handleAnalyze = async (targetText?: string) => {
-    const input = (targetText ?? text).trim();
-    if (!input) return;
-    setBusy(true);
-    try {
-      const analyzed = await segmentChineseParagraph(input);
-      setResult(analyzed);
-    } finally {
-      setBusy(false);
-    }
-  };
+  }, [input, request]);
 
   return (
     <section
@@ -66,18 +60,19 @@ export function ParagraphAnalyzerPanel({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
             <h3 className="text-sm sm:text-base font-bold text-ink">
-              Tách từ &amp; Phân tích đoạn văn trên kho 127.000+ từ
+              Phân tích đoạn văn
             </h3>
           </div>
           <p className="text-xs text-ink-muted">
-            Chạy hoàn toàn ngoại tuyến bằng thuật toán Forward Maximum Matching.
+            Xem cách đọc, ngữ pháp và nghĩa từng từ.
           </p>
         </div>
 
         <textarea
           data-testid="paragraph-analyzer-input"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          aria-label="Đoạn văn tiếng Trung"
+          onChange={(e) => { setText(e.target.value); setRequest(null); }}
           rows={3}
           lang="zh-CN"
           placeholder="Dán câu hoặc đoạn văn tiếng Trung cần tách từ, phiên âm và tra nghĩa từng từ…"
@@ -93,21 +88,21 @@ export function ParagraphAnalyzerPanel({
                 type="button"
                 onClick={() => {
                   setText(sample);
-                  void handleAnalyze(sample);
+                  setRequest({ input: sample });
                 }}
-                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary border border-border text-xs font-medium text-ink transition cursor-pointer"
+                className="min-h-11 px-2.5 rounded-lg bg-surface-2 hover:bg-primary-soft hover:text-primary border border-border text-xs font-medium text-ink transition cursor-pointer"
               >
                 Mẫu {idx + 1}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {text.trim() && (
               <button
                 type="button"
                 onClick={() => speakChinese(text.trim())}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold text-ink hover:text-primary cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold text-ink hover:text-primary cursor-pointer"
               >
                 <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Nghe cả đoạn
@@ -117,8 +112,8 @@ export function ParagraphAnalyzerPanel({
               type="button"
               data-testid="paragraph-analyzer-submit"
               disabled={busy || !text.trim()}
-              onClick={() => void handleAnalyze()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 px-4 text-xs font-semibold text-on-primary cursor-pointer"
+              onClick={() => setRequest({ input: text })}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 px-4 text-xs font-semibold text-on-primary cursor-pointer"
             >
               {busy ? (
                 <>
@@ -133,7 +128,11 @@ export function ParagraphAnalyzerPanel({
         </div>
       </div>}
 
-      {result && (
+      {input && <div className="space-y-3">
+        {lesson && <p className="whitespace-pre-line font-medium text-ink" data-testid="paragraph-local-translation">{lesson.vietnamese}</p>}
+        <SentenceGrammar chinese={input} />
+      </div>}
+      {result && result.originalText === input && (
         <div
           data-testid="paragraph-analyzer-result"
           className="rounded-3xl bg-surface border border-border p-4 sm:p-5 space-y-4 shadow-(--ds-shadow-card)"
@@ -155,8 +154,8 @@ export function ParagraphAnalyzerPanel({
                 ))}
               </div>
             </div>
-            <p className="text-sm sm:text-base font-medium text-primary leading-relaxed">
-              {result.pinyinLine}
+            <p lang="zh-Latn" className="text-sm sm:text-base font-medium text-primary-text leading-relaxed [overflow-wrap:anywhere]">
+              {lesson?.pinyin || getContextualPinyin(input) || result.pinyinLine}
             </p>
           </div>
 

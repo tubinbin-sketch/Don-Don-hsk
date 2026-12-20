@@ -4432,3 +4432,31 @@ html[data-theme="classic"] :is(.depth-card, .depth-frame) {
     mask-composite: exclude;
   }
 }
+
+/* Keep pronunciation, writing and review actions aligned even in a split pane. */
+.word-actions { container-type: inline-size; }
+.word-actions-controls {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.word-actions-controls button {
+  min-height: 44px;
+  height: auto;
+  justify-content: center;
+  padding: .4rem;
+  line-height: 1.35;
+}
+.word-actions-controls button svg { flex-shrink: 0; }
+.word-actions-controls button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container (width > 31rem) {
+  .word-actions-controls { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .word-actions-controls button { grid-column: span 3; }
+  .word-actions-controls button:nth-child(n + 5),
+  .word-actions-controls button:last-child:nth-child(odd) { grid-column: span 4; }
+}
+@media (width < 40rem) {
+  .dictionary-masthead { column-gap: .25rem; }
+  .dictionary-masthead > div { gap: 0; }
+  .dictionary-mode-nav button { flex: 1 0 auto; padding-inline: .25rem; font-size: .8rem; }
+}

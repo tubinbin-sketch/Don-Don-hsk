@@ -16,7 +16,7 @@ export function recordingFor(text: string, voice: 'xiaoxiao' | 'yunxi'): string 
   if (Object.hasOwn(lessonTracks, key)) return `/voices/${voice}/${lessonTracks[key as keyof typeof lessonTracks]}.mp3`;
   if (Object.hasOwn(supplemental, key)) return sceneUrl(supplemental[key]);
   // A period can follow a headword. Keep questions distinct from statements.
-  const word = key.replace(/[.。]$/, '');
+  const word = key === '你好吗？' || key === '你好吗?' ? '你好吗' : key.replace(/[.。]$/, '');
   if (Object.hasOwn(dictionaryTracks, word)) return sceneUrl(dictionaryTracks[word as keyof typeof dictionaryTracks]);
   return null;
 }

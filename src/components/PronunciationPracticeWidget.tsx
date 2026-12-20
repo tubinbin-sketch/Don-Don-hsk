@@ -8,6 +8,7 @@ import {
   SpeechFailureReason,
 } from '../utils/speech';
 import { recordDailyWordReview } from '../utils/hskStudyHelpers';
+import PitchComparison, { interruptPractice, onPracticeInterrupt } from './PitchComparison';
 
 export function usePronunciationPractice(
   targetHanzi: string,
@@ -33,7 +34,15 @@ export function usePronunciationPractice(
   }, [targetHanzi]);
 
   useEffect(() => {
+    const unsubscribe = onPracticeInterrupt(() => {
+      if (!stopRef.current) return;
+      attempt.current++;
+      stopRef.current();
+      stopRef.current = null;
+      setIsRecording(false);
+    });
     return () => {
+      unsubscribe();
       attempt.current++;
       if (stopRef.current) {
         stopRef.current();
@@ -52,6 +61,7 @@ export function usePronunciationPractice(
       return;
     }
 
+    interruptPractice();
     setResult(null);
     setError(null);
     setIsRecording(true);
@@ -62,6 +72,7 @@ export function usePronunciationPractice(
       onResult: (evalRes) => {
         if (id !== attempt.current) return;
         setIsRecording(false);
+        stopRef.current = null;
         setResult(evalRes);
         onEvaluated?.(evalRes);
         // Only a real attempt counts towards today's study goal.
@@ -109,7 +120,7 @@ export function PronunciationPracticeButton({
       data-testid={testId}
       onClick={onClick}
       aria-pressed={isRecording}
-      title="Thu âm giọng đọc tiếng Trung (zh-CN) và chấm điểm phát âm"
+      title="Đối chiếu chữ nhận diện được với bài đọc tiếng Trung"
       className={`inline-flex items-center gap-1.5 ${
         compact ? 'h-9 px-3 text-xs sm:text-sm' : 'h-10 px-3.5 text-sm'
       } rounded-xl border font-medium transition-colors cursor-pointer whitespace-nowrap ${
@@ -130,6 +141,7 @@ export function PronunciationResultBanner({
   targetHanzi,
   onRetry,
   onClose,
+  showPitchPractice = !!(result || error),
   testId = 'pronunciation-score-result',
 }: {
   result: PronunciationEvaluationResult | null;
@@ -138,10 +150,13 @@ export function PronunciationResultBanner({
   targetHanzi: string;
   onRetry?: () => void;
   onClose?: () => void;
+  showPitchPractice?: boolean;
   testId?: string;
 }) {
+  const pitch = showPitchPractice ? <PitchComparison key={targetHanzi} text={targetHanzi}/> : null;
   if (!result && error) {
     return (
+      <>
       <div
         role="status"
         data-testid={`${testId}-unavailable`}
@@ -172,9 +187,11 @@ export function PronunciationResultBanner({
           )}
         </div>
       </div>
+      {pitch}
+      </>
     );
   }
-  if (!result) return null;
+  if (!result) return pitch;
 
   const badgeTone =
     result.tier === 'excellent'
@@ -191,6 +208,7 @@ export function PronunciationResultBanner({
       : 'text-accent';
 
   return (
+    <>
     <div
       data-testid={testId}
       className="rounded-2xl bg-surface-2 border border-border p-3.5 text-left space-y-2 animate-fade-in"
@@ -206,13 +224,13 @@ export function PronunciationResultBanner({
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            <span>{result.badgeLabel}</span>
+            <span>{result.tier === 'excellent' ? 'Máy nhận ra' : result.badgeLabel}</span>
           </span>
           <span
             data-testid={`${testId}-score`}
             className={`text-sm font-bold tabular-nums ${scoreTone}`}
           >
-            Độ chính xác: {result.score}%
+            Độ khớp lời đọc {result.score}%
           </span>
         </div>
 
@@ -252,15 +270,15 @@ export function PronunciationResultBanner({
 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs sm:text-sm">
         <span className="text-ink-muted">
-          Nhận diện (zh-CN):{' '}
+          Máy nghe được{' '}
           <strong className="font-hanzi text-base text-ink" data-testid={`${testId}-transcript`}>
             {result.transcript}
           </strong>
         </span>
         {result.charMatches.length > 0 && (
-          <span className="inline-flex items-center gap-1 text-xs text-ink-subtle">
-            <span>Đối chiếu:</span>
-            <span className="inline-flex items-center gap-0.5 font-hanzi text-sm">
+          <span className="inline-flex max-w-full flex-wrap items-center gap-1 text-xs text-ink-subtle">
+            <span>Bài đọc</span>
+            <span className="inline-flex max-w-full flex-wrap items-center gap-0.5 font-hanzi text-sm">
               {result.charMatches.map((cm, idx) => (
                 <span
                   key={`${cm.char}-${idx}`}
@@ -282,5 +300,7 @@ export function PronunciationResultBanner({
 
       <p className="text-xs text-ink-muted leading-relaxed">{result.feedback}</p>
     </div>
+    {pitch}
+    </>
   );
 }

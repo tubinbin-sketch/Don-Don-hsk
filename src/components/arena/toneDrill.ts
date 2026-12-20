@@ -1,11 +1,13 @@
 import { shuffle } from '../../utils/pictureQuiz';
 import { changeSyllableTone, getPinyinTone, type ToneNumber } from '../../utils/pinyinSyllables';
+import { analyzeToneSandhi } from '../../utils/toneSandhi';
 
 export interface ToneWord {
   hanzi: string;
   reading: string;
   meaning: string;
   tip: string;
+  citation?: string;
 }
 
 export const singleTones: ToneWord[] = [
@@ -27,6 +29,22 @@ export const pairedTones: ToneWord[] = [
   { hanzi: '花园', reading: 'huā yuán', meaning: 'vườn hoa', tip: 'Giữ huā cao và ngang, sau đó nâng giọng ở yuán.' },
 ];
 
+// Keep the same connected reading in the dictionary, in practice and in
+// the answer key. Play the full word to preserve its actual intonation.
+export const connectedTones: ToneWord[] = [
+  ['你好', 'nǐ hǎo', 'xin chào'],
+  ['可以', 'kě yǐ', 'có thể'],
+  ['一天', 'yī tiān', 'một ngày'],
+  ['一样', 'yī yàng', 'giống nhau'],
+  ['不是', 'bù shì', 'không phải'],
+  ['不对', 'bù duì', 'không đúng'],
+  ['朋友', 'péng you', 'bạn bè'],
+  ['咱们', 'zán men', 'chúng ta'],
+].map(([hanzi, citation, meaning]) => {
+  const { spokenPinyin, explanationVi } = analyzeToneSandhi(hanzi, citation);
+  return { hanzi, citation, meaning, reading: spokenPinyin, tip: explanationVi };
+});
+
 const tones = ['1', '2', '3', '4'];
 export function buildRound(words: readonly ToneWord[]) {
   return shuffle(words).map(word => {
@@ -34,7 +52,9 @@ export function buildRound(words: readonly ToneWord[]) {
     if (!last) return { word, answer: first, options: [...tones] };
 
     const answer = first + '-' + last;
-    const otherFirst = shuffle(tones.filter(t => t !== first))[0];
+    // Contrast connected speech with the citation tone when it differs.
+    const base = word.citation && String(getPinyinTone(word.citation.split(' ')[0]));
+    const otherFirst = base && base !== first ? base : shuffle(tones.filter(t => t !== first))[0];
     const otherLast = shuffle([...tones, '5'].filter(t => t !== last))[0];
     return { word, answer, options: shuffle([
       answer, first + '-' + otherLast, otherFirst + '-' + last, otherFirst + '-' + otherLast,

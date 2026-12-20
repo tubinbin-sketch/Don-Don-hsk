@@ -5,6 +5,7 @@ import { SheepLogo } from './components/brand/SheepLogo';
  */
 
 import { lookupDestination } from './utils/lookupIntent';
+import { SelectionLookup } from './components/ui/SelectionLookup';
 import { HeaderQuickSearch, type QuickSearchTarget } from './components/layout/HeaderQuickSearch';
 import { READING_PASSAGES } from './data/readingLibrary';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
@@ -1118,8 +1119,8 @@ export default function App() {
   };
   const navDictionary: NavItem = {
     id: 'dictionary',
-    label: 'Tra từ và dịch',
-    shortLabel: 'Tra từ',
+    label: 'Từ điển và dịch',
+    shortLabel: 'Từ điển',
     icon: Search,
     onSelect: () => goStudent('/tu-dien'),
     testId: 'nav-dictionary',
@@ -1135,7 +1136,7 @@ export default function App() {
   const navPractice: NavItem = {
     id: 'practice',
     label: 'Luyện thi HSK',
-    shortLabel: 'Thi HSK',
+    shortLabel: 'Luyện thi',
     icon: FileText,
     onSelect: () => goStudent('/luyen-tap'),
     testId: 'nav-practice',
@@ -1245,10 +1246,10 @@ export default function App() {
   const navSections: NavSection[] = [
     isTeacherRole
       ? { id: 'teach', label: 'Giảng dạy', icon: Presentation, items: [navHome, navBuilder, navClassroom, navStudyRoom] }
-      : { id: 'learn', label: 'Học hằng ngày', icon: BookOpen, items: [navHome, navLesson, navDrills, navDictionary] },
+      : { id: 'learn', label: 'Học hằng ngày', icon: BookOpen, items: [navHome, navLesson, navDictionary, navPractice] },
     ...(isTeacherRole ? [{ id: 'library', label: 'Tư liệu', icon: BookOpen, items: [navLesson, navDictionary, navDrills] }] : []),
     { id: 'skill-exam', label: 'Ôn tập và thi', icon: GraduationCap, items: [
-      navFlashcard, isTeacherRole ? { ...navPractice, id: 'teacher-exams', label: 'Kho đề thi HSK', testId: 'nav-teacher-exams' } : navPractice,
+      navFlashcard, isTeacherRole ? { ...navPractice, id: 'teacher-exams', label: 'Kho đề thi HSK', testId: 'nav-teacher-exams' } : navDrills,
     ] },
     { id: 'skill-listen-speak', label: 'Nghe và nói', icon: Headphones, items: [navShadowing, navTones, navDictation, navHskk] },
     { id: 'skill-read', label: 'Đọc và ngữ pháp', icon: LibraryBig, items: [navReading, navLiterature] },
@@ -1599,6 +1600,7 @@ export default function App() {
             if (!new URLSearchParams(targetPath.split('?')[1]).has('tranh') && ctx.route !== '/doc') scrollToStudio();
           }}
         />
+        <SelectionLookup />
         <Routes>
           <Route
             path="/"

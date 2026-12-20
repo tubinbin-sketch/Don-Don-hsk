@@ -82,6 +82,7 @@
 }
 @container (max-width: 36rem) {
   .tone-top > div { width:100%; }
+  .tone-top button { min-width:0; white-space:normal; padding-inline:.2rem; }
   .tone-top { margin-bottom:.75rem; }
   .tone-listen { padding:1rem; margin:.9rem 0; }
   .tone-listen::after {
@@ -107,5 +108,8 @@
 @container (max-width: 22rem) {
   .tone-controls button { padding-inline:.5rem; }
   .tone-controls button svg { display:none; }
+  .tone-choices .tone-lines svg { width:1.65rem; }
+  .tone-choices button > svg { width:13px; top:.12rem; right:.12rem; }
+  .tone-top button { font-size:.84rem; }
   .tone-guide button { gap:.5rem; }
 }

@@ -213,6 +213,7 @@ export function DictionaryStudio({
     ? { value: initialTranslation, preference: 'sentence' } : { value: initialQuery });
   const [video, setVideo] = useState('');
   const [returnLookup, setReturnLookup] = useState<LookupRequest | null>(null);
+  const [comparisonWord, setComparisonWord] = useState('');
   const [composing, setComposing] = useState(false);
   const [auto, setAuto] = useState(true);
   const query = lookup.value;
@@ -365,6 +366,7 @@ export function DictionaryStudio({
     setSelected(null);
     setNotice(null);
     setReturnLookup(null);
+    setComparisonWord('');
     setLookup(next);
   }
 
@@ -573,22 +575,22 @@ export function DictionaryStudio({
   };
 
   return (
-    <section className="space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
+    <section className="space-y-3 sm:space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
       <header data-testid="dictionary-room-header" className={`dictionary-masthead ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
-        <h1 id="dictionary-heading" className="text-2xl font-bold text-ink sm:text-3xl">
+        <h1 id="dictionary-heading" className="text-xl font-bold text-ink sm:text-3xl">
           Từ điển Trung – Việt <span lang="zh-CN" className="hidden sm:inline font-hanzi text-sm font-normal text-ink-muted">中越词典</span>
         </h1>
-        <div className="flex items-center gap-4 text-sm font-semibold text-primary-text">
-          <button type="button" className="dictionary-action" data-testid="dict-header-notebook-btn"
+        <div className="flex items-center gap-3 text-sm font-semibold text-primary-text">
+          <button type="button" className="dictionary-action max-sm:w-10 justify-center" title="Sổ tay" data-testid="dict-header-notebook-btn"
             onClick={() => {
               setActiveMode('search');
               changeLookup({ value: '' });
               window.requestAnimationFrame(() => notebookSection.current?.focus());
             }}>
-            <Bookmark size={16} aria-hidden="true" /> Sổ tay
+            <Bookmark size={16} aria-hidden="true" /><span className="max-sm:sr-only">Sổ tay</span>
           </button>
-          <button type="button" className="dictionary-action" onClick={() => onGoFlashcards()}>
-            <Layers size={16} aria-hidden="true" /> Ôn Flashcard
+          <button type="button" className="dictionary-action max-sm:w-10 justify-center" title="Ôn Flashcard" onClick={() => onGoFlashcards()}>
+            <Layers size={16} aria-hidden="true" /><span className="max-sm:sr-only">Ôn Flashcard</span>
           </button>
         </div>
       </header>
@@ -646,6 +648,15 @@ export function DictionaryStudio({
 
       {activeMode === 'search' && (
       <>
+      {comparisonWord && !returnLookup && (
+        <button type="button" className="translation-link" onClick={() => {
+          openByHanzi(comparisonWord);
+          setComparisonWord('');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }}>
+          <ArrowLeft size={17} aria-hidden="true" /> Quay lại từ {comparisonWord}
+        </button>
+      )}
       {(returnLookup || (video && !videoOpen)) && (
         <button type="button" className="translation-link" data-testid="lookup-return"
           onClick={() => changeLookup(returnLookup ?? { value: video }, true)}>
@@ -668,14 +679,14 @@ export function DictionaryStudio({
         )}
         {!term && <div className="lookup-samples" data-testid="dictionary-placeholder">
           <span>Thử tra</span>
-          <button type="button" lang="zh-CN" onClick={() => openByHanzi('温暖')}>温暖</button>
-          <button type="button" lang="zh-CN" onClick={() => translate('我想喝茶。')}>我想喝茶。</button>
+          <button type="button" lang="zh-CN" onClick={() => openByHanzi('还是')}>还是</button>
+          <button type="button" lang="zh-CN" onClick={() => translate('你喝茶还是喝咖啡？')}>你喝茶还是喝咖啡？</button>
           <button type="button" onClick={() => translate('Hẹn mai gặp!')}>Hẹn mai gặp!</button>
         </div>}
         {(!term || (intent.kind === 'video' && !videoOpen)) && (
           <div className="lookup-video-hint">
             <Clapperboard size={21} aria-hidden="true" />
-            {!term ? <span>Dán link <strong>YouTube</strong>, <strong>Douyin</strong> hoặc <strong>Xiaohongshu</strong> vào ô trên để học qua video.</span>
+            {!term ? <span>Học qua video từ YouTube, Douyin hoặc Xiaohongshu.</span>
               : <span><strong>Mở video</strong> để lưu bài và luyện với {intent.kind === 'video' && intent.platform === 'youtube' ? 'phụ đề YouTube' : 'nội dung chia sẻ'} hoặc lời thoại bạn dán.</span>}
           </div>
         )}
@@ -1009,7 +1020,7 @@ export function DictionaryStudio({
         </div>
 
         {/* Thẻ chi tiết */}
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
+        <div key={selected?.hanzi} className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
           {selected && slideForEntry ? (
             <>
               <button
@@ -1022,7 +1033,13 @@ export function DictionaryStudio({
                 Về danh sách kết quả
               </button>
               <WordDetailCard
+                key={selected.hanzi + selected.pinyin}
                 entry={selected}
+                onAnalyze={returnLookup || video ? undefined : zh => {
+                  translate(zh);
+                  setComparisonWord(selected.hanzi);
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }}
                 slide={slideForEntry}
                 examples={examples}
                 related={related}

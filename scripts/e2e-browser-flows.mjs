@@ -384,8 +384,9 @@ async function runE2EFlows() {
       await page.getByTestId('dictionary-notice').waitFor({ state: 'visible', timeout: 5_000 });
     } else {
       const addLabel = (await addBtn.textContent()) || '';
-      assert.match(addLabel, /Đã có trong danh sách học/, `Unexpected add-button state: ${addLabel}`);
+      assert.match(addLabel, /Đã có trong bộ/, `Unexpected add-button state: ${addLabel}`);
     }
+    assert.equal(await addBtn.isDisabled(), true);
     console.log(`   ✓ Tra từ: gõ pinyin không dấu ra ${dictHanzi}, nối thẳng sang danh sách học.`);
 
     // Searching by Vietnamese meaning without diacritics also works.
@@ -957,7 +958,14 @@ async function runE2EFlows() {
       await nav('home-search-page-practice-tones').waitFor();
       await nav('home-mobile-dict-input').press('Escape');
       const more = nav('app-tabbar-more-btn');
-      await more.click();
+      const study = nav('menu-study-tab');
+      const personal = nav('menu-personal-tab');
+      assert.deepEqual(await nav('app-tabbar').locator('.study-tab-label').allTextContents(),
+        ['Trang chủ', 'Học tập', 'Từ điển', 'Luyện thi', 'Cá nhân']);
+      await study.click();
+      await nav('student-tab-lesson-tab').waitFor();
+      await guest.keyboard.press('Escape');
+      await personal.click();
       assert.equal(await nav('nav-teacher-exams-tab').count(), 0);
       await nav('tabbar-customize').click();
       assert.equal(await nav('pin-tones').getAttribute('aria-disabled'), 'true');
@@ -965,9 +973,8 @@ async function runE2EFlows() {
       await nav('pin-tones').click();
       await guest.keyboard.press('Escape');
       await nav('app-tabbar-more-sheet').waitFor({ state: 'detached' });
-      assert.ok(await more.evaluate(el => document.activeElement === el));
-      await nav('student-tab-lesson-tab').waitFor();
-      await more.click();
+      assert.ok(await personal.evaluate(el => document.activeElement === el));
+      await study.click();
       await nav('tabbar-customize').click();
       await nav('pin-lesson').click();
       await nav('pin-tones').click();
@@ -988,10 +995,10 @@ async function runE2EFlows() {
       await nav('nav-customize').click();
       await guest.getByRole('button', { name: 'Mặc định', exact: true }).click();
       await nav('nav-save').click();
-      await nav('student-tab-lesson').waitFor();
-      await nav('nav-group-skill-listen-speak').click();
-      await nav('nav-tones').waitFor();
-      await nav('nav-drills').click();
+      await nav('menu-study').click();
+      await nav('student-tab-lesson-tab').waitFor();
+      await nav('nav-tones-tab').waitFor();
+      await nav('nav-drills-tab').click();
       await guest.waitForURL('**/luyen-tap/chon-bai');
       const choices = nav('practice-exercise-cards-grid');
       await choices.waitFor();
@@ -999,14 +1006,15 @@ async function runE2EFlows() {
       assert.equal(await nav('sentence-builder-arena').count(), 0);
       await nav('practice-tab-phan-xa-thanh').click();
       await nav('practice-tone-drill-section').waitFor();
-      assert.equal(await nav('nav-tones').getAttribute('aria-current'), 'page');
+      assert.equal(await nav('menu-study').getAttribute('aria-current'), 'page');
       // Keyboard shortcuts must not select answers through the open navigation dialog.
       await guest.setViewportSize({ width: 390, height: 844 });
+      await study.click();
       await nav('nav-drills-tab').click();
       await nav('practice-tab-trac-nghiem').click();
       const activeQuiz = nav('speed-test-10-arena');
       await activeQuiz.waitFor();
-      await more.click();
+      await study.click();
       await nav('app-tabbar-more-sheet').waitFor();
       await guest.keyboard.press('1');
       await guest.keyboard.press('Escape');

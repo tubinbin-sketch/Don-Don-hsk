@@ -2,7 +2,7 @@ import { SheepLogo } from '../brand/SheepLogo';
 import React, { useState } from 'react';
 import { Check, LayoutGrid, LucideIcon, Pin, PinOff } from 'lucide-react';
 import { TeacherThemePreset } from '../../data/chineseData';
-import { badgeCount, NavigationDialog, renderBadge, SidebarNavigation } from './NavigationMenu';
+import { badgeCount, NavigationDialog, renderBadge, SidebarNavigation, useStudentMenu } from './NavigationMenu';
 import type { Navigation } from './navigation';
 import { skillOfNav } from '../brand/skillAccent';
 
@@ -14,6 +14,7 @@ export interface NavItem {
   onSelect: () => void;
   testId?: string;
   locked?: boolean;
+  menuExpanded?: boolean;
   badge?: number | string;
 }
 
@@ -173,12 +174,13 @@ export function AppSidebar({
 export function AppTabBar({ navigation, activeId }: { navigation: Navigation; activeId: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const { items, remaining } = navigation;
-  const moreItems = remaining.flatMap(section => section.items);
+  const menu = useStudentMenu(navigation, activeId);
+  const items = menu?.items ?? navigation.items;
+  const moreItems = menu ? [] : navigation.remaining.flatMap(section => section.items);
   const hasMore = moreItems.length > 0;
   const columns = items.length + (hasMore ? 1 : 0);
   const activeInMore = moreItems.some(item => item.id === activeId);
-  const activeIndex = activeInMore ? items.length : items.findIndex(item => item.id === activeId);
+  const activeIndex = activeInMore ? items.length : items.findIndex(item => item.id === (menu?.activeId ?? activeId));
   const moreBadge = badgeCount(moreItems);
 
   return (
@@ -196,6 +198,7 @@ export function AppTabBar({ navigation, activeId }: { navigation: Navigation; ac
           <button type="button" data-testid="nav-discard-draft" onClick={navigation.discardAlternate}>Bỏ bản nháp</button>
         </div>
       )}
+      {menu?.dialog}
       {reviewOpen && <NavigationDialog navigation={navigation} activeId={activeId} customize reviewDraft onClose={() => setReviewOpen(false)}/>}
       {moreOpen && <NavigationDialog navigation={navigation} activeId={activeId} onClose={() => setMoreOpen(false)}/>}
       <nav
@@ -216,13 +219,14 @@ export function AppTabBar({ navigation, activeId }: { navigation: Navigation; ac
           )}
           {items.map((item) => {
             const Icon = item.icon;
-            const isActive = item.id === activeId;
+            const isActive = item.id === (menu?.activeId ?? activeId);
             const badge = renderBadge(item.badge);
             return (
               <li key={item.id}>
                 <button
                   type="button"
                   data-testid={item.testId ? `${item.testId}-tab` : undefined}
+                  aria-haspopup={item.menuExpanded != null ? 'dialog' : undefined} aria-expanded={item.menuExpanded}
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={badge ? `${item.shortLabel || item.label} (${badge} mục mới)` : undefined}
                   onClick={() => {

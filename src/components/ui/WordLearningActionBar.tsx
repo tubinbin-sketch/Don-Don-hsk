@@ -46,13 +46,13 @@ export function WordLearningActionBar({
   return (
     <div
       data-testid="word-learning-action-bar"
-      className={`rounded-2xl border border-border bg-surface-2/55 ${
-        compact ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'
+      className={`word-actions ${
+        compact ? 'space-y-2' : 'space-y-2.5'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-          Các bước học từ này
+          Luyện từ
         </span>
         <span
           data-testid="word-unified-status-badge"
@@ -64,7 +64,7 @@ export function WordLearningActionBar({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="word-actions-controls">
         <button
           type="button"
           data-testid="dictionary-speak-btn"
@@ -72,7 +72,7 @@ export function WordLearningActionBar({
           className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink text-xs font-semibold border border-border active:scale-95 transition cursor-pointer"
         >
           <Volume2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-          Nghe phát âm
+          Nghe mẫu
         </button>
 
         <button
@@ -124,12 +124,12 @@ export function WordLearningActionBar({
             {status.inFlashcards && status.inDeck ? (
               <>
                 <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                Đã lưu Flashcard
+                Đã lưu thẻ
               </>
             ) : (
               <>
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                Lưu nhanh Flashcard
+                Lưu thẻ
               </>
             )}
           </button>
@@ -144,7 +144,7 @@ export function WordLearningActionBar({
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft disabled:opacity-60 text-ink text-xs font-semibold border border-border transition cursor-pointer"
           >
             <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            {status.inDeck ? 'Đã có trong danh sách học' : 'Thêm vào bộ từ'}
+            {status.inDeck ? 'Đã có trong bộ' : 'Thêm vào bộ từ'}
           </button>
         )}
 
@@ -156,7 +156,7 @@ export function WordLearningActionBar({
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-primary text-xs font-semibold border border-primary/30 transition cursor-pointer"
           >
             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            Kiểm tra trí nhớ (SRS)
+            Ôn thẻ
           </button>
         )}
       </div>

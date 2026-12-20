@@ -112,6 +112,14 @@ async function getLocalIndex(): Promise<DictionaryIndex> {
   return localLoading;
 }
 
+// A common missing sense in the base list. Keep the same headword on
+// result rows, the word card, quick lookup and newly made flashcards.
+function withLearnerSenses(entry: DictEntry): DictEntry {
+  if (entry.hanzi !== '还是' || entry.source === 'lesson') return entry;
+  const meaningsVi = ['hay (hỏi lựa chọn)', 'vẫn, vẫn còn', 'nên … thì hơn (gợi ý)'];
+  return { ...entry, meaningsVi, meaning: meaningsVi.join('; ') };
+}
+
 /** Hợp nhất metadata phong phú từ v2 (wordId, nghĩa Anh, lượng từ CL:, see also, HSK 2.0/3.0) vào mục từ HSK. */
 function enrichEntryWithV2(primary: DictEntry, v2?: DictEntry | null): DictEntry {
   if (!v2) return primary;
@@ -224,9 +232,12 @@ export async function lookupSearch(
     .catch(() => [] as DictSearchHit[]);
 
   const [hskHits, v2Hits] = await Promise.all([hskPromise, v2Promise]);
-  if (v2Hits.length === 0) return hskHits;
-  if (hskHits.length === 0) return v2Hits.slice(0, limit);
-  return mergeHskAndV2Hits(hskHits, v2Hits, limit);
+  const hits = !v2Hits.length ? hskHits : !hskHits.length
+    ? v2Hits.slice(0, limit) : mergeHskAndV2Hits(hskHits, v2Hits, limit);
+  return hits.map(hit => {
+    const entry = withLearnerSenses(hit.entry);
+    return entry === hit.entry ? hit : { ...hit, entry };
+  });
 }
 
 export async function lookupEntry(hanzi: string): Promise<DictEntry | null> {
@@ -239,8 +250,8 @@ export async function lookupEntry(hanzi: string): Promise<DictEntry | null> {
     .catch(() => null);
 
   const [hskEntry, v2Entry] = await Promise.all([hskPromise, v2Promise]);
-  if (hskEntry) return enrichEntryWithV2({ ...hskEntry, source: 'hsk' }, v2Entry);
-  return v2Entry;
+  const entry = hskEntry ? enrichEntryWithV2({ ...hskEntry, source: 'hsk' }, v2Entry) : v2Entry;
+  return entry ? withLearnerSenses(entry) : null;
 }
 
 export async function lookupRelated(hanzi: string, limit = 12): Promise<DictEntry[]> {

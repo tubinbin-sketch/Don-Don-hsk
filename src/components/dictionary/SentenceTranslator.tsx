@@ -3,12 +3,14 @@ import { ArrowLeftRight, BookOpen, Copy, Loader2, Volume2 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import { speakChinese } from '../../utils/speech';
 import { segmentChineseParagraph, type SegmentedParagraphResult } from '../../utils/sentenceSegmenter';
-import { sentenceNotes } from '../../utils/sentenceNotes';
+import { SentenceGrammar } from './SentenceGrammar';
+import { getContextualPinyin } from '../../utils/polyphonicTts';
 import { translateSentence, type Translation, type TranslationDirection } from '../../utils/sentenceTranslation';
 
 const EXAMPLES = [
   ['我想喝茶。', 'Tôi muốn uống trà.'],
-  ['我们一起去旅行吧！', 'Chúng mình cùng đi du lịch nhé!'],
+  ['你喝茶还是咖啡？', 'Bạn uống trà hay cà phê?'],
+  ['茶或者咖啡都可以。', 'Trà hoặc cà phê đều được.'],
   ['明天见！', 'Hẹn mai gặp!'],
 ];
 
@@ -31,7 +33,7 @@ export function SentenceTranslator({ text, direction, auto, onAuto, submission, 
   const [copyFeedback, setCopyFeedback] = useState('');
   const revision = useRef(0);
   const fromChinese = direction === 'zh-vi';
-  const notes = sentenceNotes(result?.chinese || (fromChinese && message ? text : ''));
+  const chineseText = result?.chinese || (fromChinese && message ? text : '');
   const sourceLabel = fromChinese ? 'Tiếng Trung' : 'Tiếng Việt';
   const targetLabel = fromChinese ? 'Tiếng Việt' : 'Tiếng Trung';
 
@@ -92,7 +94,7 @@ export function SentenceTranslator({ text, direction, auto, onAuto, submission, 
   return (
     <section data-testid="dict-translator-panel" aria-label="Dịch Trung – Việt" className="translation-desk">
       <header className="translation-heading">
-        <div className="flex items-center gap-2 text-sm font-semibold">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           <span>{sourceLabel}</span>
           <button type="button" className="translation-link px-2" aria-label="Đảo chiều dịch" title="Đảo chiều dịch"
             onClick={() => onTranslate(result ? (fromChinese ? result.vietnamese : result.chinese) : text,
@@ -109,10 +111,10 @@ export function SentenceTranslator({ text, direction, auto, onAuto, submission, 
         <h3 className="sr-only">Bản dịch {targetLabel}</h3>
         {result ? <div data-testid="dict-translator-result" className="space-y-2">
           <p className="select-text whitespace-pre-line text-xl font-semibold leading-relaxed" lang={fromChinese ? 'vi' : 'zh-CN'}>{fromChinese ? result.vietnamese : result.chinese}</p>
-          {result.pinyin && <p className="text-sm text-ink-muted" lang="zh-Latn">{result.pinyin}</p>}
+          {result.pinyin && <p className="whitespace-pre-line text-sm text-ink-muted" lang="zh-Latn">{result.pinyin}</p>}
           {result.structure && <details className="text-sm text-ink-muted">
-            <summary className="cursor-pointer font-semibold">Nghĩa theo cụm</summary>
-            <p className="mt-2">{result.structure}</p>
+            <summary className="w-fit cursor-pointer py-2 font-semibold">{result.chinese.includes('\n') ? 'Nghĩa từng câu' : 'Nghĩa theo cụm'}</summary>
+            <p className="whitespace-pre-line leading-relaxed">{result.structure}</p>
           </details>}
           {result.note && <p className="text-sm text-ink-muted">{result.note}</p>}
           <div className="flex flex-wrap items-center gap-x-4">
@@ -123,15 +125,15 @@ export function SentenceTranslator({ text, direction, auto, onAuto, submission, 
           </div>
           {copyFeedback && <p className="text-sm text-ink-muted">{copyFeedback}</p>}
         </div> : <p className="flex items-center gap-2 text-sm text-ink-muted">{busy ? <><Loader2 className="animate-spin" size={16}/> Đang dịch…</> : message || (auto ? 'Bản dịch sẽ xuất hiện ở đây.' : 'Bấm Dịch câu hoặc Enter để dịch.')}</p>}
-        {!result && message && fromChinese && <button type="button" className="translation-link" onClick={showWords}><BookOpen size={16}/> Tra từng từ</button>}
+        {!result && chineseText && <div className="mt-2 space-y-1">
+          <p className="text-sm text-ink-muted">Phiên âm gợi ý · <span lang="zh-Latn">{getContextualPinyin(chineseText)}</span></p>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <button type="button" className="translation-link" onClick={() => speakChinese(chineseText)}><Volume2 size={16} aria-hidden="true" /> Nghe tiếng Trung</button>
+            <button type="button" className="translation-link" disabled={Boolean(segments) || segmentStatus === 'Đang tra nghĩa…'} onClick={showWords}><BookOpen size={16} aria-hidden="true" /> Tra từng từ</button>
+          </div>
+        </div>}
       </div>
-      {notes.length > 0 && <section className="space-y-2 border-l-2 border-primary pl-4 text-sm" aria-label="Gợi ý ngữ pháp">
-        <h3 className="font-semibold">Gợi ý ngữ pháp</h3>
-        {notes.map(note => <div key={note.pattern}>
-          <p className="font-medium text-primary-text">{note.pattern}</p>
-          <p className="mt-1 leading-relaxed text-ink-muted">{note.explanationVi}</p>
-        </div>)}
-      </section>}
+      {chineseText && <SentenceGrammar chinese={chineseText} />}
       <div className="translation-examples">
         <span>Câu mẫu</span>
         {EXAMPLES.map(pair => <button type="button" key={pair[0]} lang={fromChinese ? 'zh-CN' : 'vi'} onClick={() => {

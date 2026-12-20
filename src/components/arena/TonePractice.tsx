@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Headphones, RotateCcw, Snail, Volume2, X } from 'lucide-react';
 import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
-import { buildRound, optionReading, pairedTones, singleTones, type ToneWord } from './toneDrill';
+import { buildRound, connectedTones, optionReading, pairedTones, singleTones, type ToneWord } from './toneDrill';
 import './tone-practice.css';
 
 const paths = ['', 'M4 5H48', 'M4 17 Q20 22 48 3', 'M4 10 Q26 38 48 4', 'M4 4 Q16 4 48 23', 'M22 14h8'];
 const names = ['', 'Cao ngang', 'Đi lên', 'Xuống rồi lên', 'Đi xuống', 'Nhẹ'];
+const modes = [
+  { label: 'Một âm', words: singleTones, prompt: 'Bạn nghe thấy thanh nào?' },
+  { label: 'Hai âm', words: pairedTones, prompt: 'Hai âm mang thanh nào?' },
+  { label: 'Đọc liền', words: connectedTones, prompt: 'Khi đọc liền, bạn nghe thấy hai thanh nào?' },
+];
 
 function Contour({ tone }: { tone: number }) {
   return <svg aria-hidden="true" viewBox="0 0 52 28" width="46" height="26">
@@ -18,7 +23,7 @@ function toneLabel(pattern: string) {
 }
 
 export default function TonePractice() {
-  const [pairs, setPairs] = useState(false);
+  const [mode, setMode] = useState(modes[0]);
   const [round, setRound] = useState(() => buildRound(singleTones));
   const [index, setIndex] = useState(0);
   const [missed, setMissed] = useState<ToneWord[]>([]);
@@ -33,7 +38,6 @@ export default function TonePractice() {
   const count = index + Number(!!answer);
   const correct = count - missed.length;
   const finished = !question;
-  const modeWords = pairs ? pairedTones : singleTones;
 
   useEffect(() => () => {
     generation.current++;
@@ -66,8 +70,8 @@ export default function TonePractice() {
       }
     });
   }
-  function start(words: ToneWord[], withPairs = pairs) {
-    setPairs(withPairs);
+  function start(nextMode: typeof mode, words = nextMode.words) {
+    setMode(nextMode);
     setRound(buildRound(words));
     setMissed([]);
     moveTo(0);
@@ -90,8 +94,8 @@ export default function TonePractice() {
     <header className="tone-top">
       <h2 id="tone-title" ref={heading} tabIndex={-1}>Luyện nghe thanh điệu</h2>
       <div role="group" aria-label="Kiểu bài nghe">
-        <button type="button" aria-pressed={!pairs} onClick={() => { if (pairs) start(singleTones, false); }}>Một âm</button>
-        <button type="button" aria-pressed={pairs} onClick={() => { if (!pairs) start(pairedTones, true); }}>Hai âm</button>
+        {modes.map(m => <button key={m.label} type="button" aria-pressed={mode === m}
+          onClick={() => { if (mode !== m) start(m); }}>{m.label}</button>)}
       </div>
     </header>
     <div className="tone-layout">
@@ -107,18 +111,18 @@ export default function TonePractice() {
           <h3>Bạn nghe đúng {correct}/{round.length} câu</h3>
           {!!missed.length && <p>Cần luyện thêm {missed.map(w => w.hanzi + ' (' + w.reading + ')').join(', ')}.</p>}
           <div className="tone-controls">
-            {!!missed.length && <button type="button" className="tone-main" onClick={() => start(missed)}>
+            {!!missed.length && <button type="button" className="tone-main" onClick={() => start(mode, missed)}>
               <Headphones size={18}/> Ôn {missed.length} câu sai
             </button>}
-            {!pairs && !missed.length && <button type="button" className="tone-main" onClick={() => start(pairedTones, true)}>
-              Luyện hai âm <ArrowRight size={18}/>
+            {mode !== modes[2] && !missed.length && <button type="button" className="tone-main" onClick={() => start(mode === modes[0] ? modes[1] : modes[2])}>
+              {mode === modes[0] ? 'Luyện hai âm' : 'Luyện đọc liền'} <ArrowRight size={18}/>
             </button>}
-            <button type="button" onClick={() => start(modeWords)}><RotateCcw size={17}/> Làm lại từ đầu</button>
+            <button type="button" onClick={() => start(mode)}><RotateCcw size={17}/> Làm lại từ đầu</button>
           </div>
         </div> : <>
           <div className="tone-listen">
             <div>
-              <h3>{pairs ? 'Hai âm mang thanh nào?' : 'Bạn nghe thấy thanh nào?'}</h3>
+              <h3>{mode.prompt}</h3>
               <div className="tone-controls">
                 <button className="tone-main" type="button" data-testid="tone-play" onClick={() => play(question.word, 'normal')}>
                   <Volume2 size={20}/> {playing === 'normal' ? 'Đang phát' : 'Nghe mẫu'}
@@ -142,13 +146,15 @@ export default function TonePractice() {
                 onClick={() => choose(option)}>
                 <span className="tone-lines">{option.split('-').map((t, i) => <Contour key={i} tone={Number(t)}/>)}</span>
                 <strong>{toneLabel(option)}</strong>
-                <small>{pairs ? optionReading(question.word, option) : names[Number(option)]}</small>
+                <small>{mode === modes[0] ? names[Number(option)] : optionReading(question.word, option)}</small>
                 {right ? <Check aria-label="Đúng" size={18}/> : wrong && <X aria-label="Sai" size={18}/>}
               </button>;
             })}
           </div>
           {answer && <div className="tone-result">
-            <p role="status"><strong>{answer === question.answer ? 'Đúng rồi!' : 'Cùng nghe lại nhé.'} <span lang="zh-Latn">{question.word.reading}</span> · {toneLabel(question.answer)}</strong>
+            <p role="status"><strong>{answer === question.answer ? 'Đúng rồi!' : 'Cùng nghe lại nhé.'} <span lang="zh-Latn">
+              {question.word.citation && question.word.citation !== question.word.reading && question.word.citation + ' → '}
+              {question.word.reading}</span> · {toneLabel(question.answer)}</strong>
               {question.word.tip}</p>
             <button type="button" ref={next} className="tone-main" onClick={() => moveTo(index + 1)}>
               {index + 1 === round.length ? 'Xem kết quả' : 'Câu tiếp'} <ArrowRight size={18}/>

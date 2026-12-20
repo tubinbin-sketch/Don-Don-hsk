@@ -31,6 +31,8 @@ import {
 } from '../../utils/hanziDecompClient';
 import { findGrammarForWord } from '../../utils/grammarSearch';
 import { getSlowSpeechRate, speakChinese } from '../../utils/speech';
+import { getToneReadingHint } from '../../utils/toneSandhi';
+import { WordComparison } from './WordComparison';
 import { HanziiLookup } from './HanziiLookup';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { MiZiGeBackdrop } from '../ui/MiZiGe';
@@ -91,6 +93,7 @@ interface WordDetailCardProps {
   onPractiseWriting?: () => void;
   onPracticeSpeaking?: () => void;
   onSelectWord: (hanzi: string) => void;
+  onAnalyze?: (zh: string) => void;
   onOpenGrammarLibrary?: () => void;
   toneColors?: boolean;
 }
@@ -116,6 +119,7 @@ export function WordDetailCard({
   onPracticeWriting,
   onPractiseWriting,
   onPracticeSpeaking,
+  onAnalyze,
   onOpenGrammarLibrary,
   toneColors = true,
 }: WordDetailCardProps) {
@@ -130,6 +134,7 @@ export function WordDetailCard({
   const [decompMap, setDecompMap] = useState<Map<string, HanziCharInfo>>(() => new Map());
 
   const canonicalHanzi = getCanonicalHanzi(entry.hanzi);
+  const toneHint = getToneReadingHint(entry.hanzi, entry.pinyin);
   const lexicon = CURATED_LEXICON_ENTRIES[canonicalHanzi];
   const picture = pictureByWord.get(canonicalHanzi);
   const wikiImage = useWordImage(picture ? '' : canonicalHanzi);
@@ -308,10 +313,10 @@ export function WordDetailCard({
       <section
         aria-label="Thông tin từ"
         data-block="identity"
-        className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) flex flex-col gap-4"
+        className="rounded-3xl bg-surface border border-border p-4 sm:p-5 shadow-(--ds-shadow-card) flex flex-col gap-2"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4 min-w-0">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
             <div className="flex max-w-full flex-wrap items-center gap-2" data-testid="dictionary-word-hanzi">
               {chars.map((ch, idx) => (
                 <button
@@ -319,12 +324,12 @@ export function WordDetailCard({
                   type="button"
                   onClick={() => speakChinese(entry.hanzi)}
                   title={`Nghe phát âm ${entry.hanzi}`}
-                  className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-surface-2 border border-border overflow-hidden grid place-items-center group cursor-pointer"
+                  className="relative size-16 sm:size-20 rounded-2xl bg-surface-2 border border-border overflow-hidden grid place-items-center group cursor-pointer"
                 >
                   <MiZiGeBackdrop />
                   <span
                     lang="zh-CN"
-                    className="relative font-hanzi text-5xl sm:text-6xl font-semibold text-ink group-hover:text-primary transition-colors leading-none"
+                    className="relative font-hanzi text-4xl sm:text-5xl font-semibold text-ink group-hover:text-primary transition-colors leading-none"
                   >
                     {ch}
                   </span>
@@ -333,7 +338,7 @@ export function WordDetailCard({
             </div>
 
             <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-2 max-lg:order-last">
+              <div className="flex flex-wrap items-center gap-1 order-last">
                 {entry.source === 'lesson' && (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
                     Từ bài học
@@ -386,7 +391,7 @@ export function WordDetailCard({
                 <PinyinText
                   pinyin={entry.pinyin}
                   toneColors={toneColors}
-                  className="text-2xl sm:text-3xl font-bold text-primary"
+                  className="text-xl sm:text-2xl font-bold text-primary break-words"
                 />
                 {entry.hanViet && (
                   <span
@@ -399,10 +404,10 @@ export function WordDetailCard({
               </div>
 
               <p data-testid="dictionary-first-meaning" className="text-base sm:text-lg font-bold text-ink leading-snug">
-                {formatDefinition(meanings[0] || entry.meaning)}
+                {canonicalHanzi === '还是' && entry.source !== 'lesson'
+                  ? 'hay (hỏi lựa chọn) · vẫn · nên … thì hơn'
+                  : formatDefinition(meanings[0] || entry.meaning)}
               </p>
-
-              <HanziiLookup word={entry.hanzi} />
               {lexicon?.pinyinNormalized && (
                 <p className="text-[11px] text-ink-subtle max-lg:order-2">
                   Mã tra nhanh: <code className="font-mono">{lexicon.pinyinNormalized.noTone}</code> ·{' '}
@@ -413,7 +418,17 @@ export function WordDetailCard({
             </div>
           </div>
         </div>
-
+        {toneHint && (
+          <details className="text-sm" data-testid="word-tone-hint">
+            <summary className="cursor-pointer text-primary-text font-semibold py-2">
+              {toneHint.spokenPinyin !== toneHint.originalPinyin
+                ? 'Đọc liền · ' + toneHint.spokenPinyin
+                : toneHint.ruleTitle}
+            </summary>
+            <p className="text-ink-muted pb-2">{toneHint.explanationVi}</p>
+          </details>
+        )}
+        <WordComparison word={canonicalHanzi} onAnalyze={onAnalyze}/>
       </section>
 
       {/* 5. Word Learning Action System: 1 chạm Nghe, Luyện viết, Luyện nói, Lưu nhanh Flashcard, Kiểm tra SRS */}
@@ -455,11 +470,12 @@ export function WordDetailCard({
             onPracticeSpeaking={onPracticeSpeaking}
           />
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="inline-flex items-center gap-1 font-semibold text-ink-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <HanziiLookup word={entry.hanzi} />
+            {notebooks.length > 0 && <span className="inline-flex items-center gap-1 font-semibold text-ink-muted">
               <BookmarkPlus className="w-4 h-4 text-primary" />
-              Thêm vào sổ tay:
-            </span>
+              Thêm vào sổ tay
+            </span>}
             {notebooks.map((nb) => (
               <button
                 key={nb.id}
@@ -585,14 +601,14 @@ export function WordDetailCard({
               </ol>
             )}
 
-            {(near || extraAntonyms.length > 0 || extraMeasures.length > 0) && (
+            {((near && !['还是','或者'].includes(canonicalHanzi)) || extraAntonyms.length > 0 || extraMeasures.length > 0) && (
               <section className="practical-word" aria-label="Cách dùng thường gặp">
                 {extraMeasures.length > 0 && <div><strong>Lượng từ</strong>
                   {extraMeasures.map(m => <button type="button" key={m.char} onClick={() => speakChinese(m.example)}>
                     <span lang="zh-Hans" className="font-hanzi">{m.example}</span> · {m.char} {m.sound} ({m.meaning}) <Volume2 size={16}/>
                   </button>)}
                 </div>}
-                {near && <>
+                {near && !['还是','或者'].includes(canonicalHanzi) && <>
                   <div><strong>Dễ nhầm</strong><button type="button" className="font-hanzi" lang="zh-Hans"
                     onClick={() => onSelectWord(near.other)}>{near.other}</button></div>
                   <p>{near.note}</p>

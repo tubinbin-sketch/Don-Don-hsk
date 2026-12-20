@@ -5,6 +5,7 @@
  * từng từ ghép / thành ngữ / từ đơn kèm Pinyin, âm Hán Việt, nghĩa tiếng Việt và cấp HSK.
  * Hoạt động hoàn toàn offline trên dữ liệu shard tải lười, không phụ thuộc server AI.
  */
+import { contextualGloss } from './contextualGloss';
 import { hasHanzi, levelLabel, normalizeTraditionalToSimplified, type DictEntry } from './dictionarySearch';
 import { getDictionaryV2Client, type DictionaryV2Client } from './dictionaryV2Client';
 
@@ -154,6 +155,18 @@ export async function segmentChineseParagraph(
       });
     }
     i += Array.from(matchedText).length;
+  }
+
+  // Limit context to the current clause, even when a paragraph contains
+  // several occurrences with unrelated meanings.
+  for (const [i, token] of tokens.entries()) {
+    if (!token.entry || !/^(?:还是|還是|或者)$/u.test(token.text)) continue;
+    const boundary = /[，。？！；,.?!;\n]/u;
+    let start = i, end = i + 1;
+    while (start && !boundary.test(tokens[start - 1].text)) start--;
+    while (end < tokens.length && !boundary.test(tokens[end++].text)) { /* include punctuation */ }
+    const context = (from: number, to: number) => tokens.slice(from, to).map(t => t.text).join('').replace(/\s/g, '');
+    token.meaning = contextualGloss(token.text, context(start, i), context(i + 1, end)) ?? token.meaning;
   }
 
   const pinyinLine = tokens

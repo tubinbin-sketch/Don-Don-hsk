@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lessonRecording } from '../../utils/speech';
 import { getPinyinTone } from '../../utils/pinyinSyllables';
-import { buildRound, singleTones, pairedTones, optionReading } from './toneDrill';
+import { buildRound, connectedTones, singleTones, pairedTones, optionReading } from './toneDrill';
 
 test('The four reference tones have distinct contours and every prompt has both voice packs', () => {
   assert.deepEqual(singleTones.map(w => w.reading), ['shū', 'chá', 'shuǐ', 'huàn']);
@@ -16,13 +16,28 @@ test('The four reference tones have distinct contours and every prompt has both 
 });
 
 test('Each randomised question has a single valid answer, including the neutral tone', () => {
-  for (const q of buildRound([...singleTones, ...pairedTones])) {
+  for (const q of buildRound([...singleTones, ...pairedTones, ...connectedTones])) {
     const choices = q.options.map(option => optionReading(q.word, option));
     assert.equal(new Set(choices).size, 4);
     assert.equal(choices.filter(s => s === q.word.reading).length, 1);
     assert.equal(optionReading(q.word, q.answer), q.word.reading);
     assert.equal(q.answer, q.word.reading.split(' ').map(getPinyinTone).join('-'));
     if (q.word.hanzi === '聪明') assert.equal(q.answer, '1-5');
+  }
+});
+
+test('Connected prompts use complete recordings and distinguish the written and spoken readings', () => {
+  const keys = new Map(Object.entries({
+    你好: '2-3', 可以: '2-3', 一天: '4-1', 一样: '2-4',
+    不是: '2-4', 不对: '2-4', 朋友: '2-5', 咱们: '2-5',
+  }));
+  const prompts = buildRound(connectedTones);
+  assert.equal(prompts.length, keys.size);
+  for (const { word, answer, options } of prompts) {
+    assert.equal(keys.get(word.hanzi), answer, word.hanzi);
+    keys.delete(word.hanzi);
+    assert.ok(lessonRecording(word.hanzi), word.hanzi);
+    assert.ok(options.includes(word.citation!.split(' ').map(getPinyinTone).join('-')), word.hanzi);
   }
 });
 

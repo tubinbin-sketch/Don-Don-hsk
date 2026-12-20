@@ -46,5 +46,17 @@
   "爱": "dict-love",
   "我爱你": "dict-iloveyou",
   "不是": "dict-not",
-  "多少钱": "dict-price"
+  "多少钱": "dict-price",
+  "还是": "dict-still",
+  "或者": "dict-or",
+  "一样": "dict-same",
+  "一天": "dict-day",
+  "一起": "dict-together",
+  "一个": "dict-one",
+  "不对": "dict-incorrect",
+  "不用": "dict-noneed",
+  "很好": "dict-verygood",
+  "你好吗": "dict-howareyou",
+  "妈妈": "dict-mother",
+  "不好": "dict-bad"
 }
