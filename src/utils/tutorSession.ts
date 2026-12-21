@@ -4,7 +4,7 @@ import type { DrillMode, Recall } from './tutorProgress';
 import { wordMemory } from './tutorCoach';
 import { recordingFor } from './recordingCatalog';
 
-export type TutorWord = Pick<VocabSlide, 'hanzi' | 'pinyin' | 'meaning' | 'exampleHanzi' | 'exampleMeaning' | 'hskLevel'>;
+export type TutorWord = Pick<VocabSlide, 'hanzi' | 'pinyin' | 'meaning' | 'exampleHanzi' | 'exampleMeaning' | 'hskLevel'> & { id?: string };
 export type TutorQuestion = { word: TutorWord; choices: TutorWord[]; mode: DrillMode; reason: string };
 export const shortMeaning = (word: TutorWord) => word.meaning.split(/[;；]/)[0].trim();
 
@@ -68,6 +68,6 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
 }
 
 export function retryMisses(round: TutorQuestion[], choices: string[], random = Math.random) {
-  return shuffled(round.filter(({word}, i) => choices[i] !== word.hanzi), random)
+  return shuffled(round.filter(({word}, i) => !!choices[i] && choices[i] !== word.hanzi), random)
     .map(q => ({ ...q, reason: 'Ôn lại câu vừa nhầm', choices: shuffled(q.choices, random) }));
 }

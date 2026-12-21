@@ -20,6 +20,7 @@ export interface WelcomeCenterProps {
   onSelectGoal: (goal: DailyGoalTarget) => void;
   minutesToday?: number;
   goalMinutes?: number;
+  openPlan?: () => void;
   stepIndex?: number;
   primaryAction?: { label: string; onClick: () => void };
   mood?: PandaMood;
@@ -32,7 +33,7 @@ const GOALS: DailyGoalTarget[] = [5, 10, 20];
 
 export function WelcomeCenter({
   greeting, name, currentLevel, streakDays, freezeCards, reviewedToday, dailyGoal,
-  stepIndex, onSelectGoal, minutesToday, goalMinutes, primaryAction, mood, lesson, onRename, progressLink,
+  stepIndex, onSelectGoal, minutesToday, goalMinutes, openPlan, primaryAction, mood, lesson, onRename, progressLink,
 }: WelcomeCenterProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [exampleId, setExampleId] = useState<string | null>(null);
@@ -170,7 +171,11 @@ export function WelcomeCenter({
               aria-valuemax={dailyGoal} aria-valuenow={Math.min(reviewedToday, dailyGoal)}>
               <div style={{ transform: `scaleX(${Math.min(1, reviewedToday / dailyGoal)})` }} />
             </div>
-            {showMinutes && <span title="Thời gian học hôm nay"><Clock size={16}/><span data-testid="home-welcome-minutes">{minutesToday}/{goalMinutes} phút</span></span>}
+            {showMinutes && <button type="button" aria-haspopup="dialog" data-testid="home-day-plan"
+              title="Kế hoạch hôm nay" onClick={() => { setEditingGoal(false); openPlan?.(); }}>
+              <Clock size={16}/><span className="sr-only">Kế hoạch hôm nay · </span>
+              <span data-testid="home-welcome-minutes">{minutesToday}/{goalMinutes} phút</span><ChevronDown size={14}/>
+            </button>}
             {streakDays > 0 && <span data-testid="home-welcome-streak"><Flame size={17}/> {streakDays} ngày liên tiếp</span>}
             {freezeCards > 0 && <span title="Thẻ giữ chuỗi"><Snowflake size={16}/> {freezeCards}</span>}
           </div>

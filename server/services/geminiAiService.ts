@@ -494,6 +494,8 @@ function isTransientGeminiError(err: unknown): boolean {
   const t = geminiErrorText(err);
   return (
     t.includes('503') ||
+    t.includes('504') ||
+    t.includes('502') ||
     t.includes('unavailable') ||
     t.includes('overloaded') ||
     t.includes('500') ||
@@ -551,14 +553,24 @@ export async function callGeminiModel(
   let lastError: unknown = null;
   for (const model of chain) {
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (lastError && Date.now() > deadline) throw lastError;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw lastError ?? new Error('Gemini deadline exceeded');
+      const http = mergedConfig.httpOptions;
+      const timeout = Math.min(remaining, GEMINI_REQUEST_TIMEOUT_MS, http?.timeout || GEMINI_REQUEST_TIMEOUT_MS);
       try {
-        const response = await ai.models.generateContent({ ...finalParams, model });
+        const response = await ai.models.generateContent({
+          ...finalParams, model, config: { ...mergedConfig, httpOptions: { ...http, timeout } },
+        });
         return { response, model };
       } catch (err) {
         lastError = err;
         if (isModelUnavailableError(err)) break; // next model
         if (isTransientGeminiError(err)) {
+          // A slow response can consume over half the budget. Give the
+          // remaining time to a different model instead of timing out twice.
+          const hasFallback = model !== chain[chain.length - 1];
+          if (hasFallback && (classifyErrorStatus(err) === 504 ||
+              deadline - Date.now() <= GEMINI_REQUEST_TIMEOUT_MS + 800)) break;
           if (attempt === 0) {
             await sleep(400 + Math.round(Math.random() * 400));
             continue; // retry same model once

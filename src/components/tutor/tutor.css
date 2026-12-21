@@ -109,3 +109,4 @@
 .tutor-evidence strong { color: var(--token-ink); }
 .tutor-evidence small { font-size: .8rem; }
 .tutor-redraft { color: var(--leaf); text-decoration: underline; text-underline-offset: .2rem; }
+.tutor-change { margin-block: .8rem; font-size: .9rem; color: var(--quiet); }

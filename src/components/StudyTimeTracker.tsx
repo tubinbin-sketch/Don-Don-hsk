@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { isStudyPath, recordStudyMs, STUDY_TICK_MS, studyMsForTick } from '../utils/studyTime';
+import { currentFirebaseUid } from '../firebaseClient';
+import { studyActivity, IDLE_LIMIT_MS, recordStudyMs, STUDY_TICK_MS, studyMsForTick } from '../utils/studyTime';
 
 /** Có video/âm thanh nào đang phát không (nghe shadowing, xem video bài học). */
 function isMediaPlaying(): boolean {
@@ -14,32 +15,44 @@ function isMediaPlaying(): boolean {
  * học, dừng khi rời tab hoặc ngồi im quá lâu. Xem `utils/studyTime.ts`.
  */
 export function StudyTimeTracker() {
-  const { pathname } = useLocation();
-  const pathRef = useRef(pathname);
+  const { pathname, search } = useLocation();
+  const activity = studyActivity(pathname, search);
+  const active = useRef(activity);
   const flushRef = useRef<() => void>(() => {});
 
   useEffect(() => {
+    let owner = currentFirebaseUid();
     let lastTickAt = Date.now();
     let lastInteractionAt = lastTickAt;
     let wasVisible = document.visibilityState === 'visible';
 
     const flush = () => {
       const now = Date.now();
+      // Never credit time spent in another account during sign-in or sign-out.
+      if (owner !== currentFirebaseUid()) {
+        owner = currentFirebaseUid();
+        lastInteractionAt = lastTickAt = now;
+        return;
+      }
+      const mediaPlaying = isMediaPlaying();
       const ms = studyMsForTick({
         lastTickAt,
         now,
         lastInteractionAt,
         visible: wasVisible,
-        onStudyPath: isStudyPath(pathRef.current),
-        mediaPlaying: isMediaPlaying(),
+        onStudyPath: !!active.current,
+        mediaPlaying,
       });
       lastTickAt = now;
-      if (ms >= 1000) recordStudyMs(ms, new Date(now));
+      const end = mediaPlaying ? now : Math.min(now, lastInteractionAt + IDLE_LIMIT_MS);
+      if (ms > 0 && active.current) recordStudyMs(ms, new Date(end), active.current);
     };
-    flushRef.current = flush;
+    flushRef.current = () => { flush(); lastInteractionAt = lastTickAt; };
 
     const onInteract = () => {
-      lastInteractionAt = Date.now();
+      const now = Date.now();
+      if (now - lastInteractionAt > IDLE_LIMIT_MS) flush();
+      lastInteractionAt = now;
     };
     const onVisibility = () => {
       // Rời tab: chốt phần đã học; quay lại: bắt đầu đếm từ lúc này.
@@ -66,10 +79,10 @@ export function StudyTimeTracker() {
 
   // Đổi màn: chốt thời gian theo màn cũ, rồi mới tính tiếp theo màn mới.
   useEffect(() => {
-    if (pathRef.current === pathname) return;
+    if (active.current === activity) return;
     flushRef.current();
-    pathRef.current = pathname;
-  }, [pathname]);
+    active.current = activity;
+  }, [activity]);
 
   return null;
 }

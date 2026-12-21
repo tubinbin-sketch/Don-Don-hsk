@@ -1355,7 +1355,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
           )}
 
           {guided && <Suspense fallback={<p role="status">Đang mở bài luyện…</p>}>
-            <GuidedStudy key={currentSlide.id} word={currentSlide} words={slides}
+            <GuidedStudy word={currentSlide} words={slides}
               exit={() => { if (position < 0) resetFilters(); changeGuide(false); }}
               rate={ok => rateSlideSrs(currentSlide, ok ? 'good' : 'forgot', false)}
               next={slides.length > 1 ? () => {

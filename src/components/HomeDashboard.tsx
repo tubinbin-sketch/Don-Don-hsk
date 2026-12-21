@@ -8,6 +8,7 @@ import { UserProfile } from './AuthModal';
 import { pickDashboardMood } from './brand/pandaMood';
 import { useJourney, writeJourney } from '../utils/journeyStore';
 import { computeAchievements } from '../utils/achievements';
+import { DayPlan } from './home/DayPlan';
 import { PersonalPlan } from './home/PersonalPlan';
 import { AchievementShelf } from './home/AchievementShelf';
 import { StudyCalendar } from './home/StudyCalendar';
@@ -136,7 +137,7 @@ export function HomeDashboard({
   const assignedTitle = activeAssignment.sessionTitle || 'Bài tập được giao';
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
 
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const view = params.has('tranh') ? 'pictures' : params.get('muc') === 'gia-su' ? 'tutor' : params.get('muc') === 'tien-do' ? 'progress' : 'today';
   const previousView = React.useRef(view);
   // These views share a route. Changing cards inside the reader must not reset scroll.
@@ -189,6 +190,7 @@ export function HomeDashboard({
   const [minutesToday, setMinutesToday] = useState(() => studyMinutesToday());
   useEffect(() => {
     const sync = () => setMinutesToday(studyMinutesToday());
+    sync();
     window.addEventListener(STUDY_TIME_EVENT, sync);
     window.addEventListener('storage', sync);
     // Qua nửa đêm thì về 0 dù không có sự kiện nào.
@@ -385,7 +387,12 @@ export function HomeDashboard({
   return (
     <div className="overview" data-testid="home-dashboard">
       <MobileDictSearch includeTeacher={userProfile.role === 'teacher'} />
+      {params.get('muc') === 'ke-hoach' && <DayPlan goal={learningProfile.dailyGoalMinutes} minutes={minutesToday}
+        level={journey.plan?.level ?? learningProfile.targetHskLevel}
+        focus={journey.plan?.focus ?? learningProfile.focusSkills[0] ?? 'vocabulary'}
+        due={effectiveDueReviewCount} close={() => setParams({}, { replace:true })}/>}
       <WelcomeCenter
+        openPlan={() => setParams({ muc:'ke-hoach' }, { replace:true })}
         primaryAction={primaryAction}
         stepIndex={pending?.step ?? (resume ? 0 : undefined)}
         greeting={greeting}

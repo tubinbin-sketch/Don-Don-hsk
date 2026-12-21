@@ -5,6 +5,7 @@ export const progressKeys = {
   daily: 'hanu_daily_study_progress_v1',
   quests: 'hanu_daily_quests_v1',
   time: 'dondon_study_time_v1',
+  timeByActivity: 'dondon_today_activity_v1',
   reminder: 'dondon_streak_reminder_sent',
   profile: 'dondon_learning_profile_v1',
   tutor: 'dondon_tutor_progress_v1',

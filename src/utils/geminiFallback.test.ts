@@ -7,17 +7,17 @@ import {
   TtlCache,
 } from '../../server';
 
-type FakeCall = { model: string };
+type FakeCall = { model: string; timeout?: number };
 
 function fakeAi(behaviour: (model: string, attempt: number) => unknown) {
   const calls: FakeCall[] = [];
   const counts = new Map<string, number>();
   const ai = {
     models: {
-      generateContent: async (params: { model: string }) => {
+      generateContent: async (params: { model: string; config?: { httpOptions?: { timeout?: number } } }) => {
         const n = (counts.get(params.model) || 0) + 1;
         counts.set(params.model, n);
-        calls.push({ model: params.model });
+        calls.push({ model: params.model, timeout: params.config?.httpOptions?.timeout });
         const out = behaviour(params.model, n);
         if (out instanceof Error) throw out;
         return { text: String(out) };
@@ -92,4 +92,33 @@ test('TtlCache evicts the least recently used entry and expires old ones', async
   assert.equal(cache.get('a'), 1);
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(cache.get('a'), undefined);
+});
+
+test('Gemini gives the fallback the time left after a slow failure', async t => {
+  let now = 100;
+  t.mock.method(Date, 'now', () => now);
+  const [first, next] = geminiModelChain('fast');
+  const { ai, calls } = fakeAi(model => {
+    if (model !== first) return 'ok';
+    now += 12000;
+    return new Error('503 UNAVAILABLE');
+  });
+  const { model } = await callGeminiModel(ai, 'fast', { contents: 'hi' });
+  assert.equal(model, next);
+  assert.deepEqual(calls, [{ model:first, timeout:12000 }, { model:next, timeout:10000 }]);
+});
+
+test('Gemini respects shorter caller timeouts and moves past a gateway timeout', async () => {
+  const [first, next] = geminiModelChain('fast');
+  const { ai, calls } = fakeAi(model => model === first ? Object.assign(new Error('upstream'), { status:504 }) : 'ok');
+  await callGeminiModel(ai, 'fast', { contents: 'hi', config: { httpOptions: { timeout: 4000 } } });
+  assert.deepEqual(calls, [{ model:first, timeout:4000 }, { model:next, timeout:4000 }]);
+});
+
+test('Gemini stops before sending another request after the overall deadline', async t => {
+  let now = 100;
+  t.mock.method(Date, 'now', () => now);
+  const { ai, calls } = fakeAi(() => { now += 22000; return new Error('503 unavailable'); });
+  await assert.rejects(callGeminiModel(ai, 'fast', { contents:'hi' }), /503/);
+  assert.equal(calls.length,1);
 });

@@ -195,6 +195,13 @@ export const SITE_PAGES: SitePage[] = [
     keywords: ['cham viet', 'bai viet', 'dat cau', 'sua cau'],
   },
   {
+    id: 'day-plan',
+    title: 'Kế hoạch hôm nay',
+    subtitle: 'Chọn thời gian học và bài luyện tiếp theo',
+    path: '/?muc=ke-hoach',
+    keywords: ['15 phut', 'thoi gian hoc', 'muc tieu phut', 'ke hoach hom nay'],
+  },
+  {
     id: 'tutor',
     title: 'Gia sư cá nhân',
     subtitle: 'Ôn từ hay nhầm và đặt câu với AI',

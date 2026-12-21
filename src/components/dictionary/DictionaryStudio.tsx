@@ -1,4 +1,6 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import './quickLookup.css';
 import { pictureByWord } from '../../data/pictureWords';
 import { NotebookMatchGame } from './NotebookMatchGame';
 import {
@@ -12,6 +14,8 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Search,
+  Volume2,
 } from 'lucide-react';
 import type { VocabSlide } from '../../data/chineseData';
 import { createCustomVocabSlide, SMART_HANZI_DICTIONARY } from '../../utils/chineseEngine';
@@ -51,7 +55,7 @@ import { SentenceTranslator } from './SentenceTranslator';
 import { lookupIntent, type TextIntent } from '../../utils/lookupIntent';
 import type { TranslationDirection } from '../../utils/sentenceTranslation';
 import { HanziiLookup } from './HanziiLookup';
-import { subscribeSpeechUnavailable, subscribeSpeakingState } from '../../utils/speech';
+import { speakChinese, subscribeSpeechUnavailable, subscribeSpeakingState } from '../../utils/speech';
 import { WordDetailCard, type WordExample } from './WordDetailCard';
 import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
 import { loadStoredSrsRecords, type SrsWordRecord } from '../../utils/hskStudyHelpers';
@@ -254,6 +258,7 @@ export function DictionaryStudio({
   );
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
   const openFirst = useRef(false);
   const requestRef = useRef(0);
   const wordRequest = useRef(0);
@@ -289,6 +294,12 @@ export function DictionaryStudio({
     wordRequest.current++;
   }, []);
 
+  // Snapshot lesson matches when a lookup completes. Saving a card updates
+  // its badge, but must not restart the search or close the current detail.
+  const includeLessons = useEffectEvent((found: DictSearchHit[]) =>
+    levels.length === 0 ? mergeLessonSlidesFirst(term, found, slides) : found
+  );
+
   useEffect(() => {
     const token = ++requestRef.current;
     setLookupFailed(false);
@@ -297,18 +308,17 @@ export function DictionaryStudio({
       setBusy(false);
       return;
     }
-    setSelected((prev) =>
-      prev && prev.hanzi !== term && prev.hanzi !== normalizeTraditionalToSimplified(term)
-        ? null
-        : prev
-    );
     setBusy(true);
     setHits([]);
     const timer = window.setTimeout(() => {
       lookupSearch(term, { levels, limit: 40 })
         .then((found) => {
           if (token !== requestRef.current) return;
-          const results = levels.length === 0 ? mergeLessonSlidesFirst(term, found, slides) : found;
+          const results = includeLessons(found);
+          const input = inputRef.current;
+          if (!openFirst.current && input && document.activeElement === input && window.matchMedia('(max-width: 1023px)').matches) {
+            input.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }
           setHits(results);
           if (openFirst.current) openWord(results[0]?.entry ?? null);
           setCursor(0);
@@ -324,7 +334,7 @@ export function DictionaryStudio({
         });
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [query, levels, slides, isWord, composing, term, openWord]);
+  }, [query, levels, isWord, composing, term, openWord]);
 
   useEffect(() => {
     let active = true;
@@ -569,9 +579,28 @@ export function DictionaryStudio({
     setLevels((prev) => (prev.includes(level) ? prev.filter((l) => l !== level) : [...prev, level]));
   };
 
+  function backToResults() {
+    const index = hits.findIndex(hit => hit.entry === selected);
+    flushSync(() => {
+      setSelected(null);
+      if (index >= 0) setCursor(index);
+    });
+    const row = resultsRef.current?.children[index];
+    row?.querySelector('button')?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
+
+  function newLookup() {
+    // Focus during the tap so mobile browsers can reopen the keyboard.
+    flushSync(() => changeLookup({ value: '' }));
+    inputRef.current?.focus();
+  }
+
   const moveSelection = (delta: number) => {
     if (hits.length === 0) return;
-    setCursor((prev) => Math.min(hits.length - 1, Math.max(0, prev + delta)));
+    const index = Math.min(hits.length - 1, Math.max(0, cursor + delta));
+    setCursor(index);
+    resultsRef.current?.children[index]?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   };
 
   return (
@@ -742,14 +771,14 @@ export function DictionaryStudio({
         <div className={`min-w-0 space-y-3 ${selected ? 'hidden lg:block' : ''}`}>
           {query.trim() ? (
             hits.length > 0 ? (
-              <ul className="space-y-2" data-testid="dictionary-results">
+              <ul ref={resultsRef} className="dictionary-hit-list space-y-2" data-testid="dictionary-results">
                 {hits.map((hit, i) => {
                   const hitStatus = getWordLearningStatus(hit.entry.hanzi, slides, srsRecords);
                   const isQuickSaved = hitStatus.inFlashcards;
                   return (
                     <li key={`${hit.entry.hanzi}-${i}`}>
                       <div
-                        onMouseEnter={() => setCursor(i)}
+                        onPointerMove={event => { if (event.pointerType === 'mouse') setCursor(i); }}
                         className={`rounded-2xl border p-3 transition-colors ${
                           i === cursor
                             ? 'border-primary bg-primary-soft/40'
@@ -787,9 +816,9 @@ export function DictionaryStudio({
                           <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{hit.entry.meaning}</p>
                         </button>
 
-                        <div className="mt-2 pt-2 border-t border-border/60 flex items-center justify-between gap-2">
+                        <div className="mt-2 pt-1.5 border-t border-border/60 flex items-center gap-1.5">
                           <span
-                            className={`text-[11px] font-medium ${
+                            className={`mr-auto text-xs font-medium ${
                               hitStatus.stage === 'mastered'
                                 ? 'text-emerald-700 dark:text-emerald-300'
                                 : hitStatus.stage === 'due'
@@ -803,9 +832,19 @@ export function DictionaryStudio({
                           </span>
                           <button
                             type="button"
+                            data-testid={`dictionary-result-listen-${i}`}
+                            aria-label={`Nghe phát âm ${hit.entry.hanzi}`}
+                            onClick={() => speakChinese(hit.entry.hanzi)}
+                            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-primary hover:bg-primary-soft"
+                          >
+                            <Volume2 size={19} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`${isQuickSaved ? 'Đã lưu' : 'Lưu Flashcard'} ${hit.entry.hanzi}`}
                             data-testid={`dictionary-result-quick-add-${i}`}
                             onClick={() => handleQuickAddToFlashcards(hit.entry)}
-                            className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition cursor-pointer shrink-0 ${
+                            className={`inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition cursor-pointer shrink-0 ${
                               isQuickSaved
                                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35'
                                 : 'bg-primary-soft text-primary hover:bg-primary hover:text-on-primary border border-primary/25'
@@ -1023,15 +1062,22 @@ export function DictionaryStudio({
         <div key={selected?.hanzi} className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
           {selected && slideForEntry ? (
             <>
-              <button
-                type="button"
-                data-testid="dictionary-back-btn"
-                onClick={() => setSelected(null)}
-                className="mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer lg:hidden"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Về danh sách kết quả
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
+                <button
+                  type="button" data-testid="dictionary-back-btn"
+                  onClick={backToResults}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer"
+                >
+                  <ArrowLeft size={16} aria-hidden="true" /> Kết quả
+                </button>
+                <button
+                  type="button" data-testid="dictionary-new-lookup"
+                  onClick={newLookup}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-3 text-sm font-semibold text-primary cursor-pointer"
+                >
+                  <Search size={16} aria-hidden="true" /> Tra từ khác
+                </button>
+              </div>
               <WordDetailCard
                 key={selected.hanzi + selected.pinyin}
                 entry={selected}

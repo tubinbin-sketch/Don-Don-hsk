@@ -36,10 +36,23 @@ const STUDY_PATH_PREFIXES = [
 
 const NOT_STUDY_PATHS = ['/bai-tap/leaderboard', '/bai-tap/xep-hang'];
 
-export function isStudyPath(pathname: string): boolean {
+export type Activity = 'words' | 'listening' | 'practice';
+export type ActivityTimes = Record<Activity, number>;
+
+export function studyActivity(pathname: string, search = ''): Activity | null {
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (NOT_STUDY_PATHS.includes(path)) return false;
-  return STUDY_PATH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+  if (path === '/') {
+    const params = new URLSearchParams(search);
+    return params.has('tranh') || params.get('muc') === 'gia-su' ? 'words' : null;
+  }
+  if (NOT_STUDY_PATHS.includes(path) || !STUDY_PATH_PREFIXES.some(p => path === p || path.startsWith(p + '/'))) return null;
+  if (path === '/flashcard') return 'words';
+  if (['/shadowing', '/chinh-ta', '/luyen-tap/phan-xa-thanh', '/luyen-tap/luyen-thi-hskk'].includes(path)) return 'listening';
+  return 'practice';
+}
+
+export function isStudyPath(pathname: string, search = '') {
+  return studyActivity(pathname, search) !== null;
 }
 
 export interface StudyTickInput {
@@ -118,15 +131,45 @@ export function loadStudyTimeLog(): StudyTimeLog {
   }
 }
 
-/** Ghi thêm thời gian học; báo cho các màn đang mở bằng sự kiện `STUDY_TIME_EVENT`. */
-export function recordStudyMs(ms: number, now: Date = new Date()): StudyTimeLog {
-  const log = addStudySeconds(loadStudyTimeLog(), studyDateKey(now), ms / 1000);
+// Only today's aggregate seconds. Do not persist URLs, search or exercise content.
+export function loadActivityTimes(day = studyDateKey(new Date())): ActivityTimes {
+  const times = { words: 0, listening: 0, practice: 0 };
+  try {
+    const data = JSON.parse(localStorage.getItem(learnerKey(progressKeys.timeByActivity)) || 'null');
+    if (data?.day === day) {
+      for (const key of Object.keys(times) as Activity[]) {
+        if (Number.isFinite(data[key]) && data[key] > 0) times[key] = Math.min(86400, data[key]);
+      }
+    }
+  } catch { /* Storage may be unavailable. */ }
+  return times;
+}
+
+export function splitStudyTick(ms: number, end: Date) {
+  const midnight = new Date(end);
+  midnight.setHours(0, 0, 0, 0);
+  const today = Math.min(ms, end.getTime() - midnight.getTime());
+  const result = [];
+  if (today < ms) result.push({ day: studyDateKey(new Date(midnight.getTime() - 1)), seconds: (ms - today) / 1000 });
+  if (today > 0) result.push({ day: studyDateKey(end), seconds: today / 1000 });
+  return result;
+}
+
+export function recordStudyMs(ms: number, now: Date = new Date(), activity?: Activity): StudyTimeLog {
+  let log = loadStudyTimeLog();
+  if (!Number.isFinite(ms) || ms <= 0) return log;
+  const ticks = splitStudyTick(ms, now);
+  for (const tick of ticks) log = addStudySeconds(log, tick.day, tick.seconds);
   try {
     localStorage.setItem(learnerKey(STUDY_TIME_KEY), JSON.stringify(log));
+    const current = ticks.find(t => t.day === studyDateKey(now));
+    if (activity && current) {
+      const times = loadActivityTimes(current.day);
+      times[activity] += current.seconds;
+      localStorage.setItem(learnerKey(progressKeys.timeByActivity), JSON.stringify({ ...times, day: current.day }));
+    }
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(STUDY_TIME_EVENT));
-  } catch {
-    // Chế độ riêng tư chặn localStorage: chỉ mất số phút, không ảnh hưởng việc học.
-  }
+  } catch { /* Keep learning if storage is full or disabled. */ }
   return log;
 }
 

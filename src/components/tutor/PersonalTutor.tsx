@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Headphones, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
 import type { SrsWordRecord } from '../../utils/hskStudyHelpers';
@@ -7,6 +7,7 @@ import { applyTutorProgress, readTutorProgress, rememberPractice, tutorKey, tuto
 import { makeSession, retryMisses, shortMeaning, type TutorWord } from '../../utils/tutorSession';
 import { cities } from '../toys/collection';
 import { Phrase, TutorWriting } from './TutorWriting';
+import { levelDeck } from '../../utils/tutorLevels';
 import { tutorPlan, wordMemory } from '../../utils/tutorCoach';
 import { TutorSync } from './TutorSync';
 import './tutor.css';
@@ -21,7 +22,10 @@ export default function PersonalTutor(props: Props) {
   const [history, setHistory] = useState(() => readTutorProgress(scope));
   const [choice, setChoice] = useState<number>();
   const [locked, setLocked] = useState(false);
-  const level = choice ?? history.selected?.level ?? props.level;
+  const savedLevel = history.selected?.level ?? props.level;
+  const level = choice ?? savedLevel;
+  const deck = useMemo(() => levelDeck(props.slides, level), [props.slides, level]);
+  const drafts = useRef(new Map<string, string>());
   const [levelFailed, setLevelFailed] = useState(false);
 
   useEffect(() => {
@@ -29,6 +33,8 @@ export default function PersonalTutor(props: Props) {
       if (tutorKey() !== scope) return;
       const value = readTutorProgress(scope);
       if (value.clearedAt !== history.clearedAt) {
+        drafts.current.clear();
+        setLevelFailed(false);
         setChoice(undefined);
         setLocked(false);
       }
@@ -45,8 +51,11 @@ export default function PersonalTutor(props: Props) {
 
   function choose(n: number) {
     setLocked(false);
-    const saved = applyTutorProgress(scope, { selected: { level: n, at: Date.now() } });
-    setChoice(saved ? undefined : n);
+    const at = Math.max(Date.now(), (history.selected?.at ?? 0) + 1, (history.clearedAt ?? 0) + 1);
+    const saved = applyTutorProgress(scope, { selected: { level: n, at } });
+    // A device with a slightly newer clock can win the merge. Keep the
+    // learner's explicit choice on this screen and disclose the mismatch.
+    setChoice(n);
     setLevelFailed(!saved);
   }
   // Once the learner interacts, a sync response must not change the word,
@@ -61,28 +70,39 @@ export default function PersonalTutor(props: Props) {
         {[1,2,3,4,5,6].map(n => <option key={n} value={n}>HSK {n}</option>)}
       </select>
     </header>
+    {deck.mixed && <p className="tutor-note">Bộ học có ít hơn hai từ HSK {level}. Lượt này sẽ ôn từ nhiều cấp trong bộ học.</p>}
     {levelFailed && <p role="alert">Chưa lưu được cấp HSK. Bạn vẫn có thể học tiếp.</p>}
-    <TutorRound {...props} key={level + '-' + (history.clearedAt ?? 0)} level={level}
+    {!levelFailed && level !== savedLevel && <div className="tutor-actions tutor-change">
+      <span>Cấp đã đồng bộ là HSK {savedLevel}. Bạn vẫn đang ôn HSK {level}.</span>
+      <button type="button" onClick={() => { setChoice(undefined); setLocked(false); }}>Chuyển sang HSK {savedLevel}</button>
+    </div>}
+    <TutorRound {...props} slides={deck.words} drafts={drafts.current} key={level + '-' + (history.clearedAt ?? 0)} level={level}
       history={history} lock={lock} locked={locked} scope={scope}/>
   </section>;
 }
 
-function TutorRound({ slides, records, level, focus, history, lock, locked, scope }: Props & {
-  history: TutorProgress; lock: () => void; locked: boolean; scope: string;
+function TutorRound({ slides, records, level, focus, history, lock, locked, scope, drafts }: Props & {
+  drafts: Map<string, string>; history: TutorProgress; lock: () => void; locked: boolean; scope: string;
 }) {
-  const { recent, weakest, passes, practice, skill, total, correct } = tutorPlan(history, level, focus);
+  const plan = useMemo(() => {
+    const words = new Set(slides.map(word => word.hanzi));
+    const answers = history.answers.filter(row => words.has(row.word));
+    return tutorPlan({ ...history, answers }, level, focus);
+  }, [slides, history, level, focus]);
+  const { recent, weakest, passes, practice, skill, total, correct } = plan;
   const [round, setRound] = useState(() => makeSession(slides, records, history.answers, level, skill));
-  const previous = useRef(history);
+  const previous = useRef({ history, slides, skill });
   useEffect(() => {
-    if (!locked && history !== previous.current && JSON.stringify(history) !== JSON.stringify(previous.current)) {
+    const before = previous.current;
+    if (!locked && (before.slides !== slides || before.skill !== skill ||
+        (history !== before.history && JSON.stringify(history.answers) !== JSON.stringify(before.history.answers)))) {
       setRound(makeSession(slides, records, history.answers, level, skill));
     }
-    previous.current = history;
+    previous.current = { history, slides, skill };
   }, [locked, history, slides, records, level, skill]);
   const [picks, setPicks] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [writing, setWriting] = useState(false);
-  const drafts = useRef(new Map<string, string>());
   const [revealed, reveal] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -138,7 +158,7 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
         </button>
       </div>
       {storageError && <p role="alert">Trình duyệt chưa lưu được kết quả. Bạn vẫn có thể làm tiếp.</p>}
-      {writing && target ? <TutorWriting drafts={drafts.current} start={target} scope={scope} level={level} focus={skill}
+      {writing && target ? <TutorWriting drafts={drafts} start={target} scope={scope} level={level} focus={skill}
         words={round.length ? round.map(q => q.word) : [target]}/> :
         !round.length ? <p>Hãy thêm ít nhất hai từ khác nghĩa vào bộ học để ôn. <Link to="/tu-dien">Tra từ</Link></p> :
         question ? <div className="tutor-quiz" key={index}>
@@ -204,7 +224,7 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
         ' trong các đề gần đây. Đây là kỹ năng cần ôn nhất.' :
         'Bài ôn ưu tiên từ vừa nhầm, thẻ khó và thẻ đến hạn, sau đó chọn từ theo cấp HSK trong bộ học.'}</p>
       {total > 0 && <div className="tutor-evidence">
-        <small>Trong 14 ngày qua · tối đa 30 câu</small>
+        <small>Trong bộ từ này · 14 ngày qua · tối đa 30 câu</small>
         <strong>Đúng {correct}/{total} câu</strong>
         <progress aria-label="Số câu trả lời đúng gần đây" max={total} value={correct}/>
       </div>}

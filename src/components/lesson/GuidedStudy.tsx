@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, ArrowLeft, Check, Headphones, Volume2 } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Check, Headphones, Volume2, Focus, Minimize } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { VocabSlide } from '../../data/chineseData';
 import { useJourney } from '../../utils/journeyStore';
@@ -11,10 +11,37 @@ import { ProgressiveImage } from '../ProgressiveImage';
 import { outfits, readPassport, updatePassport } from '../../utils/passport';
 import ToneCoach from './ToneCoach';
 
-export default function GuidedStudy({ word, words, exit, next, rate, children }: {
+interface GuidedStudyProps {
   word: VocabSlide; words: VocabSlide[]; exit: () => void; next?: () => void;
   rate: (correct: boolean) => void; children: ReactNode;
-}) {
+}
+
+// The workspace lasts until the learner exits. Quiz state belongs to one word.
+export default function GuidedStudy(props: GuidedStudyProps) {
+  const [focused, setFocused] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    function leave(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
+      if (document.querySelector('dialog[open], [role="dialog"], [data-display-mode="docked"]')) return;
+      setFocused(false);
+      toggle.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener('keydown', leave);
+    return () => document.removeEventListener('keydown', leave);
+  }, [focused]);
+  return <GuidedWord key={props.word.id} {...props} focused={focused}
+    focusButton={<button type="button" ref={toggle} className="guide-focus" data-testid="guided-focus-toggle"
+      aria-pressed={focused} title={focused ? 'Thoát tập trung (Esc)' : 'Ẩn thanh điều hướng khi luyện từ'}
+      onClick={() => setFocused(!focused)}>
+      {focused ? <Minimize size={16} aria-hidden="true"/> : <Focus size={16} aria-hidden="true"/>}
+      {focused ? 'Thoát' : 'Tập trung'}
+    </button>}/>;
+}
+
+function GuidedWord({ word, words, exit, next, rate, children, focused, focusButton }:
+  GuidedStudyProps & { focused: boolean; focusButton: ReactNode }) {
   const [step, setStep] = useState(() => resumeStep([word])?.step ?? 0);
   const { position } = useJourney();
   const touched = useRef(false);
@@ -50,10 +77,11 @@ export default function GuidedStudy({ word, words, exit, next, rate, children }:
   };
   const titles = ['Làm quen với từ mới', 'Bạn nghe thấy chữ nào?', 'Đọc từng âm', 'Viết theo thứ tự nét', 'Chọn nghĩa của từ'];
   const title = finished ? (correct ? 'Bạn đã nhớ đúng!' : 'Cùng ôn lại từ này nhé') : titles[step];
-  return <section className="study-shell guided lesson-sheet" aria-label="Luyện một từ" data-testid="guided-study">
+  return <section className="study-shell guided lesson-sheet" aria-label="Luyện một từ" data-testid="guided-study" data-focus-mode={focused}>
     <header>
       <button type="button" onClick={exit}><ArrowLeft size={16}/> Bài đầy đủ</button>
       <span>{finished ? 'Hoàn tất' : 'Bước ' + (step + 1) + '/5'}</span>
+      {focusButton}
     </header>
     <ol aria-label="Các bước luyện từ">
       {steps.map((s, i) => <li key={s} aria-current={!finished && step === i ? 'step' : undefined}>
