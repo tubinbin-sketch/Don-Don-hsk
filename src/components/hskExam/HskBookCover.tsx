@@ -4,9 +4,9 @@ import type { HskVersion, PersonalLevel } from '../../utils/personalExam';
 /** Màu bìa từng cấp. Chữ trắng trên các màu này đạt tương phản AA (≥ 4.5:1). 0: chưa rõ cấp. */
 export const BOOK_COLORS: Record<PersonalLevel, string> = {
   0: '#4A5568',
-  1: '#C8456B',
-  2: '#B85E1E',
-  3: '#1F7F60',
+  1: '#AB3159',
+  2: '#954811',
+  3: '#146C50',
   4: '#22679E',
   5: '#4B4BC4',
   6: '#7E3354',
@@ -39,7 +39,6 @@ export function BookCover({
 }) {
   return (
     <span
-      aria-hidden="true"
       style={{ backgroundColor: BOOK_COLORS[level] }}
       className={`relative flex aspect-[3/4] flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl p-3 pl-5 text-left text-white shadow-(--ds-shadow-raised) ${className}`}
     >
@@ -51,8 +50,8 @@ export function BookCover({
       )}
 
       <span>
-        <span className="block text-[11px] font-semibold tracking-wide opacity-85">
-          HSK{version && <span className="ml-1 rounded bg-white/20 px-1">{version}</span>}
+        <span className="block text-[11px] font-semibold tracking-wide">
+          HSK{version && <span className="ml-1 rounded bg-black/15 px-1">{version}</span>}
         </span>
         <span className="block text-3xl font-extrabold leading-none">{level || '?'}</span>
       </span>
@@ -73,7 +72,7 @@ export function BookCover({
         </span>
       ) : (
         <span>
-          <span lang="zh-CN" className="block font-hanzi text-xs opacity-90">汉语水平考试</span>
+          <span lang="zh-CN" className="block font-hanzi text-xs">汉语水平考试</span>
           {note && <span className="mt-0.5 block text-xs font-semibold">{note}</span>}
         </span>
       )}
@@ -89,7 +88,7 @@ export function ShelfSlot({
   children,
 }: {
   onClick: () => void;
-  ariaLabel: string;
+  ariaLabel?: string;
   testId?: string;
   children: React.ReactNode;
 }) {

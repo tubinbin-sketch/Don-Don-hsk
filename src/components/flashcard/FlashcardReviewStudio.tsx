@@ -642,12 +642,12 @@ export function FlashcardReviewStudio({
                 data-testid="flashcard-undo-btn"
                 disabled={!undoSlide}
                 onClick={undoLastGrade}
-                aria-label={undoSlide ? `Hoàn tác thẻ ${undoSlide.hanzi} (phím Z)` : 'Hoàn tác (phím Z)'}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Hoàn tác</span>
+                <span className="sr-only sm:not-sr-only">Hoàn tác</span>
                 <kbd className="hidden rounded border border-border px-1 text-[10px] sm:inline">Z</kbd>
+                {undoSlide && <span className="sr-only"> · {undoSlide.hanzi}</span>}
               </button>
               </div>
             </div>
@@ -785,7 +785,7 @@ export function FlashcardReviewStudio({
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 {flipped ? 'Mặt trước' : 'Lật thẻ'}
-                <kbd className={`hidden rounded px-1.5 text-[11px] sm:inline ${flipped ? 'border border-border text-ink-muted' : 'bg-white/20'}`}>
+                <kbd className={`hidden rounded px-1.5 text-[11px] sm:inline ${flipped ? 'border border-border text-ink-muted' : 'bg-black/20'}`}>
                   Space
                 </kbd>
               </button>

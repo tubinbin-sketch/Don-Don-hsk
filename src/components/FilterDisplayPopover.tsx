@@ -90,7 +90,6 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
       <button
         type="button"
         data-testid="filter-display-popover-btn"
-        aria-label={`Bộ lọc và hiển thị, ${activeFilterSummary}`}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((v) => !v)}
         className={`interactive-spring-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap border ${
@@ -105,6 +104,7 @@ export const FilterDisplayPopover: React.FC<FilterDisplayPopoverProps> = ({
         <span className="px-1.5 py-0.5 rounded-md bg-surface-2 text-ink-muted text-xs font-medium">
           {activeFilterSummary}
         </span>
+        <span className="sr-only"> và tùy chọn hiển thị</span>
         <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
       </button>
 

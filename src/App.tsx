@@ -302,7 +302,7 @@ function AssistantLauncher(props: DonDonAssistantProps) {
 export default function App() {
   const location = useLocation();
   const desktop = React.useSyncExternalStore(subscribeWidth, isWide, () => false);
-  usePageSeo(location.pathname);
+  usePageSeo(location.pathname, location.search);
   // Stop an outgoing lesson, including pending voice discovery. Query-only
   // changes such as showing pinyin or translating a line keep the audio.
   useEffect(() => () => {

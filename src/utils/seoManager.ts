@@ -51,7 +51,72 @@ export function isPrivateSeoRoute(pathname: string): boolean {
   );
 }
 
-export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
+// Titles use known labels only. Search text, classroom IDs and personal
+// exam names must never become part of a tab title or a share URL.
+const practiceNames = new Map([
+  ['chon-bai', 'Bài luyện nhanh'], ['phan-xa-thanh', 'Luyện thanh điệu'],
+  ['luyen-thi-hskk', 'Luyện nói HSKK'], ['ghep-cau', 'Ghép câu'],
+  ['trac-nghiem', 'Trắc nghiệm nhanh'], ['dien-tu', 'Điền từ'],
+  ['viet-chu-mu', 'Viết chữ từ trí nhớ'], ['cham-viet-ai', 'Chấm bài viết HSK'],
+  ['ky-nang', 'Kỹ năng HSK'], ['tai-de-hsk', 'Tải đề HSK'],
+  ['de-ca-nhan', 'Đề cá nhân'], ['de-chung', 'Đề thi chung'], ['de-thi', 'Làm đề thi HSK'],
+]);
+
+export function getScreenTitle(pathname: string, search = ''): string | undefined {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  const q = new URLSearchParams(search);
+  if (path === '/') {
+    if (q.has('tranh')) return 'Học qua tranh';
+    switch (q.get('muc')) {
+      case 'gia-su': return q.get('on') === 'nghe' ? 'Nghe nhanh' : 'Gia sư cá nhân';
+      case 'tien-do': return 'Tiến độ học tập';
+      case 'ke-hoach': return 'Kế hoạch hôm nay';
+    }
+  }
+  if (path === '/shadowing') {
+    if (q.has('city')) return 'Hội thoại theo thành phố';
+    switch (q.get('che-do')) {
+      case 'passage': return 'Văn thơ · Shadowing';
+      case 'todaii': return 'Bản tin và hội thoại · Shadowing';
+      case 'video': return 'Học qua video · Shadowing';
+      default: return 'Luyện đọc theo câu · Shadowing';
+    }
+  }
+  if (path === '/van-hoc') return q.get('muc') === 'van-hoc' ? 'Văn học Trung Hoa' : 'Ngữ pháp HSK';
+  if (path === '/hoc' && q.get('luyen') === '5') return 'Bài luyện 5 bước';
+  if (path === '/viet-chu' || path === '/luyen-viet') return 'Luyện viết chữ Hán';
+  if (path === '/phong-hoc') return 'Phòng học cùng bạn';
+  if (path === '/bai-tap/leaderboard' || path === '/bang-xep-hang') return 'Bảng xếp hạng bài tập';
+  if (/^\/bai-tap\/[^/]+$/.test(path)) return 'Chi tiết bài tập';
+  const book = path.match(/^\/luyen-tap\/sach\/([1-6])(?:\/(listening|reading|writing))?$/);
+  if (book) {
+    const skill = book[2] === 'listening' ? 'Luyện nghe' : book[2] === 'reading' ? 'Luyện đọc'
+      : book[2] === 'writing' ? 'Luyện viết' : q.get('muc') === 'ky-nang' ? 'Kỹ năng' : 'Đề thi';
+    return skill + ' HSK ' + book[1];
+  }
+  if (path.startsWith('/luyen-tap/')) return practiceNames.get(path.split('/')[2]);
+}
+
+export function getRouteSeoMeta(pathname: string, search = ''): RouteSeoMeta {
+  const path = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  const meta = baseRouteMeta(path);
+  const title = getScreenTitle(path, search);
+  if (title) meta.title = title + ' — ' + SITE_NAME;
+  if (path === '/luyen-viet') meta.canonicalPath = '/viet-chu';
+  const privateRoot = PRIVATE_ROUTE_PREFIXES.find(p => path === p || path.startsWith(p + '/'));
+  if (privateRoot) {
+    meta.canonicalPath = privateRoot;
+  } else if (path.startsWith('/luyen-tap/') && (
+    !title || /^\/luyen-tap\/(?:de-ca-nhan|de-chung|de-thi|tai-de-hsk)(?:\/|$)/.test(path) ||
+    (path.split('/').length > 3 && !path.startsWith('/luyen-tap/sach/'))
+  )) {
+    meta.robots = 'noindex, nofollow';
+    meta.canonicalPath = '/luyen-tap';
+  }
+  return meta;
+}
+
+function baseRouteMeta(pathname: string): RouteSeoMeta {
   if (pathname === '/gioi-thieu') {
     return {
       title: `DonDon HSK (${SITE_NAME}) — Học tiếng Trung qua hình ảnh`,
@@ -162,6 +227,9 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
       `Tổng quan học tập HSK — ${SITE_NAME}`,
       'Kế hoạch học tiếng Trung hôm nay, tiến độ HSK 1–6, ôn tập Flashcard SRS và theo dõi điểm yếu cá nhân.',
     ],
+    ['/viet-chu', 'Luyện viết chữ Hán', 'Luyện viết chữ Hán theo thứ tự nét.'],
+    ['/luyen-viet', 'Luyện viết chữ Hán', 'Luyện viết chữ Hán theo thứ tự nét.'],
+    ['/phong-hoc', 'Phòng học cùng bạn', 'Học tiếng Trung cùng bạn trong phòng học.'],
     [
       '/hoc',
       `Bài học & Luyện viết chữ Hán — ${SITE_NAME}`,
@@ -205,7 +273,7 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
   ];
 
   const found = publicStudyTitles.find(([prefix]) =>
-    prefix === '/' ? pathname === '/' : pathname === prefix || pathname.startsWith(`${prefix}/`)
+    pathname === prefix || (prefix === '/luyen-tap' && pathname.startsWith('/luyen-tap/'))
   );
   if (found) {
     return {
@@ -217,9 +285,9 @@ export function getRouteSeoMeta(pathname: string): RouteSeoMeta {
   }
 
   return {
-    title: `${SITE_NAME} — Học tiếng Trung HSK`,
+    title: `Không tìm thấy trang — ${SITE_NAME}`,
     description: `Nền tảng học tiếng Trung HSK 1–6 và quản lý lớp học ${SITE_NAME}.`,
-    canonicalPath: pathname,
+    canonicalPath: '/',
     robots: 'noindex, follow',
   };
 }
@@ -267,10 +335,10 @@ function upsertJsonLd(data?: Record<string, unknown> | Array<Record<string, unkn
  * Cập nhật động title, description, canonical, robots, OpenGraph, Twitter Card và JSON-LD
  * mỗi khi người dùng chuyển tuyến đường.
  */
-export function usePageSeo(pathname: string, override?: Partial<RouteSeoMeta>): void {
+export function usePageSeo(pathname: string, search = '', override?: Partial<RouteSeoMeta>): void {
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const base = getRouteSeoMeta(pathname);
+    const base = getRouteSeoMeta(pathname, search);
     const meta: RouteSeoMeta = { ...base, ...override };
     const origin = resolveSiteOrigin();
     const canonicalUrl = `${origin}${meta.canonicalPath}`;
@@ -291,5 +359,5 @@ export function usePageSeo(pathname: string, override?: Partial<RouteSeoMeta>): 
     upsertMetaTag('name', 'twitter:description', meta.description);
 
     upsertJsonLd(meta.jsonLd);
-  }, [pathname, override?.title, override?.description, override?.canonicalPath, override?.robots]);
+  }, [pathname, search, override?.title, override?.description, override?.canonicalPath, override?.robots]);
 }

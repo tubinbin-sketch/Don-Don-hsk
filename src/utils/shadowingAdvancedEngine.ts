@@ -567,17 +567,17 @@ export function getHskUnderlineClass(
 export function getHskBadgeClass(wordHskLevel: number): string {
   switch (wordHskLevel) {
     case 1:
-      return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30';
+      return 'bg-emerald-500/15 text-ink border-emerald-500/30';
     case 2:
-      return 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30';
+      return 'bg-sky-500/15 text-ink border-sky-500/30';
     case 3:
-      return 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30';
+      return 'bg-amber-500/15 text-ink border-amber-500/30';
     case 4:
-      return 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30';
+      return 'bg-violet-500/15 text-ink border-violet-500/30';
     case 5:
-      return 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30';
+      return 'bg-rose-500/15 text-ink border-rose-500/30';
     default:
-      return 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300 border-fuchsia-500/30';
+      return 'bg-fuchsia-500/15 text-ink border-fuchsia-500/30';
   }
 }
 

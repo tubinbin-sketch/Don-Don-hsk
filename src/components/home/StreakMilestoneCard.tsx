@@ -41,7 +41,7 @@ export function StreakMilestoneCard({ streakDays, embedded = false }: { streakDa
               key={m.days}
               title={m.reward}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                got ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-subtle'
+                got ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted'
               }`}
             >
               <Gift className="w-3 h-3" aria-hidden="true" />

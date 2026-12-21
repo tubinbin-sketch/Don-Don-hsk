@@ -199,7 +199,7 @@ export function NextAchievementCard({
       </span>
       <div className="min-w-0 flex-1">
         {prominent && (
-          <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+          <p className="text-[11px] font-semibold uppercase tracking-wide">
             Huy hiệu gần nhất
           </p>
         )}

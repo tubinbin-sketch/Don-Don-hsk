@@ -172,7 +172,7 @@ export function PersonalShelfSection() {
         <ShelfSlot
           testId="personal-add-book"
           onClick={() => navigate('/luyen-tap/de-ca-nhan')}
-          ariaLabel="Tải đề cá nhân lên"
+          ariaLabel={groups.length ? 'Thêm bộ đề cá nhân' : 'Tải đề lên · Đề cá nhân'}
         >
           <span
             aria-hidden="true"

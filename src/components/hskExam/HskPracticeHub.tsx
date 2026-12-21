@@ -133,7 +133,6 @@ function Shelf() {
               key={level}
               testId={`hsk-book-${level}`}
               onClick={() => navigate(`/luyen-tap/sach/${level}`)}
-              ariaLabel={`HSK ${level}: ${count > 0 ? `${count} đề` : 'đang soạn đề'}`}
             >
               <BookCover level={level} version="2.0" ribbon={count > 0} note={count > 0 ? `${count} đề` : 'Đang soạn'} className={SHELF_BOOK_CLASS} />
             </ShelfSlot>

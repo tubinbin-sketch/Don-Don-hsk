@@ -61,11 +61,13 @@ export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: 
               className="flex flex-col items-center gap-1"
               title={`HSK ${l.level}: ${STATUS_LABEL[l.status]}${l.total ? ` (${l.learned}/${l.total})` : ''}`}
             >
-              <Link to={`/van-hoc?hsk=${l.level}`} aria-label={`Học ngữ pháp HSK ${l.level}, ${STATUS_LABEL[l.status]}`}>
+              <Link to={`/van-hoc?hsk=${l.level}`}>
+                <span className="sr-only">Học ngữ pháp HSK {l.status === 'done' ? l.level : ''} </span>
                 <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${tone}`}>
                   {l.status === 'done' ? <Check className="h-4 w-4" aria-hidden="true" /> : l.level}
                 </span>
                 <span className="text-[10px] text-ink-muted tabular-nums">{l.total ? `${pct}%` : '—'}</span>
+                <span className="sr-only"> · {STATUS_LABEL[l.status]}</span>
               </Link>
             </li>
           );

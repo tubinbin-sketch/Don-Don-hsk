@@ -491,7 +491,8 @@ async function runE2EFlows() {
     console.log(`   ✓ Thơ Đường: ${poemLine} — bấm chữ mở thẳng từ điển.`);
 
     // Video & Shorts Hub (Trancy Theater Overlay + OpenQuiz Full-Video Transcript & Cloze Practice).
-    await page.getByTestId('shadowing-mode-video').click();
+    await page.getByTestId('shadowing-mode-video').press('Enter');
+    await page.waitForFunction(() => document.title.includes('Học qua video'), null, { timeout: 5_000 });
     await page.getByTestId('youtube-openquiz-hub').waitFor({ state: 'visible', timeout: 10_000 });
     // Use a curated Chinese lesson so anonymous E2E tests Theater Overlay + Cloze deterministically without calling paid AI.
     await page.getByTestId('openquiz-add-video-input').fill('https://youtu.be/9bZkp7q19f0');
@@ -539,7 +540,10 @@ async function runE2EFlows() {
     await page.getByTestId('openquiz-layer-mask').click();
 
     // Bấm vào bất kỳ từ Hán nào ở cột phụ đề bên phải (hoặc trên video) để tra nghĩa + nghe phát âm + Lưu vào Flashcard (Trancy Word Lookup)
-    await page.getByTestId('openquiz-cue-word-0-0').click();
+    const cueWord = page.getByTestId('openquiz-cue-word-0-0');
+    assert.equal(await cueWord.evaluate(el => !!el.parentElement.closest('button, [role="button"]')), false);
+    assert.equal(await page.getByTestId('openquiz-cue-play-0').evaluate(el => el.tagName), 'BUTTON');
+    await cueWord.press('Enter');
     await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('dictionary-word-example').waitFor({ state: 'visible', timeout: 5_000 });
     const saveFlashcardBtnText = (await page.getByTestId('word-quick-flashcard-btn').textContent()) || '';

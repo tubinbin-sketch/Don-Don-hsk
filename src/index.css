@@ -5,6 +5,11 @@
 @import "./components/shadowing.css";
 @import "./components/toys/toys.css";
 
+/* Text needs the foreground token, especially on tinted controls. */
+@layer utilities {
+  .text-primary { color: var(--token-primary-text); }
+}
+
 @font-face {
   font-family: 'Be Vietnam Pro';
   src: url('/fonts/be-vietnam-Regular.woff2') format('woff2');
@@ -246,7 +251,7 @@ html[data-theme="daylight-pearl"] {
   --token-surface-2: #F3EBDA;
   --token-ink: #231A14;
   --token-ink-muted: #54453A;
-  --token-ink-subtle: #7D6B5C;
+  --token-ink-subtle: #705D50;
   --token-border: #EADFC9;
   --token-border-strong: #D9C8A8;
 
@@ -265,7 +270,7 @@ html[data-theme="daylight-pearl"] {
   --token-highlight: #D9A12B;
   --token-on-highlight: #231A14;
 
-  --token-success: #2F7D3A;
+  --token-success: #246A31;
   --token-success-soft: #E2F3E1;
   --token-warning: #A2570B;
   --token-danger: #B42318;
@@ -347,7 +352,7 @@ html[data-theme="burgundy-pearl"] {
   --token-highlight: #D9A12B;
   --token-on-highlight: #2A1418;
 
-  --token-success: #2F7D3A;
+  --token-success: #246A31;
   --token-success-soft: #E2F3E1;
   --token-warning: #A2570B;
   --token-danger: #B42318;

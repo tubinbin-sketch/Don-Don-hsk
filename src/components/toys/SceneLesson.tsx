@@ -42,7 +42,8 @@ export function SceneLesson({ file, ...props }: LessonProps) {
         <ChevronLeft size={19} aria-hidden="true"/>
       </button>
       <button type="button" className="scene-listen" data-testid={'scene-listen-' + file}
-        onClick={() => listen(word)} aria-label={'Nghe ' + hanzi + ' · ' + meaning}>
+        onClick={() => listen(word)}>
+        <span className="sr-only">Nghe </span>
         <span className="scene-speaker"><Volume2 size={19} aria-hidden="true"/></span>
         <span className="scene-word-label" aria-live="polite" aria-atomic="true">
           <strong lang="zh-Hans" className="font-hanzi">{hanzi}</strong>

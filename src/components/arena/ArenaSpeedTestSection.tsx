@@ -118,7 +118,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <div
             data-testid="speed-test-timer-badge"
-            className="px-3.5 py-1.5 rounded-xl bg-primary text-gold font-mono text-sm font-semibold tabular-nums flex items-center gap-1.5"
+            className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-mono text-sm font-semibold tabular-nums flex items-center gap-1.5"
           >
             <span>Thời gian:</span>
             <span>{formatTimerMmSs(speedTestSecondsLeft)}</span>
@@ -146,7 +146,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
             <div className="flex items-center gap-3.5">
               <div
                 lang="zh-CN"
-                className="w-14 h-14 rounded-2xl bg-primary text-gold flex items-center justify-center font-['Noto_Serif_SC'] text-2xl font-bold border border-transparent shrink-0"
+                className="w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-['Noto_Serif_SC'] text-2xl font-bold border border-transparent shrink-0"
               >
                 证
               </div>
@@ -216,7 +216,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
                 questionCardRefs.current[qIdx] = el;
               }}
               tabIndex={0}
-              role="group"
+              role="listitem"
               aria-label={`Câu hỏi ${qIdx + 1}: ${q.skillLabel} — ${q.prompt}`}
               onFocus={() => setActiveQuestionIdx(qIdx)}
               onClick={() => setActiveQuestionIdx(qIdx)}

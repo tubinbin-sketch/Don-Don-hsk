@@ -51,3 +51,27 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
     assert.match(robotsTxt, /Disallow:\s*\/giao-vien/);
   });
 });
+
+describe('Screen titles and safe sharing metadata', () => {
+  it('distinguishes open study screens while keeping query parameters out of canonical URLs', () => {
+    const screens = ['', '?muc=ke-hoach', '?muc=tien-do', '?muc=gia-su', '?muc=gia-su&on=nghe', '?tranh'];
+    const results = screens.map(search => getRouteSeoMeta('/', search));
+    assert.equal(new Set(results.map(meta => meta.title)).size, screens.length);
+    assert.ok(results.every(meta => meta.canonicalPath === '/'));
+    assert.match(getRouteSeoMeta('/', '?tranh&muc=gia-su').title, /Học qua tranh/);
+    assert.match(getRouteSeoMeta('/shadowing/', '?che-do=video').title, /video/);
+    assert.match(getRouteSeoMeta('/shadowing', '?city=beijing&che-do=video').title, /thành phố/);
+    assert.match(getRouteSeoMeta('/luyen-tap/sach/4/listening/').title, /Luyện nghe HSK 4/);
+    assert.equal(getRouteSeoMeta('/luyen-viet').canonicalPath, '/viet-chu');
+  });
+
+  it('keeps private identifiers, unknown segments and free-form search out of metadata', () => {
+    for (const path of ['/bai-tap/id_123', '/giao-vien/lop/id_123', '/luyen-tap/de-thi/id_123',
+      '/luyen-tap/de-ca-nhan/id_123', '/luyen-tap/sach/id_123', '/id_123']) {
+      const meta = getRouteSeoMeta(path, '?q=id_123');
+      assert.match(meta.robots || '', /noindex/);
+      assert.doesNotMatch(JSON.stringify(meta), /id_123/);
+    }
+    assert.deepEqual(getRouteSeoMeta('/tu-dien', '?q=id_123'), getRouteSeoMeta('/tu-dien'));
+  });
+});

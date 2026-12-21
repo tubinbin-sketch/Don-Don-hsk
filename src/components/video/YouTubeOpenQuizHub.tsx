@@ -1535,9 +1535,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       goToCue(cueIdx);
                     }
                   }}
-                  aria-label={`Tua tới câu có từ ${item.word}`}
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
+                  <span className="sr-only">Tua tới câu có từ </span>
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span lang="zh-CN" className="font-hanzi text-base font-bold text-ink">
                       {item.word}
@@ -1641,15 +1641,9 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         return (
           <div
             key={cue.id}
-            role="button"
-            tabIndex={0}
             data-testid={`${prefix}-cue-item-${idx}`}
-            onClick={handleSeekAndPlayRow}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleSeekAndPlayRow();
-              }
+            onClick={(e) => {
+              if (!(e.target as Element).closest('button')) handleSeekAndPlayRow();
             }}
             className={`group w-full rounded-xl p-2.5 text-left transition cursor-pointer flex items-start gap-2.5 ${
               active
@@ -1657,9 +1651,11 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 : 'hover:bg-surface-2 border border-transparent'
             }`}
           >
-            <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
-              {formatMsTimestamp(cue.startMs)}
-            </span>
+            <button type="button" data-testid={`${prefix}-cue-play-${idx}`}
+              className="font-mono text-xs font-bold text-primary-text bg-primary/10 min-h-10 px-2 rounded-lg shrink-0 cursor-pointer"
+              onClick={handleSeekAndPlayRow}>
+              <span className="sr-only">Phát câu {idx + 1} từ </span>{formatMsTimestamp(cue.startMs)}
+            </button>
             <div
               data-testid={`${prefix}-cue-content-${idx}`}
               className={`min-w-0 flex-1 space-y-0.5 transition-all duration-200 ${
@@ -2517,7 +2513,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       <button
                         type="button"
                         data-testid="openquiz-prev-cue-btn"
-                        aria-label="Lùi một câu"
                         disabled={activeCueIdx <= 0}
                         onClick={() => goToCue(activeCueIdx - 1)}
                         className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-surface-2 px-2.5 font-semibold text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
@@ -2528,7 +2523,6 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                       <button
                         type="button"
                         data-testid="openquiz-next-cue-btn"
-                        aria-label="Tiến một câu"
                         disabled={activeCueIdx >= activeLesson.cues.length - 1}
                         onClick={() => goToCue(activeCueIdx + 1)}
                         className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-surface-2 px-2.5 font-semibold text-ink disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"

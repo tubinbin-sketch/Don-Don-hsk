@@ -1,3 +1,4 @@
+import { getRouteSeoMeta } from '../utils/seoManager';
 import { useSearchParams } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -267,6 +268,11 @@ export const ShadowingStudio: React.FC<{
   // Feature 5: Content Hub (Level / Todaii Graded Articles / Video Shadowing / Classical Passages)
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<StudioTabMode>(searchParams.has('city') ? 'todaii' : 'level');
+  // Mode switches keep the current lesson mounted and do not change the URL.
+  const cityView = mode === 'todaii' && searchParams.has('city');
+  useEffect(() => {
+    document.title = getRouteSeoMeta('/shadowing', cityView ? '?city' : '?che-do=' + mode).title;
+  }, [mode, cityView]);
   // Trên điện thoại, khu thiết lập gấp gọn để thẻ luyện câu là tiêu điểm duy nhất.
   const [isSetupOpen, setIsSetupOpen] = useState(true);
   const [searchText, setSearchText] = useState('');
@@ -1629,9 +1635,6 @@ export const ShadowingStudio: React.FC<{
                                 data-testid={`shadowing-syl-${t.hanziIndex}`}
                                 data-status={syl.status}
                                 aria-pressed={selectedSyl === t.hanziIndex}
-                                aria-label={`${t.char} ${t.pinyin}: ${syl.score} điểm, ${REASON_LABELS[syl.reason]}${
-                                  syl.status === 'good' ? '' : ' — chạm để nghe phát âm chuẩn'
-                                }`}
                                 onClick={() => {
                                   setSelectedSyl(t.hanziIndex);
                                   if (syl.status === 'good') {
@@ -1644,6 +1647,10 @@ export const ShadowingStudio: React.FC<{
                                 className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer ${cls}`}
                               >
                                 {content}
+                                <span className="sr-only">
+                                  {' · '}{syl.score} điểm, {REASON_LABELS[syl.reason]}
+                                  {syl.status === 'good' ? '' : ' — chạm để nghe phát âm chuẩn'}
+                                </span>
                               </button>
                             ) : (
                               <button
@@ -1652,11 +1659,11 @@ export const ShadowingStudio: React.FC<{
                                 onClick={() =>
                                   handleCharacterOrWordClick(t.hanziIndex, t.char, t.wordObj)
                                 }
-                                aria-label={`Tra từ ${t.wordObj?.hanzi || t.char} ngay tại chỗ`}
                                 title={`Bấm để tra nhanh: ${t.wordObj?.hanzi || t.char} (${t.wordObj?.meaningVi || ''})`}
                                 className={`karaoke-token rounded-lg px-1 py-0.5 cursor-pointer hover:bg-primary-soft/60 ${cls}`}
                               >
                                 {content}
+                                <span className="sr-only"> · Tra từ {t.wordObj?.hanzi || t.char}</span>
                               </button>
                             )}
                             {punctuation && <span className="shadow-punctuation font-hanzi" aria-hidden="true">{punctuation}</span>}
