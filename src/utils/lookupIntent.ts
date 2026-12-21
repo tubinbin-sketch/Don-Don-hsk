@@ -28,6 +28,9 @@ export function lookupIntent(input: string, preference?: TextIntent): LookupInte
   if (preference) return { kind: preference };
   if (/[。！？；!?\n]|\.$/u.test(text)) return { kind: 'sentence' };
   if (chars) {
+    // Match common standalone questions only: 干吗 and 动不动 are dictionary entries.
+    const shortQuestion = /^(?:([好对對是行去来來忙累冷热熱饿餓疼懂会會能要吃喝看买買贵貴快慢难難])(?:[吗嗎]|不\1)|有没有|有沒有)$/u;
+    if (shortQuestion.test(text)) return { kind: 'sentence' };
     const sentence = chars >= 5 || (chars >= 3 && (/^(?:我|你|他|她|咱)(?:想|要|爱|愛|是|有|去|在|会|喜|很|吃|喝|学|學|叫|不)/u.test(text)
       || /[吗嗎呢吧了]$/u.test(text) || /[，,]/u.test(text)));
     return { kind: sentence ? 'sentence' : 'word' };
