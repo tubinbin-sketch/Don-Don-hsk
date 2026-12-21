@@ -2,6 +2,7 @@ import type { VocabSlide } from '../data/chineseData';
 import type { SrsWordRecord } from './hskStudyHelpers';
 import type { DrillMode, Recall } from './tutorProgress';
 import { wordMemory } from './tutorCoach';
+import { summarizeRound } from './roundReview';
 import { recordingFor } from './recordingCatalog';
 
 export type TutorWord = Pick<VocabSlide, 'hanzi' | 'pinyin' | 'meaning' | 'exampleHanzi' | 'exampleMeaning' | 'hskLevel'> & { id?: string };
@@ -32,6 +33,14 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
   const seen = new Set<string>();
   // Reading a prompt after revealing its spelling cannot clear an earlier listening error.
   const { memory } = wordMemory(quick ? history.filter(row => row.mode === 'listen') : history, now);
+  // Rotate equally ranked prompts on devices without audio. This only breaks
+  // ties, so reading cannot erase an outstanding listening mistake.
+  const lastRead = new Map<string, number>();
+  if (quick) {
+    for (const row of history) {
+      if (row.mode === 'meaning') lastRead.set(row.word, Math.max(row.at, lastRead.get(row.word) ?? 0));
+    }
+  }
   const srs = new Map(Object.values(records).filter(Boolean).map(row => [row.hanzi, row]));
   const candidates = slides.flatMap(word => {
     const key = word.hanzi;
@@ -52,7 +61,8 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
     const repeat = recall?.missed && (state?.errors ?? 0) >= 2 ? recall.mode : undefined;
     return [{ word, priority, reason, repeat, errors: priority === 7 ? state?.errors ?? 0 : 0, at: state?.next ?? 0 }];
   });
-  const sorted = candidates.sort((a, b) => b.priority - a.priority || b.errors - a.errors || a.at - b.at);
+  const sorted = candidates.sort((a, b) => b.priority - a.priority || b.errors - a.errors || a.at - b.at ||
+    (lastRead.get(a.word.hanzi) ?? 0) - (lastRead.get(b.word.hanzi) ?? 0));
   const round: TutorQuestion[] = [];
   for (const { word, reason, repeat } of sorted) {
     const modes: DrillMode[] = focus === 'listening' ? ['listen', 'meaning', 'listen', 'character']
@@ -83,11 +93,15 @@ export function answerMode(mode: DrillMode, heard: boolean, revealed: boolean): 
 }
 
 export function retryMisses(round: TutorQuestion[], choices: string[], random = Math.random, readInstead: number[] = []) {
-  const retry = round.flatMap((q, i) => {
-    const read = readInstead.includes(i);
-    if (!choices[i] || (!read && choices[i] === q.word.hanzi)) return [];
-    const reason = read ? 'Thử nghe lại' : 'Ôn lại câu vừa nhầm';
-    return [{ ...q, reason, choices: shuffled(q.choices, random) }];
+  const { review } = summarizeRound(round, choices, readInstead);
+  const retry = review.map(({question, viaReading}) => {
+    const reason = viaReading ? 'Thử nghe lại' : 'Ôn lại câu vừa nhầm';
+    const options = shuffled(question.choices, random);
+    // Even an identity shuffle should not reward memorizing the old position.
+    if (options.length > 1 && options.every((choice, i) => choice === question.choices[i])) {
+      options.push(options.shift()!);
+    }
+    return { ...question, reason, choices: options };
   });
   return shuffled(retry, random);
 }

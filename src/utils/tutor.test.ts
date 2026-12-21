@@ -52,7 +52,7 @@ test('Retry keeps only missed items and leaves original questions intact', () =>
   const answers = round.map(q => q.word.hanzi);
   const original = structuredClone(round);
   assert.deepEqual(retryMisses(round, answers, random), []);
-  answers[1] = answers[0];
+  answers[1] = round[1].choices.find(c => c.hanzi !== round[1].word.hanzi)!.hanzi;
   const retry = retryMisses(round, answers, random);
   assert.deepEqual(retry.map(q => q.word), [round[1].word]);
   assert.deepEqual(round, original);

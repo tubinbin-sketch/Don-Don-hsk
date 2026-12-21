@@ -47,7 +47,7 @@ test('only unaided listening is eligible for listening credit', () => {
 test('retry untested words and mistakes once each, without exposing a previous choice', () => {
   const round = makeSession(deck, {}, [], 5, 'quick-listen');
   const picks = round.map(q => q.word.hanzi);
-  picks[0] = picks[1];
+  picks[0] = round[0].choices.find(c => c.hanzi !== round[0].word.hanzi)!.hanzi;
   const retry = retryMisses(round, picks, () => 0, [0,1]);
   assert.deepEqual(new Set(retry.map(q => q.word)), new Set(round.slice(0,2).map(q => q.word)));
   assert.equal(retry.length,2);

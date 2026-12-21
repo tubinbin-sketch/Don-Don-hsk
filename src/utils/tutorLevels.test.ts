@@ -32,7 +32,7 @@ test('Honor teacher decks and multi-level labels, and signal a mixed fallback fo
 
 test('An interrupted round only retries answers actually submitted and missed', () => {
   const round = makeSession(levelDeck(STARTER_DECK, 1).words, {}, [], 1, 'reading');
-  const retry = retryMisses(round, [round[1].word.hanzi, round[1].word.hanzi]);
+  const retry = retryMisses(round, [round[0].choices.find(c => c.hanzi !== round[0].word.hanzi)!.hanzi, round[1].word.hanzi]);
   assert.deepEqual(retry.map(q => q.word), [round[0].word]);
   assert.equal(retryMisses(round, []).length, 0);
 });

@@ -982,6 +982,21 @@ async function runE2EFlows() {
       await tutor.locator('.tutor-result').waitFor();
       const lastMode = await guest.evaluate(() => JSON.parse(localStorage.getItem('dondon_tutor_progress_v1')).answers.at(-1).mode);
       assert.equal(lastMode, 'meaning');
+      for (let i = 2; i <= 3; i++) {
+        await nextQuestion.click();
+        await tutor.getByText('Câu ' + i + '/3').waitFor();
+        await tutor.getByRole('button', { name: 'Hiện chữ để đọc thay' }).click();
+        await option.click();
+      }
+      await tutor.getByRole('button', { name: 'Xem kết quả' }).click();
+      const review = tutor.getByRole('region', { name: 'Nghe lại sau bài ôn' });
+      await review.waitFor();
+      assert.equal(await review.getByRole('article').count(), 3);
+      assert.equal(await tutor.getByText(/Nghe đúng/).count(), 0);
+      await tutor.getByRole('button', { name: 'Ôn lại 3 câu' }).click();
+      await tutor.getByText('Câu 1/3').waitFor();
+      assert.ok(await option.isDisabled());
+      assert.equal(await review.count(), 0);
       await tutor.getByRole('link', { name: 'Về gia sư cá nhân' }).click();
       await tutor.getByRole('link', { name: /Hội thoại ở/ }).click();
       await guest.waitForURL('**/shadowing?city=beijing');

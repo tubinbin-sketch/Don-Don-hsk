@@ -9,6 +9,8 @@ import { cities } from '../toys/collection';
 import { Phrase, TutorWriting } from './TutorWriting';
 import { levelDeck } from '../../utils/tutorLevels';
 import { tutorPlan, wordMemory } from '../../utils/tutorCoach';
+import { ReviewPairs } from './ReviewPairs';
+import { summarizeRound } from '../../utils/roundReview';
 import { TutorSync } from './TutorSync';
 import './tutor.css';
 
@@ -116,10 +118,10 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
   const question = round[index];
   const picked = picks[index];
   const word = question?.word;
-  const missed = round.filter(({word}, i) => picks[i] && picks[i] !== word.hanzi);
+  const { listening, reading, review } = summarizeRound(round, picks, readInstead);
+  const missed = review.filter(item => item.wrong).map(item => item.question);
   const mode = question && answerMode(question.mode, heard, revealed);
-  const untested = round.filter((_, i) => readInstead.includes(i));
-  const toRetry = round.filter(q => missed.includes(q) || untested.includes(q));
+  const assisted = review.some(item => item.viaReading);
   const city = cities[level - 1];
   const { memory } = wordMemory(history.answers);
   const reviewDelay = !question && round.length ? Math.min(...round.map(q =>
@@ -233,25 +235,26 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
             </div>
           </>}
         </div> :
-        <div className="tutor-finish" role="status">
-          {quick ? <>
-            <h2>Đã ôn {round.length} từ</h2>
-            {round.length > untested.length && <p>Nghe đúng {round.length - toRetry.length}/{round.length - untested.length} câu</p>}
-            {!!untested.length && <p>Đọc đúng {untested.filter(q => !missed.includes(q)).length}/{untested.length} câu</p>}
-          </> : <h2>Đúng {round.length - missed.length}/{round.length} câu</h2>}
-          {!!untested.length && <p>Chưa kiểm tra nghe · {untested.map(q => q.word.hanzi).join(' · ')}</p>}
-          {!!missed.length && <p>Cần ôn · {missed.map(q => q.word.hanzi).join(' · ')}</p>}
-          {!toRetry.length && !quick && <p>Bạn đã nhớ hết từ trong lượt này. Thử dùng một từ để đặt câu nhé!</p>}
-          {!toRetry.length && Number.isFinite(reviewDays) && !storageError &&
+        <div className="tutor-finish">
+          <div role="status">
+            {quick ? <>
+              <h2>Đã ôn {round.length} từ</h2>
+              {listening.total > 0 && <p>Nghe đúng {listening.correct}/{listening.total} câu</p>}
+              {reading.total > 0 && <p>Đọc đúng {reading.correct}/{reading.total} câu</p>}
+            </> : <h2>Đúng {reading.correct + listening.correct}/{round.length} câu</h2>}
+          </div>
+          {!review.length && !quick && <p>Bạn đã nhớ hết từ trong lượt này. Thử dùng một từ để đặt câu nhé!</p>}
+          {!review.length && Number.isFinite(reviewDays) && !storageError &&
             <p className="tutor-note">Ôn lại nhóm từ này sau {reviewDays} ngày. Từ nhớ tốt sẽ được ôn thưa dần.</p>}
           <div className="tutor-actions">
-            {!!toRetry.length && <button type="button" className="tutor-next" onClick={() => start(true)}>
-              <RotateCcw size={18}/> {untested.length ? 'Ôn lại ' + toRetry.length + ' câu' : 'Ôn ' + missed.length + ' câu sai'}
+            {!!review.length && <button type="button" className="tutor-next" onClick={() => start(true)}>
+              <RotateCcw size={18}/> {assisted ? 'Ôn lại ' + review.length + ' câu' : 'Ôn ' + missed.length + ' câu sai'}
             </button>}
             <button type="button" onClick={() => start(false)}>Bài ôn mới</button>
             {quick ? <Link to="/?muc=ke-hoach" replace>Về kế hoạch hôm nay</Link> :
               <button type="button" onClick={() => tab(true)}>{missed.length ? 'Đặt câu với từ sai' : 'Thử đặt câu'}</button>}
           </div>
+          {review.length > 0 && <ReviewPairs items={review}/>}
         </div>}
     </div>
     {quick ? <div className="tutor-quick-footer">
