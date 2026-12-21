@@ -36,3 +36,14 @@ test('only dictionary words go in the shared search URL', () => {
     assert.deepEqual(lookupDestination(input), { path: '/tu-dien', state: { lookup: input } });
   }
 });
+
+test('short questions route to translation without swallowing dictionary entries', () => {
+  for (const query of ['好吗', '好嗎', '忙吗', '对不对', '會不會', '要不要', '好不好', '有没有', '有沒有']) {
+    assert.equal(lookupIntent(query).kind, 'sentence', query);
+    assert.equal(lookupIntent(query, 'word').kind, 'word');
+    assert.deepEqual(lookupDestination(' ' + query + ' '), { path: '/tu-dien', state: { lookup: query } });
+  }
+  for (const query of ['吗', '干吗', '動不動', '动不动', '好不容易', '可以', '好奇']) {
+    assert.equal(lookupIntent(query).kind, 'word', query);
+  }
+});
