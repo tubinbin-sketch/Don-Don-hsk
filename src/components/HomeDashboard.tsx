@@ -310,7 +310,7 @@ export function HomeDashboard({
       <div className="overview overview-secondary" data-testid="home-dashboard">
         {back}
         <React.Suspense fallback={<p role="status">Đang chuẩn bị bài ôn…</p>}>
-          <PersonalTutor slides={slides} records={srsRecords}
+          <PersonalTutor quick={params.get('on') === 'nghe'} slides={slides} records={srsRecords}
             level={journey.plan?.level ?? learningProfile.targetHskLevel}
             focus={journey.plan?.focus ?? learningProfile.focusSkills[0] ?? 'vocabulary'} />
         </React.Suspense>

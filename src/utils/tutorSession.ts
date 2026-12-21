@@ -20,11 +20,18 @@ function shuffled<T>(items: T[], random: () => number) {
   return result;
 }
 
+function sameReading(a: TutorWord, b: TutorWord) {
+  const normalize = (p: string) => p.normalize('NFC').toLowerCase().replace(/[\s'’]/g, '');
+  return !!a.pinyin && !!b.pinyin && normalize(a.pinyin) === normalize(b.pinyin);
+}
+
 // Work from the current deck only. Never restore deleted words from old reviews.
 export function makeSession(slides: TutorWord[], records: Record<string, SrsWordRecord>, history: Recall[],
   level: number, focus: string, random = Math.random, now = Date.now()): TutorQuestion[] {
+  const quick = focus === 'quick-listen';
   const seen = new Set<string>();
-  const { memory } = wordMemory(history, now);
+  // Reading a prompt after revealing its spelling cannot clear an earlier listening error.
+  const { memory } = wordMemory(quick ? history.filter(row => row.mode === 'listen') : history, now);
   const srs = new Map(Object.values(records).filter(Boolean).map(row => [row.hanzi, row]));
   const candidates = slides.flatMap(word => {
     const key = word.hanzi;
@@ -48,26 +55,39 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
   const sorted = candidates.sort((a, b) => b.priority - a.priority || b.errors - a.errors || a.at - b.at);
   const round: TutorQuestion[] = [];
   for (const { word, reason, repeat } of sorted) {
+    const modes: DrillMode[] = focus === 'listening' ? ['listen', 'meaning', 'listen', 'character']
+      : focus === 'reading' || focus === 'writing' ? ['character', 'meaning', 'character', 'listen'] : ['meaning', 'listen', 'character'];
+    let mode = repeat ?? modes[round.length % modes.length];
+    if (quick) mode = 'listen';
+    else if (mode === 'listen' && !recordingFor(word.hanzi, 'xiaoxiao')) mode = 'meaning';
     const options = [word];
     const used = new Set(senses(word));
     for (const other of shuffled(sorted.slice(0, 40), random)) {
-      if (options.length === 4) break;
+      if (options.length === (quick ? 3 : 4)) break;
+      if (mode === 'listen' && sameReading(word, other.word)) continue;
       if (other.word.hanzi === word.hanzi || senses(other.word).some(s => used.has(s))) continue;
       options.push(other.word);
       senses(other.word).forEach(s => used.add(s));
     }
     if (options.length < 2) continue;
-    const modes: DrillMode[] = focus === 'listening' ? ['listen', 'meaning', 'listen', 'character']
-      : focus === 'reading' || focus === 'writing' ? ['character', 'meaning', 'character', 'listen'] : ['meaning', 'listen', 'character'];
-    let mode = repeat ?? modes[round.length % modes.length];
-    if (mode === 'listen' && !recordingFor(word.hanzi, 'xiaoxiao')) mode = 'meaning';
     round.push({ word, reason, mode, choices: shuffled(options, random) });
-    if (round.length === 5) break;
+    if (round.length === (quick ? 3 : 5)) break;
   }
   return round;
 }
 
-export function retryMisses(round: TutorQuestion[], choices: string[], random = Math.random) {
-  return shuffled(round.filter(({word}, i) => !!choices[i] && choices[i] !== word.hanzi), random)
-    .map(q => ({ ...q, reason: 'Ôn lại câu vừa nhầm', choices: shuffled(q.choices, random) }));
+export function answerMode(mode: DrillMode, heard: boolean, revealed: boolean): DrillMode | null {
+  if (mode !== 'listen') return mode;
+  if (revealed) return 'meaning';
+  return heard ? 'listen' : null;
+}
+
+export function retryMisses(round: TutorQuestion[], choices: string[], random = Math.random, readInstead: number[] = []) {
+  const retry = round.flatMap((q, i) => {
+    const read = readInstead.includes(i);
+    if (!choices[i] || (!read && choices[i] === q.word.hanzi)) return [];
+    const reason = read ? 'Thử nghe lại' : 'Ôn lại câu vừa nhầm';
+    return [{ ...q, reason, choices: shuffled(q.choices, random) }];
+  });
+  return shuffled(retry, random);
 }

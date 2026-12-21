@@ -2,9 +2,9 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Headphones, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
 import type { SrsWordRecord } from '../../utils/hskStudyHelpers';
-import { cancelChineseSpeech, getSlowSpeechRate, speakChinese } from '../../utils/speech';
+import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
 import { applyTutorProgress, readTutorProgress, rememberPractice, tutorKey, tutorUpdated, type TutorProgress } from '../../utils/tutorProgress';
-import { makeSession, retryMisses, shortMeaning, type TutorWord } from '../../utils/tutorSession';
+import { answerMode, makeSession, retryMisses, shortMeaning, type TutorWord } from '../../utils/tutorSession';
 import { cities } from '../toys/collection';
 import { Phrase, TutorWriting } from './TutorWriting';
 import { levelDeck } from '../../utils/tutorLevels';
@@ -15,9 +15,10 @@ import './tutor.css';
 const labels: Record<string, string> = {
   listening: 'nghe', reading: 'đọc', writing: 'viết', grammar: 'ngữ pháp', vocabulary: 'từ vựng', speaking: 'nói',
 };
-type Props = { slides: TutorWord[]; records: Record<string, SrsWordRecord>; level: number; focus: string };
+type Props = { quick?: boolean; slides: TutorWord[]; records: Record<string, SrsWordRecord>; level: number; focus: string };
 
 export default function PersonalTutor(props: Props) {
+  const quick = props.quick;
   const [scope] = useState(tutorKey);
   const [history, setHistory] = useState(() => readTutorProgress(scope));
   const [choice, setChoice] = useState<number>();
@@ -65,7 +66,9 @@ export default function PersonalTutor(props: Props) {
   }
   return <section className="tutor" data-testid="personal-tutor">
     <header>
-      <div><h1>Gia sư cá nhân</h1><p>Bài ôn ngắn dựa trên những từ bạn đang học.</p></div>
+      <div><h1>{quick ? 'Nghe nhanh' : 'Gia sư cá nhân'}</h1>
+        <p>{quick ? 'Tối đa 3 từ mỗi lượt. Ưu tiên từ bạn nghe nhầm.' : 'Bài ôn ngắn dựa trên những từ bạn đang học.'}</p>
+      </div>
       <select aria-label="Chọn cấp HSK để ôn" value={level} onChange={e => choose(Number(e.target.value))}>
         {[1,2,3,4,5,6].map(n => <option key={n} value={n}>HSK {n}</option>)}
       </select>
@@ -76,12 +79,12 @@ export default function PersonalTutor(props: Props) {
       <span>Cấp đã đồng bộ là HSK {savedLevel}. Bạn vẫn đang ôn HSK {level}.</span>
       <button type="button" onClick={() => { setChoice(undefined); setLocked(false); }}>Chuyển sang HSK {savedLevel}</button>
     </div>}
-    <TutorRound {...props} slides={deck.words} drafts={drafts.current} key={level + '-' + (history.clearedAt ?? 0)} level={level}
+    <TutorRound {...props} slides={deck.words} drafts={drafts.current} key={[level, history.clearedAt, quick].join('-')} level={level}
       history={history} lock={lock} locked={locked} scope={scope}/>
   </section>;
 }
 
-function TutorRound({ slides, records, level, focus, history, lock, locked, scope, drafts }: Props & {
+function TutorRound({ quick, slides, records, level, focus, history, lock, locked, scope, drafts }: Props & {
   drafts: Map<string, string>; history: TutorProgress; lock: () => void; locked: boolean; scope: string;
 }) {
   const plan = useMemo(() => {
@@ -90,20 +93,23 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
     return tutorPlan({ ...history, answers }, level, focus);
   }, [slides, history, level, focus]);
   const { recent, weakest, passes, practice, skill, total, correct } = plan;
-  const [round, setRound] = useState(() => makeSession(slides, records, history.answers, level, skill));
+  const [round, setRound] = useState(() => makeSession(slides, records, history.answers, level, quick ? 'quick-listen' : skill));
   const previous = useRef({ history, slides, skill });
   useEffect(() => {
     const before = previous.current;
     if (!locked && (before.slides !== slides || before.skill !== skill ||
         (history !== before.history && JSON.stringify(history.answers) !== JSON.stringify(before.history.answers)))) {
-      setRound(makeSession(slides, records, history.answers, level, skill));
+      setRound(makeSession(slides, records, history.answers, level, quick ? 'quick-listen' : skill));
     }
     previous.current = { history, slides, skill };
-  }, [locked, history, slides, records, level, skill]);
+  }, [locked, history, slides, records, level, skill, quick]);
   const [picks, setPicks] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [writing, setWriting] = useState(false);
   const [revealed, reveal] = useState(false);
+  const [heard, setHeard] = useState(false);
+  const [audioFailed, setAudioFailed] = useState(false);
+  const [readInstead, setReadInstead] = useState<number[]>([]);
   const [storageError, setStorageError] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -111,6 +117,9 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
   const picked = picks[index];
   const word = question?.word;
   const missed = round.filter(({word}, i) => picks[i] && picks[i] !== word.hanzi);
+  const mode = question && answerMode(question.mode, heard, revealed);
+  const untested = round.filter((_, i) => readInstead.includes(i));
+  const toRetry = round.filter(q => missed.includes(q) || untested.includes(q));
   const city = cities[level - 1];
   const { memory } = wordMemory(history.answers);
   const reviewDelay = !question && round.length ? Math.min(...round.map(q =>
@@ -128,35 +137,54 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
     }
   }, [picked, writing]);
 
+  function play(slow = false) {
+    setAudioFailed(false);
+    void speakChineseAsync(word.hanzi, slow ? getSlowSpeechRate() : undefined, {
+      onStart: () => setHeard(true),
+      onUnavailable: () => { setHeard(false); setAudioFailed(true); },
+    });
+  }
   function resetView() {
     cancelChineseSpeech();
+    setHeard(false);
+    setAudioFailed(false);
     reveal(false);
     panel.current?.focus({ preventScroll: true });
     if ((panel.current?.getBoundingClientRect().top ?? 0) < 66) panel.current?.scrollIntoView({ block: 'start' });
   }
   function answer(hanzi: string) {
-    if (picked) return;
+    if (picked || !mode) return;
+    if (question.mode === 'listen' && mode === 'meaning') setReadInstead([...readInstead, index]);
     setPicks([...picks, hanzi]);
-    setStorageError(!rememberPractice(scope, {
-      word: word.hanzi, mode: question.mode, missed: word.hanzi !== hanzi, at: Date.now(),
-    }));
+    const saved = rememberPractice(scope, {
+      word: word.hanzi, mode, missed: word.hanzi !== hanzi, at: Date.now(),
+    });
+    if (!saved) setStorageError(true);
   }
   function start(retry: boolean) {
-    setRound(retry ? retryMisses(round, picks) : makeSession(slides, records, readTutorProgress(scope).answers, level, skill));
+    setRound(retry ? retryMisses(round, picks, Math.random, readInstead)
+      : makeSession(slides, records, readTutorProgress(scope).answers, level, quick ? 'quick-listen' : skill));
+    setStorageError(false);
+    setReadInstead([]);
     setPicks([]);
     setIndex(0);
     resetView();
   }
-  function tab(showWriting: boolean) { setWriting(showWriting); resetView(); }
+  function tab(showWriting: boolean) {
+    cancelChineseSpeech();
+    // The writing prompt shows the target, so it can no longer be scored as listening.
+    if (showWriting && question?.mode === 'listen' && !picked) reveal(true);
+    setWriting(showWriting);
+  }
 
-  return <div className="tutor-layout">
+  return <div className="tutor-layout" data-quick={!!quick}>
     <div className="tutor-card" onClickCapture={lock} ref={panel} tabIndex={-1}>
-      <div className="tutor-tabs">
+      {!quick && <div className="tutor-tabs">
         <button type="button" aria-pressed={!writing} onClick={() => tab(false)}>Ôn từ</button>
         <button type="button" aria-pressed={writing} disabled={!target} onClick={() => tab(true)}>
           <Sparkles size={17}/> AI chữa câu
         </button>
-      </div>
+      </div>}
       {storageError && <p role="alert">Trình duyệt chưa lưu được kết quả. Bạn vẫn có thể làm tiếp.</p>}
       {writing && target ? <TutorWriting drafts={drafts} start={target} scope={scope} level={level} focus={skill}
         words={round.length ? round.map(q => q.word) : [target]}/> :
@@ -165,22 +193,27 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
           <div className="tutor-count"><span>Câu {index + 1}/{round.length}</span><span>{question.reason}</span></div>
           <progress value={picks.length} max={round.length} aria-label="Số câu đã làm"/>
           <div className="tutor-prompt" aria-live="polite">
-            <h2>{{ meaning: 'Từ này có nghĩa gì?', listen: 'Nghe và chọn nghĩa đúng', character: 'Chọn chữ Hán phù hợp' }[question.mode]}</h2>
+            <h2>{revealed ? 'Đọc và chọn nghĩa đúng' : { meaning: 'Từ này có nghĩa gì?', listen: 'Nghe và chọn nghĩa đúng', character: 'Chọn chữ Hán phù hợp' }[question.mode]}</h2>
             {question.mode === 'character' ? <strong>{shortMeaning(word)}</strong> : <>
               {(question.mode === 'meaning' || revealed || picked) && <strong className="font-hanzi" lang="zh-Hans">{word.hanzi}</strong>}
               <div className="tutor-actions">
-                <button type="button" onClick={() => speakChinese(word.hanzi)}><Volume2 size={18}/> Nghe</button>
-                <button type="button" onClick={() => speakChinese(word.hanzi, getSlowSpeechRate())}>Nghe chậm</button>
-                {question.mode === 'listen' && !revealed && !picked &&
-                  <button type="button" onClick={() => reveal(true)}>Hiện chữ</button>}
+                <button type="button" className={question.mode === 'listen' && !picked && !revealed ? 'tutor-next' : undefined}
+                  onClick={() => play()}><Volume2 size={18}/> {heard || audioFailed ? 'Nghe lại' : 'Nghe'}</button>
+                <button type="button" onClick={() => play(true)}>Nghe chậm</button>
               </div>
+              {audioFailed && <p role="status" className="tutor-note">Chưa phát được âm thanh. Bạn có thể thử lại.</p>}
+              {question.mode === 'listen' && !picked && (revealed ?
+                <p className="tutor-note">Câu này chỉ tính vào phần đọc nghĩa.</p> :
+                <button type="button" className="tutor-read" onClick={() => { cancelChineseSpeech(); reveal(true); }}>
+                  Hiện chữ để đọc thay
+                </button>)}
             </>}
           </div>
           <div className="tutor-answers">
             {question.choices.map((choice, i) => {
               const correct = word.hanzi === choice.hanzi;
               const mark = picked && (correct ? 'yes' : picked === choice.hanzi ? 'no' : '');
-              return <button type="button" key={choice.hanzi} data-mark={mark} disabled={!!picked} onClick={() => answer(choice.hanzi)}>
+              return <button type="button" key={choice.hanzi} data-mark={mark} disabled={!!picked || !mode} onClick={() => answer(choice.hanzi)}>
                 <span aria-hidden="true">{mark === 'yes' ? <Check size={17}/> : mark === 'no' ? <X size={17}/> : 'ABCD'[i]}</span>
                 {question.mode === 'character' ? <b lang="zh-Hans" className="font-hanzi">{choice.hanzi}</b> : shortMeaning(choice)}
               </button>;
@@ -196,26 +229,36 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
               <button type="button" ref={next} className="tutor-next" onClick={() => { setIndex(index + 1); resetView(); }}>
                 {index + 1 === round.length ? 'Xem kết quả' : 'Câu tiếp'} <ArrowRight size={17}/>
               </button>
-              <button type="button" onClick={() => tab(true)}>Đặt câu</button>
+              {!quick && <button type="button" onClick={() => tab(true)}>Đặt câu</button>}
             </div>
           </>}
         </div> :
         <div className="tutor-finish" role="status">
-          <h2>Đúng {round.length - missed.length}/{round.length} câu</h2>
-          {missed.length ? <p>Ôn lại {missed.map(q => q.word.hanzi).join(' · ')}</p> :
-            <p>Bạn đã nhớ hết từ trong lượt này. Thử dùng một từ để đặt câu nhé!</p>}
-          {!missed.length && Number.isFinite(reviewDays) && !storageError &&
+          {quick ? <>
+            <h2>Đã ôn {round.length} từ</h2>
+            {round.length > untested.length && <p>Nghe đúng {round.length - toRetry.length}/{round.length - untested.length} câu</p>}
+            {!!untested.length && <p>Đọc đúng {untested.filter(q => !missed.includes(q)).length}/{untested.length} câu</p>}
+          </> : <h2>Đúng {round.length - missed.length}/{round.length} câu</h2>}
+          {!!untested.length && <p>Chưa kiểm tra nghe · {untested.map(q => q.word.hanzi).join(' · ')}</p>}
+          {!!missed.length && <p>Cần ôn · {missed.map(q => q.word.hanzi).join(' · ')}</p>}
+          {!toRetry.length && !quick && <p>Bạn đã nhớ hết từ trong lượt này. Thử dùng một từ để đặt câu nhé!</p>}
+          {!toRetry.length && Number.isFinite(reviewDays) && !storageError &&
             <p className="tutor-note">Ôn lại nhóm từ này sau {reviewDays} ngày. Từ nhớ tốt sẽ được ôn thưa dần.</p>}
           <div className="tutor-actions">
-            {!!missed.length && <button type="button" className="tutor-next" onClick={() => start(true)}>
-              <RotateCcw size={18}/> Ôn {missed.length} câu sai
+            {!!toRetry.length && <button type="button" className="tutor-next" onClick={() => start(true)}>
+              <RotateCcw size={18}/> {untested.length ? 'Ôn lại ' + toRetry.length + ' câu' : 'Ôn ' + missed.length + ' câu sai'}
             </button>}
             <button type="button" onClick={() => start(false)}>Bài ôn mới</button>
-            <button type="button" onClick={() => tab(true)}>{missed.length ? 'Đặt câu với từ sai' : 'Thử đặt câu'}</button>
+            {quick ? <Link to="/?muc=ke-hoach" replace>Về kế hoạch hôm nay</Link> :
+              <button type="button" onClick={() => tab(true)}>{missed.length ? 'Đặt câu với từ sai' : 'Thử đặt câu'}</button>}
           </div>
         </div>}
     </div>
-    <aside className="tutor-guide">
+    {quick ? <div className="tutor-quick-footer">
+      <Link to="/?muc=gia-su" replace>Về gia sư cá nhân</Link>
+      <TutorSync scope={scope}/>
+    </div> : <aside className="tutor-guide">
+      <Link className="tutor-quick-link" to="/?muc=gia-su&on=nghe"><Headphones size={18}/> Nghe nhanh · 1 phút</Link>
       <img onError={e => { e.currentTarget.hidden = true; }} src="/models/welcome.webp" alt="" width="90" height="78"/>
       <h2>Ưu tiên {labels[skill]}</h2>
       <p>{practice ? 'Bạn nhầm ' + practice.missed + '/' + practice.total + ' câu ' +
@@ -239,6 +282,6 @@ function TutorRound({ slides, records, level, focus, history, lock, locked, scop
       </details>
       <Link to="/luyen-tap">Luyện thi HSK <ArrowRight size={16}/></Link>
       <TutorSync scope={scope}/>
-    </aside>
+    </aside>}
   </div>;
 }

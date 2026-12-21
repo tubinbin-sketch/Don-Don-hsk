@@ -43,6 +43,7 @@ export function studyActivity(pathname: string, search = ''): Activity | null {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') {
     const params = new URLSearchParams(search);
+    if (!params.has('tranh') && params.get('muc') === 'gia-su' && params.get('on') === 'nghe') return 'listening';
     return params.has('tranh') || params.get('muc') === 'gia-su' ? 'words' : null;
   }
   if (NOT_STUDY_PATHS.includes(path) || !STUDY_PATH_PREFIXES.some(p => path === p || path.startsWith(p + '/'))) return null;

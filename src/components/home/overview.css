@@ -518,3 +518,6 @@ html[data-theme="classic"] .overview-mascot img {
   .day-plan a svg:first-child { display:none; }
   .day-plan label { flex-wrap:wrap; }
 }
+
+.day-plan a.day-quick { background: transparent; border: 1px solid var(--token-border); padding-block:.48rem; }
+.day-plan a.day-quick:hover { background: var(--token-primary-soft); }

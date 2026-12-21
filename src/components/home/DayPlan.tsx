@@ -52,6 +52,9 @@ export function DayPlan({ goal, minutes, level, focus, due, close }: Props) {
           <b>{remaining} phút</b><ArrowRight size={16}/>
         </Link>;
       })}
+      {rows.length > 0 && <Link className="day-quick" to="/?muc=gia-su&on=nghe" replace>
+        <Headphones size={19}/><span><strong>Nghe nhanh</strong><small>Ôn tối đa 3 từ · khoảng 1 phút</small></span><ArrowRight size={16}/>
+      </Link>}
       {!rows.length && <Link to="/?muc=tien-do" replace>Xem tiến độ tuần này <ArrowRight size={18}/></Link>}
       <p>Thời gian học trên máy này được tính khi bạn đang học với trang mở. Bạn có thể đổi bài bất cứ lúc nào.</p>
     </div>

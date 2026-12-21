@@ -202,6 +202,13 @@ export const SITE_PAGES: SitePage[] = [
     keywords: ['15 phut', 'thoi gian hoc', 'muc tieu phut', 'ke hoach hom nay'],
   },
   {
+    id: 'quick-listen',
+    title: 'Nghe nhanh',
+    subtitle: 'Ôn tối đa 3 từ theo cấp HSK',
+    path: '/?muc=gia-su&on=nghe',
+    keywords: ['nghe nhanh', 'on nghe', 'nghe 1 phut', 'nghe tu hay sai'],
+  },
+  {
     id: 'tutor',
     title: 'Gia sư cá nhân',
     subtitle: 'Ôn từ hay nhầm và đặt câu với AI',

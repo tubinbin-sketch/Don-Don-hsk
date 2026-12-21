@@ -58,5 +58,17 @@
   "很好": "dict-verygood",
   "你好吗": "dict-howareyou",
   "妈妈": "dict-mother",
-  "不好": "dict-bad"
+  "不好": "dict-bad",
+  "计划": "dict-plan",
+  "选择": "dict-select",
+  "附近": "dict-nearby",
+  "解释": "dict-explain",
+  "分析": "dict-analyze",
+  "拒绝": "dict-refuse",
+  "掌握": "dict-master",
+  "竞争": "dict-compete",
+  "客户": "dict-client",
+  "承诺": "dict-promise",
+  "情绪": "dict-mood",
+  "遗憾": "dict-regret"
 }

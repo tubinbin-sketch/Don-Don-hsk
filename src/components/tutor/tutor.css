@@ -110,3 +110,23 @@
 .tutor-evidence small { font-size: .8rem; }
 .tutor-redraft { color: var(--leaf); text-decoration: underline; text-underline-offset: .2rem; }
 .tutor-change { margin-block: .8rem; font-size: .9rem; color: var(--quiet); }
+.tutor-layout[data-quick=true] { grid-template-columns: minmax(0, 1fr); max-width: 38rem; margin-inline: auto; }
+.tutor-layout[data-quick=true] .tutor-answers { grid-template-columns: minmax(0, 1fr); }
+.tutor-layout[data-quick=true] .tutor-answers button { min-height: 52px; }
+.tutor-layout[data-quick=true] .tutor-prompt { gap: .55rem; margin: 1rem 0; }
+.tutor .tutor-read { font-size: .88rem; text-decoration: underline; text-underline-offset: .22rem; color: var(--leaf); }
+.tutor-answers button:disabled:not([data-mark]) { background: var(--tint); color: var(--quiet); box-shadow: none; }
+.tutor-quick-footer > a, .tutor-guide .tutor-quick-link { display: flex; min-height: 44px; align-items: center; justify-content: center; }
+.tutor-guide .tutor-quick-link { border: 1px solid var(--line); background: var(--paper); border-radius: .9rem; margin: 0 0 1rem; }
+.overview-secondary:has(.tutor-layout[data-quick=true]) { max-width: 38rem; }
+.tutor-prompt .tutor-actions button { min-width: 7rem; }
+@media (max-height: 700px) and (max-width: 480px) {
+  .overview-secondary:has(.tutor-layout[data-quick=true]) { gap: .4rem; }
+  .tutor:has(.tutor-layout[data-quick=true]) header { margin-bottom: .55rem; }
+  .tutor-layout[data-quick=true] .tutor-prompt { gap: .25rem; margin: .5rem 0; }
+  .tutor-layout[data-quick=true] .tutor-answers { gap: .45rem; }
+  .tutor-layout[data-quick=true] .tutor-answers button { min-height: 48px; }
+}
+@container (max-width: 20rem) {
+  .tutor-prompt .tutor-actions button { min-width: 6.65rem; padding-inline: .55rem; font-size: .92rem; }
+}
