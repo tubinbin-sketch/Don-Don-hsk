@@ -42,7 +42,7 @@ import { getStoredAssignment, hasAssignmentQuestions } from '../utils/assignment
 import { SMART_HANZI_DICTIONARY } from '../utils/chineseEngine';
 import { tonePlaybackText } from '../utils/tonePlayback';
 import { recordStudyActivity } from '../utils/hskStudyHelpers';
-import { alignPinyinToChars } from '../utils/lessonInsights';
+import { toneTargets } from './shadowing/toneTargets';
 import {
   classifyMicError,
   MIC_ISSUE_TEXT,
@@ -137,7 +137,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(re
 function scoreTone(score: number): string {
   if (score >= 85) return 'text-success';
   if (score >= 60) return 'text-warning';
-  return 'text-accent';
+  return 'text-danger';
 }
 
 // The optional video bundle is not in the offline cache. Normal shadowing
@@ -145,6 +145,15 @@ function scoreTone(score: number): string {
 const YouTubeOpenQuizHub = React.lazy(() => import('./video/YouTubeOpenQuizHub')
   .then(m => ({ default: m.YouTubeOpenQuizHub })));
 const MissionLauncher = React.lazy(() => import('./toys/CityMission').then(m => ({ default: m.MissionLauncher })));
+// A transcript can suggest what to practise, but cannot measure a tone.
+const recognitionLabels = {
+  ...REASON_LABELS,
+  exact: 'Khớp chữ',
+  tone: 'Chữ nhận dạng có thanh khác',
+  initial: 'Cần đối chiếu phụ âm đầu',
+  final: 'Cần đối chiếu vần',
+};
+
 const ToneCoach = React.lazy(() => import('./lesson/ToneCoach'));
 
 function ensurePreservesPitch(audio: HTMLAudioElement, playbackRate: number) {
@@ -992,11 +1001,17 @@ export const ShadowingStudio: React.FC<{
   const syllableByHanziIndex = (k: number) => (result && k >= 0 ? result.syllables[k] : undefined);
   const selected = selectedSyl !== null && result ? result.syllables[selectedSyl] : null;
   const selectedToken = tokens.find(t => t.hanziIndex === selectedSyl);
+  const targets = useMemo(() => current && result ? toneTargets(current.hanzi, current.pinyin) : [], [current, result]);
+  const target = selectedSyl !== null ? targets[selectedSyl] : undefined;
+  const weakIndices = useMemo(() => result?.syllables.flatMap((s, i) => s.status === 'good' ? [] : [i]) ?? [], [result]);
+  const weakPosition = selectedSyl === null ? -1 : weakIndices.indexOf(selectedSyl);
+  const nextWeak = weakIndices[weakPosition + 1] ?? weakIndices[0];
   const selectedAudio = selected && current && selectedToken
     ? tonePlaybackText(current.hanzi, selectedToken.char, selectedToken.spokenPinyin)
     : selected?.char;
-  const selectedTips = selected
-    ? getPronunciationTips(selected, result?.syllables[(selectedSyl as number) + 1]?.pinyin)
+  // The contextual target replaces the generic citation-tone tip.
+  const selectedTips = selected?.pinyin && selected.reason !== 'tone'
+    ? getPronunciationTips(selected).filter(tip => !tip.title.startsWith('Thanh '))
     : [];
   const permission = micIssue ? micPermissionSteps() : null;
 
@@ -1648,7 +1663,7 @@ export const ShadowingStudio: React.FC<{
                               >
                                 {content}
                                 <span className="sr-only">
-                                  {' · '}{syl.score} điểm, {REASON_LABELS[syl.reason]}
+                                  {' · '}{syl.score} điểm, {recognitionLabels[syl.reason]}
                                   {syl.status === 'good' ? '' : ' — chạm để nghe phát âm chuẩn'}
                                 </span>
                               </button>
@@ -1836,11 +1851,11 @@ export const ShadowingStudio: React.FC<{
                       </span>
                       <div>
                         <div className="text-sm font-semibold text-ink">
-                          {selected.pinyin} ·{' '}
+                          {target?.citation || selected.pinyin} ·{' '}
                           <span className={scoreTone(selected.score)}>{selected.score} điểm</span>
                         </div>
                         <div className="text-xs text-ink-muted">
-                          {REASON_LABELS[selected.reason]}
+                          {recognitionLabels[selected.reason]}
                           {selected.heard && selected.heard !== selected.char && (
                             <>
                               {' '}
@@ -1863,11 +1878,39 @@ export const ShadowingStudio: React.FC<{
                       <X className="h-4 w-4" />
                     </button>
                   </div>
-                  <button type="button" className="study-btn" disabled={busy || playingMine || autoMode}
-                    onClick={() => {
-                      setToneOpen(true);
-                      requestAnimationFrame(() => tonePanel.current?.scrollIntoView({ block: 'center' }));
-                    }}>Đo thanh điệu của {selected.char}</button>
+                  <div aria-live="polite" aria-atomic="true" className="text-sm text-ink space-y-1">
+                    {weakIndices.length > 1 && <p className="text-xs text-ink-muted">
+                      Âm cần ôn {weakPosition + 1}/{weakIndices.length} · <span lang="zh-CN">{selected.char}</span>
+                    </p>}
+                    {target && <div data-testid="shadowing-tone-target" className="rounded-xl bg-primary-soft p-3">
+                      <p className="font-semibold text-primary-text">
+                        Trong câu · <span lang="zh-Latn">{target.reading}</span> · {target.label}
+                      </p>
+                      <p>{target.cue}</p>
+                      {target.citation !== target.reading && <p className="mt-1">
+                        Khi luyện riêng, đọc <strong lang="zh-Latn">{target.citation}</strong>.
+                      </p>}
+                    </div>}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {target && <button type="button" className="study-btn" disabled={busy || playingMine || autoMode}
+                      onClick={() => {
+                        stopAll();
+                        setToneOpen(true);
+                        requestAnimationFrame(() => {
+                          tonePanel.current?.querySelector('summary')?.focus({ preventScroll: true });
+                          tonePanel.current?.scrollIntoView({ block: 'center' });
+                        });
+                      }}>{target.listenOnly
+                        ? 'Luyện nghe ' + selected.char : 'Đo riêng ' + target.citation}</button>}
+                    {weakIndices.length > 1 && <button type="button" data-testid="shadowing-next-weak"
+                      className="study-btn" disabled={busy || playingMine || autoMode}
+                      onClick={() => {
+                        stopAll();
+                        setToneOpen(false);
+                        setSelectedSyl(nextWeak);
+                      }}>Âm tiếp theo · {result?.syllables[nextWeak].char}</button>}
+                  </div>
                   {selectedTips.map((tip) => (
                     <div key={tip.title} className="flex gap-3">
                       <GlassIcon icon={Lightbulb} tone="gold" size="sm" />

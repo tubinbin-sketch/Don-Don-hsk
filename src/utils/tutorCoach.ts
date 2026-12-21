@@ -22,7 +22,20 @@ export function wordMemory(answers: Recall[], now = Date.now()) {
 }
 
 const modes: DrillMode[] = ['listen', 'character', 'meaning'];
-const skills = { listen: 'listening', character: 'reading', meaning: 'vocabulary' } as const;
+export const skills = { listen: 'listening', character: 'reading', meaning: 'vocabulary' } as const;
+
+// Schedule each skill independently, then pick just one prompt per word.
+// Correctly reading a revealed word never repairs an earlier listening error.
+export function skillReviews(answers: Recall[], now = Date.now()) {
+  const rows = modes.flatMap(mode =>
+    [...wordMemory(answers.filter(row => row.mode === mode), now).memory.values()]);
+  const next = new Map<string, typeof rows[number]>();
+  for (const row of rows.sort((a, b) => Number(b.last.missed) - Number(a.last.missed)
+    || (a.last.missed ? b.errors - a.errors : 0) || a.next - b.next)) {
+    if (!next.has(row.last.word)) next.set(row.last.word, row);
+  }
+  return next;
+}
 
 export function tutorPlan(progress: TutorProgress, level: number, focus: string, now = Date.now()) {
   const exams = recentExams(progress.exams, level, now);

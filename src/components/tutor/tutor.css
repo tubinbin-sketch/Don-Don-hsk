@@ -94,9 +94,10 @@
   .tutor header p { display: none; }
 }
 @container (max-width: 28rem) {
-  .tutor-answers { grid-template-columns: minmax(0, 1fr); }
+  .tutor header, .tutor-tabs { margin-bottom: .75rem; }
+  .tutor-answers { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
   .tutor-answers button { min-height: 48px; padding: .54rem .7rem; }
-  .tutor-prompt { margin: 1rem 0; gap: .68rem; }
+  .tutor-prompt { margin: .7rem 0; gap: .5rem; }
   .tutor-tabs button { font-size: .86rem; }
   .tutor-count { font-size: .8rem; }
   .tutor-count span:last-child { text-align: right; }

@@ -18,8 +18,8 @@ export function Phrase({ text, meaning, pinyin }: { text: string; meaning: strin
   </div>;
 }
 
-export function TutorWriting({ words, start, scope, focus, level, drafts }: {
-  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focus: string; level: number;
+export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
+  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focusFor: (hanzi: string) => string; level: number;
 }) {
   const [word, select] = useState(start);
   const [sentence, write] = useState(() => drafts?.get(start.hanzi) ?? '');
@@ -50,7 +50,7 @@ export function TutorWriting({ words, start, scope, focus, level, drafts }: {
     try {
       const headers = await getAuthBearerHeaders();
       if (signal.aborted || scope !== tutorKey()) return;
-      const result = await getTutorFeedback({ word: word.hanzi, sentence, level, focus }, headers, signal);
+      const result = await getTutorFeedback({ word: word.hanzi, sentence, level, focus: focusFor(word.hanzi) }, headers, signal);
       if (!signal.aborted && scope === tutorKey()) setFeedback(result);
     } catch (e) {
       if (!signal.aborted) setError(e instanceof TypeError ? 'Kiểm tra kết nối mạng rồi thử lại.'

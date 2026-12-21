@@ -36,7 +36,7 @@ import { WordComparison } from './WordComparison';
 import { HanziiLookup } from './HanziiLookup';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { MiZiGeBackdrop } from '../ui/MiZiGe';
-import { CURATED_LEXICON_ENTRIES } from '../../services/lexiconDb';
+import { CURATED_LEXICON_ENTRIES, initLexiconIndexedDb } from '../../services/lexiconDb';
 import { analyzePolyphonicWord } from '../../utils/polyphonicTts';
 import {
   addMnemonicForWord,
@@ -78,6 +78,9 @@ export interface WordExample {
 export type DictExample = WordExample;
 
 export type WordDetailTabId = 'vocab' | 'hanzi' | 'collocations' | 'examples' | 'mnemonics';
+
+// This module is loaded only when the first word is opened.
+if (typeof window !== 'undefined') void initLexiconIndexedDb().catch(() => {});
 
 interface WordDetailCardProps {
   entry: DictEntry;
@@ -123,6 +126,7 @@ export function WordDetailCard({
   onOpenGrammarLibrary,
   toneColors = true,
 }: WordDetailCardProps) {
+
   const [activeTab, setActiveTab] = useState<WordDetailTabId>('vocab');
   const [notebooks, setNotebooks] = useState<PersonalNotebook[]>(() => loadPersonalNotebooks());
   const [savedToast, setSavedToast] = useState<string>('');

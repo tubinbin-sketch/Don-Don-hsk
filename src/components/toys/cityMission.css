@@ -34,7 +34,7 @@
 .city-scene h3 { font-size:1rem; margin:.25rem 0; font-weight:650; }
 .city-scene .mission-launch { margin:.6rem 0 0; }
 .city-scene .city-feedback { padding:.65rem; background:var(--token-surface-2); border-radius:.85rem; margin-top:.6rem; font-size:.9rem; }
-.city-scene .city-feedback[data-success=true] { background:var(--token-primary-soft); color:var(--token-primary-text); }
+.city-scene .city-feedback[data-success=true] { background:var(--token-success-soft); color:var(--token-ink); border-inline-start:4px solid var(--token-success); }
 .city-scene .model-example { flex-direction:column; width:100%; line-height:1.4; margin-top:.5rem; }
 .city-scene .model-example span { font-size:1.15rem; }
 .city-assembly { display:flex; align-items:center; gap:.25rem; padding:.25rem; margin-top:.6rem; border:1px solid var(--token-border); border-radius:.9rem; min-height:50px; }

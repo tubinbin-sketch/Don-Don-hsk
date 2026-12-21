@@ -342,7 +342,7 @@ export const ThreeMetricScorePanel: React.FC<{
   const { totalScore, accuracyScore, toneScore, fluencyScore, pacingFeedbackVi, baseSentenceScore } =
     metrics;
   const toneClass = (s: number) =>
-    s >= 85 ? 'text-success' : s >= 60 ? 'text-warning' : 'text-accent';
+    s >= 85 ? 'text-success' : s >= 60 ? 'text-warning' : 'text-danger';
 
   return (
     <div
@@ -360,7 +360,7 @@ export const ThreeMetricScorePanel: React.FC<{
               {totalScore >= 85
                 ? 'Rất tốt'
                 : totalScore >= 60
-                ? 'Khá — chú ý thanh điệu'
+                ? 'Khá · ôn lại các âm được đánh dấu'
                 : 'Cần luyện thêm'}
             </span>
             <p className="text-xs text-ink-muted">{pacingFeedbackVi}</p>
@@ -374,7 +374,7 @@ export const ThreeMetricScorePanel: React.FC<{
         data-testid="shadowing-3metrics-grid"
       >
         <div className="rounded-xl bg-surface/80 border border-border p-2.5">
-          <span className="block text-[11px] text-ink-muted">Độ chính xác âm tiết</span>
+          <span className="block text-[11px] text-ink-muted">Khớp âm tiết</span>
           <span
             data-testid="shadowing-metric-accuracy"
             className={`text-lg font-bold tabular-nums ${toneClass(accuracyScore)}`}
@@ -383,7 +383,7 @@ export const ThreeMetricScorePanel: React.FC<{
           </span>
         </div>
         <div className="rounded-xl bg-surface/80 border border-border p-2.5">
-          <span className="block text-[11px] text-ink-muted">Độ chuẩn thanh điệu</span>
+          <span className="block text-[11px] text-ink-muted">Khớp thanh theo chữ</span>
           <span
             data-testid="shadowing-metric-tone"
             className={`text-lg font-bold tabular-nums ${toneClass(toneScore)}`}
@@ -406,15 +406,15 @@ export const ThreeMetricScorePanel: React.FC<{
         <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <li className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-success" />
-            Xanh lá: Chuẩn ≥ 85%
+            Xanh lá · Khớp từ 85%
           </li>
           <li className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-warning" />
-            Vàng cam: Chú ý thanh điệu/bật hơi 60–84%
+            Vàng cam · Cần đối chiếu 60–84%
           </li>
           <li className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-accent" />
-            Đỏ: Sai hoặc thiếu &lt; 60% (bấm vào chữ để xem khẩu hình)
+            <span className="h-2 w-2 rounded-full bg-danger" />
+            Đỏ · Khác hoặc thiếu dưới 60%
           </li>
         </ul>
         {baseSentenceScore.transcript && (
@@ -425,18 +425,18 @@ export const ThreeMetricScorePanel: React.FC<{
       </div>
 
       <p className="text-xs text-ink-subtle" data-testid="shadowing-score-scope">
-        Điểm được tính từ chữ mà trình duyệt nghe được: đúng chữ, đúng âm và thanh của chữ đó, đủ câu và
-        tốc độ. Điểm không đo trực tiếp cao độ hay ngữ điệu giọng bạn.
+        Điểm ước tính theo chữ máy nhận dạng và tốc độ đọc, không đo trực tiếp cao độ.
+        Chọn chữ màu cam hoặc đỏ để luyện lại từng âm.
       </p>
 
       {sandhiRules.length > 0 && (
         <div className="rounded-xl bg-primary-soft/35 border border-primary/20 p-2.5 text-xs space-y-1">
           <div className="font-semibold text-primary">
-            Kiểm tra Biến điệu thanh điệu trong câu ({metrics.sandhiMasteredCount}/{sandhiRules.length} cụm đạt):
+            Biến điệu khi đọc liền
           </div>
           {sandhiRules.map((r, idx) => (
             <div key={idx} className="text-ink-muted">
-              • <strong lang="zh-CN" className="text-ink">{r.phrase}</strong>: {r.originalPinyin} → đọc chuẩn là{' '}
+              • <strong lang="zh-CN" className="text-ink">{r.phrase}</strong> · {r.originalPinyin} →{' '}
               <strong className="text-primary">{r.spokenPinyin}</strong>
             </div>
           ))}

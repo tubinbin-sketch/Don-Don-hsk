@@ -2,7 +2,6 @@ import React, { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRe
 import { flushSync } from 'react-dom';
 import './quickLookup.css';
 import { pictureByWord } from '../../data/pictureWords';
-import { NotebookMatchGame } from './NotebookMatchGame';
 import {
   ArrowLeft,
   Bookmark,
@@ -21,7 +20,6 @@ import type { VocabSlide } from '../../data/chineseData';
 import { createCustomVocabSlide, SMART_HANZI_DICTIONARY } from '../../utils/chineseEngine';
 import {
   lookupEntry,
-  lookupFrequent,
   lookupRelated,
   lookupSearch,
   prefetchDictionary,
@@ -38,7 +36,6 @@ import {
 import { findExamplesForWord } from '../../utils/dictionaryExamples';
 import { clearRecentLookups, loadRecentLookups, rememberLookup } from '../../utils/dictionaryHistory';
 import { SHADOWING_LIBRARY } from '../../utils/shadowing';
-import { initLexiconIndexedDb } from '../../services/lexiconDb';
 import {
   convertNotebookWordsToSlides,
   createPersonalNotebook,
@@ -51,12 +48,11 @@ import {
 import { useReveal } from '../../hooks/useReveal';
 import { PinyinText } from '../lesson/LessonWordHero';
 import { DictionarySearchBar } from './DictionarySearchBar';
-import { SentenceTranslator } from './SentenceTranslator';
 import { lookupIntent, type TextIntent } from '../../utils/lookupIntent';
 import type { TranslationDirection } from '../../utils/sentenceTranslation';
 import { HanziiLookup } from './HanziiLookup';
 import { speakChinese, subscribeSpeechUnavailable, subscribeSpeakingState } from '../../utils/speech';
-import { WordDetailCard, type WordExample } from './WordDetailCard';
+import type { WordExample } from './WordDetailCard';
 import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
 import { loadStoredSrsRecords, type SrsWordRecord } from '../../utils/hskStudyHelpers';
 import {
@@ -65,6 +61,15 @@ import {
   quickAddWordToPersonalFlashcards,
 } from '../../utils/unifiedVocab';
 
+const WordDetailCard = React.lazy(() =>
+  import('./WordDetailCard').then(m => ({ default: m.WordDetailCard }))
+);
+const NotebookMatchGame = React.lazy(() =>
+  import('./NotebookMatchGame').then(m => ({ default: m.NotebookMatchGame }))
+);
+const SentenceTranslator = React.lazy(() =>
+  import('./SentenceTranslator').then(m => ({ default: m.SentenceTranslator }))
+);
 const GrammarLibraryPanel = React.lazy(() =>
   import('./GrammarLibraryPanel').then((m) => ({ default: m.GrammarLibraryPanel }))
 );
@@ -89,7 +94,7 @@ type DictionaryMode = 'search' | 'grammar' | 'radicals' | 'analyzer';
 /** Chờ người học gõ xong mới tra, nên ô tra từ không giật trên điện thoại. */
 const DEBOUNCE_MS = 150;
 
-/** Từ gợi ý sẵn để thanh gợi ý không bao giờ trống khi kho từ điển đang tải nền. */
+/** Gợi ý cố định để không tải cả kho từ hoặc thay nút dưới tay người học khi mở trang. */
 const INSTANT_SUGGESTIONS: { hanzi: string; pinyin: string; meaning: string }[] = [
   { hanzi: '你好', pinyin: 'nǐ hǎo', meaning: 'xin chào' },
   { hanzi: '学习', pinyin: 'xuéxí', meaning: 'học tập' },
@@ -235,7 +240,6 @@ export function DictionaryStudio({
   const [selected, setSelected] = useState<DictEntry | null>(null);
   const [related, setRelated] = useState<DictEntry[]>([]);
   const [tatoebaExamples, setTatoebaExamples] = useState<WordExample[]>([]);
-  const [suggested, setSuggested] = useState<DictEntry[]>([]);
   const [recent, setRecent] = useState<string[]>(() => loadRecentLookups());
   const [cursor, setCursor] = useState(0);
   const [lookupFailed, setLookupFailed] = useState(false);
@@ -263,17 +267,6 @@ export function DictionaryStudio({
   const requestRef = useRef(0);
   const wordRequest = useRef(0);
   const notebookSection = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (activeMode !== 'search' || suggested.length) return;
-    prefetchDictionary();
-    void initLexiconIndexedDb();
-    let active = true;
-    lookupFrequent(1, 10).then((words) => {
-      if (active) setSuggested(words);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [activeMode, suggested.length]);
 
   useEffect(() => {
     const syncNotebooks = () => setNotebooks(loadPersonalNotebooks());
@@ -712,20 +705,21 @@ export function DictionaryStudio({
           <button type="button" lang="zh-CN" onClick={() => translate('你喝茶还是喝咖啡？')}>你喝茶还是喝咖啡？</button>
           <button type="button" onClick={() => translate('Hẹn mai gặp!')}>Hẹn mai gặp!</button>
         </div>}
-        {(!term || (intent.kind === 'video' && !videoOpen)) && (
+        {intent.kind === 'video' && !videoOpen && (
           <div className="lookup-video-hint">
             <Clapperboard size={21} aria-hidden="true" />
-            {!term ? <span>Học qua video từ YouTube, Douyin hoặc Xiaohongshu.</span>
-              : <span><strong>Mở video</strong> để lưu bài và luyện với {intent.kind === 'video' && intent.platform === 'youtube' ? 'phụ đề YouTube' : 'nội dung chia sẻ'} hoặc lời thoại bạn dán.</span>}
+            <span><strong>Mở video</strong> để lưu bài và luyện với {intent.kind === 'video' && intent.platform === 'youtube' ? 'phụ đề YouTube' : 'nội dung chia sẻ'} hoặc lời thoại bạn dán.</span>
           </div>
         )}
       </div>
 
       {lookupIntent(sentence, source.preference).kind === 'sentence' && (
         <div hidden={Boolean(returnLookup)}>
-          <SentenceTranslator key={direction + sentence} text={sentence} direction={direction} slides={slides}
-            onSelectWord={inspectWord} onTranslate={translate} auto={auto} onAuto={setAuto}
-            composing={composing} submission={source.submission ?? 0} />
+          <Suspense fallback={<p role="status">Đang mở phần dịch…</p>}>
+            <SentenceTranslator key={direction + sentence} text={sentence} direction={direction} slides={slides}
+              onSelectWord={inspectWord} onTranslate={translate} auto={auto} onAuto={setAuto}
+              composing={composing} submission={source.submission ?? 0} />
+          </Suspense>
         </div>
       )}
       {video && (
@@ -918,36 +912,22 @@ export function DictionaryStudio({
               <section className="rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card)">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Sparkles className="h-4 w-4 text-primary-text" aria-hidden="true" />
-                  Gợi ý tra thử
+                  Từ thông dụng
                 </h3>
                 <ul className="mt-2.5 flex flex-wrap gap-1.5" data-testid="dictionary-suggested">
-                  {suggested.length > 0
-                    ? suggested.map((entry) => (
-                        <li key={entry.hanzi}>
-                          <button
-                            type="button"
-                            onClick={() => openWord(entry)}
-                            lang="zh-CN"
-                            title={`${entry.pinyin} — ${entry.meaning}`}
-                            className="min-h-9 rounded-xl bg-surface-2/85 border border-border/70 px-3 font-hanzi text-[15px] text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
-                          >
-                            {entry.hanzi}
-                          </button>
-                        </li>
-                      ))
-                    : INSTANT_SUGGESTIONS.map((item) => (
-                        <li key={item.hanzi}>
-                          <button
-                            type="button"
-                            onClick={() => openByHanzi(item.hanzi)}
-                            lang="zh-CN"
-                            title={`${item.pinyin} — ${item.meaning}`}
-                            className="min-h-9 rounded-xl bg-surface-2/85 border border-border/70 px-3 font-hanzi text-[15px] text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
-                          >
-                            {item.hanzi}
-                          </button>
-                        </li>
-                      ))}
+                  {INSTANT_SUGGESTIONS.map((item) => (
+                    <li key={item.hanzi}>
+                      <button
+                        type="button"
+                        onClick={() => openByHanzi(item.hanzi)}
+                        lang="zh-CN"
+                        title={`${item.pinyin} — ${item.meaning}`}
+                        className="min-h-9 rounded-xl bg-surface-2/85 border border-border/70 px-3 font-hanzi text-[15px] text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
+                      >
+                        {item.hanzi}
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </section>
 
@@ -1078,40 +1058,42 @@ export function DictionaryStudio({
                   <Search size={16} aria-hidden="true" /> Tra từ khác
                 </button>
               </div>
-              <WordDetailCard
-                key={selected.hanzi + selected.pinyin}
-                entry={selected}
-                onAnalyze={returnLookup || video ? undefined : zh => {
-                  translate(zh);
-                  setComparisonWord(selected.hanzi);
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }}
-                slide={slideForEntry}
-                examples={examples}
-                related={related}
-                alreadyInDeck={alreadyInDeck}
-                wordStatus={selectedWordStatus || undefined}
-                onQuickAddToFlashcards={() => handleQuickAddToFlashcards(selected)}
-                onAddToDeck={() => addToDeck()}
-                onAddToFlashcards={() => {
-                  handleQuickAddToFlashcards(selected);
-                  onGoFlashcards(selected.hanzi);
-                }}
-                onPractiseWriting={() => {
-                  if (!alreadyInDeck) onAddSlides([slideForEntry]);
-                  onOpenWritingModal(slideForEntry);
-                }}
-                onPracticeWriting={() => {
-                  if (!alreadyInDeck) onAddSlides([slideForEntry]);
-                  onOpenWritingModal(slideForEntry);
-                }}
-                onPracticeSpeaking={
-                  onGoShadowing ? () => onGoShadowing(selected.hanzi) : undefined
-                }
-                onSelectWord={openByHanzi}
-                onOpenGrammarLibrary={() => setActiveMode('grammar')}
-                toneColors={toneColors}
-              />
+              <Suspense fallback={<p role="status">Đang mở từ…</p>}>
+                <WordDetailCard
+                  key={selected.hanzi + selected.pinyin}
+                  entry={selected}
+                  onAnalyze={returnLookup || video ? undefined : zh => {
+                    translate(zh);
+                    setComparisonWord(selected.hanzi);
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                  }}
+                  slide={slideForEntry}
+                  examples={examples}
+                  related={related}
+                  alreadyInDeck={alreadyInDeck}
+                  wordStatus={selectedWordStatus || undefined}
+                  onQuickAddToFlashcards={() => handleQuickAddToFlashcards(selected)}
+                  onAddToDeck={() => addToDeck()}
+                  onAddToFlashcards={() => {
+                    handleQuickAddToFlashcards(selected);
+                    onGoFlashcards(selected.hanzi);
+                  }}
+                  onPractiseWriting={() => {
+                    if (!alreadyInDeck) onAddSlides([slideForEntry]);
+                    onOpenWritingModal(slideForEntry);
+                  }}
+                  onPracticeWriting={() => {
+                    if (!alreadyInDeck) onAddSlides([slideForEntry]);
+                    onOpenWritingModal(slideForEntry);
+                  }}
+                  onPracticeSpeaking={
+                    onGoShadowing ? () => onGoShadowing(selected.hanzi) : undefined
+                  }
+                  onSelectWord={openByHanzi}
+                  onOpenGrammarLibrary={() => setActiveMode('grammar')}
+                  toneColors={toneColors}
+                />
+              </Suspense>
             </>
           ) : (
             <div className="space-y-6">
@@ -1220,7 +1202,9 @@ export function DictionaryStudio({
         .
       </details>
       {matchNotebook && (
-        <NotebookMatchGame title={matchNotebook.name} words={matchNotebook.words} onClose={() => setMatchNotebook(null)} />
+        <Suspense fallback={<p role="status">Đang mở trò chơi…</p>}>
+          <NotebookMatchGame title={matchNotebook.name} words={matchNotebook.words} onClose={() => setMatchNotebook(null)} />
+        </Suspense>
       )}
     </section>
   );

@@ -27,7 +27,8 @@ test('Tutor prioritizes recent mistakes, flashcard lapses, due reviews and the t
   const history = [miss, { ...miss, word: '明天' }, { ...miss, word: '你好', missed: false }];
   const round = makeSession(deck, records, history, 2, 'writing', random, now);
   assert.deepEqual(round.map(q => q.word.hanzi), ['水', '家', '米饭', '花', '茶']);
-  assert.equal(round[0].mode, 'character');
+  // Repair the specific missed skill even when the overall goal is writing.
+  assert.equal(round[0].mode, 'meaning');
   history.push({ ...miss, missed: false, at: now });
   assert.equal(makeSession(deck, records, history, 2, 'writing', random, now)[0].word.hanzi, '家');
 });

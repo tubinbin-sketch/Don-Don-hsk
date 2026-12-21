@@ -51,6 +51,8 @@ export function ModelQuiz({ opening, leave }: { opening: ModelWord; leave: () =>
     </div>
     {current ? <>
       <Toy key={current.answer.file} file={current.answer.file} item={current.answer.model}
+        reaction={picked && (current.answer.file === 'jobs' || ['student', 'teacher'].includes(current.answer.model))
+          ? picked === current.answer.word ? 'celebrate' : 'encourage' : undefined}
         label={'Vật mẫu cần gọi tên bằng tiếng Trung · ' + current.answer.meaning} interactive />
       {!picked && <div className="model-quiz-line">
         <span aria-live="polite">{hint ? current.answer.meaning : 'Chọn từ phù hợp'}</span>

@@ -1,7 +1,7 @@
 import type { VocabSlide } from '../data/chineseData';
 import type { SrsWordRecord } from './hskStudyHelpers';
 import type { DrillMode, Recall } from './tutorProgress';
-import { wordMemory } from './tutorCoach';
+import { skillReviews } from './tutorCoach';
 import { summarizeRound } from './roundReview';
 import { recordingFor } from './recordingCatalog';
 
@@ -32,7 +32,7 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
   const quick = focus === 'quick-listen';
   const seen = new Set<string>();
   // Reading a prompt after revealing its spelling cannot clear an earlier listening error.
-  const { memory } = wordMemory(quick ? history.filter(row => row.mode === 'listen') : history, now);
+  const memory = skillReviews(quick ? history.filter(row => row.mode === 'listen') : history, now);
   // Rotate equally ranked prompts on devices without audio. This only breaks
   // ties, so reading cannot erase an outstanding listening mistake.
   const lastRead = new Map<string, number>();
@@ -55,11 +55,13 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
     const spaced = state && state.next <= now;
     const priority = recall?.missed ? 7 : state && !spaced ? 0
       : mistake ? 6 : due ? 5 : spaced ? 4 : atLevel ? 3 : 2;
+    const repeat = recall?.missed || spaced ? recall?.mode : undefined;
+    const errors = state?.last.missed ? state.errors : 0;
+    const label = repeat && { listen: 'Luyện nghe', character: 'Chọn chữ', meaning: 'Chọn nghĩa' }[repeat];
     const reason = ['Củng cố từ vừa ôn', '', 'Từ trong bộ học',
       'Từ ở mức HSK ' + level, 'Đến lịch ôn cách quãng', 'Thẻ đã đến hạn ôn', 'Từ khó trong Flashcard',
-      state && state.errors > 1 ? 'Bạn đã nhầm từ này ' + state.errors + ' lần' : 'Bạn đã nhầm từ này lần trước'][priority];
-    const repeat = recall?.missed && (state?.errors ?? 0) >= 2 ? recall.mode : undefined;
-    return [{ word, priority, reason, repeat, errors: priority === 7 ? state?.errors ?? 0 : 0, at: state?.next ?? 0 }];
+      label + ' · ' + errors + ' lần nhầm'][priority];
+    return [{ word, priority, reason, repeat, errors, at: state?.next ?? 0 }];
   });
   const sorted = candidates.sort((a, b) => b.priority - a.priority || b.errors - a.errors || a.at - b.at ||
     (lastRead.get(a.word.hanzi) ?? 0) - (lastRead.get(b.word.hanzi) ?? 0));
@@ -69,7 +71,7 @@ export function makeSession(slides: TutorWord[], records: Record<string, SrsWord
       : focus === 'reading' || focus === 'writing' ? ['character', 'meaning', 'character', 'listen'] : ['meaning', 'listen', 'character'];
     let mode = repeat ?? modes[round.length % modes.length];
     if (quick) mode = 'listen';
-    else if (mode === 'listen' && !recordingFor(word.hanzi, 'xiaoxiao')) mode = 'meaning';
+    else if (!repeat && mode === 'listen' && !recordingFor(word.hanzi, 'xiaoxiao')) mode = 'meaning';
     const options = [word];
     const used = new Set(senses(word));
     for (const other of shuffled(sorted.slice(0, 40), random)) {

@@ -8,7 +8,7 @@ import { answerMode, makeSession, retryMisses, shortMeaning, type TutorWord } fr
 import { cities } from '../toys/collection';
 import { Phrase, TutorWriting } from './TutorWriting';
 import { levelDeck } from '../../utils/tutorLevels';
-import { tutorPlan, wordMemory } from '../../utils/tutorCoach';
+import { tutorPlan, skillReviews, skills } from '../../utils/tutorCoach';
 import { ReviewPairs } from './ReviewPairs';
 import { summarizeRound } from '../../utils/roundReview';
 import { TutorSync } from './TutorSync';
@@ -123,7 +123,13 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
   const mode = question && answerMode(question.mode, heard, revealed);
   const assisted = review.some(item => item.viaReading);
   const city = cities[level - 1];
-  const { memory } = wordMemory(history.answers);
+  const memory = useMemo(() => skillReviews(quick
+    ? history.answers.filter(a => a.mode === 'listen') : history.answers), [history, quick]);
+  const pending = slides.filter(w => memory.get(w.hanzi)?.last.missed);
+  const writingFocus = (hanzi: string) => {
+    const last = memory.get(hanzi)?.last;
+    return last?.missed ? skills[last.mode] : skill;
+  };
   const reviewDelay = !question && round.length ? Math.min(...round.map(q =>
     memory.get(q.word.hanzi)?.next ?? Infinity)) - Date.now() : 0;
   const reviewDays = Math.max(1, Math.ceil(reviewDelay / 86400000));
@@ -188,7 +194,7 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
         </button>
       </div>}
       {storageError && <p role="alert">Trình duyệt chưa lưu được kết quả. Bạn vẫn có thể làm tiếp.</p>}
-      {writing && target ? <TutorWriting drafts={drafts} start={target} scope={scope} level={level} focus={skill}
+      {writing && target ? <TutorWriting drafts={drafts} start={target} scope={scope} level={level} focusFor={writingFocus}
         words={round.length ? round.map(q => q.word) : [target]}/> :
         !round.length ? <p>Hãy thêm ít nhất hai từ khác nghĩa vào bộ học để ôn. <Link to="/tu-dien">Tra từ</Link></p> :
         question ? <div className="tutor-quiz" key={index}>
@@ -244,8 +250,10 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
             </> : <h2>Đúng {reading.correct + listening.correct}/{round.length} câu</h2>}
           </div>
           {!review.length && !quick && <p>Bạn đã nhớ hết từ trong lượt này. Thử dùng một từ để đặt câu nhé!</p>}
-          {!review.length && Number.isFinite(reviewDays) && !storageError &&
+          {!review.length && reviewDelay > 0 && Number.isFinite(reviewDays) && !storageError &&
             <p className="tutor-note">Ôn lại nhóm từ này sau {reviewDays} ngày. Từ nhớ tốt sẽ được ôn thưa dần.</p>}
+          {!review.length && reviewDelay <= 0 && !storageError &&
+            <p className="tutor-note">Một số từ còn kỹ năng khác đến lượt ôn. Chọn “Bài ôn mới” để luyện tiếp.</p>}
           <div className="tutor-actions">
             {!!review.length && <button type="button" className="tutor-next" onClick={() => start(true)}>
               <RotateCcw size={18}/> {assisted ? 'Ôn lại ' + review.length + ' câu' : 'Ôn ' + missed.length + ' câu sai'}
@@ -269,6 +277,9 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
         ' gần đây. Gia sư sẽ tăng luyện phần này trong bài tiếp theo.' : weakest ? 'Bạn làm đúng ' + weakest.correct + '/' + weakest.total + ' câu ' + labels[weakest.skill] +
         ' trong các đề gần đây. Đây là kỹ năng cần ôn nhất.' :
         'Bài ôn ưu tiên từ vừa nhầm, thẻ khó và thẻ đến hạn, sau đó chọn từ theo cấp HSK trong bộ học.'}</p>
+      {pending.length > 0 && <p className="tutor-note" data-testid="tutor-pending-skills">
+        Còn {pending.length} từ cần ôn. Gia sư sẽ hỏi lại đúng phần bạn đã nhầm.
+      </p>}
       {total > 0 && <div className="tutor-evidence">
         <small>Trong bộ từ này · 14 ngày qua · tối đa 30 câu</small>
         <strong>Đúng {correct}/{total} câu</strong>

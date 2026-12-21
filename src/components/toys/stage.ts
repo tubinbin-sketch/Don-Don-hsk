@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { batchClay } from './batchClay';
+import { bindActor, type Reaction } from './actor';
 import { prepareWelcome, prepareClassroom } from './diorama';
 import { bindClassroom, bindWelcome } from './gestures';
 import type { SceneWord } from './sceneWords';
@@ -17,6 +18,7 @@ export interface Pose {
   souvenir?: number;
   open?: boolean;
   wave?: number;
+  reaction?: Reaction;
   focusWord?: SceneWord;
 }
 const calm = '(prefers-reduced-motion: reduce)';
@@ -60,7 +62,8 @@ export async function createStage(
   const actor = file === 'jobs' || file === 'campus';
   if (room) prepareClassroom(model);
   const react = hero ? bindWelcome(model, prepareWelcome(model)) : room ? bindClassroom(model) : null;
-  const optimized = new WeakSet<Object3D>();
+  const optimized = new Map<Object3D, ReturnType<typeof bindActor>>();
+  let express: ReturnType<typeof bindActor>;
   const pitch = hero ? .15 : room ? .36 : file === 'cities' ? .32 : file === 'medals' ? .04 : .19;
   pivot.rotation.x = pitch;
   const key = new DirectionalLight(0xfff0d9, 2.08);
@@ -174,7 +177,8 @@ export async function createStage(
     const phase = greeting ? Math.PI * progress : 0;
     react?.(pose.focusWord, phase, lookX, lookY);
     if (actor) {
-      const lift = Math.sin(phase);
+      express?.(pose.reaction, phase);
+      const lift = pose.reaction && express ? 0 : Math.sin(phase);
       pivot.rotation.x = pitch + .16 * lift * Math.sin(phase * 3);
       pivot.rotation.z = .09 * lift;
       turn.rotation.y += .19 * lift;
@@ -245,6 +249,9 @@ export async function createStage(
           node.material.emissive.setHex(parent && parent.userData.word === next.focusWord ? 0x52330c : 0);
         });
       }
+      if (actor && next.reaction !== pose.reaction) {
+        waveStart = next.reaction && !motion.matches ? performance.now() : -Infinity;
+      }
       if ((react || actor) && next.wave && pose.wave !== next.wave && !motion.matches) waveStart = performance.now();
       if (hero) {
         model.position.y = -1.67;
@@ -260,9 +267,12 @@ export async function createStage(
         const selected = model.getObjectByName(next.item);
         if (!selected) throw new Error('Unknown model');
         if (!optimized.has(selected)) {
-          batchClay(selected);
-          optimized.add(selected);
+          const rig = actor ? bindActor(selected) : undefined;
+          if (!rig) batchClay(selected);
+          optimized.set(selected, rig);
         }
+        express = optimized.get(selected);
+        express?.(undefined, 0);
         model.children.forEach(o => { o.visible = o === selected; });
         model.position.setScalar(0);
         turn.rotation.y = pivot.rotation.x = yaw = 0;

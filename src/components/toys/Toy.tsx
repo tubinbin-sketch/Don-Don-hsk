@@ -19,12 +19,12 @@ export function Toy({ file, label, interactive, onPick, onReady, ...pose }: Prop
   const angle = useRef(0);
   const drag = useRef<{x: number; y: number; angle: number; moved: boolean} | null>(null);
   const latest = useRef(pose);
-  const { item, avatar, decor, souvenir, open, wave, focusWord } = pose;
+  const { item, avatar, decor, souvenir, open, wave, reaction, focusWord } = pose;
   useEffect(() => { onReady?.(status === 'ready'); }, [status, onReady]);
   useEffect(() => {
-    latest.current = { item, avatar, decor, souvenir, open, wave, focusWord };
+    latest.current = { item, avatar, decor, souvenir, open, wave, reaction, focusWord };
     scene.current?.pose(latest.current);
-  }, [item, avatar, decor, souvenir, open, wave, focusWord]);
+  }, [item, avatar, decor, souvenir, open, wave, reaction, focusWord]);
   useEffect(() => { angle.current = 0; scene.current?.rotate(0); }, [item, file]);
 
   useEffect(() => {
@@ -91,7 +91,7 @@ export function Toy({ file, label, interactive, onPick, onReady, ...pose }: Prop
   const poster = file === 'classroom' && (avatar || decor) ? 'desk' + avatar + decor
     : item || (file === 'chest' && open ? 'opened' : file);
   return (
-    <div className={'toy toy-' + file} data-state={status} data-model={poster}>
+    <div className={'toy toy-' + file} data-state={status} data-model={poster} data-reaction={reaction}>
       {status !== 'ready' && <img src={'/models/' + poster + '.webp'} loading={file === 'welcome' ? 'eager' : 'lazy'} alt="" aria-hidden="true" />}
       <canvas ref={canvas} role="img" aria-label={label} data-rotate={!!canRotate}
         tabIndex={canRotate ? 0 : undefined}

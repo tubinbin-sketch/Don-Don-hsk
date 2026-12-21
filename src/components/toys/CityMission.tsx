@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Headphones, Mic, Undo2, Volume2 } from 'lucide-react';
 import { missions, matchReply } from '../../data/cityMissions';
@@ -10,6 +10,7 @@ import { cities } from './collection';
 import { dialogueAt, mixParts, responseHint, stops, type MissionLine } from './cityDialogue';
 import { ModelDialog } from './ModelDialog';
 import { Toy } from './Toy';
+import type { Reaction } from './actor';
 import { usePassport } from './DonDonCloset';
 
 export function MissionLauncher({ stop }: { stop: () => void }) {
@@ -45,6 +46,7 @@ export function CityMission({ index, done }: {index: number; done: () => void}) 
   const [prize, setPrize] = useState('');
   const [recorded, setRecorded] = useState(false);
   const [wave, setWave] = useState(0);
+  const [reaction, setReaction] = useState<Reaction>();
   const scene = useRef<HTMLDivElement>(null);
   const mission = missions[index], stop = stops[index];
   const finished = turn === mission.turns.length;
@@ -87,16 +89,17 @@ export function CityMission({ index, done }: {index: number; done: () => void}) 
         <div className="city-partner">
           <img onError={e => { e.currentTarget.hidden = true; }} alt="" src={'/models/' + cities[index].model + '.webp'} />
           <Toy file={stop.actor === 'student' || stop.actor === 'teacher' ? 'campus' : 'jobs'}
-            item={stop.actor} label={partner} wave={wave} />
+            item={stop.actor} label={partner} wave={wave} reaction={reaction} />
         </div>
         <Turn key={recorded ? 'audio' : turn} row={dialogueAt(index, turn, recorded)} recorded={recorded}
-          partner={partner} greet={greet} next={recorded ? () => setRecorded(false) : advance}
+          partner={partner} greet={greet} onReaction={setReaction} next={recorded ? () => setRecorded(false) : advance}
           tryRecording={() => setRecorded(true)}/>
       </>}
   </div>;
 }
 
-function Turn({ row, recorded, partner, greet, next, tryRecording }: {
+function Turn({ row, recorded, partner, greet, onReaction, next, tryRecording }: {
+  onReaction: (value: Reaction | undefined) => void;
   row: MissionLine; recorded: boolean; partner: string; greet: () => void; next: () => void; tryRecording: () => void;
 }) {
   const [text, setText] = useState('');
@@ -112,7 +115,9 @@ function Turn({ row, recorded, partner, greet, next, tryRecording }: {
   });
   const answer = pieces ? selected.map(i => row.parts[i]).join('') : text;
   const passed = checked && matchReply(row, answer);
-  useEffect(() => { if (passed) greet(); }, [passed]);
+  useLayoutEffect(() => {
+    onReaction(checked ? (passed ? 'celebrate' : 'encourage') : undefined);
+  }, [checked, passed, onReaction]);
   function listen(line: string, slow = false) {
     setMissing(false);
     void speakChineseAsync(line, slow ? getSlowSpeechRate() : undefined, {
