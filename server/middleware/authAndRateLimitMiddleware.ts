@@ -25,6 +25,25 @@ export const TEACHER_BOOTSTRAP_MAX_ATTEMPTS = 10;
 
 export const JOIN_CLASS_WINDOW_MS = 10 * 60_000; // 10 minutes
 export const JOIN_CLASS_MAX_ATTEMPTS = 15;
+/**
+ * Chống dò mã lớp: đếm riêng các lần vào lớp THẤT BẠI theo IP + mã lớp đích
+ * (không theo UID, nên đổi UID ẩn danh không reset được bộ đếm). Chỉ đếm lần
+ * thất bại để cả lớp dùng chung IP trường học vào lớp thành công không bị khóa
+ * oan; ngưỡng 60 lần sai/10 phút đủ rộng cho một lớp đông gõ nhầm, và cửa sổ
+ * dài 150 lần sai/giờ đóng vai trò backoff lũy tiến cho kẻ dò dai dẳng.
+ */
+export const JOIN_CLASS_IP_CODE_FAILURE_WINDOW_MS = 10 * 60_000; // 10 minutes
+export const JOIN_CLASS_IP_CODE_MAX_FAILURES = 60;
+export const JOIN_CLASS_IP_CODE_LONG_WINDOW_MS = 60 * 60_000; // 1 hour
+export const JOIN_CLASS_IP_CODE_LONG_MAX_FAILURES = 150;
+/**
+ * Thông báo lỗi vào lớp đồng nhất: không phân biệt mã lớp sai, mã học viên
+ * sai/chưa cấp, lớp không tồn tại hay mã đã được kích hoạt, để không tạo
+ * oracle dò mã. Vẫn đủ rõ để học sinh thật kiểm tra lại mã hoặc hỏi giáo viên.
+ */
+export const JOIN_CLASS_UNIFORM_ERROR =
+  'Mã lớp hoặc mã học viên chưa đúng. Vui lòng kiểm tra lại hai mã giáo viên đã cấp ' +
+  '(chú ý các ký tự dễ nhầm) rồi thử lại; nếu vẫn không vào được, hãy liên hệ giáo viên để được cấp lại mã.';
 
 export const ASSIGNMENT_START_WINDOW_MS = 60_000; // 1 minute
 export const ASSIGNMENT_START_MAX_REQUESTS = 20;
@@ -126,6 +145,105 @@ export function checkJoinClassRateLimit(
   }
   entry.count += 1;
   return { allowed: true, remaining: Math.max(0, JOIN_CLASS_MAX_ATTEMPTS - entry.count) };
+}
+
+export interface JoinClassFailureLimit {
+  windowMs: number;
+  maxFailures: number;
+  keyPrefix: string;
+}
+
+export const JOIN_CLASS_FAILURE_LIMITS: JoinClassFailureLimit[] = [
+  {
+    windowMs: JOIN_CLASS_IP_CODE_FAILURE_WINDOW_MS,
+    maxFailures: JOIN_CLASS_IP_CODE_MAX_FAILURES,
+    keyPrefix: 'ip-code-fail',
+  },
+  {
+    windowMs: JOIN_CLASS_IP_CODE_LONG_WINDOW_MS,
+    maxFailures: JOIN_CLASS_IP_CODE_LONG_MAX_FAILURES,
+    keyPrefix: 'ip-code-fail-1h',
+  },
+];
+
+function joinClassFailureKey(limit: JoinClassFailureLimit, ip: string, joinCode: string): string {
+  // Khóa gồm IP + mã lớp đích, cố ý KHÔNG gồm UID: UID ẩn danh xoay được.
+  // Khóa thô chỉ đi qua HMAC của buildPrivacySafeRateLimitBucketId/checkSharedRateLimit
+  // nên IP/mã lớp không bị lưu thô trong Firestore `rateLimits/*`.
+  return `${limit.keyPrefix}:${ip.trim() || 'unknown'}:${joinCode.trim().toUpperCase() || 'unknown'}`;
+}
+
+/**
+ * Kiểm tra (không tăng bộ đếm) xem IP này đã thất bại quá nhiều lần với mã
+ * lớp đích chưa. Đọc bucket dùng chung qua store hiện có nên có hiệu lực
+ * giữa các instance; ở production (strict) lỗi đọc bucket sẽ fail-closed.
+ */
+export async function checkJoinClassFailureLimit(params: {
+  ip: string;
+  joinCode: string;
+  nowMs?: number;
+  limits?: JoinClassFailureLimit[];
+}): Promise<{ allowed: boolean; resetAt: number; httpStatus?: number; error?: string }> {
+  const { ip, joinCode, nowMs = Date.now(), limits = JOIN_CLASS_FAILURE_LIMITS } = params;
+  const activeServerStore = getActiveServerStore();
+  for (const limit of limits) {
+    const bucketId = buildPrivacySafeRateLimitBucketId(
+      'join_class',
+      joinClassFailureKey(limit, ip, joinCode)
+    );
+    let doc: Record<string, any> | null = null;
+    try {
+      doc = await activeServerStore.getDoc(`rateLimits/${bucketId}`);
+    } catch (err) {
+      if (isStrictSharedRateLimitEnabled()) {
+        console.error('[server] Join failure-limit bucket read failed in strict mode:', err);
+        return {
+          allowed: false,
+          resetAt: nowMs + limit.windowMs,
+          httpStatus: 503,
+          error: 'Hệ thống kiểm soát lưu lượng tạm thời gián đoạn. Vui lòng thử lại sau.',
+        };
+      }
+      continue;
+    }
+    const count = Number(doc?.count || 0);
+    const resetAt = Number(doc?.resetAt || 0);
+    if (doc && nowMs <= resetAt && count >= limit.maxFailures) {
+      return { allowed: false, resetAt, httpStatus: 429 };
+    }
+  }
+  return { allowed: true, resetAt: nowMs };
+}
+
+/**
+ * Ghi nhận một lần vào lớp thất bại vào cả hai cửa sổ (10 phút và 1 giờ)
+ * qua cơ chế rate limit dùng chung sẵn có. Lần vào thành công không bị đếm
+ * và cũng không xóa bộ đếm thất bại.
+ */
+export async function recordJoinClassFailure(params: {
+  ip: string;
+  joinCode: string;
+  nowMs?: number;
+  limits?: JoinClassFailureLimit[];
+}): Promise<void> {
+  const { ip, joinCode, nowMs = Date.now(), limits = JOIN_CLASS_FAILURE_LIMITS } = params;
+  for (const limit of limits) {
+    const key = joinClassFailureKey(limit, ip, joinCode);
+    await checkSharedRateLimit({
+      scope: 'join_class',
+      key,
+      maxRequests: limit.maxFailures,
+      windowMs: limit.windowMs,
+      nowMs,
+      memoryCheck: () =>
+        checkBoundedInMemoryBucket(
+          buildPrivacySafeRateLimitBucketId('join_class', key),
+          limit.maxFailures,
+          limit.windowMs,
+          nowMs
+        ),
+    });
+  }
 }
 
 export function resetAllRateLimitersForTest(): void {

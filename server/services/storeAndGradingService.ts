@@ -1422,7 +1422,7 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
       } else if (regenerateCode) {
         let generated = '';
         for (let attempt = 0; attempt < 10; attempt++) {
-          const candidate = generateServerRandomCode('HV', 6);
+          const candidate = generateServerRandomCode('HV', 8);
           if (candidate !== targetStudentCode && !existingCodesInClass.has(candidate)) {
             generated = candidate;
             break;
@@ -2309,7 +2309,7 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
         } else if (regenerateCode) {
           let generated = '';
           for (let attempt = 0; attempt < 10; attempt++) {
-            const candidate = generateServerRandomCode('HV', 6);
+            const candidate = generateServerRandomCode('HV', 8);
             if (candidate !== targetStudentCode && !existingCodesInClass.has(candidate)) {
               generated = candidate;
               break;
