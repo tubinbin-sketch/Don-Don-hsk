@@ -203,7 +203,7 @@ test('setPreferredSpeechRate and setPreferredStrokeSpeedMs clamp and persist sli
 test('createStudentRecord, filterClassroomStudents, and generateStudentsCsvContent work accurately', () => {
   const s0 = createStudentRecord({ name: 'Lê Hoàng Nam', hskLevel: 'HSK 2' });
   assert.equal(s0.name, 'Lê Hoàng Nam');
-  assert.match(s0.studentCode, /^HV-[A-Z0-9]{6}$/);
+  assert.match(s0.studentCode, /^HV-[A-Z0-9]{8}$/);
   assert.equal(s0.totalPoints, 0);
   assert.equal(s0.vocabScore, '');
   assert.equal(s0.writingScore, '');
@@ -218,7 +218,7 @@ test('createStudentRecord, filterClassroomStudents, and generateStudentsCsvConte
     12
   );
   assert.equal(s1.name, 'Nguyễn Minh Châu');
-  assert.match(s1.studentCode, /^HV-[A-Z0-9]{6}$/);
+  assert.match(s1.studentCode, /^HV-[A-Z0-9]{8}$/);
   assert.equal(s1.hskLevel, 'HSK 3');
   assert.equal(s1.totalPoints, 96);
   assert.equal(s1.status, 'Đã chấm tự động');

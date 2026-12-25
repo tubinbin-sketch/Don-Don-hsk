@@ -59,6 +59,7 @@ import {
   registerFirebaseAppCheckGetter,
   registerFirebaseTokenGetter,
 } from './utils/chineseEngine';
+import { validateCustomClassCode } from './utils/classCodePolicy';
 import {
   EMPTY_ASSIGNMENT,
   extractAssignmentAnswerKey,
@@ -726,14 +727,20 @@ export async function createNewTeacherClass(
           joinCode: paramsOrName.joinCode,
         };
 
-  const candidateJoinCode = (
-    params.joinCode?.trim() || generateRandomJoinCode('HSK')
-  )
+  // Mã lớp giáo viên tự đặt cho lớp MỚI phải đủ mạnh; mã lớp hiện có của các
+  // lớp cũ không bị ảnh hưởng. Không tự đặt thì hệ thống sinh mã ngẫu nhiên.
+  const customJoinCode = params.joinCode?.trim();
+  if (customJoinCode) {
+    const validation = validateCustomClassCode(customJoinCode);
+    if (!validation.ok) {
+      throw new Error(validation.error);
+    }
+  }
+  const candidateJoinCode = (customJoinCode || generateRandomJoinCode('HSK'))
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, '');
 
-  const safeJoinCode =
-    candidateJoinCode.length >= 6 ? candidateJoinCode.slice(0, 32) : generateRandomJoinCode('HSK');
+  const safeJoinCode = candidateJoinCode.slice(0, 32);
 
   const classId = `lop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const nowIso = new Date().toISOString();

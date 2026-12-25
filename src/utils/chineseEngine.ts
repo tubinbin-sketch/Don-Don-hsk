@@ -4079,22 +4079,28 @@ export function generateRandomAlphanumericCode(length = 6): string {
     }
     return result;
   }
-  for (let i = 0; i < safeLen; i++) {
-    const idx = Math.floor(Math.random() * RANDOM_CODE_ALPHABET.length);
-    result += RANDOM_CODE_ALPHABET[idx];
-  }
-  return result;
+  // Mã lớp/mã học viên là thông tin xác thực: không dùng Math.random dự phòng.
+  // Mọi trình duyệt hiện đại và Node đều có WebCrypto; thiếu nó thì báo lỗi rõ
+  // thay vì sinh mã đoán được.
+  throw new Error(
+    'Thiết bị/trình duyệt không hỗ trợ tạo mã ngẫu nhiên an toàn (WebCrypto). Vui lòng dùng trình duyệt mới hơn.'
+  );
 }
 
+/**
+ * Mã sinh tự động dùng 8 ký tự ngẫu nhiên từ bảng 32 ký tự (~40 bit, hơn
+ * 1 nghìn tỷ tổ hợp) thay cho 6 ký tự (~30 bit) trước đây. Chỉ áp cho mã
+ * MỚI; mã lớp/mã học viên cũ đang dùng vẫn vào lớp bình thường.
+ */
 export function generateRandomJoinCode(prefix = 'HSK'): string {
   const cleanPrefix = prefix.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 6);
-  const randomPart = generateRandomAlphanumericCode(6);
+  const randomPart = generateRandomAlphanumericCode(8);
   return cleanPrefix ? `${cleanPrefix}-${randomPart}` : randomPart;
 }
 
 export function generateRandomStudentCode(prefix = 'HV'): string {
   const cleanPrefix = prefix.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 4);
-  const randomPart = generateRandomAlphanumericCode(6);
+  const randomPart = generateRandomAlphanumericCode(8);
   return cleanPrefix ? `${cleanPrefix}-${randomPart}` : randomPart;
 }
 
