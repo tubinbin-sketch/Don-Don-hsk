@@ -9,7 +9,7 @@ export interface RouteSeoMeta {
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
-export const SITE_NAME = '汉萌羊 HSK';
+export const SITE_NAME = 'Don Don HSK';
 export const DEFAULT_ORIGIN = 'https://don-don-hsk.vercel.app';
 
 export function resolveSiteOrigin(envSiteUrl?: string): string {
@@ -119,9 +119,9 @@ export function getRouteSeoMeta(pathname: string, search = ''): RouteSeoMeta {
 function baseRouteMeta(pathname: string): RouteSeoMeta {
   if (pathname === '/gioi-thieu') {
     return {
-      title: `DonDon HSK (${SITE_NAME}) — Học tiếng Trung qua hình ảnh`,
+      title: `${SITE_NAME} (咚咚汉语) — Học tiếng Trung HSK 1–9 qua hình ảnh`,
       description:
-        'Học thử qua tranh cùng DonDon. Nghe cách đọc, xem Pinyin, tra nghĩa và luyện dùng từ trong câu. Chọn bài luyện tiếng Trung từ HSK 1 đến HSK 6.',
+        'Học thử qua tranh cùng Don Don. Nghe cách đọc, xem Pinyin, tra nghĩa và luyện dùng từ trong câu. Chọn bài luyện tiếng Trung từ HSK 1 đến HSK 9.',
       canonicalPath: '/gioi-thieu',
       robots: 'index, follow',
       ogType: 'website',
@@ -130,19 +130,19 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
           name: SITE_NAME,
-          alternateName: 'DonDon HSK',
+          alternateName: '咚咚汉语',
           applicationCategory: 'EducationalApplication',
           operatingSystem: 'Web, PWA',
           inLanguage: ['vi', 'zh-CN'],
           description:
-            'Nền tảng học tiếng Trung HSK 1–6 tích hợp Flashcard SRS, luyện viết nét chữ Hán, Shadowing, từ điển HSK và quản lý lớp học.',
+            'Nền tảng học tiếng Trung HSK 1–9 tích hợp Flashcard SRS, luyện viết nét chữ Hán, Shadowing, từ điển HSK và quản lý lớp học.',
         },
         {
           '@context': 'https://schema.org',
           '@type': 'Course',
-          name: `Lộ trình học tiếng Trung HSK 1–6 trên ${SITE_NAME}`,
+          name: `Lộ trình học tiếng Trung HSK 1–9 trên ${SITE_NAME}`,
           description:
-            'Hệ thống luyện từ vựng, ngữ pháp, đọc hiểu, nghe, nói Shadowing, luyện viết chữ Hán và luyện đề theo lộ trình HSK 1–6.',
+            'Hệ thống luyện từ vựng, ngữ pháp, đọc hiểu, nghe, nói Shadowing, luyện viết chữ Hán và luyện đề theo lộ trình HSK 1–9.',
           provider: {
             '@type': 'Organization',
             name: SITE_NAME,
@@ -155,9 +155,9 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
 
   if (pathname === '/tu-dien') {
     return {
-      title: `Từ điển HSK 1–6 có Pinyin, Hán Việt & Thứ tự nét — ${SITE_NAME}`,
+      title: `Từ điển HSK 1–9 có Pinyin, Hán Việt & Thứ tự nét — ${SITE_NAME}`,
       description:
-        'Tra cứu từ vựng tiếng Trung HSK 1–6 theo chữ Hán, Pinyin hoặc nghĩa tiếng Việt, kèm ví dụ thực tế, phân tách bộ thủ và luyện viết.',
+        'Tra cứu từ vựng tiếng Trung HSK 1–9 theo chữ Hán, Pinyin hoặc nghĩa tiếng Việt, kèm ví dụ thực tế, phân tách bộ thủ và luyện viết.',
       canonicalPath: '/tu-dien',
       robots: 'index, follow',
     };
@@ -225,7 +225,7 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
     [
       '/',
       `Tổng quan học tập HSK — ${SITE_NAME}`,
-      'Kế hoạch học tiếng Trung hôm nay, tiến độ HSK 1–6, ôn tập Flashcard SRS và theo dõi điểm yếu cá nhân.',
+      'Kế hoạch học tiếng Trung hôm nay, tiến độ HSK 1–9, ôn tập Flashcard SRS và theo dõi điểm yếu cá nhân.',
     ],
     ['/viet-chu', 'Luyện viết chữ Hán', 'Luyện viết chữ Hán theo thứ tự nét.'],
     ['/luyen-viet', 'Luyện viết chữ Hán', 'Luyện viết chữ Hán theo thứ tự nét.'],
@@ -253,7 +253,7 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
     [
       '/doc',
       `Đọc tiếng Trung theo cấp độ HSK — ${SITE_NAME}`,
-      'Bài đọc ngắn HSK 1–6 theo cấp độ và chủ đề, có pinyin, dịch nghĩa và chạm chữ để tra từ.',
+      'Bài đọc ngắn HSK 1–9 theo cấp độ và chủ đề, có pinyin, dịch nghĩa và chạm chữ để tra từ.',
     ],
     [
       '/van-hoc',
@@ -262,8 +262,8 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
     ],
     [
       '/luyen-tap',
-      `Luyện đề & Kỹ năng HSK 1–6 — ${SITE_NAME}`,
-      'Luyện đề mô phỏng HSK 1–6, ghép câu, trắc nghiệm nhanh và kho đề cá nhân.',
+      `Luyện đề & Kỹ năng HSK 1–9 — ${SITE_NAME}`,
+      'Luyện đề mô phỏng HSK 1–9, ghép câu, trắc nghiệm nhanh và kho đề cá nhân.',
     ],
     [
       '/dang-nhap',
@@ -286,7 +286,7 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
 
   return {
     title: `Không tìm thấy trang — ${SITE_NAME}`,
-    description: `Nền tảng học tiếng Trung HSK 1–6 và quản lý lớp học ${SITE_NAME}.`,
+    description: `Nền tảng học tiếng Trung HSK 1–9 và quản lý lớp học ${SITE_NAME}.`,
     canonicalPath: '/',
     robots: 'noindex, follow',
   };

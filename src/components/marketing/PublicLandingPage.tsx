@@ -100,7 +100,7 @@ const COMPACT_TOOLS = [
   },
   {
     icon: BookOpen,
-    title: 'Luyện đề & bài tập HSK 1–6',
+    title: 'Luyện đề & bài tập HSK 1–9',
     description: 'Làm bài luyện theo từng cấp độ, tải đề cá nhân lên làm trực tiếp và xem lại các câu dễ nhầm.',
     route: '/luyen-tap',
     action: 'Chọn bài luyện',
@@ -166,11 +166,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Nội dung bám theo chuẩn HSK 2.0 hay HSK 3.0?',
-    a: 'Kho từ vựng, bộ đề và lộ trình trên DonDon HSK được chuẩn hóa theo khung HSK 1–6 (cập nhật theo HSK 3.0), đồng thời tương thích tốt với giáo trình Hán ngữ và HSK tiêu chuẩn.',
+    a: 'Kho từ vựng, bộ đề và lộ trình trên Don Don HSK được chuẩn hóa theo khung HSK 1–9 (cập nhật theo HSK 3.0), đồng thời tương thích tốt với giáo trình Hán ngữ và HSK tiêu chuẩn.',
   },
   {
     q: 'Có dùng được trên điện thoại hoặc khi không có mạng không?',
-    a: 'Có. Bạn có thể thêm DonDon HSK ra màn hình chính ngay từ trình duyệt điện thoại để mở nhanh, tra từ điển và ôn Flashcard ngay cả khi mạng yếu hoặc ngoại tuyến.',
+    a: 'Có. Bạn có thể thêm Don Don HSK ra màn hình chính ngay từ trình duyệt điện thoại để mở nhanh, tra từ điển và ôn Flashcard ngay cả khi mạng yếu hoặc ngoại tuyến.',
   },
   {
     q: 'Trang từ điển và dịch câu hỗ trợ những gì?',
@@ -220,15 +220,15 @@ export function PublicLandingPage({
         <div className="academy-hero-inner">
           <div className="academy-hero-copy">
             <p className="academy-eyebrow">
-              <span lang="zh-Hans" className="font-hanzi">汉萌羊</span>
+              <span lang="zh-Hans" className="font-hanzi">咚咚汉语</span>
               <span aria-hidden="true">·</span>
-              <span>Tự học HSK 1–6 · Không cần đăng nhập</span>
+              <span>HSK 1–9 cho lớp học &amp; tự học · Vào lớp bằng mã</span>
             </p>
             <h1>
               Học tiếng Trung
               <span>qua hình ảnh 3D</span>
             </h1>
-            <SceneLesson file="welcome" label="Cừu DonDon đeo cặp bên tàu điện, đèn lồng và cánh diều" />
+            <SceneLesson file="welcome" label="Cừu Don Don đeo cặp bên tàu điện, đèn lồng và cánh diều" />
             <p className="academy-intro">
               Đoán từ qua {objects.length} mô hình, tập viết từng nét và luyện nói với những câu hội thoại dùng hằng ngày.
             </p>
@@ -278,6 +278,9 @@ export function PublicLandingPage({
               >
                 Vào học ngay <ArrowRight size={17} aria-hidden="true" />
               </button>
+              <Link to="/dang-nhap#vao-lop" className="academy-class-entry" data-testid="landing-cta-class-entry">
+                Vào lớp bằng mã
+              </Link>
               <a href="#hoc-qua-tranh" className="public-text-link">
                 Học thử qua tranh <ChevronDown size={17} aria-hidden="true" />
               </a>
@@ -285,7 +288,7 @@ export function PublicLandingPage({
 
             <ul className="academy-proof" aria-label="Điểm nổi bật">
               <li>
-                <strong>HSK 1–6</strong>
+                <strong>HSK 1–9</strong>
                 <span>lộ trình rõ từng cấp</span>
               </li>
               <li>
@@ -345,7 +348,7 @@ export function PublicLandingPage({
             <span aria-hidden="true">·</span>
             <span>Không gian tự học</span>
           </p>
-          <h2>Trọn bộ công cụ tự học HSK 1–6</h2>
+          <h2>Trọn bộ công cụ tự học HSK 1–9</h2>
           <p>Kết hợp tra từ, nhớ hình, luyện viết tay, nghe nói và làm đề trong cùng một không gian gọn nhẹ.</p>
         </div>
 
@@ -423,7 +426,7 @@ export function PublicLandingPage({
               <span aria-hidden="true">·</span>
               <span>Từ nhập môn đến thành thạo</span>
             </p>
-            <h2>Lộ trình HSK 1–6 rõ ràng</h2>
+            <h2>Lộ trình HSK 1–9 rõ ràng</h2>
             <p>Chọn đúng cấp độ hiện tại để học mẫu câu trọng tâm, nghe phát âm chuẩn và tra từ ngay trong bài.</p>
           </div>
           <ol className="public-levels-grid">
@@ -588,7 +591,7 @@ export function PublicLandingPage({
                 <span>Mở web là học ngay</span>
               </p>
               <h2>Bắt đầu buổi học tiếng Trung đầu tiên hôm nay</h2>
-              <p>Từ điển HSK 1–6, luyện viết 米字格, Flashcard và video song ngữ đều sẵn sàng miễn phí.</p>
+              <p>Từ điển HSK 1–9, luyện viết 米字格, Flashcard và video song ngữ đều sẵn sàng miễn phí.</p>
             </div>
             <div className="public-final-actions">
               <button type="button" onClick={onStartLearning} className="academy-start">

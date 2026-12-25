@@ -21,12 +21,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: '汉萌羊 HSK — Học tiếng Trung vui mỗi ngày',
-          short_name: '汉萌羊 HSK',
+          name: 'Don Don HSK — Học tiếng Trung HSK 1–9 vui mỗi ngày',
+          short_name: 'Don Don HSK',
           description:
-            'Nền tảng học tiếng Trung HSK 1–6, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
-          theme_color: '#F8F3E8',
-          background_color: '#F8F3E8',
+            'Nền tảng học tiếng Trung HSK 1–9, luyện viết chữ Hán ô Mễ Tự Cách, ôn tập Flashcard SRS ngoại tuyến và quản lý lớp học.',
+          theme_color: '#FAF7F2',
+          background_color: '#FAF7F2',
           display: 'standalone',
           orientation: 'portrait',
           scope: '/',

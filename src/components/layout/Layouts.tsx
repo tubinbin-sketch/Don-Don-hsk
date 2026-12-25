@@ -73,9 +73,9 @@ export function PublicLayout({
       </a>
       <header className="public-header" ref={headerRef}>
         <div className="public-header-row mx-auto max-w-6xl px-4 sm:px-6">
-          <Link to="/gioi-thieu" className="public-brand" aria-label="DonDon HSK — Trang giới thiệu" onClick={() => setMenuOpen(false)}>
+          <Link to="/gioi-thieu" className="public-brand" aria-label="Don Don HSK — Trang giới thiệu" onClick={() => setMenuOpen(false)}>
             <SheepLogo className="h-10 w-10" />
-            DonDon HSK
+            Don Don HSK
           </Link>
           <nav aria-label="Điều hướng công khai" className="public-desktop-nav">{links}</nav>
           <div className="public-header-actions">
@@ -108,7 +108,7 @@ export function PublicLayout({
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
                   <SheepLogo className="h-6 w-6" />
                 </span>
-                <span className="font-dondon text-xl font-extrabold text-ink">DonDon HSK</span>
+                <span className="font-dondon text-xl font-extrabold text-ink">Don Don HSK</span>
               </div>
               <p className="text-sm leading-relaxed text-ink-muted">
                 Công cụ tự học tiếng Trung và quản lý lớp HSK cho học viên, giáo viên.
@@ -129,7 +129,7 @@ export function PublicLayout({
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Nền tảng</h2>
               <ul className="mt-3 space-y-2 text-sm text-ink-muted">
-                <li><Link to="/gioi-thieu" className="hover:text-ink">Giới thiệu DonDon HSK</Link></li>
+                <li><Link to="/gioi-thieu" className="hover:text-ink">Giới thiệu Don Don HSK</Link></li>
                 <li><Link to="/bang-gia" className="hover:text-ink">Gói học &amp; Giáo viên</Link></li>
                 <li><Link to="/huong-dan" className="hover:text-ink">Hướng dẫn sử dụng</Link></li>
                 <li><Link to="/dang-nhap" className="hover:text-ink">Đăng nhập lớp học</Link></li>
@@ -148,7 +148,7 @@ export function PublicLayout({
           </div>
 
           <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} DonDon HSK (汉萌羊 HSK). Bảo lưu mọi quyền.</p>
+            <p>© {new Date().getFullYear()} Don Don HSK (咚咚汉语). Bảo lưu mọi quyền.</p>
             <p>Từ điển · Luyện tập · Lớp học</p>
           </div>
         </div>
@@ -259,7 +259,7 @@ export function AuthLayout({
           to="/gioi-thieu"
           className="text-sm font-medium text-ink-muted hover:text-ink hover:underline"
         >
-          ← Xem trang giới thiệu DonDon HSK
+          ← Xem trang giới thiệu Don Don HSK
         </Link>
         <span className="text-xs text-ink-subtle hidden sm:inline">{subtitle}</span>
       </div>
