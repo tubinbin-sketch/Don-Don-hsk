@@ -8,7 +8,7 @@ Repo đã nối với Vercel: mỗi lần merge vào `main` sẽ tự deploy lê
 - **Web app**: build bằng `npm run build`, phục vụ tĩnh từ `dist/`. Mọi đường dẫn
   như `/hoc`, `/flashcard`, `/bai-tap/...` đều mở được app, kể cả khi tải lại trang.
 - **API**: `/api/*` và `/healthz` chạy chính máy chủ Express (`server.ts`, bản
-  bundle `dist-server/server.js`) trong hàm `api/index.js`.
+  bundle `dist-server/server.js`) trong hàm `api/[...path].js`.
 - **Dữ liệu nét chữ**: `/hanzi-data/*` lấy từ CDN jsDelivr (gói `hanzi-writer-data@2.0.1`).
 
 ## Biến môi trường (Vercel → Project → Settings → Environment Variables)
@@ -21,9 +21,10 @@ lớp học dùng dữ liệu trên máy. Để bật đủ tính năng máy ch�
 | `GEMINI_API_KEY` | có (cho AI) | Khoá Gemini. Đánh dấu *Sensitive*. |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | có (cho lớp học, chấm bài) | Toàn bộ JSON của service account Firebase Admin, dán trên một dòng. *Sensitive*. |
 | `TEACHER_EMAIL_ALLOWLIST` | có | Email giáo viên, cách nhau bằng dấu phẩy. |
-| `ENFORCE_APP_CHECK` | có nếu chưa có reCAPTCHA | Đặt `false` khi chưa có `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, nếu không mọi lệnh `/api` bị từ chối 401. |
+| `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` | có ở production | Site key App Check (công khai, dùng lúc build). Thiếu khóa này, bước `prebuild` sẽ chặn build production và API trả 401 — không tắt bằng `ENFORCE_APP_CHECK=false` được ở production. |
 | `RATE_LIMIT_HMAC_SECRET` | nên có | Chuỗi ngẫu nhiên ≥ 16 ký tự. *Sensitive*. |
-| `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` | không | Site key App Check (công khai, dùng lúc build). |
+| `SUPER_ADMIN_EMAIL_ALLOWLIST`, `ALLOWED_ORIGINS`, `FIREBASE_PROJECT_ID`, `FIRESTORE_DATABASE_ID` | nên có | Cần cho quản trị, kiểm tra origin và chọn đúng project/database; thiếu có thể làm mất quyền super admin hoặc trỏ sai database khi đổi tuyến deploy. |
+| `GROQ_API_KEY`, `AI_GRADING_TOKEN_SECRET` | không | AI dự phòng và bí mật niêm phong token chấm bài. *Sensitive*. |
 | `AI_DAILY_LIMIT`, `MAX_SUBMISSION_ATTEMPTS` | không | Mặc định giống Cloud Run (60 và 1). |
 
 Sau khi thêm hoặc đổi biến, bấm **Redeploy** bản production để áp dụng.

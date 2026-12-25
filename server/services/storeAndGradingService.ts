@@ -1750,9 +1750,10 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
       }
 
       tx.set(submissionRef, submissionDoc);
+      // Do not publish studentCode here: it is half of the class login
+      // credential and every class member can read the leaderboard.
       tx.set(leaderboardRef, {
         studentUid: uid,
-        studentCode,
         name: studentName,
         hskLevel,
         score: graded.score,

@@ -62,7 +62,7 @@ export const BADGE_TONE = {
   success: 'bg-success-soft text-success border-success/30',
   warning: 'bg-warning/15 text-warning border-warning/30',
   danger: 'bg-accent-soft text-accent border-accent/30',
-  info: 'bg-highlight/15 text-highlight border-highlight/30',
+  info: 'bg-highlight/15 text-gold border-highlight/30',
 } as const;
 
 export type BadgeTone = keyof typeof BADGE_TONE;
