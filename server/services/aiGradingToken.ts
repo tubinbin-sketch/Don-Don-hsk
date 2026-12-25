@@ -19,6 +19,7 @@ const SHA256_HEX_RE = /^[a-f0-9]{64}$/;
 export interface SealedAiAssignmentGradingPayload extends Record<string, unknown> {
   kind: typeof AI_GRADING_TOKEN_KIND;
   uid: string;
+  classId: string;
   assignmentId: string;
   questionIds: string[];
   answersHash: string;
@@ -29,6 +30,7 @@ export type AiGradingTokenVerificationReason =
   | 'missing'
   | 'invalid_or_expired'
   | 'uid_mismatch'
+  | 'class_mismatch'
   | 'assignment_mismatch'
   | 'answers_mismatch'
   | 'invalid_payload';
@@ -42,6 +44,13 @@ export interface VerifiedAiGradingResult {
 export function normalizeAssignmentId(raw: unknown): string {
   const value = typeof raw === 'string' ? raw.trim() : '';
   return ASSIGNMENT_ID_RE.test(value) ? value : 'default-assignment';
+}
+
+const CLASS_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export function normalizeClassId(raw: unknown): string {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  return CLASS_ID_RE.test(value) ? value : '';
 }
 
 /**
@@ -106,10 +115,12 @@ export function buildUnverifiedAiGrading(gradedAt = new Date().toISOString()): S
 
 /**
  * Niêm phong kết quả chấm bài tự luận bằng AES-256-GCM (qua `sealToken`),
- * gắn chặt với `uid`, `assignmentId` và mã băm SHA-256 của bài làm tự luận.
+ * gắn chặt với `uid`, `classId`, `assignmentId` và mã băm SHA-256 của bài làm
+ * tự luận, để token không dùng chéo lớp hay chéo đề được.
  */
 export function sealAiAssignmentGradingToken(params: {
   uid: string;
+  classId: string;
   assignmentId: string;
   items: AiGradeAssignmentItemInput[];
   grading: AiAssignmentGradingResult;
@@ -119,6 +130,10 @@ export function sealAiAssignmentGradingToken(params: {
 }): string {
   const now = params.now ?? Date.now();
   const gradedAt = params.gradedAt || new Date(now).toISOString();
+  const normalizedClassId = normalizeClassId(params.classId);
+  if (!normalizedClassId) {
+    throw new Error('classId không hợp lệ khi niêm phong token chấm bài.');
+  }
   const normalizedAssignmentId = normalizeAssignmentId(params.assignmentId);
   const questionIds = Array.from(
     new Set(
@@ -154,6 +169,7 @@ export function sealAiAssignmentGradingToken(params: {
   const payload: SealedAiAssignmentGradingPayload = {
     kind: AI_GRADING_TOKEN_KIND,
     uid: params.uid.trim(),
+    classId: normalizedClassId,
     assignmentId: normalizedAssignmentId,
     questionIds,
     answersHash,
@@ -165,12 +181,14 @@ export function sealAiAssignmentGradingToken(params: {
 
 /**
  * Mở và xác thực `gradingToken` khi học sinh nộp bài (`POST /api/submissions`).
- * Chỉ trả về điểm AI lấy TỪ TOKEN khi uid, assignmentId, hạn dùng và mã băm câu trả lời đều khớp.
+ * Chỉ trả về điểm AI lấy TỪ TOKEN khi uid, classId, assignmentId, hạn dùng và mã băm câu trả lời đều khớp.
+ * Token cũ không có `classId` (trước bản vá này, hạn 30 phút) sẽ bị từ chối như token khác lớp.
  * Mọi trường hợp thiếu/sai/hết hạn/bị sửa đều trả về `status: 'unverified'` không có điểm AI.
  */
 export function verifyAiAssignmentGradingToken(params: {
   token: unknown;
   uid: string;
+  classId: string;
   assignmentId: string;
   answers: Record<string, unknown>;
   now?: number;
@@ -204,6 +222,19 @@ export function verifyAiAssignmentGradingToken(params: {
     return {
       verified: false,
       reason: 'uid_mismatch',
+      aiGrading: buildUnverifiedAiGrading(nowIso),
+    };
+  }
+
+  const normalizedClassId = normalizeClassId(params.classId);
+  if (
+    !normalizedClassId ||
+    typeof opened.classId !== 'string' ||
+    opened.classId !== normalizedClassId
+  ) {
+    return {
+      verified: false,
+      reason: 'class_mismatch',
       aiGrading: buildUnverifiedAiGrading(nowIso),
     };
   }

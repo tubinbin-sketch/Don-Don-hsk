@@ -59,6 +59,7 @@ import {
   registerFirebaseAppCheckGetter,
   registerFirebaseTokenGetter,
 } from './utils/chineseEngine';
+import { validateCustomClassCode } from './utils/classCodePolicy';
 import {
   EMPTY_ASSIGNMENT,
   extractAssignmentAnswerKey,
@@ -726,14 +727,20 @@ export async function createNewTeacherClass(
           joinCode: paramsOrName.joinCode,
         };
 
-  const candidateJoinCode = (
-    params.joinCode?.trim() || generateRandomJoinCode('HSK')
-  )
+  // Mã lớp giáo viên tự đặt cho lớp MỚI phải đủ mạnh; mã lớp hiện có của các
+  // lớp cũ không bị ảnh hưởng. Không tự đặt thì hệ thống sinh mã ngẫu nhiên.
+  const customJoinCode = params.joinCode?.trim();
+  if (customJoinCode) {
+    const validation = validateCustomClassCode(customJoinCode);
+    if (!validation.ok) {
+      throw new Error(validation.error);
+    }
+  }
+  const candidateJoinCode = (customJoinCode || generateRandomJoinCode('HSK'))
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, '');
 
-  const safeJoinCode =
-    candidateJoinCode.length >= 6 ? candidateJoinCode.slice(0, 32) : generateRandomJoinCode('HSK');
+  const safeJoinCode = candidateJoinCode.slice(0, 32);
 
   const classId = `lop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const nowIso = new Date().toISOString();
@@ -1271,12 +1278,19 @@ export async function reviewStudentSubmissionOnServer(params: {
  * Sends up to 20 subjective/essay questions to `POST /api/ai/grade-assignment`
  * with an AbortController timeout. Never throws — returns `{ ok: false }` on failure
  * so assignment submission always continues safely.
+ *
+ * For an official class assignment the client sends only `questionId` and the
+ * student's answer: the server reads the real prompt and sample sentence from
+ * Firestore and returns a grading token bound to the class and assignment.
+ * Without a real class (free practice/demo) the full items are sent for
+ * feedback only and the server returns no token (`practice: true`), so the
+ * result can never be recorded as an official assignment score.
  */
 export async function gradeAssignmentSubjectiveViaAi(
   items: AiGradeAssignmentItemInput[],
   options?: { classId?: string; assignmentId?: string; timeoutMs?: number }
 ): Promise<
-  | { ok: true; data: AiAssignmentGradingResult; gradingToken?: string }
+  | { ok: true; data: AiAssignmentGradingResult; gradingToken?: string; practice?: boolean }
   | { ok: false; error: string }
 > {
   const capped = items.slice(0, MAX_AI_GRADE_QUESTIONS);
@@ -1290,12 +1304,21 @@ export async function gradeAssignmentSubjectiveViaAi(
   const timeoutMs = options?.timeoutMs ?? AI_GRADE_ASSIGNMENT_TIMEOUT_MS;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const isOfficialClassAssignment = Boolean(
+    options?.classId && !options.classId.startsWith('local-') && options?.assignmentId
+  );
+  const requestItems = isOfficialClassAssignment
+    ? capped.map((item) => ({
+        questionId: item.questionId,
+        studentAnswer: item.studentAnswer,
+      }))
+    : capped;
   try {
     const response = await authenticatedFetchWithTokenRetry('/api/ai/grade-assignment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        items: capped,
+        items: requestItems,
         ...(options?.classId ? { classId: options.classId } : {}),
         ...(options?.assignmentId ? { assignmentId: options.assignmentId } : {}),
       }),
@@ -1323,6 +1346,7 @@ export async function gradeAssignmentSubjectiveViaAi(
         ...(gradingToken ? { gradingToken } : {}),
       },
       gradingToken,
+      practice: payload?.practice === true,
     };
   } catch {
     return { ok: false, error: 'AI chưa chấm được' };

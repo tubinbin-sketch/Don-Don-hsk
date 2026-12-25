@@ -424,14 +424,23 @@ export function extractAssignmentAnswerKey(
 /**
  * Strips confidential answer key fields (`isCorrect`, `correctTokens`, `modelSentence`, `sampleSentence`)
  * from an assignment before publishing it to `/classes/{classId}/assignments/{assignmentId}`.
+ *
+ * Also drops `rawContent` (the teacher's pasted source text, which may contain
+ * answer lines) and hint fields that can reveal the answer before submission
+ * (`explanation`, `grammarTip`, ordering `pinyin`, essay sample pinyin and
+ * translation). Students can read the public assignment document directly, so
+ * anything left here must be safe to show before they submit.
  */
 export function sanitizeAssignmentForPublic(
   pkg: UploadedAssignmentPackage
 ): UploadedAssignmentPackage {
+  const { rawContent: _rawContent, ...publicPkg } = pkg;
   return {
-    ...pkg,
+    ...publicPkg,
     multipleChoiceList: (pkg.multipleChoiceList || []).map((mc) => ({
       ...mc,
+      explanation: '',
+      grammarTip: '',
       options: (mc.options || []).map((opt) => ({
         key: opt.key,
         label: opt.label,
@@ -442,10 +451,15 @@ export function sanitizeAssignmentForPublic(
       ...so,
       correctTokens: [],
       modelSentence: '',
+      pinyin: '',
+      explanation: '',
+      grammarTip: '',
     })),
     essayList: (pkg.essayList || []).map((es) => ({
       ...es,
       sampleSentence: '',
+      samplePinyin: '',
+      sampleTranslation: '',
     })),
   };
 }
