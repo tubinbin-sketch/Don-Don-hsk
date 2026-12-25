@@ -517,6 +517,7 @@ export function registerClassroomRoutes(app: Express): void {
     const verifiedAiGrading = verifyAiAssignmentGradingToken({
       token: req.body?.gradingToken,
       uid: verifiedUser.uid,
+      classId,
       assignmentId,
       answers,
     });
