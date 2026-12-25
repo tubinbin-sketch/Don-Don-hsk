@@ -18,11 +18,11 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
     assert.equal(DEFAULT_ORIGIN, 'https://don-don-hsk.vercel.app');
   });
 
-  it('uses unified brand name 汉萌羊 HSK and enforces noindex on private routes', () => {
-    assert.equal(SITE_NAME, '汉萌羊 HSK');
+  it('uses unified brand name Don Don HSK and enforces noindex on private routes', () => {
+    assert.equal(SITE_NAME, 'Don Don HSK');
 
     const landing = getRouteSeoMeta('/gioi-thieu');
-    assert.match(landing.title, /汉萌羊 HSK/);
+    assert.match(landing.title, /Don Don HSK/);
     assert.equal(landing.robots, 'index, follow');
     assert.equal(landing.canonicalPath, '/gioi-thieu');
     assert.ok(Array.isArray(landing.jsonLd) && landing.jsonLd.length >= 2);
@@ -39,8 +39,8 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
     const sitemapXml = fs.readFileSync(path.join(root, 'public/sitemap.xml'), 'utf8');
     const robotsTxt = fs.readFileSync(path.join(root, 'public/robots.txt'), 'utf8');
 
-    assert.match(indexHtml, /<title>汉萌羊 HSK/);
-    assert.match(indexHtml, /property="og:site_name" content="汉萌羊 HSK"/);
+    assert.match(indexHtml, /<title>Don Don HSK/);
+    assert.match(indexHtml, /property="og:site_name" content="Don Don HSK"/);
     assert.doesNotMatch(indexHtml, /rel="canonical"[^>]*dondonhsk\.vn/i);
 
     assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/gioi-thieu/);

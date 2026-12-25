@@ -130,8 +130,8 @@ async function runE2EFlows() {
     assert.equal((await authHeading.textContent())?.trim(), 'Bắt đầu học tiếng Trung');
     await page.getByTestId('auth-tab-login').click();
 
-    // Vào lớp bằng mã: mở mục "Có mã lớp từ giáo viên?" rồi để trống mã học sinh.
-    await page.getByText('Có mã lớp từ giáo viên?').click();
+    // Vào lớp bằng mã: chọn lối "Vào lớp" ngang hàng ở đầu thẻ rồi để trống mã học sinh.
+    await page.getByTestId('auth-entry-class').click();
     const studentCodeInput = page.locator('#student-code-input');
     await studentCodeInput.fill('');
     await studentCodeInput.press('Enter');

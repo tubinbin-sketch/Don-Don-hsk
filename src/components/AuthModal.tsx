@@ -14,7 +14,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  ChevronDown,
 } from 'lucide-react';
 import {
   auth,
@@ -67,6 +66,9 @@ interface AuthModalProps {
 
 type AuthTab = 'login' | 'register';
 
+/** Ba lối vào ngang hàng ở đầu thẻ: vào lớp bằng mã, tự học, giáo viên. */
+type EntryMode = 'class' | 'self' | 'teacher';
+
 const inputClass =
   'w-full h-11 px-3 rounded-xl border border-border-strong bg-surface lg-solid text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
@@ -92,6 +94,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const { hash } = useLocation();
   const [tab, setTab] = useState<AuthTab>('login');
+  // Học sinh thấy ngay lựa chọn vào lớp ở đầu thẻ; vào từ #vao-lop thì mở sẵn lối đó.
+  const [entryMode, setEntryMode] = useState<EntryMode>(hash === '#vao-lop' ? 'class' : 'self');
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -111,6 +115,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [teacherError, setTeacherError] = useState('');
   const [isStudentLoading, setIsStudentLoading] = useState(false);
   const [isTeacherLoading, setIsTeacherLoading] = useState(false);
+
+  useEffect(() => {
+    if (hash === '#vao-lop') setEntryMode('class');
+  }, [hash]);
 
   useEffect(() => {
     if (!isOpen && !standalonePage) return;
@@ -237,7 +245,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       const { user, classroom } = await signInTeacherWithGoogle();
       setTeacherSessionUnlocked(true);
-      const teacherName = user.displayName || user.email || 'Giáo viên 汉萌羊';
+      const teacherName = user.displayName || user.email || 'Giáo viên Don Don HSK';
       saveActiveClassroomSession({
         classId: classroom.id,
         className: classroom.name,
@@ -325,6 +333,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  // Khi đã đăng nhập, lối tự học không còn ý nghĩa: chỉ còn vào lớp / giáo viên.
+  const effectiveEntry: EntryMode =
+    signedInUser && entryMode === 'self' ? 'class' : entryMode;
+  const entryOptions: Array<{
+    value: EntryMode;
+    label: string;
+    icon: typeof GraduationCap;
+    testId: string;
+  }> = [
+    { value: 'class', label: 'Vào lớp', icon: GraduationCap, testId: 'auth-entry-class' },
+    ...(signedInUser
+      ? []
+      : [{ value: 'self' as EntryMode, label: 'Tự học', icon: Sparkles, testId: 'auth-entry-self' }]),
+    { value: 'teacher', label: 'Giáo viên', icon: ShieldCheck, testId: 'auth-entry-teacher' },
+  ];
+
   const cardContent = (
     <div
       role={standalonePage ? 'region' : undefined}
@@ -338,10 +362,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
           <div>
             <div className="text-xs text-ink-muted">
-              <span lang="zh-CN">汉萌羊</span> HSK
+              Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
             </div>
             <h2 id="auth-modal-title" className="text-lg font-semibold text-ink">
-              {signedInUser ? 'Tài khoản của bạn' : tab === 'login' ? 'Chào mừng bạn quay lại' : 'Bắt đầu học tiếng Trung'}
+              {signedInUser
+                ? 'Tài khoản của bạn'
+                : effectiveEntry === 'class'
+                  ? 'Vào lớp học của bạn'
+                  : effectiveEntry === 'teacher'
+                    ? 'Khu vực giáo viên'
+                    : tab === 'login'
+                      ? 'Chào mừng bạn quay lại'
+                      : 'Bắt đầu học tiếng Trung'}
             </h2>
           </div>
         </div>
@@ -350,7 +382,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng cửa sổ đăng nhập"
-            className="w-9 h-9 rounded-full hover:bg-surface-2 flex items-center justify-center text-ink-muted transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="w-11 h-11 shrink-0 rounded-full hover:bg-surface-2 flex items-center justify-center text-ink-muted transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <X className="w-4 h-4" />
           </button>
@@ -358,6 +390,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       </div>
 
       <div className="px-6 pb-5 space-y-4">
+        <div
+          role="group"
+          aria-label="Chọn cách vào Don Don HSK"
+          className={`grid gap-1 rounded-2xl bg-surface-2 lg-solid p-1 ${signedInUser ? 'grid-cols-2' : 'grid-cols-3'}`}
+        >
+          {entryOptions.map(({ value, label, icon: Icon, testId }) => (
+            <button
+              key={value}
+              type="button"
+              data-testid={testId}
+              aria-pressed={effectiveEntry === value}
+              onClick={() => setEntryMode(value)}
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:text-sm ${
+                effectiveEntry === value
+                  ? 'bg-surface lg-solid text-ink shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+
         {signedInUser ? (
           <div className="space-y-3" data-testid="auth-signed-in-panel">
             <div className="rounded-2xl border border-border bg-surface-2 lg-solid p-4">
@@ -377,7 +433,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               Đăng xuất
             </button>
           </div>
-        ) : (
+        ) : effectiveEntry === 'self' ? (
           <>
             <div role="tablist" aria-label="Đăng nhập hoặc đăng ký" className="grid grid-cols-2 rounded-xl bg-surface-2 lg-solid p-1">
               {(
@@ -397,7 +453,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     setAccountError('');
                     setAccountNotice('');
                   }}
-                  className={`h-9 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                  className={`h-11 rounded-lg text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                     tab === value ? 'bg-surface lg-solid text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -414,7 +470,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </label>
                   <input
                     id="auth-name"
-                    autoComplete="name"
+                  autoComplete="name"
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     className={inputClass}
@@ -446,7 +502,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <button
                       type="button"
                       onClick={handleForgotPassword}
-                      className="text-xs font-semibold text-primary-text hover:underline cursor-pointer"
+                      className="inline-flex min-h-11 items-center text-xs font-semibold text-primary-text hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
                       Quên mật khẩu?
                     </button>
@@ -456,17 +512,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                  autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
-                    className={`${inputClass} pr-11`}
+                    className={`${inputClass} pr-12`}
                     placeholder={tab === 'register' ? 'Ít nhất 6 ký tự' : ''}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-lg text-ink-muted hover:text-ink cursor-pointer"
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 h-11 w-11 grid place-items-center rounded-lg text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
@@ -480,7 +536,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     id="auth-password-confirm"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
+                  autoComplete="new-password"
                     value={confirmInput}
                     onChange={(e) => setConfirmInput(e.target.value)}
                     className={inputClass}
@@ -523,7 +579,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               data-testid="auth-google-btn"
               onClick={handleLearnerGoogle}
               disabled={isAccountLoading}
-              className="w-full h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <GoogleMark />
               Tiếp tục với Google
@@ -538,189 +594,186 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   setAccountError('');
                   setAccountNotice('');
                 }}
-                className="font-semibold text-primary-text hover:underline cursor-pointer"
+                className="inline-flex min-h-11 items-center font-semibold text-primary-text hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {tab === 'login' ? 'Đăng ký' : 'Đăng nhập'}
               </button>
             </p>
           </>
-        )}
-      </div>
+        ) : null}
 
-      {/* Lối vào lớp học và khu giáo viên: giữ nguyên luồng cũ, gập lại cho gọn. */}
-      <div className="border-t border-border px-6 py-3 space-y-2">
-        <details id="vao-lop" className="group rounded-xl" open={standalonePage && hash === '#vao-lop'}>
-          <summary className="flex items-center justify-between gap-2 min-h-10 cursor-pointer list-none text-sm font-semibold text-ink">
-            <span className="inline-flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-              Có mã lớp từ giáo viên?
-            </span>
-            <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <div className="pt-2">
-            <p className="text-xs text-ink-muted mb-3 leading-relaxed">
-              Nhập mã lớp và mã học viên giáo viên đã gửi. Tiến độ được lưu vào lớp của bạn.
-            </p>
-            <form onSubmit={(e) => handleStudentJoinSubmit(e, false)} className="space-y-3">
-              <div>
-                <label
-                  htmlFor="join-code-input"
-                  className="block text-xs font-bold text-ink-muted mb-1"
-                >
-                  1. Mã lớp học (do Giáo viên cấp):
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="join-code-input"
-                    data-autofocus="true"
-                    type="text"
-                    value={joinCodeInput}
-                    onChange={(e) => {
-                      setJoinCodeInput(e.target.value.toUpperCase());
-                      setStudentError('');
-                    }}
-                    placeholder="Mã lớp giáo viên gửi"
-                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-canvas text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus uppercase"
-                  />
-                </div>
-              </div>
+        {effectiveEntry === 'class' && (
+          <section id="vao-lop" aria-labelledby="auth-class-entry-title" className="rounded-2xl border border-border bg-surface-2/60 p-4">
+          <h3 id="auth-class-entry-title" className="text-sm font-semibold text-ink mb-1">Có mã lớp từ giáo viên?</h3>
 
-              <div>
-                <label
-                  htmlFor="student-code-input"
-                  className="block text-xs font-bold text-ink-muted mb-1"
-                >
-                  2. Mã học sinh của riêng bạn:
-                </label>
-                  <input
-                  id="student-code-input"
+          <p id="auth-class-hint" className="text-sm text-ink-muted mb-3 leading-relaxed">
+            Nhập mã lớp và mã học viên giáo viên đã gửi. Tiến độ được lưu vào lớp của bạn.
+          </p>
+          <form onSubmit={(e) => handleStudentJoinSubmit(e, false)} className="space-y-3">
+            <div>
+              <label
+                htmlFor="join-code-input"
+                className="block text-sm font-semibold text-ink-muted mb-1"
+              >
+                1. Mã lớp học (do Giáo viên cấp):
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input
+                  id="join-code-input"
+                  data-autofocus="true"
                   type="text"
-                  value={studentCodeInput}
+                  value={joinCodeInput}
                   onChange={(e) => {
-                    setStudentCodeInput(e.target.value.toUpperCase());
+                    setJoinCodeInput(e.target.value.toUpperCase());
                     setStudentError('');
                   }}
-                  placeholder="VD: HV-8K4M9P"
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-canvas text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus uppercase"
+                  placeholder="Mã lớp giáo viên gửi"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-describedby={studentError ? 'auth-class-hint auth-student-error' : 'auth-class-hint'}
+                  className="w-full h-11 pl-9 pr-3 rounded-xl border border-border-strong bg-surface text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus uppercase"
                 />
               </div>
+            </div>
 
-              {studentError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-1.5 text-xs font-bold text-danger bg-danger/10 px-3 py-2 rounded-xl border border-danger/30"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{studentError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isStudentLoading}
-                className="w-full py-2.5 rounded-xl font-semibold text-sm text-on-primary bg-primary hover:opacity-95 shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            <div>
+              <label
+                htmlFor="student-code-input"
+                className="block text-sm font-semibold text-ink-muted mb-1"
               >
-                {isStudentLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4" />
-                )}
-                <span>Vào lớp</span>
-              </button>
+                2. Mã học sinh của riêng bạn:
+              </label>
+                <input
+                id="student-code-input"
+                type="text"
+                value={studentCodeInput}
+                onChange={(e) => {
+                  setStudentCodeInput(e.target.value.toUpperCase());
+                  setStudentError('');
+                }}
+                placeholder="VD: HV-8K4M9P"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-describedby={studentError ? 'auth-class-hint auth-student-error' : 'auth-class-hint'}
+                className="w-full h-11 px-3 rounded-xl border border-border-strong bg-surface text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus uppercase"
+              />
+            </div>
 
-              <button
-                type="button"
-                disabled={isStudentLoading}
-                onClick={(e) => handleStudentJoinSubmit(e, true)}
-                className="w-full py-2 rounded-xl font-semibold text-xs text-primary bg-primary/10 hover:bg-primary/15 border border-primary/30 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Đăng nhập Google &amp; Tham gia lớp</span>
-              </button>
-
-              {auth.currentUser?.isAnonymous && (
-                <button
-                  type="button"
-                  data-testid="link-anonymous-google-btn"
-                  disabled={isStudentLoading}
-                  onClick={async () => {
-                    setStudentError('');
-                    setIsStudentLoading(true);
-                    try {
-                      const linkedUser = await linkAnonymousStudentWithGoogle();
-                      completeLogin({
-                        role: 'student',
-                        name: linkedUser.displayName || studentName,
-                        uid: linkedUser.uid,
-                        email: linkedUser.email || undefined,
-                        classId: currentUser?.classId,
-                        classCode: currentUser?.classCode,
-                        studentCode: currentUser?.studentCode,
-                        isDemo: false,
-                      });
-                    } catch (err) {
-                      setStudentError(
-                        err instanceof Error
-                          ? err.message
-                          : 'Không thể liên kết tài khoản Google lúc này.'
-                      );
-                    } finally {
-                      setIsStudentLoading(false);
-                    }
-                  }}
-                  className="w-full py-1.5 rounded-xl font-bold text-xs text-ink bg-canvas hover:bg-gold/15 border border-border-strong transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-gold" />
-                  <span>Liên kết Google (Giữ tiến độ khi đổi máy)</span>
-                </button>
-              )}
-            </form>
-          </div>
-        </details>
-
-        <details className="group rounded-xl">
-          <summary className="flex items-center justify-between gap-2 min-h-10 cursor-pointer list-none text-sm font-semibold text-ink">
-            <span className="inline-flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-              Bạn là giáo viên?
-              {currentRole === 'teacher' && (
-                <span className="text-xs font-semibold text-success">Đã mở khóa</span>
-              )}
-            </span>
-            <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <div className="pt-2">
-            <p className="text-xs text-ink-muted mb-3 leading-relaxed">
-              Đăng nhập Google bằng email giáo viên đã đăng ký để tạo lớp, cấp mã cho học viên và giao bài.
-            </p>
-            {teacherError && (
+            {studentError && (
               <div
-                role="alert"
-                className="mb-3 flex items-start gap-1.5 text-xs font-bold text-danger bg-danger/10 px-3 py-2 rounded-xl border border-danger/30"
+                id="auth-student-error" role="alert"
+                className="flex items-start gap-1.5 text-xs font-bold text-danger bg-danger/10 px-3 py-2 rounded-xl border border-danger/30"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{teacherError}</span>
+                <span>{studentError}</span>
               </div>
             )}
 
             <button
-              type="button"
-              data-testid="teacher-google-login-btn"
-              onMouseDown={() => setTeacherError('')}
-              onClick={handleTeacherGoogleLogin}
-              disabled={isTeacherLoading}
-              className="w-full py-3 rounded-xl font-semibold text-sm text-white bg-inverse hover:bg-inverse-hover shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              type="submit"
+              disabled={isStudentLoading}
+              className="w-full min-h-11 rounded-xl font-semibold text-sm text-on-primary bg-primary hover:opacity-95 shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              {isTeacherLoading ? (
+              {isStudentLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <ShieldCheck className="w-4 h-4" />
+                <Sparkles className="w-4 h-4" />
               )}
-              <span>Tiếp tục với Google</span>
+              <span>Vào lớp</span>
             </button>
-          </div>
-        </details>
+
+            <button
+              type="button"
+              disabled={isStudentLoading}
+              onClick={(e) => handleStudentJoinSubmit(e, true)}
+              className="w-full min-h-11 rounded-xl font-semibold text-sm text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/30 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Đăng nhập Google &amp; Tham gia lớp</span>
+            </button>
+
+            {auth.currentUser?.isAnonymous && (
+              <button
+                type="button"
+                data-testid="link-anonymous-google-btn"
+                disabled={isStudentLoading}
+                onClick={async () => {
+                  setStudentError('');
+                  setIsStudentLoading(true);
+                  try {
+                    const linkedUser = await linkAnonymousStudentWithGoogle();
+                    completeLogin({
+                      role: 'student',
+                      name: linkedUser.displayName || studentName,
+                      uid: linkedUser.uid,
+                      email: linkedUser.email || undefined,
+                      classId: currentUser?.classId,
+                      classCode: currentUser?.classCode,
+                      studentCode: currentUser?.studentCode,
+                      isDemo: false,
+                    });
+                  } catch (err) {
+                    setStudentError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Không thể liên kết tài khoản Google lúc này.'
+                    );
+                  } finally {
+                    setIsStudentLoading(false);
+                  }
+                }}
+                className="w-full min-h-11 rounded-xl font-semibold text-sm text-ink bg-canvas hover:bg-gold/15 border border-border-strong transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+                <span>Liên kết Google (Giữ tiến độ khi đổi máy)</span>
+              </button>
+            )}
+          </form>
+          </section>
+        )}
+
+        {effectiveEntry === 'teacher' && (
+          <section aria-labelledby="auth-teacher-entry-title" className="rounded-2xl border border-border bg-surface-2/60 p-4">
+          <h3 id="auth-teacher-entry-title" className="text-sm font-semibold text-ink mb-1">
+            Bạn là giáo viên?
+            {currentRole === 'teacher' && (
+              <span className="ml-2 text-xs font-semibold text-success">Đã mở khóa</span>
+            )}
+          </h3>
+
+          <p className="text-sm text-ink-muted mb-3 leading-relaxed">
+            Đăng nhập Google bằng email giáo viên đã đăng ký để tạo lớp, cấp mã cho học viên và giao bài.
+          </p>
+          {teacherError && (
+            <div
+              id="auth-teacher-error" role="alert"
+              className="mb-3 flex items-start gap-1.5 text-xs font-bold text-danger bg-danger/10 px-3 py-2 rounded-xl border border-danger/30"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{teacherError}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            data-testid="teacher-google-login-btn"
+            onMouseDown={() => setTeacherError('')}
+            onClick={handleTeacherGoogleLogin}
+            disabled={isTeacherLoading}
+            className="w-full min-h-11 rounded-xl font-semibold text-sm text-white bg-inverse hover:bg-inverse-hover shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {isTeacherLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-4 h-4" />
+            )}
+            <span>Tiếp tục với Google</span>
+          </button>
+          </section>
+        )}
       </div>
 
       {/* Footer Privacy Link */}

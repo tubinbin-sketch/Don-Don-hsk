@@ -33,7 +33,7 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="group inline-flex items-center gap-2.5 min-h-10 rounded-xl cursor-pointer text-left"
+      className="group inline-flex items-center gap-2.5 min-h-11 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus cursor-pointer text-left"
     >
       <span
         className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 ring-1 ring-border-strong/70 transition-transform duration-200 group-hover:scale-[1.03]"
@@ -43,10 +43,10 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       </span>
       <span className="leading-tight">
         <span className="block whitespace-nowrap font-dondon text-[1.15rem] font-bold tracking-tight text-ink">
-          DonDon HSK
+          Don Don HSK
         </span>
-        <span className="block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary-text/90">
-          汉萌羊 · 中文
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-primary-text/90">
+          咚咚汉语 · 中文
         </span>
         <span className="sr-only">Về trang tổng quan</span>
       </span>
@@ -153,7 +153,7 @@ export function AppSidebar({
               aria-pressed={pinned}
               aria-label={pinned ? 'Bỏ ghim: tự ẩn thanh bên' : 'Ghim thanh bên'}
               title={pinned ? 'Bỏ ghim (tự ẩn thanh bên)' : 'Ghim thanh bên'}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               {pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
             </button>
@@ -331,8 +331,8 @@ export function ThemePicker({
                 />
               </span>
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block text-[13px] font-semibold text-ink truncate">{t.name}</span>
-                <span className="block text-[11px] text-ink-muted truncate">{t.subtitle}</span>
+                <span className="block text-sm font-semibold text-ink truncate">{t.name}</span>
+                <span className="block text-xs text-ink-muted truncate">{t.subtitle}</span>
               </span>
               {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
             </button>
@@ -362,22 +362,27 @@ export function ThemePicker({
             title={`${t.name} — ${t.subtitle}`}
             aria-label={`Chủ đề ${t.name}`}
             onClick={() => onSelect(t)}
-            className={`relative w-6 h-6 rounded-full grid place-items-center cursor-pointer transition-all ${
-              isSelected
-                ? 'ring-2 ring-offset-2 ring-offset-surface ring-primary scale-105'
-                : 'ring-1 ring-border-strong opacity-85 hover:opacity-100 hover:scale-105'
-            }`}
-            style={{
-              background: `linear-gradient(135deg, ${t.bgCanvas} 0 48%, ${t.accentColor} 52% 100%)`,
-            }}
+            className="relative grid h-11 w-8 shrink-0 place-items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            {isSelected && (
-              <Check
-                className="w-3 h-3"
-                style={{ color: isLightSwatch ? '#14110F' : '#FFFFFF' }}
-                aria-hidden="true"
-              />
-            )}
+            <span
+              aria-hidden="true"
+              className={`grid h-6 w-6 place-items-center rounded-full transition-transform ${
+                isSelected
+                  ? 'ring-2 ring-offset-2 ring-offset-surface ring-primary scale-105'
+                  : 'ring-1 ring-border-strong opacity-85 hover:opacity-100 hover:scale-105'
+              }`}
+              style={{
+                background: `linear-gradient(135deg, ${t.bgCanvas} 0 48%, ${t.accentColor} 52% 100%)`,
+              }}
+            >
+              {isSelected && (
+                <Check
+                  className="w-3 h-3"
+                  style={{ color: isLightSwatch ? '#14110F' : '#FFFFFF' }}
+                  aria-hidden="true"
+                />
+              )}
+            </span>
           </button>
         );
       })}
