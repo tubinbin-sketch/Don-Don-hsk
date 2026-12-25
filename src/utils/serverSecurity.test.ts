@@ -385,8 +385,8 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     const statuses = [raceResA.status, raceResB.status].sort((a, b) => a - b);
     assert.deepEqual(
       statuses,
-      [200, 409],
-      'Exactly one concurrent join request must succeed (200) and the other must be rejected (409)'
+      [200, 400],
+      'Exactly one concurrent join request must succeed (200) and the other must be rejected with the uniform join error (400, no oracle)'
     );
   });
 
@@ -900,10 +900,10 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
       attemptCount: 1,
     });
 
-    // Also seed another student slot HV-EXIST9 to test duplicate code collision
-    await store.setDoc('classes/class-hsk3/students/slot-hv-exist9', {
+    // Also seed another student slot HV-EXIST9XYZ to test duplicate code collision
+    await store.setDoc('classes/class-hsk3/students/slot-hv-exist9xyz', {
       name: 'Lê Minh Tuấn',
-      studentCode: 'HV-EXIST9',
+      studentCode: 'HV-EXIST9XYZ',
       studentUid: '',
       totalPoints: 120,
       status: 'in-progress',
@@ -923,7 +923,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     );
     assert.equal(otherTeacherRes.status, 403, 'Non-owner teacher must receive 403');
 
-    // 12b. Reset with duplicate newStudentCode ('HV-EXIST9') returns 409 Conflict
+    // 12b. Reset with duplicate newStudentCode ('HV-EXIST9XYZ') returns 409 Conflict
     const collisionRes = await fetch(
       `${baseUrl}/api/classes/class-hsk3/students/HV-RESET1/reset-slot`,
       {
@@ -934,7 +934,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
         },
         body: JSON.stringify({
           regenerateCode: false,
-          newStudentCode: 'HV-EXIST9',
+          newStudentCode: 'HV-EXIST9XYZ',
         }),
       }
     );
@@ -951,15 +951,15 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
         },
         body: JSON.stringify({
           regenerateCode: false,
-          newStudentCode: 'HV-NEW101',
+          newStudentCode: 'HV-NEW101XYZ',
         }),
       }
     );
     assert.equal(okResetRes.status, 200);
     const okResetPayload = await okResetRes.json();
     assert.equal(okResetPayload.previousStudentCode, 'HV-RESET1');
-    assert.equal(okResetPayload.studentCode, 'HV-NEW101');
-    assert.equal(okResetPayload.slotId, 'slot-hv-new101');
+    assert.equal(okResetPayload.studentCode, 'HV-NEW101XYZ');
+    assert.equal(okResetPayload.slotId, 'slot-hv-new101xyz');
 
     // Verify old bound doc and old lock were deleted, new slot and lock created, and history preserved
     const oldBoundDoc = await store.getDoc('classes/class-hsk3/students/student-uid-reset-1');
@@ -967,10 +967,10 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     const oldLockDoc = await store.getDoc('classes/class-hsk3/studentCodeLocks/HV-RESET1');
     assert.equal(oldLockDoc, null, 'Old studentCodeLock must be deleted');
 
-    const newSlotDoc = await store.getDoc('classes/class-hsk3/students/slot-hv-new101');
+    const newSlotDoc = await store.getDoc('classes/class-hsk3/students/slot-hv-new101xyz');
     assert.ok(newSlotDoc, 'New unbound slot doc must exist');
     assert.equal(newSlotDoc.studentUid, '');
-    assert.equal(newSlotDoc.studentCode, 'HV-NEW101');
+    assert.equal(newSlotDoc.studentCode, 'HV-NEW101XYZ');
     assert.equal(newSlotDoc.name, 'Trần Thu Hà');
     assert.equal(newSlotDoc.vocabScore, 95);
     assert.equal(newSlotDoc.writingScore, 90);
@@ -993,7 +993,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
     // 12d. Two concurrent reset requests on the same student code with regenerateCode: true
     //      Only one succeeds with 200 and the second gets 404 (since code changed) or both serialize cleanly without losing data!
     const [concResetA, concResetB] = await Promise.all([
-      fetch(`${baseUrl}/api/classes/class-hsk3/students/HV-NEW101/reset-slot`, {
+      fetch(`${baseUrl}/api/classes/class-hsk3/students/HV-NEW101XYZ/reset-slot`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1001,7 +1001,7 @@ test('Server Security & Classroom API Suite (Bootstrap, Atomic Join, Atomic Grad
         },
         body: JSON.stringify({ regenerateCode: true }),
       }),
-      fetch(`${baseUrl}/api/classes/class-hsk3/students/HV-NEW101/reset-slot`, {
+      fetch(`${baseUrl}/api/classes/class-hsk3/students/HV-NEW101XYZ/reset-slot`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

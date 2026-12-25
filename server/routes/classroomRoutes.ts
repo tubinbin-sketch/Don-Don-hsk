@@ -1,14 +1,18 @@
 import { Express } from 'express';
 import {
   authenticateBearerRequest,
+  checkJoinClassFailureLimit,
   checkJoinClassRateLimit,
   checkSharedRateLimit,
   getTeacherEmailAllowlist,
   isEmailInTeacherAllowlist,
   isTeacherUserAuthorized,
+  JOIN_CLASS_UNIFORM_ERROR,
   RATE_LIMIT_SCOPES,
+  recordJoinClassFailure,
   resolveClientIp,
 } from '../middleware/authAndRateLimitMiddleware';
+import { validateCustomClassCode } from '../../src/utils/classCodePolicy';
 import {
   CLIENT_FIREBASE_PROJECT_ID,
   defaultFirebaseProjectId,
@@ -149,7 +153,18 @@ export function registerClassroomRoutes(app: Express): void {
     const verifiedUser = await authenticateBearerRequest(req, res);
     if (!verifiedUser) return;
 
-    const rateKey = `${verifiedUser.uid}:${resolveClientIp(req)}`;
+    const clientIp = resolveClientIp(req);
+    const cleanJoinCode = String(req.body?.joinCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '');
+    const cleanStudentCode = String(req.body?.studentCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '');
+
+    // Lớp 1: giới hạn theo UID+IP như trước (mọi lần thử).
+    const rateKey = `${verifiedUser.uid}:${clientIp}`;
     const joinRate = await checkSharedRateLimit({
       scope: 'join_class',
       key: rateKey,
@@ -166,19 +181,38 @@ export function registerClassroomRoutes(app: Express): void {
       return;
     }
 
-    const cleanJoinCode = String(req.body?.joinCode || '')
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, '');
-    const cleanStudentCode = String(req.body?.studentCode || '')
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, '');
+    // Lớp 2: giới hạn lần THẤT BẠI theo IP + mã lớp đích. Không gắn UID nên
+    // tạo UID ẩn danh mới không reset được; chỉ đếm thất bại nên cả lớp chung
+    // IP trường học vào thành công không bị khóa oan.
+    const failureLimit = await checkJoinClassFailureLimit({
+      ip: clientIp,
+      joinCode: cleanJoinCode,
+    });
+    if (!failureLimit.allowed) {
+      if (failureLimit.httpStatus === 429) {
+        res.setHeader(
+          'Retry-After',
+          String(Math.max(1, Math.ceil((failureLimit.resetAt - Date.now()) / 1000)))
+        );
+      }
+      res.status(failureLimit.httpStatus || 429).json({
+        error:
+          failureLimit.error ||
+          'Đã có quá nhiều lần nhập mã chưa đúng từ mạng này. Vui lòng đợi một lúc rồi thử lại, hoặc liên hệ giáo viên.',
+      });
+      return;
+    }
+
+    const rejectJoin = async (internalStatus: number) => {
+      // Chi tiết phân biệt chỉ ở log server (mã trạng thái nội bộ, không ghi
+      // mã lớp/mã học viên); người dùng luôn thấy một thông báo đồng nhất.
+      console.warn(`[server] /api/classes/join rejected (internal status ${internalStatus})`);
+      await recordJoinClassFailure({ ip: clientIp, joinCode: cleanJoinCode });
+      res.status(400).json({ error: JOIN_CLASS_UNIFORM_ERROR });
+    };
 
     if (cleanJoinCode.length < 6 || cleanJoinCode.length > 32) {
-      res.status(400).json({
-        error: 'Mã lớp (joinCode) không hợp lệ (tối thiểu 6 ký tự).',
-      });
+      await rejectJoin(400);
       return;
     }
 
@@ -195,7 +229,7 @@ export function registerClassroomRoutes(app: Express): void {
         });
 
         if (txResult.status === 'error') {
-          res.status(txResult.httpStatus).json({ error: txResult.error });
+          await rejectJoin(txResult.httpStatus);
           return;
         }
 
@@ -268,6 +302,16 @@ export function registerClassroomRoutes(app: Express): void {
     ) {
       res.status(400).json({ error: 'Thiếu hoặc sai định dạng classId / studentCode.' });
       return;
+    }
+
+    // Mã học viên MỚI do giáo viên tự đặt phải đủ mạnh (mã cũ đang dùng không
+    // bị ảnh hưởng; để trống thì hệ thống tự sinh mã ngẫu nhiên khi regenerate).
+    if (requestedNewCode) {
+      const validation = validateCustomClassCode(requestedNewCode);
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.error });
+        return;
+      }
     }
 
     const activeServerStore = getActiveServerStore();

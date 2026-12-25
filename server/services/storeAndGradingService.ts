@@ -1422,7 +1422,7 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
       } else if (regenerateCode) {
         let generated = '';
         for (let attempt = 0; attempt < 10; attempt++) {
-          const candidate = generateServerRandomCode('HV', 6);
+          const candidate = generateServerRandomCode('HV', 8);
           if (candidate !== targetStudentCode && !existingCodesInClass.has(candidate)) {
             generated = candidate;
             break;
@@ -1750,9 +1750,10 @@ const firestoreServerStoreAdapter: ServerStoreAdapter = {
       }
 
       tx.set(submissionRef, submissionDoc);
+      // Do not publish studentCode here: it is half of the class login
+      // credential and every class member can read the leaderboard.
       tx.set(leaderboardRef, {
         studentUid: uid,
-        studentCode,
         name: studentName,
         hskLevel,
         score: graded.score,
@@ -2308,7 +2309,7 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
         } else if (regenerateCode) {
           let generated = '';
           for (let attempt = 0; attempt < 10; attempt++) {
-            const candidate = generateServerRandomCode('HV', 6);
+            const candidate = generateServerRandomCode('HV', 8);
             if (candidate !== targetStudentCode && !existingCodesInClass.has(candidate)) {
               generated = candidate;
               break;
