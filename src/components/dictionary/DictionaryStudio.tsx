@@ -718,7 +718,7 @@ export function DictionaryStudio({
         <div className={`min-w-0 space-y-3 ${selected ? 'hidden lg:block' : ''}`}>
           {term && lookupFailed && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface p-3 text-sm text-ink">
-              <span>{hits.length ? 'Chưa tải đủ dữ liệu. Bạn vẫn có thể xem các từ bên dưới.' : 'Chưa tải được từ điển. Kiểm tra kết nối rồi thử lại.'}</span>
+              <span>{hits.length ? 'Một số nghĩa có thể còn thiếu. Bạn vẫn xem được các từ bên dưới.' : 'Chưa tải được từ điển. Kiểm tra kết nối rồi thử lại.'}</span>
               <button type="button" data-testid="dictionary-retry" className="min-h-11 rounded-xl bg-primary-soft px-3 font-semibold text-primary-text cursor-pointer"
                 onClick={() => setRetry(n => n + 1)}>Thử lại</button>
             </div>

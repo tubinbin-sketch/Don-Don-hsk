@@ -233,16 +233,16 @@ export async function searchSources(
   const hsk = askWorker<DictSearchHit[]>({ kind: 'search', query, ...options })
     .catch(async () => searchDictionary(await getLocalIndex(), query, options))
     .catch(() => null);
-  const client = getDictionaryV2Client();
-  const extended = client.getManifest()
-    .then(manifest => manifest ? client.search(query, { levels: options.levels, limit }) : null)
-    .catch(() => null);
+  let missingData = false;
+  const extended = getDictionaryV2Client().search(query, {
+    levels: options.levels, limit, onIncomplete: () => { missingData = true; },
+  }).catch(() => null);
   const hskHits = await hsk;
   if (hskHits?.length && onHsk) onHsk(hskHits.map(learnerHit));
   const v2Hits = await extended;
   const hits = !v2Hits?.length ? hskHits ?? [] : !hskHits?.length
     ? v2Hits.slice(0, limit) : mergeHskAndV2Hits(hskHits, v2Hits, limit);
-  return { hits: hits.map(learnerHit), incomplete: hskHits === null || v2Hits === null };
+  return { hits: hits.map(learnerHit), incomplete: missingData || hskHits === null || v2Hits === null };
 }
 
 function learnerHit(hit: DictSearchHit): DictSearchHit {

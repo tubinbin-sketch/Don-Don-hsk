@@ -352,3 +352,24 @@ test('a cold offline lookup can retry in the same tab and share simultaneous req
   assert.equal(await client.getManifest(), first);
   assert.equal(calls, 2);
 });
+
+test('partial lookup alerts each caller and recovers without a reload', async () => {
+  const fetchFile = createFsFetcher(DICT_V2_DIR);
+  let offline = true;
+  const client = new DictionaryV2Client({ fetcher: async path => {
+    if (offline && path !== 'manifest.json') throw new Error('offline');
+    return fetchFile(path);
+  } });
+  const lookup = async (query: string) => {
+    let partial = false;
+    const hits = await client.search(query, { onIncomplete: () => { partial = true; } });
+    return { hits, partial };
+  };
+  const failures = await Promise.all(['学习', '学习', 'xue xi', 'học tập'].map(lookup));
+  assert.ok(failures.every(r => r.partial));
+  offline = false;
+  const recovered = await lookup('学习');
+  assert.equal(recovered.partial, false);
+  assert.ok(recovered.hits.some(h => h.entry.hanzi === '学习'));
+  assert.equal((await lookup('zzzzzzzzzz')).partial, false);
+});

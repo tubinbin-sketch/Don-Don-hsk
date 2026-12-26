@@ -37,6 +37,8 @@ export interface DictV2CacheStore {
 export type DictV2Fetcher = (relativePath: string) => Promise<unknown>;
 
 export interface DictV2SearchOptions {
+  /** Per lookup, including concurrent searches sharing a failed shard. */
+  onIncomplete?: () => void;
   levels?: number[];
   limit?: number;
 }
@@ -355,7 +357,7 @@ export class DictionaryV2Client {
    */
   async search(query: string, options: DictV2SearchOptions = {}): Promise<DictSearchHit[]> {
     const manifest = await this.getManifest();
-    if (!manifest) return [];
+    if (!manifest) { options.onIncomplete?.(); return []; }
     const raw = (query || '').trim();
     if (!raw) return [];
 
@@ -376,9 +378,9 @@ export class DictionaryV2Client {
     };
 
     if (hasHanzi(raw)) {
-      await this.collectHanziCandidates(manifest, raw, levelSet, addCandidate);
+      await this.collectHanziCandidates(manifest, raw, levelSet, addCandidate, options.onIncomplete);
     } else {
-      await this.collectLatinCandidates(manifest, raw, levelSet, addCandidate);
+      await this.collectLatinCandidates(manifest, raw, levelSet, addCandidate, options.onIncomplete);
     }
 
     if (candidates.size === 0) return [];
@@ -392,7 +394,7 @@ export class DictionaryV2Client {
     const hits: DictSearchHit[] = [];
     for (const item of slice) {
       const entry = entryMap.get(item.wordId);
-      if (!entry) continue;
+      if (!entry) { options.onIncomplete?.(); continue; }
       if (levelSet) {
         const h3 = entry.hsk3 || 0;
         const h2 = entry.hsk2 || 0;
@@ -413,7 +415,8 @@ export class DictionaryV2Client {
     manifest: DictV2Manifest,
     raw: string,
     levelSet: Set<number> | null,
-    addCandidate: (wordId: string, score: number, matchedOn: DictSearchHit['matchedOn']) => void
+    addCandidate: (wordId: string, score: number, matchedOn: DictSearchHit['matchedOn']) => void,
+    onIncomplete?: () => void
   ): Promise<void> {
     const simplified = normalizeTraditionalToSimplified(raw);
     const charsRaw = Array.from(raw);
@@ -433,7 +436,7 @@ export class DictionaryV2Client {
 
     let matchedAny = false;
     for (const bucket of buckets) {
-      if (!bucket) continue;
+      if (!bucket) { onIncomplete?.(); continue; }
       for (const [key, refs] of Object.entries(bucket)) {
         let baseScore = 0;
         if (key === raw || key === simplified) {
@@ -461,6 +464,7 @@ export class DictionaryV2Client {
           const bucket = await this.loadShard<Record<string, CompactIndexRef[]>>(
             resolveShardPath(manifest.shards.hz, bIdx)
           );
+          if (!bucket) onIncomplete?.();
           return { ch, refs: bucket?.[ch] || [] };
         })
       );
@@ -477,7 +481,8 @@ export class DictionaryV2Client {
     manifest: DictV2Manifest,
     raw: string,
     levelSet: Set<number> | null,
-    addCandidate: (wordId: string, score: number, matchedOn: DictSearchHit['matchedOn']) => void
+    addCandidate: (wordId: string, score: number, matchedOn: DictSearchHit['matchedOn']) => void,
+    onIncomplete?: () => void
   ): Promise<void> {
     const plain = stripDiacritics(raw).replace(/\s+/g, ' ').trim();
     if (!plain) return;
@@ -498,7 +503,7 @@ export class DictionaryV2Client {
         this.loadShard<Record<string, CompactIndexRef[]>>(
           resolveShardPath(manifest.shards.py, bIdx)
         ).then((bucket) => {
-          if (!bucket) return;
+          if (!bucket) { onIncomplete?.(); return; }
           const exact = bucket[pyKey];
           if (exact) {
             for (const [wid, rank, h3, h2] of exact) {
@@ -529,7 +534,7 @@ export class DictionaryV2Client {
         this.loadShard<Record<string, CompactIndexRef[]>>(
           resolveShardPath(manifest.shards.hv, bIdx)
         ).then((bucket) => {
-          if (!bucket) return;
+          if (!bucket) { onIncomplete?.(); return; }
           const exact = bucket[phrase];
           if (exact) {
             for (const [wid, rank, h3, h2] of exact) {
@@ -552,12 +557,12 @@ export class DictionaryV2Client {
 
     // 3. Vietnamese reverse lookup channel (exact phrase + bigram + multi-word intersection)
     if (words.length >= 1 && phrase.length >= 2) {
-      tasks.push(this.collectInvertedChannel(manifest, 'vi', phrase, words, hasDiacriticsVi ? 1200 : 0, addCandidate));
+      tasks.push(this.collectInvertedChannel(manifest, 'vi', phrase, words, hasDiacriticsVi ? 1200 : 0, addCandidate, onIncomplete));
     }
 
     // 4. English reverse lookup channel (skip if query has explicit Vietnamese diacritics)
     if (!hasDiacriticsVi && words.length >= 1 && phrase.length >= 2) {
-      tasks.push(this.collectInvertedChannel(manifest, 'en', phrase, words, -150, addCandidate));
+      tasks.push(this.collectInvertedChannel(manifest, 'en', phrase, words, -150, addCandidate, onIncomplete));
     }
 
     await Promise.all(tasks);
@@ -569,7 +574,8 @@ export class DictionaryV2Client {
     phrase: string,
     words: string[],
     channelBoost: number,
-    addCandidate: (wordId: string, score: number, matchedOn: DictSearchHit['matchedOn']) => void
+    addCandidate: (wordId: string, score: number, matchedOn: DictSearchHit['matchedOn']) => void,
+    onIncomplete?: () => void
   ): Promise<void> {
     const spec = manifest.shards[kind];
     const lookupKeys: string[] = [phrase];
@@ -596,6 +602,7 @@ export class DictionaryV2Client {
         const data = await this.loadShard<Record<string, InvertedPosting[]>>(
           resolveShardPath(spec, bIdx)
         );
+        if (!data) onIncomplete?.();
         loadedBuckets.set(bIdx, data);
       })
     );
