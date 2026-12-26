@@ -100,7 +100,7 @@ export function DictionarySearchBar({
       </div>
       <div id={hintId} className="lookup-info">
         {!term && <span>Chữ Hán, pinyin hoặc tiếng Việt</span>}
-        {term && isWord && <span role="status">{busy ? 'Đang tra…' : resultCount + ' kết quả'}</span>}
+        {term && isWord && <span role="status">{busy ? (resultCount ? 'Đang tra thêm…' : 'Đang tra…') : resultCount + ' kết quả'}</span>}
         {isSentence && <span>{term.length}/260 ký tự</span>}
         {isVideo && <span role="status"><Play size={15} aria-hidden="true" /> {platformNames[intent.platform]} · {videoOpen ? 'Bài học bên dưới' : 'Sẵn sàng mở bài học'}</span>}
         {intent.kind === 'invalid' && <span role="alert">{intent.message}</span>}

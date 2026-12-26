@@ -334,3 +334,21 @@ test('khóa ổn định wordId dùng chung với Flashcard/SRS chống tạo b�
   assert.deepEqual(merged[0].entry.meaningsEn, ['computer']);
   assert.equal(merged[0].entry.hsk2, 1);
 });
+
+test('a cold offline lookup can retry in the same tab and share simultaneous requests', async () => {
+  let calls = 0;
+  const client = new DictionaryV2Client({
+    cache: new MemoryDictV2Cache(),
+    fetcher: async () => {
+      if (++calls === 1) throw new Error('offline');
+      return readManifest();
+    },
+  });
+  assert.deepEqual(await Promise.all([client.getManifest(), client.getManifest()]), [null, null]);
+  assert.equal(calls, 1);
+  const [first, second] = await Promise.all([client.getManifest(), client.getManifest()]);
+  assert.ok(first?.version);
+  assert.equal(first, second);
+  assert.equal(await client.getManifest(), first);
+  assert.equal(calls, 2);
+});

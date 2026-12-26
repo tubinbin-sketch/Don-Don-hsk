@@ -229,7 +229,10 @@ export class DictionaryV2Client {
           }
           return null;
         }
-      })();
+      })().finally(() => {
+        // Only share in-flight work. A failed first load must be retryable.
+        this.manifestPromise = null;
+      });
     }
     return this.manifestPromise;
   }

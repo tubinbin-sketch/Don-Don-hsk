@@ -3004,8 +3004,8 @@ html[data-theme-dark="true"] {
 
 /* Pinyin tô màu theo thanh điệu: 1 đỏ · 2 cam · 3 xanh lục · 4 xanh lam · 5 nhẹ */
 .tone-1 { color: #C0392B; }
-.tone-2 { color: #B9770E; }
-.tone-3 { color: #1E8449; }
+.tone-2 { color: #935608; }
+.tone-3 { color: #166B3B; }
 .tone-4 { color: #1F5FA8; }
 .tone-5 { color: var(--token-ink-subtle); }
 html[data-theme="classic"] .tone-1 { color: #F28A80; }

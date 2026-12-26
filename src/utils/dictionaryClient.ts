@@ -216,40 +216,47 @@ export function dictionarySize(): number {
   return entryCount;
 }
 
-export async function lookupSearch(
-  query: string,
-  options: { levels?: number[]; limit?: number } = {}
-): Promise<DictSearchHit[]> {
-  const limit = options.limit ?? 30;
-  const hskPromise = askWorker<DictSearchHit[]>({ kind: 'search', query, ...options }).catch(
-    async () => {
-      const index = await getLocalIndex();
-      return searchDictionary(index, query, options);
-    }
-  );
-  const v2Promise = getDictionaryV2Client()
-    .search(query, { levels: options.levels, limit })
-    .catch(() => [] as DictSearchHit[]);
+type SearchOptions = { levels?: number[]; limit?: number };
 
-  const [hskHits, v2Hits] = await Promise.all([hskPromise, v2Promise]);
-  const hits = !v2Hits.length ? hskHits : !hskHits.length
-    ? v2Hits.slice(0, limit) : mergeHskAndV2Hits(hskHits, v2Hits, limit);
-  return hits.map(hit => {
-    const entry = withLearnerSenses(hit.entry);
-    return entry === hit.entry ? hit : { ...hit, entry };
-  });
+export async function lookupSearch(query: string, options: SearchOptions = {}): Promise<DictSearchHit[]> {
+  const result = await searchSources(query, options);
+  if (result.incomplete && !result.hits.length) throw new Error('Chưa tải đủ dữ liệu tra cứu.');
+  return result.hits;
 }
 
-export async function lookupEntry(hanzi: string): Promise<DictEntry | null> {
-  const hskPromise = askWorker<DictEntry | null>({ kind: 'entry', hanzi }).catch(async () => {
-    const index = await getLocalIndex();
-    return index.byHanzi.get(hanzi) || null;
-  });
-  const v2Promise = getDictionaryV2Client()
-    .lookupExactByHanzi(hanzi)
+// Keep usable results from either source. An unavailable source is different
+// from a successful search with zero matches, especially on a first visit.
+export async function searchSources(
+  query: string, options: SearchOptions, onHsk?: (hits: DictSearchHit[]) => void
+) {
+  const limit = options.limit ?? 30;
+  const hsk = askWorker<DictSearchHit[]>({ kind: 'search', query, ...options })
+    .catch(async () => searchDictionary(await getLocalIndex(), query, options))
     .catch(() => null);
+  const client = getDictionaryV2Client();
+  const extended = client.getManifest()
+    .then(manifest => manifest ? client.search(query, { levels: options.levels, limit }) : null)
+    .catch(() => null);
+  const hskHits = await hsk;
+  if (hskHits?.length && onHsk) onHsk(hskHits.map(learnerHit));
+  const v2Hits = await extended;
+  const hits = !v2Hits?.length ? hskHits ?? [] : !hskHits?.length
+    ? v2Hits.slice(0, limit) : mergeHskAndV2Hits(hskHits, v2Hits, limit);
+  return { hits: hits.map(learnerHit), incomplete: hskHits === null || v2Hits === null };
+}
 
-  const [hskEntry, v2Entry] = await Promise.all([hskPromise, v2Promise]);
+function learnerHit(hit: DictSearchHit): DictSearchHit {
+  const entry = withLearnerSenses(hit.entry);
+  return entry === hit.entry ? hit : { ...hit, entry };
+}
+
+export async function lookupEntry(hanzi: string, onHsk?: (entry: DictEntry) => void): Promise<DictEntry | null> {
+  const hskPromise = askWorker<DictEntry | null>({ kind: 'entry', hanzi })
+    .catch(async () => (await getLocalIndex()).byHanzi.get(hanzi) || null);
+  const v2Promise = getDictionaryV2Client().lookupExactByHanzi(hanzi).catch(() => null);
+  const hskEntry = await hskPromise.catch(() => null);
+  if (hskEntry && onHsk) onHsk(withLearnerSenses({ ...hskEntry, source: 'hsk' }));
+  const v2Entry = await v2Promise;
   const entry = hskEntry ? enrichEntryWithV2({ ...hskEntry, source: 'hsk' }, v2Entry) : v2Entry;
   return entry ? withLearnerSenses(entry) : null;
 }

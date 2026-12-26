@@ -22,14 +22,13 @@ import {
   lookupEntry,
   lookupRelated,
   lookupSearch,
+  searchSources,
   prefetchDictionary,
 } from '../../utils/dictionaryClient';
 import {
   hasHanzi,
   levelLabel,
-  normalizePinyinQuery,
   normalizeTraditionalToSimplified,
-  stripDiacritics,
   type DictEntry,
   type DictSearchHit,
 } from '../../utils/dictionarySearch';
@@ -47,6 +46,7 @@ import {
 } from '../../utils/notebooksAndTopics';
 import { useReveal } from '../../hooks/useReveal';
 import { PinyinText } from '../lesson/LessonWordHero';
+import { lessonLookup, mergePreview, sameReading } from './lessonLookup';
 import { DictionarySearchBar } from './DictionarySearchBar';
 import { lookupIntent, type TextIntent } from '../../utils/lookupIntent';
 import type { TranslationDirection } from '../../utils/sentenceTranslation';
@@ -120,83 +120,6 @@ function entryToSlide(entry: DictEntry, index: number): VocabSlide | null {
   );
 }
 
-/** Ưu tiên từ vựng trong bài học do giáo viên soạn (src/data/chineseData.ts) lên đầu kết quả khớp. */
-function mergeLessonSlidesFirst(
-  term: string,
-  found: DictSearchHit[],
-  slides: VocabSlide[]
-): DictSearchHit[] {
-  const cleanTerm = term.trim();
-  if (!cleanTerm || slides.length === 0) return found;
-  const simpTerm = normalizeTraditionalToSimplified(cleanTerm);
-  const plainTerm = stripDiacritics(cleanTerm).replace(/\s+/g, ' ').trim();
-  const pyTerm = normalizePinyinQuery(cleanTerm).replace(/\s+/g, '');
-
-  const lessonHits: DictSearchHit[] = [];
-  const lessonHanziSet = new Set<string>();
-
-  for (const slide of slides) {
-    const slideHanzi = getCanonicalHanzi(slide.hanzi);
-    if (!slideHanzi || lessonHanziSet.has(slideHanzi)) continue;
-    const slidePy = normalizePinyinQuery(slide.pinyin || '').replace(/\s+/g, '');
-    const slideVi = stripDiacritics(slide.meaning || '');
-    const slideHv = stripDiacritics(slide.hanViet || '');
-
-    let matchScore = 0;
-    let matchedOn: DictSearchHit['matchedOn'] = 'hanzi';
-    if (hasHanzi(cleanTerm)) {
-      if (slideHanzi === cleanTerm || slideHanzi === simpTerm) {
-        matchScore = 15000;
-      }
-    } else if (plainTerm.length >= 2) {
-      if (slidePy && slidePy === pyTerm) {
-        matchScore = 13000;
-        matchedOn = 'pinyin';
-      } else if (slideHv && slideHv === plainTerm) {
-        matchScore = 12500;
-        matchedOn = 'hanViet';
-      } else if (slideVi && (slideVi === plainTerm || slideVi.split(/[;,/]/).some((s) => s.trim() === plainTerm))) {
-        matchScore = 12000;
-        matchedOn = 'meaning';
-      }
-    }
-
-    if (matchScore === 0) continue;
-    const existingHit = found.find((h) => getCanonicalHanzi(h.entry.hanzi) === slideHanzi);
-    const levelMatch = /(\d)/.exec(slide.hskLevel || '');
-    const levelNum = levelMatch ? Number(levelMatch[1]) : existingHit?.entry.level ?? 1;
-
-    lessonHanziSet.add(slideHanzi);
-    lessonHits.push({
-      entry: {
-        ...(existingHit?.entry || {
-          hanzi: slideHanzi,
-          pinyin: slide.pinyin || '',
-          hanViet: slide.hanViet || '',
-          level: levelNum,
-          meaning: slide.meaning || '',
-          pos: slide.partOfSpeech ? [slide.partOfSpeech] : [],
-          radical: '',
-          frequency: 0,
-          traditional: '',
-        }),
-        hanzi: slideHanzi,
-        pinyin: slide.pinyin || existingHit?.entry.pinyin || '',
-        hanViet: slide.hanViet || existingHit?.entry.hanViet || '',
-        meaning: slide.meaning || existingHit?.entry.meaning || '',
-        level: levelNum,
-        source: 'lesson',
-      },
-      score: matchScore,
-      matchedOn,
-    });
-  }
-
-  if (lessonHits.length === 0) return found;
-  const rest = found.filter((h) => !lessonHanziSet.has(getCanonicalHanzi(h.entry.hanzi)));
-  return [...lessonHits, ...rest];
-}
-
 export function DictionaryStudio({
   slides,
   onAddSlides,
@@ -242,6 +165,7 @@ export function DictionaryStudio({
   const [tatoebaExamples, setTatoebaExamples] = useState<WordExample[]>([]);
   const [recent, setRecent] = useState<string[]>(() => loadRecentLookups());
   const [cursor, setCursor] = useState(0);
+  const [retry, setRetry] = useState(0);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [missingVoice, setMissingVoice] = useState(false);
@@ -281,20 +205,21 @@ export function DictionaryStudio({
 
   const openWord = useCallback((entry: DictEntry | null) => {
     if (!entry) return;
+    openFirst.current = false;
     setSelected(entry);
     setRecent(rememberLookup(entry.hanzi));
     setNotice(null);
     wordRequest.current++;
   }, []);
 
-  // Snapshot lesson matches when a lookup completes. Saving a card updates
-  // its badge, but must not restart the search or close the current detail.
-  const includeLessons = useEffectEvent((found: DictSearchHit[]) =>
-    levels.length === 0 ? mergeLessonSlidesFirst(term, found, slides) : found
-  );
+  // A flashcard save can replace slides during a search. Do not restart a
+  // pending lookup or move the result the learner is about to select.
+  const findLessonWords = useMemo(() => lessonLookup(slides), [slides]);
+  const lessonMatches = useEffectEvent((text: string) => findLessonWords(text));
 
   useEffect(() => {
     const token = ++requestRef.current;
+    setCursor(0);
     setLookupFailed(false);
     if (!term || !isWord || composing) {
       setHits([]);
@@ -302,32 +227,48 @@ export function DictionaryStudio({
       return;
     }
     setBusy(true);
-    setHits([]);
-    const timer = window.setTimeout(() => {
-      lookupSearch(term, { levels, limit: 40 })
-        .then((found) => {
-          if (token !== requestRef.current) return;
-          const results = includeLessons(found);
-          const input = inputRef.current;
-          if (!openFirst.current && input && document.activeElement === input && window.matchMedia('(max-width: 1023px)').matches) {
-            input.scrollIntoView({ block: 'start', behavior: 'instant' });
-          }
-          setHits(results);
-          if (openFirst.current) openWord(results[0]?.entry ?? null);
-          setCursor(0);
-        })
-        .catch(() => {
-          if (token === requestRef.current) setLookupFailed(true);
-        })
-        .finally(() => {
-          if (token === requestRef.current) {
-            openFirst.current = false;
-            setBusy(false);
-          }
+    let preview = levels.length ? [] : lessonMatches(term);
+    setHits(preview);
+    const input = inputRef.current;
+    if (input && document.activeElement === input && window.matchMedia('(max-width: 1023px)').matches) {
+      input.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await searchSources(term, { levels, limit: 40 }, hsk => {
+          if (token !== requestRef.current || preview.length || !hasHanzi(term)) return;
+          // Only direct matches may precede the full ranking. A prefix hit
+          // must never be automatically opened in place of the requested word.
+          const exact = hsk.find(h => h.entry.hanzi === normalizeTraditionalToSimplified(term));
+          if (!exact) return;
+          preview = [exact];
+          setHits(preview);
+          if (openFirst.current) openWord(exact.entry);
         });
+        if (token !== requestRef.current) return;
+        const results = mergePreview(preview, result.hits);
+        setHits(results);
+        setLookupFailed(result.incomplete);
+        if (openFirst.current) openWord(results[0]?.entry ?? null);
+        else if (preview.length) {
+          setSelected(current => current && preview.some(h => h.entry === current)
+            ? results.find(h => sameReading(h.entry, current))?.entry ?? current : current);
+        }
+      } catch {
+        if (token === requestRef.current) setLookupFailed(true);
+      } finally {
+        if (token === requestRef.current) {
+          openFirst.current = false;
+          setBusy(false);
+        }
+      }
     }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [query, levels, isWord, composing, term, openWord]);
+    return () => {
+      window.clearTimeout(timer);
+      requestRef.current++;
+    };
+  }, [query, levels, isWord, composing, term, openWord, retry]);
 
   useEffect(() => {
     let active = true;
@@ -339,7 +280,7 @@ export function DictionaryStudio({
       }).catch(() => {});
     }
     return () => { active = false; };
-  }, [selected]);
+  }, [selected?.hanzi]);
 
   const openByHanzi = useCallback((hanzi: string) => {
     const clean = normalizeTraditionalToSimplified(hanzi.trim());
@@ -348,7 +289,16 @@ export function DictionaryStudio({
     setSelected(null);
     openFirst.current = false;
     setLookup({ value: clean, preference: 'word' });
-    lookupEntry(clean).then(entry => {
+    let early: DictEntry | undefined;
+    lookupEntry(clean, entry => {
+      if (wordRequest.current !== request) return;
+      early = entry;
+      openWord(entry);
+    }).then(entry => {
+      if (early) {
+        if (entry) setSelected(current => current === early ? entry : current);
+        return;
+      }
       if (wordRequest.current !== request) return;
       if (entry) openWord(entry);
       else inputRef.current?.focus();
@@ -383,8 +333,9 @@ export function DictionaryStudio({
       inputRef.current?.blur();
       setVideo(term);
     } else if (isWord) {
-      if (busy) openFirst.current = true;
-      else openWord(hits[cursor]?.entry || hits[0]?.entry || null);
+      if (hits.length) openWord(hits[cursor]?.entry ?? hits[0].entry);
+      else if (busy) openFirst.current = true;
+      else if (lookupFailed) setRetry(n => n + 1);
     } else {
       setLookup(prev => ({ ...prev, submission: (prev.submission || 0) + 1 }));
     }
@@ -565,6 +516,8 @@ export function DictionaryStudio({
   };
 
   const toggleLevel = (level: number | null) => {
+    openFirst.current = false;
+    wordRequest.current++;
     if (level === null) {
       setLevels([]);
       return;
@@ -573,7 +526,7 @@ export function DictionaryStudio({
   };
 
   function backToResults() {
-    const index = hits.findIndex(hit => hit.entry === selected);
+    const index = hits.findIndex(hit => selected && sameReading(hit.entry, selected));
     flushSync(() => {
       setSelected(null);
       if (index >= 0) setCursor(index);
@@ -760,9 +713,16 @@ export function DictionaryStudio({
         </p>
       )}
 
-      {isWord && <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      {isWord && <div className={`grid gap-6 ${term && !selected ? 'lg:max-w-3xl lg:mx-auto w-full' : 'lg:grid-cols-[340px_minmax(0,1fr)]'}`}>
         {/* Kết quả tra */}
         <div className={`min-w-0 space-y-3 ${selected ? 'hidden lg:block' : ''}`}>
+          {term && lookupFailed && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface p-3 text-sm text-ink">
+              <span>{hits.length ? 'Chưa tải đủ dữ liệu. Bạn vẫn có thể xem các từ bên dưới.' : 'Chưa tải được từ điển. Kiểm tra kết nối rồi thử lại.'}</span>
+              <button type="button" data-testid="dictionary-retry" className="min-h-11 rounded-xl bg-primary-soft px-3 font-semibold text-primary-text cursor-pointer"
+                onClick={() => setRetry(n => n + 1)}>Thử lại</button>
+            </div>
+          )}
           {query.trim() ? (
             hits.length > 0 ? (
               <ul ref={resultsRef} className="dictionary-hit-list space-y-2" data-testid="dictionary-results">
@@ -863,14 +823,19 @@ export function DictionaryStudio({
                 })}
               </ul>
             ) : (
-              !busy && (
+              !busy && !lookupFailed && (
                 <p
                   data-testid="dictionary-empty"
                   className="rounded-2xl border border-border bg-surface p-4 text-sm text-ink-muted"
                 >
-                  {lookupFailed ? 'Chưa tải được dữ liệu tra cứu. Hãy kiểm tra kết nối rồi tra lại.'
-                    : <>Không tìm thấy từ nào khớp “{query.trim()}”. Thử gõ pinyin không dấu, số thanh điệu
-                      (ci2dian3), âm Hán Việt hoặc bớt bộ lọc cấp HSK.</>}
+                  {levels.length ? <>
+                    Không tìm thấy “{term}” trong các cấp đã chọn.
+                    <button type="button" data-testid="dictionary-clear-levels" onClick={() => toggleLevel(null)}
+                      className="mt-2 block min-h-11 rounded-xl bg-primary-soft px-3 font-semibold text-primary-text cursor-pointer">
+                      Tra ở tất cả cấp HSK
+                    </button>
+                  </> : <>Không tìm thấy từ nào khớp “{term}”. Thử gõ pinyin không dấu, số thanh điệu
+                    (ci2dian3) hoặc âm Hán Việt.</>}
                 </p>
               )
             )
@@ -1095,7 +1060,7 @@ export function DictionaryStudio({
                 />
               </Suspense>
             </>
-          ) : (
+          ) : term ? null : (
             <div className="space-y-6">
               {/* 8 Curated Topic Vocabulary Decks — single-elevation editorial cards (no nested card-in-card) */}
               <section data-testid="dictionary-topic-decks" className="space-y-3">
