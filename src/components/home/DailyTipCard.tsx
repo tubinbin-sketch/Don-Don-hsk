@@ -13,36 +13,43 @@ export function DailyTipCard() {
       aria-labelledby="daily-tip-heading"
       data-testid="home-daily-tip-card"
       data-skill="grammar"
-      className="skill-card overflow-hidden rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card) animate-rise-in"
+      className="skill-card overflow-clip rounded-2xl bg-surface border border-border p-5 shadow-(--ds-shadow-card)"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="daily-tip-header">
         <h2 id="daily-tip-heading" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-          <Lightbulb className="w-4 h-4 skill-text" aria-hidden="true" />
+          <Lightbulb size={16} className="skill-text" aria-hidden="true" />
           Mẹo hằng ngày
         </h2>
-        <div className="flex items-center gap-1 text-xs text-ink-subtle">
-          <button type="button" onClick={() => step(-1)} aria-label="Mẹo trước" className="w-8 h-8 grid place-items-center rounded-full hover:bg-surface-2 cursor-pointer">
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+        <div className="daily-tip-controls">
+          <button type="button" onClick={() => step(-1)} aria-label="Mẹo trước">
+            <ChevronLeft size={18} aria-hidden="true" />
           </button>
           <span data-testid="daily-tip-counter">{index + 1}/{DAILY_TIPS.length}</span>
-          <button type="button" onClick={() => step(1)} aria-label="Mẹo sau" className="w-8 h-8 grid place-items-center rounded-full hover:bg-surface-2 cursor-pointer">
-            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          <button type="button" onClick={() => step(1)} aria-label="Mẹo sau">
+            <ChevronRight size={18} aria-hidden="true" />
           </button>
         </div>
       </div>
-      <p className="mt-2 text-sm font-semibold skill-text">{tip.title}</p>
-      <p className="mt-1 text-sm text-ink-muted leading-relaxed">{tip.body}</p>
-      {tip.zh && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-2/80 p-3">
-          <div>
-            <p lang="zh-CN" className="font-hanzi text-lg text-ink">{tip.zh}</p>
-            {tip.pinyin && <p className="text-xs skill-text">{tip.pinyin}</p>}
-          </div>
-          <button type="button" onClick={() => speakChinese(tip.zh!)} aria-label={`Nghe ${tip.zh}`} className="w-9 h-9 rounded-full skill-chip hover:opacity-80 grid place-items-center cursor-pointer">
-            <Volume2 className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <div className="mt-2" aria-live="polite" aria-atomic="true">
+        <h3 className="font-semibold skill-text">{tip.title}</h3>
+        <p className="mt-1 text-sm text-ink-muted leading-relaxed">{tip.body}</p>
+      </div>
+      {tip.examples?.map(({ zh, pinyin, vi }) => (
+        <button
+          key={zh}
+          type="button"
+          className="daily-tip-example"
+          onClick={() => speakChinese(zh)}
+        >
+          <span className="min-w-0">
+            <span className="sr-only">Nghe </span>
+            <span lang="zh-Hans" className="block font-hanzi text-xl font-semibold">{zh}</span>
+            <span lang="zh-Latn-pinyin" className="block skill-text font-medium">{pinyin}</span>
+            <span className="block mt-1">{vi}</span>
+          </span>
+          <Volume2 size={18} className="skill-text" aria-hidden="true" />
+        </button>
+      ))}
     </section>
   );
 }

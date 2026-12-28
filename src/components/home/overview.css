@@ -56,7 +56,7 @@
   font-weight: 600;
   color: var(--leaf);
 }
-.overview-actions { display: flex; gap: .6rem; align-items: center; }
+.overview-actions { display: flex; flex: none; gap: .6rem; align-items: center; }
 .overview-closet, .overview-progress {
   flex-shrink: 0; padding-inline: .75rem; min-height: 44px;
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
@@ -317,8 +317,34 @@ html[data-theme="classic"] .overview-mascot img { filter: brightness(.8) saturat
 @container (width < 42rem) {
   .overview-secondary .picture-navigation { width: 100%; gap: .4rem; }
 }
-.overview-more { border-top: 1px solid var(--line); padding-block: 1rem; }
-.overview-more summary { min-height: 44px; line-height: 2.75; font-weight: 600; }
+.overview-more { border-top: 1px solid var(--line); padding-block: 1rem; scroll-margin-top: 4rem; }
+.overview-more summary {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  min-height: 44px; padding-block: .6rem; font-weight: 600; line-height: 1.4;
+  list-style: none; text-wrap: balance;
+}
+.overview-more summary::-webkit-details-marker { display: none; }
+.overview-more summary svg { color: var(--leaf); }
+.overview-more[open] summary svg { transform: rotate(180deg); }
+.overview-more summary:focus-visible { outline: 3px solid var(--token-focus); outline-offset: 2px; }
+.daily-tip-header, .daily-tip-controls, .daily-tip-example { display: flex; align-items: center; }
+.daily-tip-header { flex-wrap: wrap; justify-content: space-between; gap: .3rem .5rem; }
+.daily-tip-controls { color: var(--quiet); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.daily-tip-controls span { min-width: 5ch; text-align: center; }
+.daily-tip-controls button {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+}
+.daily-tip-controls button:hover { background: var(--token-surface-2); color: var(--leaf); }
+.daily-tip-example {
+  justify-content: space-between; gap: .65rem; padding: .75rem; margin-top: .75rem;
+  width: 100%; border-radius: 1rem; background: var(--token-surface-2);
+  text-align: left; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere;
+}
+.daily-tip-example:hover { box-shadow: inset 0 0 0 1px var(--skill-fg); }
+@container (width < 21rem) {
+  .overview-more .skill-card { padding: 1rem; }
+  .daily-tip-controls { flex: auto; justify-content: space-between; }
+}
 .overview-practice button:hover { color: var(--token-primary-text); }
 .overview :is(.overview-picture header a, .overview-back):hover { text-decoration: underline; text-underline-offset: .25rem; }
 @media (prefers-reduced-motion: no-preference) {

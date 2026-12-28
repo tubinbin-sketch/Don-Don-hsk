@@ -6,6 +6,7 @@ import { STARTER_DECK } from './starterDeck';
 import { sceneWord, sceneWords } from '../components/toys/sceneWords';
 import { objects } from '../components/toys/collection';
 import { dailyHanzi } from '../components/home/DailyHanziCard';
+import { DAILY_TIPS } from '../data/dailyTips';
 import { offlineRecordings } from './recordingCatalog';
 import {
   LESSON_VOICES, cancelChineseSpeech, getIsSpeaking, guessVoiceGender, lessonRecording,
@@ -56,6 +57,22 @@ test('Mỗi thành ngữ hằng ngày có bản đọc riêng dùng được v�
   assert.ok(clips.size >= 10);
   assert.equal(month.find(day => day.idiom === '爱不释手')?.idiomPinyin, 'ài bú shì shǒu');
   assert.equal(month.find(day => day.idiom === '光阴似箭')?.idiomPinyin, 'guāng yīn sì jiàn');
+});
+
+test('Ví dụ trong mẹo học có nghĩa tiếng Việt, pinyin và bản đọc lưu được ngoại tuyến', () => {
+  const examples = DAILY_TIPS.flatMap(tip => tip.examples ?? []);
+  assert.ok(examples.length >= 10);
+  for (const { zh, vi, pinyin } of examples) {
+    assert.ok(vi.trim() && pinyin.trim(), zh);
+    for (const { id } of LESSON_VOICES) {
+      const path = lessonRecording(zh, id);
+      assert.ok(path && offlineRecordings.includes(path), zh);
+      assert.ok(statSync('public' + path.split('?')[0]).size > 1000);
+    }
+  }
+  assert.equal(examples.find(e => e.zh === '一个')?.pinyin, 'yí gè');
+  assert.equal(examples.find(e => e.zh === '一天')?.pinyin, 'yì tiān');
+  assert.notEqual(lessonRecording('一个'), lessonRecording('一天'));
 });
 
 test('device voices are Mandarin and the female label is unambiguous', () => {

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChartNoAxesColumn, ChevronRight, ClipboardList, LogIn, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardList, LogIn, Trophy, Users } from 'lucide-react';
 import { PicturePreview } from './home/PicturePreview';
+import { useSectionAnchor } from '../hooks/useSectionAnchor';
 import './home/overview.css';
 import { VocabSlide } from '../data/chineseData';
 import { UserProfile } from './AuthModal';
@@ -140,6 +141,7 @@ export function HomeDashboard({
   const [params, setParams] = useSearchParams();
   const view = params.has('tranh') ? 'pictures' : params.get('muc') === 'gia-su' ? 'tutor' : params.get('muc') === 'tien-do' ? 'progress' : 'today';
   const previousView = React.useRef(view);
+  useSectionAnchor('meo-hoc', view === 'pictures');
   // These views share a route. Changing cards inside the reader must not reset scroll.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -325,8 +327,8 @@ export function HomeDashboard({
         <div id="home-pictures">
           <PictureWordCard wide slides={slides} onAddSlides={onAddSlides} />
         </div>
-        <details className="overview-more">
-          <summary>Chữ Hán và mẹo học hôm nay</summary>
+        <details className="overview-more" id="meo-hoc">
+          <summary>Chữ Hán và mẹo học hôm nay <ChevronDown size={18} aria-hidden="true" /></summary>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             <DailyHanziCard />
             <DailyTipCard />

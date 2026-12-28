@@ -28,3 +28,7 @@ The idiom-* tracks are the ten daily idioms in the sidebar and picture
 library. They use the same local MeloTTS voice, recorded as whole phrases
 with connected tones for 不 and 一 and the contextual reading sì for 似
 in 光阴似箭. They are available in both voice packs.
+
+The six tip-* tracks use local MeloTTS Mandarin for complete phrases in
+src/data/dailyTips.ts, including unstressed le, de and ma. The examples
+不是, 一个, 一天 and 你好 reuse dict-not, dict-one, dict-day and hello.

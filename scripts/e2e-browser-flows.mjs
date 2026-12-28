@@ -779,6 +779,19 @@ async function runE2EFlows() {
     assert.equal(await page.locator('.picture-word-hanzi').innerText(), second);
     await page.getByRole('button', { name: 'Xem tranh tiếp theo' }).click();
     await page.getByRole('button', { name: 'Xem nghĩa', exact: true }).click();
+    const dailySummary = page.locator('#meo-hoc summary');
+    await dailySummary.press('Enter');
+    const dailyHanzi = page.getByTestId('home-daily-hanzi');
+    await dailyHanzi.getByRole('button', { name: /^Nghe thành ngữ/ }).evaluate(el =>
+      el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    assert.equal(await dailyHanzi.evaluate(el => el.scrollTop), 0);
+    const tipCounter = page.getByTestId('daily-tip-counter');
+    const originalTip = await tipCounter.innerText();
+    await page.getByRole('button', { name: 'Mẹo sau', exact: true }).press('Enter');
+    assert.notEqual(await tipCounter.innerText(), originalTip);
+    await page.getByRole('button', { name: 'Mẹo trước', exact: true }).click();
+    assert.equal(await tipCounter.innerText(), originalTip);
+    await dailySummary.press('Enter');
     await page.getByTestId('home-back').click();
     await page.setViewportSize({ width: 375, height: 812 });
     await page.getByTestId('mobile-open-binbin-btn').click();
@@ -794,6 +807,8 @@ async function runE2EFlows() {
     await quickLookup.press('Escape');
     await quickResults.waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.ok(await page.getByTestId('home-progress-link').evaluate(link =>
+      link.getBoundingClientRect().right <= link.closest('header').getBoundingClientRect().right + 1));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByTestId('home-progress-link').click();
     console.log('   ✓ Tổng quan: 3 bài luyện, sửa mục tiêu, mở thẻ tranh và xem tiến độ.');

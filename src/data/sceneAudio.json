@@ -139,5 +139,11 @@
   "花好月圆": "idiom-07",
   "马到成功": "idiom-08",
   "良师益友": "idiom-09",
-  "光阴似箭": "idiom-10"
+  "光阴似箭": "idiom-10",
+  "我吃了饭。": "tip-le",
+  "一个人": "tip-person",
+  "跑得很快": "tip-de",
+  "你忙吗？": "tip-question",
+  "我在家看书。": "tip-location",
+  "我明天去北京。": "tip-time"
 }

@@ -35,7 +35,7 @@ export function IdiomAudioButton({ idiom, className }: { idiom: string; classNam
 export function DailyHanziCard() {
   const c = dailyHanzi();
   return (
-    <section data-skill="write" data-testid="home-daily-hanzi" className="skill-card relative overflow-hidden rounded-3xl border border-border bg-surface p-5" aria-label="Mỗi ngày một chữ">
+    <section data-skill="write" data-testid="home-daily-hanzi" className="skill-card relative overflow-clip rounded-2xl border border-border bg-surface p-5" aria-label="Mỗi ngày một chữ">
       <span aria-hidden="true" lang="zh-CN" className="cn-watermark -right-4 -bottom-8 text-[10rem]">{c.hanzi}</span>
       <p className="cn-eyebrow"><span lang="zh-CN">每日一字</span><span aria-hidden="true">·</span><span>Mỗi ngày một chữ</span></p>
       <div className="relative mt-3 flex items-center gap-4">

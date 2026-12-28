@@ -1,6 +1,7 @@
 import { currentFirebaseUid } from '../firebaseClient';
 import { readJourney } from '../utils/journeyStore';
 import { OfflinePack } from './OfflinePack';
+import { useSectionAnchor } from '../hooks/useSectionAnchor';
 import { LessonVoicePicker } from './lesson/LessonVoicePicker';
 import {
   cancelChineseSpeech, getPreferredSpeechRate, getSpeechGeneration,
@@ -149,6 +150,7 @@ export function ProfileSettingsPage({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const isProfile = mode === 'profile';
+  useSectionAnchor('hoc-ngoai-tuyen', !isProfile);
   // Mục tiêu số từ ôn: cùng một giá trị với nút 5/10/20 trên trang Tổng quan.
   const [wordGoal, setWordGoal] = useState<DailyGoalTarget>(() => getDailyStudyProgress().dailyGoal);
   useEffect(() => {
@@ -564,7 +566,7 @@ export function ProfileSettingsPage({
           </Card>
 
           {!isProfile && (
-            <div id="hoc-ngoai-tuyen" className="scroll-mt-20 space-y-5">
+            <div id="hoc-ngoai-tuyen" tabIndex={-1} role="region" aria-label="Học ngoại tuyến" className="scroll-mt-20 space-y-5 rounded-2xl">
               <OfflinePack />
             </div>
           )}
