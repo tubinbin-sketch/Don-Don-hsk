@@ -31,6 +31,16 @@ export interface WelcomeCenterProps {
 
 const GOALS: DailyGoalTarget[] = [5, 10, 20];
 
+function DailyProgress({ label, value, goal, unit }: { label: string; value: number; goal: number; unit: 'từ' | 'phút' }) {
+  const current = Math.min(goal, Math.max(0, value));
+  return (
+    <div className="overview-track" role="progressbar" aria-label={label} aria-valuemin={0}
+      aria-valuemax={goal} aria-valuenow={current} aria-valuetext={`${value} trên ${goal} ${unit}`}>
+      <div style={{ transform: 'scaleX(' + current / goal + ')' }} />
+    </div>
+  );
+}
+
 export function WelcomeCenter({
   greeting, name, currentLevel, streakDays, freezeCards, reviewedToday, dailyGoal,
   stepIndex, onSelectGoal, minutesToday, goalMinutes, openPlan, primaryAction, mood, lesson, onRename, progressLink,
@@ -45,7 +55,6 @@ export function WelcomeCenter({
   const renameButton = useRef<HTMLButtonElement>(null);
   const showMinutes = typeof minutesToday === 'number' && typeof goalMinutes === 'number' && goalMinutes > 0;
   const done = reviewedToday >= dailyGoal;
-  const goalLabel = done ? 'Đã đạt mục tiêu từ hôm nay' : `Mục tiêu từ ôn hôm nay · ${reviewedToday}/${dailyGoal}`;
   const pose = curious ? 'think' : done || mood === 'winning' || mood === 'cheering' ? 'cheer'
     : reviewedToday || minutesToday || mood === 'studying' ? 'study' : 'hello';
   const slide = lesson?.slide;
@@ -76,10 +85,22 @@ export function WelcomeCenter({
               </button>
             )}
           </h1>
-          <p><span lang="zh-Hans" className="font-hanzi">{greeting.zh}</span> · {greeting.pinyin}</p>
+          <div className="overview-greeting">
+            <p><span lang="zh-Hans" className="font-hanzi">{greeting.zh}</span> · <span lang="zh-Latn-pinyin">{greeting.pinyin}</span></p>
+            {streakDays > 0 && <span data-testid="home-welcome-streak"><Flame size={16}/> {streakDays} ngày liên tiếp</span>}
+            {freezeCards > 0 && <span title="Thẻ giữ chuỗi"><Snowflake size={16}/><span className="sr-only">Thẻ giữ chuỗi</span>{freezeCards}</span>}
+          </div>
         </div>
-        {progressLink}
+        <div className="overview-actions">
+          <button type="button" className="overview-closet" aria-haspopup="dialog"
+            title={'Tủ đồ · ' + passport.coins + ' xu'} aria-label={'Tủ đồ · ' + passport.coins + ' xu'}
+            onClick={() => setCloset(true)}>
+            <Shirt size={18} aria-hidden="true"/><span>Tủ đồ</span><span>{passport.coins} xu</span>
+          </button>
+          {progressLink}
+        </div>
       </header>
+      {closet && <DonDonCloset close={() => setCloset(false)}/>}
       {draft !== null && (
         <form className="overview-name" onSubmit={event => {
           event.preventDefault();
@@ -114,6 +135,8 @@ export function WelcomeCenter({
                 </div>
               </div>
             ) : <p className="my-5">Thêm từ đầu tiên vào bộ từ của bạn.</p>}
+          </div>
+          <div className="overview-route">
             {stepIndex !== undefined && (
               <ol className="overview-steps" aria-label="Các bước luyện từ">
                 {steps.map((step, index) => (
@@ -139,10 +162,6 @@ export function WelcomeCenter({
             aria-label="Gợi ý từ DonDon" aria-expanded={curious}>
             <ProgressiveImage src={passport.outfit && !curious ? '/models/' + outfits[passport.outfit].model + '.webp' : `/illustrations/words/${pose}.webp`} alt="" loading="eager" fetchPriority="high" />
           </button>
-          <button type="button" className="don-coins" aria-haspopup="dialog" onClick={() => setCloset(true)}>
-            <Shirt size={16} aria-hidden="true"/> Tủ đồ · {passport.coins} xu
-          </button>
-          {closet && <DonDonCloset close={() => setCloset(false)}/>}
         </div>
         {slide && hasExample && (
           <div className="overview-example" id="overview-example" hidden={!exampleOpen}>
@@ -156,30 +175,37 @@ export function WelcomeCenter({
             {slide.exampleMeaning && <p>{slide.exampleMeaning}</p>}
           </div>
         )}
-        {curious && <p className="overview-tip" role="status">Thử nghe câu mẫu rồi nhắc lại trước khi xem nghĩa nhé.</p>}
+        {curious && <p className="overview-tip" role="status">{hasExample
+          ? 'Thử nghe câu mẫu rồi nhắc lại trước khi xem nghĩa nhé.'
+          : 'Mỗi ngày luyện vài từ, bạn sẽ nhớ lâu hơn.'}</p>}
         <div className="overview-goals" onKeyDown={event => { if (editingGoal && event.key === 'Escape') closeGoal(); }}>
           <div className="overview-metrics">
-            <button type="button" ref={goalButton} aria-expanded={editingGoal} data-testid="home-edit-goal"
-              onClick={() => setEditingGoal(!editingGoal)}>
-              {done ? <Check size={18}/> : <Target size={18}/>}
-              <span className="overview-goal-full" data-testid="home-welcome-goal">{goalLabel}</span>
-              <span className="overview-goal-short">{done ? 'Đạt mục tiêu' : `Mục tiêu ${reviewedToday}/${dailyGoal} từ`}</span>
-              <span className="sr-only">Đổi mục tiêu từ ôn</span>
-              <ChevronDown size={16} />
-            </button>
-            <div role="progressbar" aria-label="Tiến độ mục tiêu từ ôn hôm nay" aria-valuemin={0}
-              aria-valuemax={dailyGoal} aria-valuenow={Math.min(reviewedToday, dailyGoal)}>
-              <div style={{ transform: `scaleX(${Math.min(1, reviewedToday / dailyGoal)})` }} />
+            <div className="overview-target">
+              <button type="button" ref={goalButton} aria-expanded={editingGoal} data-testid="home-edit-goal"
+                title={done ? 'Đã đạt mục tiêu từ hôm nay' : `Mục tiêu từ ôn hôm nay · ${reviewedToday}/${dailyGoal}`}
+                onClick={() => setEditingGoal(!editingGoal)}>
+                {done ? <Check size={18}/> : <Target size={18}/>}
+                <span className="overview-target-label">{done ? 'Đã đạt' : 'Ôn từ'}</span>
+                <span data-testid="home-welcome-goal">{reviewedToday}/{dailyGoal} từ</span>
+                <span className="sr-only">{done ? 'Đã đạt mục tiêu từ hôm nay. ' : ''}Đổi mục tiêu từ ôn</span>
+                <ChevronDown size={16} />
+              </button>
+              <DailyProgress label="Tiến độ mục tiêu từ ôn hôm nay" value={reviewedToday} goal={dailyGoal} unit="từ"/>
             </div>
-            {showMinutes && <button type="button" aria-haspopup="dialog" data-testid="home-day-plan"
-              title="Kế hoạch hôm nay" onClick={() => { setEditingGoal(false); openPlan?.(); }}>
-              <Clock size={16}/><span className="sr-only">Kế hoạch hôm nay · </span>
-              <span data-testid="home-welcome-minutes">{minutesToday}/{goalMinutes} phút</span><ChevronDown size={14}/>
-            </button>}
-            {streakDays > 0 && <span data-testid="home-welcome-streak"><Flame size={17}/> {streakDays} ngày liên tiếp</span>}
-            {freezeCards > 0 && <span title="Thẻ giữ chuỗi"><Snowflake size={16}/> {freezeCards}</span>}
+            {showMinutes && <div className="overview-target overview-time">
+              <button type="button" aria-haspopup="dialog" data-testid="home-day-plan"
+                title="Kế hoạch hôm nay" onClick={() => { setEditingGoal(false); openPlan?.(); }}>
+                {minutesToday >= goalMinutes ? <Check size={18}/> : <Clock size={18}/>}
+                <span className="overview-target-label">Thời gian học</span>
+                <span className="sr-only">Kế hoạch hôm nay · </span>
+                <span data-testid="home-welcome-minutes">{minutesToday}/{goalMinutes} phút</span>
+                <ChevronDown size={16}/>
+              </button>
+              <DailyProgress label="Tiến độ thời gian học hôm nay" value={minutesToday} goal={goalMinutes} unit="phút"/>
+            </div>}
           </div>
           {editingGoal && <div className="overview-goal-picker" role="group" aria-label="Chọn mục tiêu từ mỗi ngày">
+            <span>Mục tiêu mỗi ngày</span>
             {GOALS.map(g => (
               <button key={g} type="button" onClick={() => { onSelectGoal(g); closeGoal(); }}
                 aria-pressed={g === dailyGoal} data-testid={`welcome-goal-btn-${g}`}>{g} từ</button>

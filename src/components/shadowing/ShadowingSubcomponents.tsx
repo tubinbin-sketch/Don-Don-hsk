@@ -170,7 +170,7 @@ export const AdaptiveShadowingToolbar: React.FC<{
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hiển thị gạch chân HSK">
             <span className="text-xs font-semibold text-ink-muted mr-1">Gạch chân HSK:</span>
             {([
-              ['all', 'HSK 1→9'],
+              ['all', 'Tất cả các cấp'],
               ['target-and-above', 'Từ cấp của tôi'],
               ['none', 'Ẩn'],
             ] as const).map(([val, label]) => (

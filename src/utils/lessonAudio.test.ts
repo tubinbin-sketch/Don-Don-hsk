@@ -5,6 +5,8 @@ import { generateContextualDialogue } from './hskStudyHelpers';
 import { STARTER_DECK } from './starterDeck';
 import { sceneWord, sceneWords } from '../components/toys/sceneWords';
 import { objects } from '../components/toys/collection';
+import { dailyHanzi } from '../components/home/DailyHanziCard';
+import { offlineRecordings } from './recordingCatalog';
 import {
   LESSON_VOICES, cancelChineseSpeech, getIsSpeaking, guessVoiceGender, lessonRecording,
   selectBestChineseVoice, setLessonVoice, speakChineseAsync,
@@ -38,6 +40,22 @@ test('Hai cảnh tương tác và chủ đề trái cây đều có âm thanh c�
   }
   assert.equal(lessonRecording('你好！'), '/voices/scenes/hello.mp3');
   assert.equal(lessonRecording('书', 'yunxi')?.startsWith('/voices/yunxi/'), true);
+});
+
+test('Mỗi thành ngữ hằng ngày có bản đọc riêng dùng được với cả hai gói giọng và khi ngoại tuyến', () => {
+  const month = Array.from({ length: 31 }, (_, i) => dailyHanzi(new Date(2026, 0, i + 1)));
+  const clips = new Set<string>();
+  for (const { idiom } of month) {
+    const path = lessonRecording(idiom, 'xiaoxiao');
+    assert.ok(path && statSync('public' + path).size > 1000, idiom);
+    assert.equal(lessonRecording(idiom, 'yunxi'), path);
+    assert.ok(offlineRecordings.includes(path), idiom);
+    clips.add(path);
+  }
+  assert.equal(clips.size, new Set(month.map(day => day.idiom)).size);
+  assert.ok(clips.size >= 10);
+  assert.equal(month.find(day => day.idiom === '爱不释手')?.idiomPinyin, 'ài bú shì shǒu');
+  assert.equal(month.find(day => day.idiom === '光阴似箭')?.idiomPinyin, 'guāng yīn sì jiàn');
 });
 
 test('device voices are Mandarin and the female label is unambiguous', () => {

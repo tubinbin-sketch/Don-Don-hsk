@@ -295,7 +295,7 @@ export function LessonWordHero({
 
   useLayoutEffect(() => {
     if (openIdx === null) return;
-    const row = rowRef.current?.getBoundingClientRect();
+    const row = rowRef.current?.parentElement?.getBoundingClientRect();
     const tile = tileRefs.current[openIdx]?.getBoundingClientRect();
     if (!row || !tile) return;
     // The pop-up is centred under the row; place the arrow under the tile.
@@ -324,7 +324,7 @@ export function LessonWordHero({
   }, []);
 
   return (
-    <div className="lesson-word">
+    <div className="lesson-word" data-single={chars.length === 1 && showMeaning}>
       <div ref={rowRef} className="lesson-tiles relative inline-flex flex-col items-center">
         <div className="flex max-w-full flex-wrap items-end justify-center gap-2" data-testid="active-slide-hanzi-tiles">
           {chars.map((ch, idx) => {
@@ -409,17 +409,19 @@ export function LessonWordHero({
         )}
       </div>
 
-      {showPinyin && (
-        <PinyinText pinyin={slide.pinyin} toneColors={toneColors}
-          className={perCharPinyin ? 'sr-only' : 'block text-xl font-semibold'} testId="active-slide-pinyin" />
-      )}
-      {showMeaning && <p className="lesson-meaning" data-testid="active-slide-meaning">{slide.meaning.normalize('NFC')}</p>}
-      <div className="lesson-meta">
-        <span>{level}</span>
-        {showMeaning && partOfSpeech && <span>{partOfSpeech[0].toLocaleUpperCase('vi') + partOfSpeech.slice(1)}</span>}
-        {showMeaning && slide.hanViet && (
-          <span data-testid="active-slide-hanviet">Hán Việt <b>{slide.hanViet.toLocaleLowerCase('vi')}</b></span>
+      <div className="lesson-gloss">
+        {showPinyin && (
+          <PinyinText pinyin={slide.pinyin} toneColors={toneColors}
+            className={perCharPinyin ? 'sr-only' : 'block text-xl font-semibold'} testId="active-slide-pinyin" />
         )}
+        {showMeaning && <p className="lesson-meaning" data-testid="active-slide-meaning">{slide.meaning.normalize('NFC')}</p>}
+        <div className="lesson-meta">
+          <span>{level}</span>
+          {showMeaning && partOfSpeech && <span>{partOfSpeech[0].toLocaleUpperCase('vi') + partOfSpeech.slice(1)}</span>}
+          {showMeaning && slide.hanViet && (
+            <span data-testid="active-slide-hanviet">Hán Việt <b>{slide.hanViet.toLocaleLowerCase('vi')}</b></span>
+          )}
+        </div>
       </div>
     </div>
   );

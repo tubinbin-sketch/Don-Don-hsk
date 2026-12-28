@@ -1652,7 +1652,8 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
             }`}
           >
             <button type="button" data-testid={`${prefix}-cue-play-${idx}`}
-              className="font-mono text-xs font-bold text-primary-text bg-primary/10 min-h-10 px-2 rounded-lg shrink-0 cursor-pointer"
+              className="font-mono text-xs font-bold text-primary-text bg-surface border border-border hover:border-primary min-h-10 px-2 rounded-lg shrink-0 cursor-pointer"
+              aria-current={active ? 'time' : undefined}
               onClick={handleSeekAndPlayRow}>
               <span className="sr-only">Phát câu {idx + 1} từ </span>{formatMsTimestamp(cue.startMs)}
             </button>
@@ -2279,7 +2280,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                 data-testid="openquiz-refresh-recommendations-btn"
                 onClick={() => setRefreshSeed((s) => s + 1)}
                 disabled={feedLoading}
-                className="inline-flex items-center gap-1.5 min-h-8 rounded-xl liquid-glass-bar px-3 text-xs font-semibold text-primary hover:opacity-90 disabled:opacity-60 transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-9 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-primary-text enabled:hover:border-primary disabled:cursor-wait disabled:text-ink-muted transition-colors cursor-pointer shrink-0"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`}
@@ -2718,7 +2719,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                             lookupToken?.tokenIdx === idx
                               ? 'bg-primary-soft ring-1 ring-primary/45'
                               : isKaraokeActive
-                              ? 'bg-primary/20 ring-1 ring-primary/45 scale-105'
+                              ? 'bg-primary-soft ring-1 ring-primary/60 scale-105'
                               : 'hover:bg-primary-soft/50'
                           }`}
                           title="Bấm để tra từ 1 chạm & tạm dừng video"
@@ -2728,7 +2729,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                               <PinyinText
                                 pinyin={resolvedTokenPinyin}
                                 toneColors={false}
-                                className="mb-0.5 font-mono text-xs font-semibold text-ink-muted"
+                                className="mb-0.5 font-mono text-xs font-semibold !text-ink-muted"
                               />
                             </span>
                           )}

@@ -231,7 +231,7 @@ export function PomodoroTimer() {
         aria-label={
           active
             ? `Pomodoro: ${PHASE_LABELS[state.phase]}, còn ${clock}${state.status === 'paused' ? ', đang tạm dừng' : ''}`
-            : 'Mở đồng hồ Pomodoro'
+            : 'Hẹn giờ Pomodoro'
         }
         title="Đồng hồ Pomodoro"
         onClick={() => setOpen((v) => !v)}
@@ -239,7 +239,8 @@ export function PomodoroTimer() {
           active ? 'border-border bg-surface-2 lg-solid sm:pr-2.5' : 'border-transparent hover:border-border hover:bg-surface-2'
         }`}
       >
-        <TomatoIcon className="h-6 w-6" />
+        <TomatoIcon className="h-5 w-5" />
+        {!active && <span className="hidden xl:inline text-sm font-medium text-ink-muted">Hẹn giờ</span>}
         {active && (
           // Màn hình hẹp: chỉ hiện chấm báo đang chạy để thanh trên không chật.
           <span

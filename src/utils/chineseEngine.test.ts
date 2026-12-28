@@ -6,6 +6,7 @@ import {
   evaluateStrokeSimilarity,
   evaluateStrokeWithFeedback,
   createCustomVocabSlide,
+  getWritingCharacters,
   applyStudentSubmissionToRoster,
   awardStudentBonusPoints,
   generateBinBinSmartReply,
@@ -409,6 +410,19 @@ test('generateBinBinSmartReply Practical AI Copilot provides authentic collocati
   assert.ok(fixReply.sentenceCorrection);
   assert.equal(fixReply.sentenceCorrection.isAlreadyCorrect, false);
   assert.equal(fixReply.sentenceCorrection.correctedHanzi, '今天我感到非常温暖。');
+});
+
+test('recover imported writing cards and keep different readings of the same character', () => {
+  const sample = parseQuickSlideInput('明天', 26)!;
+  const restored = repairAndUpgradeSlide({ ...sample, characters: [], learned: true });
+  assert.deepEqual(restored.characters.map(c => c.char), ['明', '天']);
+  assert.equal(restored.learned, true);
+
+  const bank = getWritingCharacters('银行。', 'yín háng');
+  assert.deepEqual(bank.map(c => [c.char, c.pinyin]), [['银', 'yín'], ['行', 'háng']]);
+  const walking = getWritingCharacters('行', 'xíng', [bank[1]]);
+  assert.equal(walking[0].pinyin, 'xíng');
+  assert.equal(bank[1].pinyin, 'háng');
 });
 
 test('repairAndUpgradeSlide migrates legacy 既哦 to 既然 and preserves learned status', () => {

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RoomHeader } from '../ui/RoomHeader';
 import { useReveal } from '../../hooks/useReveal';
-import { ArrowLeft, ChevronRight, FileUp, Headphones, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileUp, Headphones, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import {
   HSK_VERSIONS,
   PERSONAL_LEVELS,
@@ -309,6 +309,48 @@ function sharedAudioType(file: File): string {
   return SHARED_TYPES.has(file.type) ? file.type : 'audio/mpeg';
 }
 
+function ExamFileField({ audio = false, disabled, selection, onChange }: {
+  audio?: boolean;
+  disabled: boolean;
+  selection: string;
+  onChange: (files: FileList | null) => void;
+}) {
+  const id = React.useId();
+  const input = React.useRef<HTMLInputElement>(null);
+  const Icon = audio ? Headphones : FileUp;
+  const action = audio ? 'Chọn tệp nghe' : 'Chọn tệp đề';
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex gap-2">
+        <label className="relative flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-2 px-2 text-sm font-semibold text-ink hover:border-primary focus-within:outline-2 focus-within:outline-focus has-disabled:opacity-60">
+          <Icon size={18} className="shrink-0 text-primary-text" aria-hidden="true"/>
+          {action}
+          <input ref={input} type="file" multiple={audio} disabled={disabled}
+            accept={audio ? 'audio/*,.mp3,.zip,application/zip' : FILE_ACCEPT}
+            data-testid={audio ? 'personal-audio-files' : 'personal-exam-file'}
+            aria-describedby={id}
+            onChange={event => {
+              onChange(event.currentTarget.files);
+              // The parent keeps the File objects, including extracted MP3s.
+              // Clearing the input also lets the user pick a corrected file with the same name.
+              event.currentTarget.value = '';
+            }}
+            className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"/>
+        </label>
+        {selection && <button type="button" disabled={disabled}
+          aria-label={audio ? 'Bỏ tệp nghe' : 'Bỏ tệp đề'}
+          className="grid w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-border text-ink-muted hover:bg-surface-2"
+          onClick={() => { onChange(null); input.current?.focus(); }}>
+          <X size={18}/>
+        </button>}
+      </div>
+      <p id={id} role="status" className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+        {selection || (audio ? 'Không bắt buộc. Chọn các tệp MP3 hoặc một tệp ZIP.' : 'PDF, PNG, JPG, WebP hoặc TXT. Tối đa 128 MB.')}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Tải đề lên, AI tách đề, đặt tên và lưu.
  * - /luyen-tap/de-ca-nhan: lưu vào Đề cá nhân trên máy này.
@@ -594,15 +636,15 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
         <RoomHeader
           skill="exam"
           icon={FileUp}
-          title={shared ? 'Tải đề HSK lên' : 'Tải đề cá nhân lên'}
+          title={shared ? 'Tải đề HSK lên' : 'Thêm đề thi'}
           hanzi={shared ? '题库' : '我的试卷'}
           description={shared ? 'Kho đề thi HSK chung' : 'Đề riêng trên máy này'}
           testId="exam-upload-room-header"
         />
         <p className="text-sm text-ink-muted">
           {shared
-            ? 'Đề đăng lên kho đề HSK chung: mọi người dùng thấy trong cuốn sách đúng cấp. Tải file đề (PDF hoặc ảnh, có thể cả cuốn sách) và file nghe (MP3 hoặc ZIP). Hệ thống tự tách đề, đọc đáp án và ghép file nghe; mỗi đề được lưu thành một file riêng. Chỉ đăng tài liệu bạn có quyền chia sẻ.'
-            : 'Tải file đề (PDF hoặc ảnh) và file nghe (MP3 hoặc một file ZIP chứa MP3). File nằm trên máy này; hệ thống chỉ đọc file để tách đề và lấy đáp án.'}
+            ? 'Đề bạn đăng sẽ xuất hiện trong kệ sách chung theo cấp HSK. Hãy chọn tài liệu bạn có quyền chia sẻ.'
+            : 'Đề cá nhân được lưu trên thiết bị này. Nếu chọn đọc tự động, hệ thống sẽ gửi tệp đề và tên các tệp nghe đến máy chủ để phân tích.'}
         </p>
       </div>
 
@@ -616,47 +658,22 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
 
       {/* Bước 1: chọn file */}
       {!drafts && (!shared || sharedAccess.canUpload) && (
-        <div className="lg-solid space-y-4 rounded-2xl border border-border bg-surface p-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
-              File đề
-              <input
-                type="file"
-                accept={FILE_ACCEPT}
-                data-testid="personal-exam-file"
-                disabled={busy || manualBusy}
-                onChange={(e) => {
-                  setExamFile(e.target.files?.[0] || null);
-                  setPdfPages(null);
-                  setNotice('');
-                }}
-                className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
-              />
-              <span className="text-xs font-normal text-ink-muted">PDF, PNG, JPG hoặc TXT (tối đa 128 MB).</span>
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
-              File nghe (MP3 hoặc ZIP, không bắt buộc)
-              <input
-                type="file"
-                accept="audio/*,.mp3,.zip,application/zip"
-                multiple
-                data-testid="personal-audio-files"
-                disabled={busy || manualBusy}
-                onChange={(e) => pickAudio(e.target.files)}
-                className="text-sm text-ink-muted file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:font-semibold file:text-primary-text"
-              />
-              <span className="text-xs font-normal text-ink-muted">
-                {audioBusy
-                  ? 'Đang giải nén…'
-                  : audioFiles.length
-                    ? `${audioFiles.length} file nghe: ${audioFiles.slice(0, 3).map((f) => f.name).join(', ')}${audioFiles.length > 3 ? '…' : ''}`
-                    : 'Chọn nhiều file MP3, hoặc một file ZIP chứa các file MP3.'}
-              </span>
-            </label>
+        <div className="lg-solid space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+            <ExamFileField selection={examFile?.name ?? ''} disabled={busy || manualBusy}
+              onChange={files => {
+                setExamFile(files?.[0] ?? null);
+                setPdfPages(null);
+                setNotice('');
+              }} />
+            <ExamFileField audio disabled={busy || manualBusy || audioBusy} onChange={pickAudio}
+              selection={audioBusy ? 'Đang giải nén…' : audioNames.length > 3
+                ? audioNames.slice(0, 3).join(', ') + ' và ' + (audioNames.length - 3) + ' tệp khác'
+                : audioNames.join(', ')} />
           </div>
 
-          <fieldset disabled={busy || manualBusy} className="space-y-2">
-            <legend className="text-sm font-medium text-ink">File này có</legend>
+          <fieldset disabled={busy || manualBusy} className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium text-ink">Số đề trong tệp</legend>
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -684,8 +701,8 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             </div>
           </fieldset>
 
-          <div className="flex flex-wrap gap-4">
-            <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium text-ink">
               Dạng đề
               <select
                 disabled={busy || manualBusy}
@@ -701,8 +718,8 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 ))}
               </select>
             </label>
-            <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
-              Cấp
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium text-ink">
+              Cấp HSK
               <select
                 disabled={busy || manualBusy}
                 value={levelHint}
@@ -720,13 +737,13 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
             </label>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
               data-testid="personal-analyze-btn"
               disabled={!examFile || busy || manualBusy || audioBusy}
               onClick={analyze}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="h-4 w-4" aria-hidden="true" />}
               {busy
@@ -746,7 +763,7 @@ export function PersonalExamsPage({ target = 'personal' }: { target?: 'personal'
                 setCollectionName(baseName(examFile.name));
                 void manualDraft(examFile);
               }}
-              className="h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="min-h-11 rounded-xl border border-border-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {manualBusy ? 'Đang chuẩn bị phiếu…' : 'Lưu phiếu trả lời thủ công'}
             </button>

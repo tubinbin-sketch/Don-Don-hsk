@@ -46,6 +46,9 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
 }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
+  // The reader is keyed by passage. A lookup and a hint toggle can happen
+  // before React Router commits either change, so merge into the latest edit.
+  const latest = useRef(params);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [entry, setEntry] = useState<DictEntry | null | undefined>();
   const [saved, setSaved] = useState(() => new Set(Object.values(loadStoredSrsRecords(slides)).map(r => r.hanzi)));
@@ -81,11 +84,13 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
     return () => { active = false; };
   }, [selection, passage]);
 
-  const update = (key: string, value: string) => {
-    const revised = new URLSearchParams(params);
+  const update = (key: 'pinyin' | 'dich' | 'cau', value: string) => {
+    const revised = new URLSearchParams(latest.current);
     revised.set(key, value);
+    latest.current = revised;
     setParams(revised, { replace: true, preventScrollReset: true });
   };
+  const toggleHint = (key: 'pinyin' | 'dich') => update(key, latest.current.get(key) === '0' ? '1' : '0');
 
   function saveWord() {
     if (!selection || !entry || saved.has(entry.hanzi)) return;
@@ -100,7 +105,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
   }
 
   const remember = () => saveLearningReturnContext({
-    path: location.pathname + location.search, label: passage.titleVi,
+    path: location.pathname + '?' + latest.current.toString(), label: passage.titleVi,
     subtitle: selection ? `Câu ${selection.line + 1}` : undefined,
   });
   return (
@@ -109,10 +114,10 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
       <div className="reader-tools">
         <button type="button" onClick={() => onOpen()}><ArrowLeft size={17}/> Danh sách bài</button>
         <div role="group" aria-label="Gợi ý khi đọc">
-          <button type="button" aria-pressed={showPinyin} onClick={() => update('pinyin', showPinyin ? '0' : '1')}>
+          <button type="button" aria-pressed={showPinyin} onClick={() => toggleHint('pinyin')}>
             {showPinyin && <Check size={15}/>} Pinyin
           </button>
-          <button type="button" aria-pressed={showMeaning} onClick={() => update('dich', showMeaning ? '0' : '1')}>
+          <button type="button" aria-pressed={showMeaning} onClick={() => toggleHint('dich')}>
             {showMeaning && <Check size={15}/>} Bản dịch
           </button>
         </div>

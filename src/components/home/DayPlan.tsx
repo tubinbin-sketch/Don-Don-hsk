@@ -30,7 +30,7 @@ export function DayPlan({ goal, minutes, level, focus, due, close }: Props) {
         <strong>{minutes} / {goal} phút</strong>
         <span>{minutes >= goal ? 'Đã đạt mục tiêu' : 'Còn ' + (goal - minutes) + ' phút'}</span>
       </div>
-      <progress aria-label="Tiến độ thời gian học" value={Math.min(minutes,goal)} max={goal}/>
+      <progress className="study-progress" aria-label="Tiến độ thời gian học" value={Math.min(minutes,goal)} max={goal}/>
       <label>Mục tiêu mỗi ngày
         <select value={goal} onChange={event => {
           const n = Number(event.target.value);

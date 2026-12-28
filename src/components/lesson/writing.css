@@ -1,0 +1,122 @@
+.writing-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-bottom: 1.5rem; }
+.writing-toolbar, .writing-actions, .writing-pager, .writing-tools, .writing-word, .writing-options,
+.writing-tiles, .writing-gloss > div, .writing-speed {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.writing-toolbar, .writing-actions, .writing-word, .writing-options, .writing-tiles, .writing-gloss > div {
+  flex-wrap: wrap;
+}
+.writing-toolbar nav { margin: 0; }
+.writing-count { font-size: .875rem; color: var(--token-ink-muted); margin-inline-start: .6rem; }
+.writing-pager { gap: .2rem; border-radius: .9rem; background: var(--token-surface-2); margin-right: auto; font-variant-numeric: tabular-nums; }
+.writing-tools { margin-left: auto; }
+.writing-tools button, .writing-actions button {
+  min-height: 42px;
+  min-width: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: .85rem;
+  font-weight: 600;
+  gap: .4rem;
+  border-radius: .85rem;
+}
+.writing-tools button, .writing-actions > button {
+  padding-inline: .75rem;
+  background: var(--token-surface);
+  border: 1px solid var(--token-border);
+}
+.writing-tools button:hover, .writing-actions button:hover, .writing-actions [data-testid="writing-speak-word-btn"] {
+  background: var(--token-primary-soft);
+  color: var(--token-primary-text);
+  border-color: transparent;
+}
+.writing-actions button[aria-pressed=true] { background: var(--token-success-soft); color: var(--token-success); }
+.writing-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
+.writing-library, .writing-board { padding: clamp(.8rem, 3vw, 1.4rem); scroll-margin-block-start: .75rem; }
+.writing-library { display: grid; grid-template-columns: minmax(0,1fr); gap: .75rem; }
+.writing-library h2 { font: 700 1.35rem/1.3 var(--font-dondon); }
+.writing-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+.writing-levels button { min-height: 38px; padding-inline: .1rem; }
+.writing-levels button:first-child { grid-column: span 2; }
+.writing-library input::-webkit-search-cancel-button { display: none; }
+.writing-board { container-type: inline-size; }
+.writing-actions { font-size: .85rem; font-weight: 600; }
+.writing-word { gap: 1rem; padding-block: 1rem; }
+.writing-tiles { max-width: 100%; }
+.writing-tiles button { flex: none; }
+.writing-gloss { min-width: min(100%, 7rem); flex: 1; overflow-wrap: anywhere; }
+.writing-gloss strong { font-size: 1.15rem; color: var(--token-primary-text); }
+.writing-gloss span { text-transform: uppercase; font-size: .8rem; font-weight: 600; color: var(--token-gold); }
+.writing-gloss p { font: 700 1.42rem/1.3 var(--font-dondon); }
+.writing-gloss small { display: block; font-size: .81rem; color: var(--token-ink-muted); }
+.writing-board [data-testid="inline-stroke-panel"] {
+  padding: .65rem 0 0;
+  gap: .65rem;
+  border: 0;
+  border-top: 1px solid var(--token-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.writing-board [role=radiogroup] { scroll-margin-top: .75rem; }
+.writing-options { justify-content: space-between; }
+.writing-speed { font-size: .85rem; font-weight: 600; }
+.writing-speed svg { color: var(--token-primary-text); }
+.writing-speed select {
+  min-height: 40px;
+  padding-inline: .6rem;
+  cursor: pointer;
+  border: 1px solid var(--token-border);
+  border-radius: .75rem;
+  background: var(--token-surface-2);
+  color: var(--token-ink);
+}
+.writing-board [data-testid="writing-char-stats"] { order: 1; }
+.writing-board [data-testid="writing-char-stats"] dd { overflow-wrap: anywhere; }
+@media (width >= 64rem) {
+  .writing-layout { grid-template-columns: minmax(0,1fr) clamp(17rem, 28vw, 22rem); }
+}
+@media (width < 64rem) {
+  .writing-count { display: none; }
+  .writing-room { max-width: 44rem; margin-inline: auto; }
+}
+@media (width < 40rem) {
+  .writing-room { gap: .7rem; }
+  .writing-tools { gap: .3rem; }
+  .writing-tools button { padding: 0; }
+  .writing-tools button span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
+@media (width < 23.5rem) {
+  .writing-toolbar { gap: .25rem; }
+  .writing-toolbar nav a { font-size: .8rem; padding-inline: .5rem; }
+  .writing-toolbar nav svg { display: none; }
+  .writing-tools button { min-width: 40px; }
+}
+@media (height < 43rem) and (width < 40rem) {
+  .writing-board [data-testid="inline-stroke-panel"] { gap: .45rem; }
+}
+@container (width < 32rem) {
+  .writing-board [role=radio] .sm\:inline { display: none; }
+  .writing-board [role=radio] .sm\:hidden { display: inline; }
+  .writing-board .stroke-actions { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@container (width < 23rem) {
+  .writing-actions { gap: .35rem; }
+  .writing-actions button { padding-inline: .5rem; font-size: .82rem; }
+  .writing-actions [data-testid="writing-speak-word-btn"] span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .writing-word { padding-block: .8rem; gap: .85rem; }
+  .writing-tiles button { width: clamp(3rem, 19cqi, 4rem); height: clamp(3rem, 19cqi, 4rem); }
+  .writing-tiles button .font-hanzi { font-size: clamp(1.9rem, 12cqi, 2.5rem); }
+  .writing-board [role=radio] { padding-inline: .15rem; font-size: .82rem; }
+}
+@container (width < 19rem) {
+  .writing-pager button { min-width: 36px; }
+  .writing-actions { font-size: .79rem; }
+  .writing-actions > button { padding-inline: .3rem; gap: .25rem; }
+  .writing-board [role=radio] svg, .writing-speed svg { display: none; }
+  .writing-board [data-testid="writing-char-stats"] > div { padding-inline: .15rem; }
+}

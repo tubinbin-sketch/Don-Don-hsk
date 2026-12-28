@@ -23,7 +23,7 @@ import {
 import { RoomHeader } from './ui/RoomHeader';
 import { useReveal } from '../hooks/useReveal';
 import { Toast } from './Toast';
-import { StrokeData, VocabSlide } from '../data/chineseData';
+import type { VocabSlide } from '../data/chineseData';
 import {
   buildSafeContextualSvgDataUrl,
   saveCustomVocabImage,
@@ -71,11 +71,10 @@ import { LessonPager } from './lesson/LessonPager';
 import { FlashcardReviewStudio } from './flashcard/FlashcardReviewStudio';
 import { StrokeWritingStudio, StrokeWritingStudioHandle } from './lesson/StrokeWritingStudio';
 
-import { alignPinyinToChars } from '../utils/lessonInsights';
+import { useSlideCharacters } from '../hooks/useSlideCharacters';
 import {
   enrichVocabSlideWithAI,
   fetchAIVocabSuggestions,
-  fetchHanziWriterCharacter,
   parseBatchSlideInput,
   searchInstantVocabSuggestions,
   SMART_HANZI_DICTIONARY,
@@ -199,7 +198,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   // Inline Mi Zi Ge (米字格) Stroke Order Animation & Live Drawing State
   const [activeCharIdx, setActiveCharIdx] = useState(0);
-  const [hydratedCharMap, setHydratedCharMap] = useState<Record<string, StrokeData>>({});
   const writingStudioRef = useRef<StrokeWritingStudioHandle | null>(null);
   const [toneColors, setToneColors] = useState<boolean>(() => {
     try {
@@ -379,7 +377,8 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
         good: `Đã nhớ "${currentSlide.hanzi}"! Tiếp tục phát huy nhé.`,
         mastered: `Đã thuộc làu "${currentSlide.hanzi}"! Tự tin làm chủ từ vựng.`,
       };
-      if (!guided) setToastMessage(labelMap[rating]);
+      // Guided and flashcard sessions show feedback inline, clear of the next action.
+      if (advance) setToastMessage(labelMap[rating]);
       setIsCardFlipped(false);
       if (!advance) return;
 
@@ -389,7 +388,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
       cancelChineseSpeech();
       onSelectSlideIndex(nextIdx);
     },
-    [guided, srsRecords, onToggleLearned, position, filteredSlides, slides, onSelectSlideIndex]
+    [srsRecords, onToggleLearned, position, filteredSlides, slides, onSelectSlideIndex]
   );
 
   const handleRateCurrentWordSrs = useCallback(
@@ -465,27 +464,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     };
   }, [vocabSearchQuery, vocabSearchTopic]);
 
-  // Fetch 100% accurate HanziWriter CDN strokes & medians for all characters of currentSlide
-  useEffect(() => {
-    let cancelled = false;
-    const pinyinParts = alignPinyinToChars(currentSlide.pinyin, currentSlide.characters.length) || [];
-    currentSlide.characters.forEach((chObj, idx) => {
-      fetchHanziWriterCharacter(
-        chObj.char,
-        pinyinParts[idx] || chObj.pinyin,
-        chObj.radical
-      ).then((cdnData) => {
-        if (cancelled) return;
-        setHydratedCharMap((prev) => ({
-          ...prev,
-          [chObj.char]: cdnData,
-        }));
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentSlide.id, currentSlide.hanzi, currentSlide.pinyin, currentSlide.characters]);
+  const hydratedChars = useSlideCharacters(currentSlide);
 
   // Reset character index when switching slides
   useEffect(() => {
@@ -943,7 +922,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     setIsBatchImportModalOpen(false);
   };
 
-  const hydratedChars = currentSlide.characters.map((c) => hydratedCharMap[c.char] || c);
   const findSlideIndexByHanzi = (hanzi: string) => slides.findIndex((sl) => sl.hanzi === hanzi);
   const playingWord = isTtsSpeaking && wordAudioGeneration.current === getSpeechGeneration();
   const lesson = roleMode === 'student' && !isPhoneFlashcardSession;

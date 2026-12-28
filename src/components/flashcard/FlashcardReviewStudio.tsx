@@ -1,6 +1,6 @@
 import { WordModel } from '../toys/WordModel';
 import { useSearchParams } from 'react-router-dom';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Clock3,
   Maximize2,
@@ -231,6 +231,11 @@ export function FlashcardReviewStudio({
     return startSession(counts.due > 0 ? 'due' : counts.new > 0 ? 'new' : 'random');
   });
   const [flipped, setFlipped] = useState(false);
+  const sessionColumn = useRef<HTMLElement>(null);
+  const flipButton = useRef<HTMLButtonElement>(null);
+  const restoreKeyboard = useRef(false);
+  const beforeFlipY = useRef<number | null>(null);
+  const [feedback, setFeedback] = useState<{ mood: PandaMood; text: string } | null>(null);
 
   const [autoPlay, setAutoPlay] = useState(() => readBool(AUTOPLAY_KEY, true));
   // Focus mode hides the deck picker and mistake notebook so only the card remains.
@@ -284,7 +289,11 @@ export function FlashcardReviewStudio({
 
   const flip = useCallback(() => {
     if (!current) return;
-    if (!flipped && autoPlay) speakWord();
+    if (!flipped) {
+      beforeFlipY.current = window.scrollY;
+      setFeedback(null);
+      if (autoPlay) speakWord();
+    }
     setFlipped(!flipped);
   }, [current, autoPlay, flipped, speakWord]);
 
@@ -306,17 +315,16 @@ export function FlashcardReviewStudio({
         ...prev,
         { prevSession: session, slideId: current.id, prevRecord: srsRecords[current.id], wasLearned: Boolean(current.learned) },
       ]);
-      if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
+      restoreKeyboard.current = !!document.activeElement?.matches(':focus-visible');
       onRate(current, g);
       cancelChineseSpeech();
       pronunciation.clearResult();
       setFlipped(false);
       // Linh vật phản hồi ngay mức nhớ vừa chấm: nhớ thì cổ vũ, quên thì động viên.
-      setGradeMood(
-        pickFlashcardMood(g === 'mastered' ? 'easy' : g === 'good' ? 'good' : g === 'hard' ? 'hard' : 'again')
-      );
+      setFeedback({
+        mood: pickFlashcardMood(g === 'mastered' ? 'easy' : g === 'good' ? 'good' : g === 'hard' ? 'hard' : 'again'),
+        text: current.hanzi + ' · ' + (g === 'forgot' || g === 'hard' ? 'Đã lưu vào nhóm hay quên' : 'Đã ghi nhận'),
+      });
       setSession((s) => {
         const shouldRequeue = g === 'forgot' && !s.requeued.includes(current.id);
         return {
@@ -337,6 +345,7 @@ export function FlashcardReviewStudio({
   const undoLastGrade = useCallback(() => {
     if (!undoSlide) return;
     setUndoHistory((prev) => prev.slice(0, -1));
+    setFeedback(null);
     cancelChineseSpeech();
     pronunciation.clearResult();
     setFlipped(false);
@@ -345,6 +354,7 @@ export function FlashcardReviewStudio({
   }, [lastUndoItem, undoSlide, onUndoRate, pronunciation]);
 
   const chooseFilter = (filter: ReviewFilter) => {
+    setFeedback(null);
     cancelChineseSpeech();
     setFlipped(false);
     setUndoHistory([]);
@@ -437,13 +447,31 @@ export function FlashcardReviewStudio({
   const progressDone = finished ? session.queue.length : session.pos;
   const progressPct = Math.round((progressDone / Math.max(1, session.queue.length)) * 100);
 
-  // Tâm trạng linh vật sau mỗi lần chấm thẻ; tự tắt để không treo animation.
-  const [gradeMood, setGradeMood] = useState<PandaMood | null>(null);
   useEffect(() => {
-    if (!gradeMood) return;
-    const timer = window.setTimeout(() => setGradeMood(null), 1600);
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), 1600);
     return () => window.clearTimeout(timer);
-  }, [gradeMood]);
+  }, [feedback]);
+
+  // The back can be much taller than the front. Only scroll on a transition,
+  // keeping the current card and its controls together when they fit.
+  const focused = focusMode && !!current;
+  const firstView = useRef(true);
+  useLayoutEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    if (restoreKeyboard.current) {
+      (flipButton.current ?? sessionColumn.current)?.focus({ preventScroll: true });
+      restoreKeyboard.current = false;
+    }
+    if (!flipped && beforeFlipY.current !== null) {
+      window.scrollTo({ top: Math.min(beforeFlipY.current, window.scrollY), behavior: 'instant' });
+      beforeFlipY.current = null;
+    }
+    sessionColumn.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [current?.id, session.pos, flipped, focused, prompt]);
 
   const toggleRow = (
     label: string,
@@ -474,7 +502,6 @@ export function FlashcardReviewStudio({
   );
 
 
-  const focused = focusMode && !!current;
   const artwork = current && (pictureByWord.get(current.hanzi)?.image || current.imageUrl);
   const image = artwork && <ProgressiveImage className="review-art" src={artwork} alt="" width={320} height={200} />;
   return (
@@ -524,10 +551,11 @@ export function FlashcardReviewStudio({
             {counts.due > 0 ? `Còn ${counts.due} từ đến hạn ôn hôm nay` : 'Hôm nay đã ôn hết từ đến hạn'}
           </p>
       </aside>
-      <section data-testid="srs-session-column" className="review-main relative min-w-0" aria-label="Thẻ ôn tập">
-        {gradeMood && (
+      <section ref={sessionColumn} tabIndex={-1} data-testid="srs-session-column" className="review-main relative min-w-0" aria-label="Thẻ ôn tập">
+        <span role="status" className="sr-only">{feedback?.text}</span>
+        {feedback && !flipped && (
           <span data-testid="flashcard-panda-feedback" className="pointer-events-none absolute top-16 right-4 z-10 animate-pop-in">
-            <PandaMascot mood={gradeMood} animated className="h-14 w-14 sm:h-16 sm:w-16" />
+            <PandaMascot mood={feedback.mood} animated className="h-11 w-11 sm:h-16 sm:w-16" />
           </span>
         )}
 
@@ -636,6 +664,7 @@ export function FlashcardReviewStudio({
               >
                 {focusMode ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 <span className="hidden sm:inline">{focusMode ? 'Thoát tập trung' : 'Tập trung'}</span>
+                {focused && <span className="sm:hidden">Thoát</span>}
               </button>
               <button
                 type="button"
@@ -679,7 +708,7 @@ export function FlashcardReviewStudio({
                 <div inert={flipped} aria-hidden={flipped} data-testid="flashcard-front" className="study-panel review-face review-front">
                   {prompt === 'hanzi' ? <>
                   <div className="relative grid place-items-center review-glyph">
-                    <MiZiGeBackdrop className="text-primary/20" frame={current.hanzi.length === 1} lineWidth={0.7} />
+                    <MiZiGeBackdrop className="text-primary/25" frame={false} lineWidth={0.7} />
                     <span
                       lang="zh-CN"
                       data-testid="flashcard-front-hanzi"
@@ -689,7 +718,7 @@ export function FlashcardReviewStudio({
                       {current.hanzi}
                     </span>
                   </div>
-                  <p>Chạm thẻ để xem nghĩa và phát âm</p>
+                  <p>{feedback ? 'Đã lưu kết quả thẻ trước' : 'Chạm thẻ để xem nghĩa và phát âm'}</p>
                   </> : prompt === 'meaning' ? <>
                     {image}
                     <h2>{current.meaning}</h2>
@@ -778,6 +807,7 @@ export function FlashcardReviewStudio({
             <div className="review-actions">
               <button
                 type="button"
+                ref={flipButton}
                 data-testid="flashcard-flip-toggle-btn"
                 aria-pressed={flipped}
                 onClick={flip}
@@ -835,7 +865,9 @@ export function FlashcardReviewStudio({
                     aria-label={`${g.label}, ôn lại sau ${intervals[g.id]} (phím ${g.key})`}
                     className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 hover:bg-surface-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                   >
-                    <span className={`text-xs min-[360px]:text-sm font-semibold ${GRADE_TONE[g.id].text}`}>{g.label}</span>
+                    <span className={`text-xs min-[360px]:text-sm font-semibold ${GRADE_TONE[g.id].text}`}>
+                      {g.id === 'mastered' ? <>Thuộc<span className="hidden min-[420px]:inline"> lòng</span></> : g.label}
+                    </span>
                     <span className="text-[11px] text-ink-muted tabular-nums">{intervals[g.id]}</span>
                     <kbd className="absolute right-1.5 top-1 hidden text-[10px] text-ink-muted sm:block">{g.key}</kbd>
                   </button>

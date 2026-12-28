@@ -1,7 +1,7 @@
 import { PersonalPlan } from './PersonalPlan';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronRight, Headphones, Layers, PenLine, Sparkles } from 'lucide-react';
+import { AudioLines, Check, ChevronRight, Headphones, Layers, PenLine, Sparkles } from 'lucide-react';
 import type { DailyQuestId, DailyQuestItem } from '../../utils/storageService';
 import { lastSevenDays } from '../../utils/dashboardSummary';
 import { loadStudyTimeLog, studyMinutesOn } from '../../utils/studyTime';
@@ -22,14 +22,6 @@ export function TodayPlanCard({ quests, dueCount, hasMistakes, xp, onOpen }: {
   const completed = quests.filter(quest => quest.completed).length;
   return (
     <section className="overview-practice" data-testid="home-daily-quests-card" aria-labelledby="practice-heading">
-      <Link to="/?muc=gia-su" className="overview-tutor" data-testid="home-tutor-link">
-        <Sparkles size={20} aria-hidden="true" />
-        <span>
-          <strong>Gia sư cá nhân</strong>
-          <small>{hasMistakes ? 'Ôn từ hay nhầm' : 'Ôn từ'} · AI chữa câu</small>
-        </span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </Link>
       <header>
         <h2 id="practice-heading">Luyện tập hôm nay</h2>
         <span data-testid="home-daily-quests-xp">
@@ -45,8 +37,8 @@ export function TodayPlanCard({ quests, dueCount, hasMistakes, xp, onOpen }: {
                 title={`${quest.subtitle} · +${quest.xpReward} XP`}>
                 <span className="overview-symbol" data-activity={quest.id}><Icon size={20} aria-hidden="true"/></span>
                 <span className="overview-action">
-                  <span>{title}</span>
-                  <span>{short}</span>
+                  <span className="sr-only">{title}</span>
+                  <span aria-hidden="true">{short}</span>
                   {quest.id === 'flashcard_10' && dueCount > 0 && <small data-testid="smart-review-due">{dueCount} từ đến hạn ôn</small>}
                 </span>
                 {quest.completed
@@ -54,18 +46,23 @@ export function TodayPlanCard({ quests, dueCount, hasMistakes, xp, onOpen }: {
                   : <span className="overview-quest-count">{quest.current}/{quest.target} {unit}
                       <span aria-hidden="true" style={{ width: `${quest.current * 100 / quest.target}%` }}/>
                     </span>}
-                <ChevronRight size={17} aria-hidden="true"/>
               </button>
             </li>
           );
         })}
       </ul>
+      <Link to="/?muc=gia-su" className="overview-tutor" data-testid="home-tutor-link">
+        <Sparkles size={20} aria-hidden="true" />
+        <span>
+          <strong>Gia sư cá nhân</strong>
+          <small>{hasMistakes ? 'Ôn từ hay nhầm' : 'Ôn từ'} · AI chữa câu</small>
+        </span>
+        <ChevronRight size={18} aria-hidden="true" />
+      </Link>
       <div className="overview-tools">
         <PersonalPlan due={dueCount} compact/>
         <Link to="/luyen-tap/phan-xa-thanh" data-testid="home-tone-practice">
-          <svg aria-hidden="true" width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M2 8v2m4-5v8m4-11v14m4-11v8m4-5v2"/>
-          </svg>
+          <AudioLines size={18} aria-hidden="true"/>
           Luyện thanh điệu
         </Link>
       </div>

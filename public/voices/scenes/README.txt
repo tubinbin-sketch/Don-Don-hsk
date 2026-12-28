@@ -23,3 +23,8 @@ The 60 dict-* tracks cover common words, connected tones and polyphonic readings
 in src/data/dictionaryAudio.json. They are synthetic Mandarin audio from
 the same MeloTTS model. The recordings are packaged locally with DonDon HSK.
 Hanzii only provides an optional external search destination.
+
+The idiom-* tracks are the ten daily idioms in the sidebar and picture
+library. They use the same local MeloTTS voice, recorded as whole phrases
+with connected tones for 不 and 一 and the contextual reading sì for 似
+in 光阴似箭. They are available in both voice packs.

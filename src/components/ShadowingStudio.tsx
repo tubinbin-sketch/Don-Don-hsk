@@ -2243,8 +2243,9 @@ export const ShadowingStudio: React.FC<{
                 const active = i === safeIndex;
                 const inAbRange =
                   abLoopEnabled && i >= abStartIdx && i <= abEndIdx;
-                const lineSpeaker = (s as any).speaker as string | undefined;
-                const lineStartSec = (s as any).startTimeSec as number | undefined;
+                const lineSpeaker = 'speaker' in s && typeof s.speaker === 'string' ? s.speaker : undefined;
+                const lineStartSec = 'startTimeSec' in s && typeof s.startTimeSec === 'number'
+                  ? Math.max(0, Math.floor(s.startTimeSec)) : undefined;
                 const displayHanzi =
                   scriptMode === 'traditional' ? toTraditionalHanzi(s.hanzi) : s.hanzi;
 
@@ -2263,9 +2264,9 @@ export const ShadowingStudio: React.FC<{
                           : 'hover:bg-surface-2'
                       }`}
                     >
-                      <span className="w-6 text-xs text-ink-subtle tabular-nums shrink-0">
+                      <span className="min-w-7 text-xs text-ink-muted tabular-nums shrink-0">
                         {lineStartSec !== undefined
-                          ? `0:${String(lineStartSec).padStart(2, '0')}`
+                          ? `${Math.floor(lineStartSec / 60)}:${String(lineStartSec % 60).padStart(2, '0')}`
                           : i + 1}
                       </span>
                       <span className="min-w-0 flex-1">

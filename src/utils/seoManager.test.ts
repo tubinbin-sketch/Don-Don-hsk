@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { MAX_ACTIVE_HSK_LEVEL } from './hskLevels';
 import {
   DEFAULT_ORIGIN,
   SITE_NAME,
@@ -30,6 +31,20 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
     for (const privatePath of ['/admin', '/giao-vien', '/giao-vien/soan-bai', '/bai-tap', '/ho-so', '/cai-dat']) {
       assert.equal(isPrivateSeoRoute(privatePath), true);
       assert.equal(getRouteSeoMeta(privatePath).robots, 'noindex, nofollow');
+    }
+  });
+
+  it('advertises the levels learners can actually select across the landing page and sharing cards', () => {
+    const range = 'HSK 1–' + MAX_ACTIVE_HSK_LEVEL;
+    for (const file of ['index.html', 'vite.config.ts', 'src/components/marketing/PublicLandingPage.tsx']) {
+      const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+      assert.ok(source.includes(range), file);
+      assert.doesNotMatch(source, /HSK 1(?:[–-]| đến HSK )9/);
+    }
+    for (const route of ['/gioi-thieu', '/', '/doc', '/tu-dien', '/luyen-tap']) {
+      const text = JSON.stringify(getRouteSeoMeta(route));
+      assert.ok(text.includes(range), route);
+      assert.doesNotMatch(text, /HSK 1(?:[–-]| đến HSK )9/);
     }
   });
 

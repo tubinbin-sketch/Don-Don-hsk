@@ -345,7 +345,7 @@ export function HomeDashboard({
           <p>{dailyQuests.totalXp} XP tích lũy</p>
         </div>
         <PersonalPlan due={effectiveDueReviewCount} />
-        <div className="grid gap-4 lg:grid-cols-2" data-testid="home-progress-card">
+        <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-2" data-testid="home-progress-card">
           <LearningPathCard path={learningPath} next={resume} onPickSlide={onPickSlide} onOpenDictionary={onOpenDictionary}/>
           <SmartReviewCard dueCount={effectiveDueReviewCount} mistakes={mistakeList}
             reviewedRecords={reviewedRecordCount} onReview={onOpenFlashcard} />
@@ -409,8 +409,8 @@ export function HomeDashboard({
         minutesToday={minutesToday}
         goalMinutes={learningProfile.dailyGoalMinutes}
         progressLink={
-          <Link to="/?muc=tien-do" className="overview-progress" data-testid="home-progress-link">
-            <ChartNoAxesColumn size={18} aria-hidden="true"/> Tiến độ <ChevronRight size={15} aria-hidden="true"/>
+          <Link to="/?muc=tien-do" className="overview-progress" data-testid="home-progress-link" aria-label="Tiến độ học tập" title="Tiến độ học tập">
+            <ChartNoAxesColumn size={18} aria-hidden="true"/> <span>Tiến độ</span> <ChevronRight size={15} aria-hidden="true"/>
           </Link>
         }
       />

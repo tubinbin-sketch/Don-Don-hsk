@@ -63,7 +63,11 @@ function GuidedWord({ word, words, exit, next, rate, children, focused, focusBut
   const correct = answer === word.meaning;
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    heading.current?.closest('section')?.scrollIntoView({ block: 'start' });
+    const panel = heading.current?.closest('section');
+    // Keep the entire brand bar or none of it on screen, even after the image loads.
+    if (panel && panel.getBoundingClientRect().top + window.scrollY < 100) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } else panel?.scrollIntoView({ block: 'start', behavior: 'instant' });
     return () => cancelChineseSpeech();
   }, [step, finished, word.id]);
   function go(n: number) {
@@ -89,21 +93,25 @@ function GuidedWord({ word, words, exit, next, rate, children, focused, focusBut
       </li>)}
     </ol>
     <h2 ref={heading} tabIndex={-1} aria-live="polite">{title}</h2>
-    {step === 0 && pic && <div className="guided-picture">
-      <ProgressiveImage src={pic.image} alt={pic.alt} width={480} height={300}/>
-      <WordModel word={word.hanzi}/>
+    {step !== 1 && step !== 3 && <div className="guided-word">
+      {step === 0 && pic && <div className="guided-picture">
+        <ProgressiveImage src={pic.image} alt={pic.alt} width={480} height={300}/>
+        <WordModel word={word.hanzi}/>
+      </div>}
+      <div>
+        <div className="guided-hanzi">
+          <span className="font-hanzi" lang="zh-Hans">{word.hanzi}</span>
+          <button type="button" className="study-icon" aria-label="Nghe từ" onClick={() => sound()}><Volume2 size={20}/></button>
+        </div>
+        {(step === 0 || finished) && <>
+          <p className="guided-meaning"><span lang="zh-Latn-pinyin">{word.pinyin}</span> · {word.meaning}</p>
+          {word.exampleHanzi && <button className="model-example" type="button" onClick={() => speakChinese(word.exampleHanzi)}>
+            <span lang="zh-Hans" className="font-hanzi">{word.exampleHanzi} <Volume2 size={16}/></span>
+            {word.exampleMeaning}
+          </button>}
+        </>}
+      </div>
     </div>}
-    {step !== 1 && step !== 3 && <div className="guided-hanzi">
-      <span className="font-hanzi" lang="zh-Hans">{word.hanzi}</span>
-      <button type="button" className="study-icon" aria-label="Nghe từ" onClick={() => sound()}><Volume2 size={20}/></button>
-    </div>}
-    {(step === 0 || finished) && <>
-      <p className="guided-meaning"><span lang="zh-Latn">{word.pinyin}</span> · {word.meaning}</p>
-      {word.exampleHanzi && <button className="model-example" type="button" onClick={() => speakChinese(word.exampleHanzi)}>
-        <span lang="zh-Hans" className="font-hanzi">{word.exampleHanzi} <Volume2 size={16}/></span>
-        {word.exampleMeaning}
-      </button>}
-    </>}
     {step === 1 && <>
       <div className="guided-sound">
         <button type="button" className="study-btn primary" onClick={() => sound()}><Headphones size={20}/> Nghe từ</button>

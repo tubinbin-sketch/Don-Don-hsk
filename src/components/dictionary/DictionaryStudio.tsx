@@ -652,8 +652,8 @@ export function DictionaryStudio({
         {isWord && !busy && !composing && !hits.some(h => h.entry.hanzi === term) && (
           <HanziiLookup word={term} />
         )}
-        {!term && <div className="lookup-samples" data-testid="dictionary-placeholder">
-          <span>Thử tra</span>
+        {!term && <div className="lookup-samples" role="group" aria-label="Thử tra" data-testid="dictionary-placeholder">
+          <span aria-hidden="true">Thử tra</span>
           <button type="button" lang="zh-CN" onClick={() => openByHanzi('还是')}>还是</button>
           <button type="button" lang="zh-CN" onClick={() => translate('你喝茶还是喝咖啡？')}>你喝茶还是喝咖啡？</button>
           <button type="button" onClick={() => translate('Hẹn mai gặp!')}>Hẹn mai gặp!</button>
@@ -874,22 +874,23 @@ export function DictionaryStudio({
                 </section>
               )}
 
-              <section className="rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card)">
+              <section className="@container rounded-2xl border border-border bg-surface p-3 sm:p-4 shadow-(--ds-shadow-card)">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Sparkles className="h-4 w-4 text-primary-text" aria-hidden="true" />
                   Từ thông dụng
                 </h3>
-                <ul className="mt-2.5 flex flex-wrap gap-1.5" data-testid="dictionary-suggested">
+                <ul className="mt-2.5 grid grid-cols-2 @min-[14rem]:grid-cols-4 @min-[38rem]:grid-cols-8 gap-1.5" data-testid="dictionary-suggested">
                   {INSTANT_SUGGESTIONS.map((item) => (
                     <li key={item.hanzi}>
                       <button
                         type="button"
                         onClick={() => openByHanzi(item.hanzi)}
-                        lang="zh-CN"
-                        title={`${item.pinyin} — ${item.meaning}`}
-                        className="min-h-9 rounded-xl bg-surface-2/85 border border-border/70 px-3 font-hanzi text-[15px] text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
+                        title={item.meaning}
+                        className="flex w-full flex-col items-center justify-center gap-0.5 rounded-xl border border-border/70 bg-surface-2/60 py-2 text-ink hover:border-primary/35 hover:bg-primary-soft hover:text-primary-text transition-colors cursor-pointer"
                       >
-                        {item.hanzi}
+                        <span lang="zh-CN" className="font-hanzi text-lg leading-tight">{item.hanzi}</span>
+                        <span lang="zh-Latn" className="text-[clamp(.6875rem,4cqi,.8125rem)] font-medium text-ink-muted">{item.pinyin}</span>
+                        <span className="sr-only">{item.meaning}</span>
                       </button>
                     </li>
                   ))}
@@ -1131,7 +1132,7 @@ export function DictionaryStudio({
       <details className="text-xs text-ink-muted leading-relaxed" data-testid="dictionary-license-attribution">
         <summary className="cursor-pointer py-2">Nguồn dữ liệu và giấy phép từ điển</summary>
         <p className="mb-2">Khi bạn chọn “Tra trên Hanzii”, từ tiếng Trung sẽ mở trên trang Hanzii trong thẻ mới.
-          Kết quả hiển thị trong DonDon HSK đến từ kho từ riêng và các nguồn mở bên dưới.</p>
+          Kết quả hiển thị trong Don Don HSK đến từ kho từ riêng và các nguồn mở bên dưới.</p>
         Nghĩa tiếng Việt từ{' '}
         <span className="font-medium text-ink-muted">CVDICT</span> (CC BY-SA 4.0) · nghĩa tiếng Anh, lượng từ &amp; biến thể từ{' '}
         <span className="font-medium text-ink-muted">CC-CEDICT</span> (CC BY-SA 4.0) · danh mục HSK 2.0 &amp; 3.0 từ{' '}

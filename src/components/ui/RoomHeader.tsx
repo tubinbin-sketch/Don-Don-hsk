@@ -35,15 +35,15 @@ export function RoomHeader({
     <header
       data-skill={skill}
       data-testid={testId}
-      className={`study-room-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${className}`}
+      className={`study-room-heading flex flex-wrap items-center justify-between gap-3 ${className}`}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-[1_1_21rem] items-start gap-3 sm:items-center">
         <span className="skill-chip h-10 w-10 shrink-0" aria-hidden="true">
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={headingId} className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
+            <h2 id={headingId} className="font-dondon text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
               {title}
               {hanzi && (
                 <>
@@ -59,7 +59,7 @@ export function RoomHeader({
           {description && <p className="mt-1 max-w-prose text-sm leading-relaxed text-ink-muted">{description}</p>}
         </div>
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

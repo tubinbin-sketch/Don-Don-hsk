@@ -46,7 +46,6 @@ import {
   Check,
   Cloud,
   CloudOff,
-  Drum,
   GraduationCap,
   Home,
   SendHorizontal,
@@ -96,7 +95,6 @@ import { StreakReminderScheduler } from './components/StreakReminderScheduler';
 import { StudyTimeTracker } from './components/StudyTimeTracker';
 import { PageSkeleton, HomeSkeleton } from './components/ui/PageSkeleton';
 import { Button } from './components/ui/Button';
-import { GlassIcon } from './components/ui/GlassIcon';
 import { ReturnToLessonBanner } from './components/ui/ReturnToLessonBanner';
 import { getLearningReturnContext, saveLearningReturnContext } from './utils/learningReturnContext';
 import { appStore, useAppStoreSelector } from './context/AppStoreContext';
@@ -1079,7 +1077,7 @@ export default function App() {
       : path === '/chinh-sach-rieng-tu'
       ? 'Chính sách quyền riêng tư'
       : path === '/gioi-thieu'
-      ? 'Giới thiệu DonDon HSK'
+      ? 'Giới thiệu Don Don HSK'
       : path === '/bang-gia'
       ? 'Gói học & Lớp học'
       : path === '/huong-dan'
@@ -1374,7 +1372,7 @@ export default function App() {
 
     return (
       <div id="top" className="min-h-dvh w-full text-ink" data-theme-dark={isDarkTheme ? 'true' : undefined}>
-        <LazyErrorBoundary fallbackLabel="Không thể tải trang giới thiệu DonDon HSK.">
+        <LazyErrorBoundary fallbackLabel="Không thể tải trang giới thiệu Don Don HSK.">
           <Suspense fallback={<PageSkeleton label="Đang tải nội dung…" />}>
             {path === '/gioi-thieu' && (
               <PublicLandingPage
@@ -1456,7 +1454,9 @@ export default function App() {
             className="w-full flex items-center gap-2.5 rounded-xl px-2 py-2 min-h-11 hover:bg-surface-2 transition-colors text-left cursor-pointer"
             title={`${displayName} — ${roleLabel}${userProfile.classCode ? ` · Lớp ${userProfile.classCode}` : ''}`}
           >
-            <Avatar name={userProfile.name} size={32} />
+            {userProfile.uid && !userProfile.isDemo
+              ? <Avatar name={userProfile.name} size={36} />
+              : <span className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary-text"><User size={19} aria-hidden="true"/></span>}
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate text-[13.5px] font-semibold text-ink">{displayName}</span>
               <span className="block truncate text-[11px] text-ink-subtle mt-0.5">
@@ -1472,23 +1472,23 @@ export default function App() {
         }
       />
 
-      <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip pb-24 lg:pb-0">
+      <div className="min-w-0 flex flex-col min-h-dvh overflow-x-clip study-frame">
         <header className="study-mobile-header lg:hidden">
-          <Link to="/" aria-label="DonDon HSK" className="mobile-brand inline-flex min-h-11 items-center gap-1.5 font-dondon text-base min-[360px]:text-lg min-[400px]:text-xl font-bold whitespace-nowrap">
-            <SheepLogo className="h-8 w-8" /><span>DonDon HSK</span>
+          <Link to="/" aria-label="Don Don HSK" className="mobile-brand inline-flex min-h-11 items-center gap-1.5 font-dondon text-base min-[360px]:text-lg min-[400px]:text-xl font-bold whitespace-nowrap">
+            <SheepLogo className="h-8 w-8 rounded-xl" /><span>Don Don HSK</span>
           </Link>
           <button
             type="button"
             data-testid="mobile-open-binbin-btn"
             onClick={() => appStore.openBinBinAssistant()}
-            className="inline-flex min-h-11 items-center text-xs font-bold text-primary-text"
+            className="mobile-ask-ai inline-flex min-h-11 items-center text-xs font-bold text-primary-text"
           >
             <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-2">
               <Sparkles aria-hidden="true" className="h-3.5 w-3.5" /> Hỏi AI
             </span>
           </button>
-          <button type="button" onClick={() => setAuthModalOpen(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
-            <span className="hidden min-[400px]:inline-flex"><Avatar name={userProfile.name} size={28} /></span>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="mobile-account inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+            {userProfile.uid && !userProfile.isDemo && <span className="hidden min-[400px]:inline-flex"><Avatar name={userProfile.name} size={28} /></span>}
             {userProfile.uid && !userProfile.isDemo ? 'Tài khoản' : 'Đăng nhập'}
           </button>
         </header>
@@ -1512,22 +1512,11 @@ export default function App() {
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
-            <div className="hidden shrink-0">
-              <button
-                type="button"
-                onClick={navHome.onSelect}
-                className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-2xl bg-tint-violet"
-                aria-label="汉萌羊 HSK — về trang tổng quan"
-              >
-                <SheepLogo className="h-9 w-9" />
-              </button>
-            </div>
-            {/* Trang Tổng quan đã có lời chào lớn trong banner nên bỏ tiêu đề lặp. */}
             {location.pathname === '/' && (
               <span className="min-w-0 shrink-0 text-base font-bold text-ink truncate">Góc học tập</span>
             )}
             {location.pathname !== '/' && (
-              <h1 className="min-w-0 shrink-0 text-base sm:text-lg lg:text-xl font-bold text-ink truncate">
+              <h1 className="min-w-0 shrink-0 text-base lg:text-lg font-bold text-ink truncate max-w-[30%]">
                 {pageTitle}
               </h1>
             )}
@@ -1552,12 +1541,11 @@ export default function App() {
               type="button"
               onClick={() => appStore.openBinBinAssistant()}
               data-testid="navbar-open-binbin-btn"
-              className="hidden lg:inline-flex items-center justify-center gap-2 h-10 pl-1.5 pr-3.5 rounded-xl border border-border bg-surface hover:border-border-strong hover:bg-surface-2/70 active:scale-[0.98] text-[13.5px] font-semibold text-ink shadow-[0_1px_2px_rgb(35_26_20/0.04)] transition-all cursor-pointer shrink-0"
-              title="Hỏi trợ giảng 墩墩"
+              className="hidden lg:inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-primary-soft hover:brightness-95 text-sm font-semibold text-primary-text transition cursor-pointer shrink-0"
+              title="Hỏi trợ giảng AI"
             >
-              <GlassIcon icon={Drum} size="sm" tone="solid" className="!h-7 !w-7 !rounded-lg companion-idle-breathe" />
-              <span className="hidden sm:inline">Hỏi 墩墩</span>
-              <span className="sm:hidden sr-only">Hỏi trợ giảng</span>
+              <Sparkles size={17} aria-hidden="true" />
+              Hỏi AI
             </button>
 
             {/* Account menu */}
@@ -1739,9 +1727,9 @@ export default function App() {
               path={writingPath}
               element={
                 <LazyErrorBoundary fallbackLabel="Không thể tải trang Luyện viết chữ Hán.">
-                  <LessonSectionTabs active="viet-chu" onNavigate={goStudent} />
                   <Suspense fallback={<PageSkeleton label="Đang tải phòng luyện viết…" />}>
                     <WritingStudioPage
+                      sectionTabs={<LessonSectionTabs active="viet-chu" onNavigate={goStudent} />}
                       slides={slides}
                       activeSlideIndex={activeSlideIndex}
                       onSelectSlideIndex={setActiveSlideIndex}

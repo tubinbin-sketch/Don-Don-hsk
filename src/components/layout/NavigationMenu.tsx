@@ -5,6 +5,7 @@ import { SKILL_BY_SECTION_ID, skillOfNav } from '../brand/skillAccent';
 import { MAX_SHORTCUTS, studentMenus, type StudentMenu, type Navigation } from './navigation';
 import { sameShortcuts } from '../../utils/shortcutModel';
 import { getLoadedFirebase } from '../../firebaseClient';
+import { dailyHanzi, IdiomAudioButton } from '../home/DailyHanziCard';
 import './navigation.css';
 
 export function renderBadge(badge: NavItem['badge']) {
@@ -319,23 +320,38 @@ function SidebarSection({ section, activeId, afterPick }: {
   );
 }
 
+function DailyIdiom() {
+  const { idiom, idiomPinyin, idiomMeaning } = dailyHanzi();
+  return (
+    <section className="sidebar-idiom" aria-label="Thành ngữ hôm nay">
+      <p>Thành ngữ hôm nay</p>
+      <IdiomAudioButton idiom={idiom} />
+      <p lang="zh-Latn-pinyin">{idiomPinyin}</p>
+      <p>{idiomMeaning}</p>
+    </section>
+  );
+}
+
 export function SidebarNavigation({ navigation, activeId, afterPick }: MenuProps & { afterPick: () => void }) {
   const [editing, setEditing] = useState(false);
   const menu = useStudentMenu(navigation, activeId);
   return (
-    <nav className="nav-compact" aria-label="Mục chính">
-      <div className="nav-zone">
-        <h2>Lối tắt</h2>
-        <button type="button" data-testid="nav-customize" aria-haspopup="dialog" aria-label="Sửa lối tắt"
-          onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true"/>Sửa</button>
-      </div>
-      <SidebarLinks items={menu?.items ?? navigation.items} activeId={menu?.activeId ?? activeId} afterPick={afterPick}/>
-      {menu?.dialog}
-      {!menu && <div className="nav-zone"><h2>Công cụ</h2></div>}
-      {!menu && navigation.remaining.map(section => (
-        <SidebarSection key={section.id} section={section} activeId={activeId} afterPick={afterPick}/>
-      ))}
-      {editing && <NavigationDialog navigation={navigation} activeId={activeId} customize onClose={() => setEditing(false)}/>}
-    </nav>
+    <div className="sidebar-body">
+      <nav className="nav-compact" aria-label="Mục chính">
+        <div className="nav-zone">
+          <h2>Lối tắt</h2>
+          <button type="button" data-testid="nav-customize" aria-haspopup="dialog" aria-label="Sửa lối tắt"
+            onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true"/>Sửa</button>
+        </div>
+        <SidebarLinks items={menu?.items ?? navigation.items} activeId={menu?.activeId ?? activeId} afterPick={afterPick}/>
+        {menu?.dialog}
+        {!menu && <div className="nav-zone"><h2>Công cụ</h2></div>}
+        {!menu && navigation.remaining.map(section => (
+          <SidebarSection key={section.id} section={section} activeId={activeId} afterPick={afterPick}/>
+        ))}
+        {editing && <NavigationDialog navigation={navigation} activeId={activeId} customize onClose={() => setEditing(false)}/>}
+      </nav>
+      {menu && <DailyIdiom />}
+    </div>
   );
 }

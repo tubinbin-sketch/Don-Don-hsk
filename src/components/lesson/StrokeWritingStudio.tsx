@@ -97,16 +97,19 @@ export const StrokeWritingStudio = forwardRef<
     activeIndex: number;
     onActiveIndexChange: (index: number) => void;
     strokeSpeedMs: number;
+    speedControl?: React.ReactNode;
     speechRate: number;
     onOpenWorksheet: () => void;
     onWordPracticed?: (word: string) => void;
   }
 >(function StrokeWritingStudio(
-  { word, pinyin, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speechRate, onOpenWorksheet, onWordPracticed },
+  { word, pinyin, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speedControl, speechRate, onOpenWorksheet, onWordPracticed },
   ref
 ) {
   const uid = useId().replace(/:/g, '');
   const panelRef = useRef<HTMLElement>(null);
+  const modeChooser = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const safeIndex = Math.min(activeIndex, Math.max(0, characters.length - 1));
   const char = characters[safeIndex];
@@ -230,6 +233,32 @@ export const StrokeWritingStudio = forwardRef<
         text: next === 'trace' ? `Tô nét 1/${total} — bắt đầu từ chấm đỏ.` : `Viết chữ ${char?.char} từ trí nhớ, nét 1/${total}.`,
       });
     }
+  };
+
+  const activeModeIndex = Math.max(0, MODES.findIndex((m) => m.id === mode));
+  const selectMode = (next: WritingMode) => {
+    switchMode(next);
+    // Only reposition after an explicit mode choice, never during a pen stroke.
+    requestAnimationFrame(() => {
+      const chooser = modeChooser.current;
+      const end = actions.current;
+      if (!chooser || !end) return;
+      const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+      if (end.getBoundingClientRect().bottom > window.innerHeight - padding) {
+        chooser.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
+  };
+
+  const navigateModes = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? MODES.length - 1
+      : (activeModeIndex + delta + MODES.length) % MODES.length;
+    modeChooser.current?.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+    if (index !== activeModeIndex) selectMode(MODES[index].id);
   };
 
   useImperativeHandle(ref, () => ({
@@ -393,7 +422,6 @@ export const StrokeWritingStudio = forwardRef<
   const wordDone = Boolean(wordProgress?.completedAt);
   const counter = mode === 'demo' ? Math.min(animIndex, total) : Math.min(doneCount, total);
   const nextCharIndex = safeIndex + 1 < characters.length ? safeIndex + 1 : null;
-  const activeModeIndex = Math.max(0, MODES.findIndex((m) => m.id === mode));
 
   return (
     <section
@@ -404,12 +432,13 @@ export const StrokeWritingStudio = forwardRef<
       className="stagger-spring-item lg:col-span-5 rounded-3xl liquid-glass-card p-4 sm:p-5 flex flex-col gap-3 outline-none"
       data-testid="inline-stroke-panel"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className={speedControl ? 'writing-options' : 'flex items-start justify-between gap-2'}>
+        {speedControl}
+        <div className={speedControl ? 'sr-only' : 'min-w-0'}>
           <h2 id={`${uid}-title`} className="text-base font-semibold text-ink">
             Luyện viết <span lang="zh-CN" className="font-hanzi font-normal text-ink-subtle">米字格</span>
           </h2>
-          <p className="text-sm text-ink-muted" data-testid="inline-stroke-meta">
+          <p id={uid + "-mode-hint"} className="text-sm text-ink-muted" data-testid="inline-stroke-meta">
             {MODES.find((m) => m.id === mode)?.hint}
           </p>
         </div>
@@ -430,7 +459,7 @@ export const StrokeWritingStudio = forwardRef<
       </div>
 
       {/* Mode switch with sliding active pill indicator */}
-      <div role="radiogroup" aria-label="Chế độ luyện viết" className="relative grid grid-cols-3 gap-1 rounded-2xl liquid-glass-bar p-1">
+      <div ref={modeChooser} role="radiogroup" aria-label="Chế độ luyện viết" aria-describedby={uid + "-mode-hint"} className="relative grid grid-cols-3 gap-1 rounded-2xl liquid-glass-bar p-1">
         <span
           aria-hidden="true"
           data-testid="writing-mode-sliding-pill"
@@ -451,7 +480,9 @@ export const StrokeWritingStudio = forwardRef<
               aria-checked={active}
               aria-description={m.id === 'demo' ? `Nghe ${playback[safeIndex]}` : undefined}
               data-testid={m.testId}
-              onClick={() => switchMode(m.id)}
+              tabIndex={active ? 0 : -1}
+              onClick={() => selectMode(m.id)}
+              onKeyDown={navigateModes}
               className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] sm:text-sm transition-transform active:scale-[0.96] cursor-pointer ${
                 active ? 'font-semibold text-on-primary' : 'font-medium text-ink-muted hover:text-ink'
               }`}
@@ -810,7 +841,7 @@ export const StrokeWritingStudio = forwardRef<
                     onActiveIndexChange(idx);
                     speakChinese(playback[idx], speechRate);
                   }}
-                  className="mizige-tile relative h-11 w-11 cursor-pointer"
+                  className="mizige-tile relative h-11 w-11 overflow-visible! cursor-pointer"
                   title={practiced ? `${c.char} — đã luyện viết` : c.char}
                 >
                   <span lang="zh-CN" className={`font-hanzi text-xl ${safeIndex === idx ? 'text-primary' : 'text-ink'}`}>
@@ -827,7 +858,7 @@ export const StrokeWritingStudio = forwardRef<
             })}
           </div>
         )}
-        <div className="stroke-actions grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div ref={actions} className="stroke-actions grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           <button
             type="button"
             data-testid="writing-undo-stroke-btn"

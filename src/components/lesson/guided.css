@@ -1,15 +1,30 @@
 @import "./focus.css";
-.lesson-secondary { flex-wrap:wrap; }
-.guided.study-shell { scroll-margin-top:calc(var(--app-topbar-height, 4rem) + .75rem); max-width:43rem; text-align:center; overflow-wrap:anywhere; }
+.guided.study-shell { scroll-margin-top:.85rem; max-width:43rem; text-align:center; overflow-wrap:anywhere; }
 .guided header,.guided header button,.guided footer,.guided-sound,.guided-hanzi,.tone-chips { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.55rem; }
 .guided header { justify-content:space-between; color:var(--token-ink-muted); font-weight:550; font-size:.875rem; }
 .guided header button,.guided-skip { cursor:pointer; min-height:44px; color:var(--token-primary-text); }
-.guided ol { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.3rem; margin:.5rem auto 1rem; }
-.guided li button { width:100%; border-top:4px solid var(--token-success); font-size:clamp(.68rem,3cqi,.85rem); min-height:44px; cursor:pointer; }
+.guided ol { display:grid; grid-template-columns:1.45fr 1fr .87fr .94fr 1.2fr; gap:.3rem; margin:.5rem auto 1rem; }
+.guided li button { width:100%; border-top:4px solid var(--token-success); font-size:clamp(.72rem,3.8cqi,.85rem); min-height:44px; cursor:pointer; }
 .guided li[aria-current] button { color:var(--token-primary-text); font-weight:700; border-color:currentColor; }
 .guided li[aria-current]~li button { color:var(--token-ink-muted); border-color:var(--token-border); }
 .guided button:disabled { cursor:default; }
 .guided h2 { font:700 clamp(1.4rem,5cqi,1.85rem)/1.25 var(--font-dondon); margin:1rem auto; outline:none; }
+/* Step titles receive focus for screen readers, but are not controls. */
+.guided h2[tabindex="-1"]:focus-visible { outline:none !important; box-shadow:none; }
+.guided.study-shell:has(.guided-picture) { max-width:52rem; }
+.guided-word .study-icon { color:var(--token-primary-text); background:var(--token-primary-soft); border-color:transparent; }
+.guided-word .model-example { padding:.35rem .65rem; border-radius:.75rem; }
+.guided-word .model-example:hover { background:var(--token-surface-2); }
+.guided-word .guided-meaning span { font-weight:600; }
+@container (width >= 35rem) {
+  .guided-word:has(.guided-picture) {
+    display:grid; grid-template-columns:1.1fr minmax(0,1fr); align-items:center;
+    padding:.7rem; border-radius:1.65rem; background:var(--token-canvas); gap:1rem;
+  }
+  .guided-word:has(.guided-picture) .guided-hanzi { margin-top:.35rem; }
+  .guided-word:has(.guided-picture) .model-example { border-top:1px solid var(--token-border); border-radius:0; padding-top:.65rem; }
+  .guided-word:has(.guided-picture) .model-example span { font-size:1.35rem; }
+}
 .guided-picture { position:relative; width:min(23rem,100%); aspect-ratio:1.6; margin:auto; }
 .guided-picture img { width:100%; height:100%; object-fit:contain; border-radius:1.35rem; }
 .guided-picture .toy-link { position:absolute; bottom:.5rem; right:.5rem; background:var(--token-surface); border:1px solid var(--token-border); }
@@ -38,6 +53,15 @@
   .guided .round-buddy { width:58px; height:54px; }
   .guided h2 { margin-block:.7rem; }
   .guided-sound button { padding-inline:.7rem; }
+}
+@media (height < 48rem) {
+  #studio:has(.guided) { padding-top:.7rem; }
+  .guided header, .guided ol, .guided h2 { margin-block:.2rem .5rem; }
+  .guided ol { margin-bottom:.15rem; }
+  .guided-word .guided-picture { width:min(100%, 36svh); }
+  .guided-word .guided-hanzi { margin-block:.5rem .15rem; }
+  .guided-word .model-example { margin-top:.3rem; padding:.1rem .45rem; }
+  .guided footer:not(:empty) { margin-top:.7rem; }
 }
 .lesson-room > .guided.lesson-sheet { grid-column:1 / -1; width:100%; margin-inline:auto; }
 .practical-word { margin-block:.8rem; padding-block:.6rem; border-block:1px solid var(--token-border); font-size:.9rem; line-height:1.65; }

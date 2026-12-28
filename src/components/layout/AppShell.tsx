@@ -36,17 +36,17 @@ export function BrandMark({ onClick }: { onClick: () => void }) {
       className="group inline-flex items-center gap-2.5 min-h-11 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus cursor-pointer text-left"
     >
       <span
-        className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 ring-1 ring-border-strong/70 transition-transform duration-200 group-hover:scale-[1.03]"
+        className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl overflow-hidden bg-surface-2 transition-transform duration-200 group-hover:scale-[1.03]"
         aria-hidden="true"
       >
-        <SheepLogo className="h-9 w-9" />
+        <SheepLogo className="h-10 w-10" />
       </span>
       <span className="leading-tight">
-        <span className="block whitespace-nowrap font-dondon text-[1.15rem] font-bold tracking-tight text-ink">
+        <span className="block whitespace-nowrap font-dondon text-[1.18rem] font-extrabold tracking-tight text-ink">
           Don Don HSK
         </span>
-        <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-primary-text/90">
-          咚咚汉语 · 中文
+        <span lang="zh-Hans" className="block text-xs font-semibold tracking-[0.18em] text-primary-text">
+          咚咚汉语
         </span>
         <span className="sr-only">Về trang tổng quan</span>
       </span>
@@ -143,7 +143,7 @@ export function AppSidebar({
         }`}
         aria-label="Điều hướng chính"
       >
-        <div className="px-3.5 pt-3.5 pb-3 shrink-0 flex items-center justify-between gap-2">
+        <div className="pl-4 pr-2 min-h-16 shrink-0 flex items-center justify-between gap-1">
           <BrandMark onClick={onHome} />
           {onTogglePinned && (
             <button
@@ -204,9 +204,9 @@ export function AppTabBar({ navigation, activeId }: { navigation: Navigation; ac
       <nav
         data-testid="app-tabbar"
         aria-label="Điều hướng nhanh"
-        className="lg:hidden fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-full lg-pane shadow-2xl ig-tabbar"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-40 ig-tabbar"
       >
-        <ul className="relative grid px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        <ul className="relative mx-auto grid max-w-2xl px-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {activeIndex >= 0 && (
             // One column wide; slides by whole columns. The pill itself is inset inside it.
             <li
@@ -214,7 +214,7 @@ export function AppTabBar({ navigation, activeId }: { navigation: Navigation; ac
               className="absolute top-0 bottom-0 left-1.5 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               style={{ width: `calc((100% - 12px) / ${columns})`, transform: `translateX(${activeIndex * 100}%)` }}
             >
-              <span className="app-tabbar-pill inset-x-1" data-testid="app-tabbar-pill" />
+              <span className="app-tabbar-pill" data-testid="app-tabbar-pill" />
             </li>
           )}
           {items.map((item) => {

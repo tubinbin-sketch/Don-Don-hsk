@@ -204,7 +204,7 @@ export function WordDetailCard({
     const out: WordExample[] = [...examples];
     const seen = new Set(out.map((e) => e.hanzi));
     if (picture && !seen.has(picture.example.hanzi)) {
-      out.unshift({ ...picture.example, source: 'DonDon HSK · Học qua tranh' });
+      out.unshift({ ...picture.example, source: 'Don Don HSK · Học qua tranh' });
       seen.add(picture.example.hanzi);
     }
     if (lexicon) {

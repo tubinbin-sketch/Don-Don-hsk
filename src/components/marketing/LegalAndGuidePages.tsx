@@ -229,13 +229,13 @@ export function TermsOfServicePage({
         <header className="space-y-2 border-b border-border pb-6">
           <p className="cn-eyebrow"><span lang="zh-CN">服务条款</span><span aria-hidden="true">·</span><span>Pháp lý</span></p>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">Điều khoản sử dụng &amp; Chính sách dịch vụ</h1>
-          <p className="text-sm text-ink-muted">Cập nhật lần cuối: 2026 · Áp dụng cho nền tảng DonDon HSK.</p>
+          <p className="text-sm text-ink-muted">Cập nhật lần cuối: 2026 · Áp dụng cho nền tảng Don Don HSK.</p>
         </header>
 
         <section className="space-y-2 text-base leading-relaxed text-ink-muted">
           <h2 className="text-lg font-bold text-ink">1. Phạm vi dịch vụ và tài khoản</h2>
           <p>
-            DonDon HSK cung cấp công cụ học tiếng Trung HSK 1–6 (từ điển, Flashcard SRS, luyện viết nét chữ Hán,
+            Don Don HSK cung cấp công cụ học tiếng Trung HSK 1–6 (từ điển, Flashcard SRS, luyện viết nét chữ Hán,
             Shadowing, luyện đề, trợ giảng AI) và không gian quản lý lớp học. Người dùng chịu trách nhiệm bảo mật
             thông tin đăng nhập và không sử dụng hệ thống để tấn công, vượt hạn mức AI hoặc trích xuất trái phép đáp án lớp học.
           </p>
@@ -245,7 +245,7 @@ export function TermsOfServicePage({
           <h2 className="text-lg font-bold text-ink">2. Chính sách gói đăng ký và hoàn tiền</h2>
           <p>
             Khi các gói trả phí được kích hoạt qua cổng thanh toán chính thức, mọi giao dịch được xác thực phía máy chủ
-            bằng chữ ký webhook hợp lệ. DonDon HSK không lưu trữ số thẻ thanh toán hay mã bảo mật CVV của người dùng.
+            bằng chữ ký webhook hợp lệ. Don Don HSK không lưu trữ số thẻ thanh toán hay mã bảo mật CVV của người dùng.
             Người dùng có quyền yêu cầu hủy gia hạn trước chu kỳ tiếp theo hoặc đề nghị hỗ trợ hoàn tiền trong vòng 7 ngày
             nếu xảy ra lỗi kỹ thuật từ hệ thống khiến không thể sử dụng dịch vụ đã mua.
           </p>
@@ -294,7 +294,7 @@ export function UserGuidePage({
       <article className="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-8">
         <header className="space-y-2 border-b border-border pb-6">
           <p className="cn-eyebrow"><span lang="zh-CN">使用指南</span><span aria-hidden="true">·</span><span>Hướng dẫn</span></p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">Bắt đầu hiệu quả với DonDon HSK</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">Bắt đầu hiệu quả với Don Don HSK</h1>
           <p className="text-sm sm:text-base text-ink-muted">
             Quy trình 4 bước giúp học viên tự học duy trì nhịp học đều đặn và giáo viên vận hành lớp học nhanh gọn.
           </p>

@@ -45,22 +45,20 @@ export function Tabs<T extends string = string>({
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const enabled = items.filter((i) => !i.disabled);
 
-  const move = (delta: number) => {
-    const order = enabled.map((i) => i.id);
-    const at = order.indexOf(activeId);
-    const next = order[(at + delta + order.length) % order.length];
-    if (next) {
-      onChange(next);
-      const idx = items.findIndex((i) => i.id === next);
-      refs.current[idx]?.focus();
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (!enabled.length) return;
+    const index = enabled.findIndex(item => item.id === activeId);
+    let next: TabItem<T>;
+    switch (event.key) {
+      case 'ArrowRight': next = enabled[(index + 1) % enabled.length]; break;
+      case 'ArrowLeft': next = enabled[(index + enabled.length - 1) % enabled.length]; break;
+      case 'Home': next = enabled[0]; break;
+      case 'End': next = enabled[enabled.length - 1]; break;
+      default: return;
     }
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
-    else if (e.key === 'Home') { e.preventDefault(); const f = enabled[0]; if (f) onChange(f.id); }
-    else if (e.key === 'End') { e.preventDefault(); const l = enabled[enabled.length - 1]; if (l) onChange(l.id); }
+    event.preventDefault();
+    if (activeId !== next.id) onChange(next.id);
+    refs.current[items.indexOf(next)]?.focus();
   };
 
   return (

@@ -65,22 +65,22 @@ export function StudyCalendar({
       aria-label="Lịch học theo tháng"
       className={`rounded-2xl border border-border bg-surface p-4 shadow-(--ds-shadow-card) ${className ?? ''}`}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
           <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
           Lịch học
         </h3>
-        <div className="flex items-center gap-0.5">
+        <div className="flex max-w-full items-center justify-between gap-0.5 max-sm:grow">
           <button
             type="button"
             data-testid="home-calendar-prev"
             onClick={() => shiftMonth(-1)}
             aria-label="Tháng trước"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <span className="min-w-[7.5rem] text-center text-xs font-semibold text-ink tabular-nums">
+          <span aria-live="polite" className="min-w-0 px-1 text-center text-xs font-semibold text-ink tabular-nums">
             Tháng {view.month + 1}, {view.year}
           </span>
           <button
@@ -88,7 +88,7 @@ export function StudyCalendar({
             data-testid="home-calendar-next"
             onClick={() => shiftMonth(1)}
             aria-label="Tháng sau"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -119,7 +119,7 @@ export function StudyCalendar({
                     ? `Ngày ${day}: giữ chuỗi bằng thẻ băng`
                     : `Ngày ${day}: chưa học`
                 }
-                className={`grid h-7 w-7 place-items-center rounded-full text-xs tabular-nums ${
+                className={`grid aspect-square w-7 max-w-full place-items-center rounded-full text-xs tabular-nums ${
                   isToday
                     ? 'bg-primary font-bold text-on-primary'
                     : studied

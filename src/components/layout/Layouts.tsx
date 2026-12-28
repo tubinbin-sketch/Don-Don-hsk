@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, Menu, ShieldCheck, X } from 'lucide-react';
 import { SheepLogo } from '../brand/SheepLogo';
 import { Breadcrumbs, type BreadcrumbItem } from '../ui/Breadcrumbs';
 import { cx } from '../ui/cx';
@@ -68,14 +68,15 @@ export function PublicLayout({
 
   return (
     <div className={cx('min-h-dvh flex flex-col bg-canvas text-ink', className)}>
-      <a href="#public-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 rounded-lg bg-surface px-4 py-2 text-ink">
-        Chuyển đến nội dung chính
-      </a>
       <header className="public-header" ref={headerRef}>
+        <a href="#public-content" className="public-skip sr-only focus:not-sr-only">
+          <ArrowDown size={18} aria-hidden="true" />
+          Chuyển đến nội dung chính
+        </a>
         <div className="public-header-row mx-auto max-w-6xl px-4 sm:px-6">
           <Link to="/gioi-thieu" className="public-brand" aria-label="Don Don HSK — Trang giới thiệu" onClick={() => setMenuOpen(false)}>
             <SheepLogo className="h-10 w-10" />
-            Don Don HSK
+            <span>Don Don HSK</span>
           </Link>
           <nav aria-label="Điều hướng công khai" className="public-desktop-nav">{links}</nav>
           <div className="public-header-actions">

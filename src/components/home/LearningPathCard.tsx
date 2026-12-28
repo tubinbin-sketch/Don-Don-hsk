@@ -27,9 +27,9 @@ export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: 
       data-testid="home-learning-path"
       aria-labelledby="learning-path-heading"
       data-skill="read"
-      className="skill-card reveal overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-(--ds-shadow-card)"
+      className="skill-card reveal @container rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-(--ds-shadow-card)"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="learning-path-heading" className="inline-flex items-center gap-2 text-sm font-bold text-ink">
           <span className="skill-chip skill-card-icon h-7 w-7 !rounded-lg" aria-hidden="true">
             <Route className="h-4 w-4" />
@@ -47,9 +47,9 @@ export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: 
           const pct = l.total ? Math.round((l.learned / l.total) * 100) : 0;
           const tone =
             l.status === 'done'
-              ? 'bg-success text-white'
+              ? 'bg-success text-on-primary'
               : l.status === 'current'
-                ? 'bg-primary text-white ring-2 ring-primary/30'
+                ? 'bg-primary text-on-primary ring-2 ring-primary/30'
                 : l.status === 'upcoming'
                   ? 'bg-surface-2 text-ink'
                   : 'bg-surface-2 text-ink-subtle opacity-60';
@@ -94,7 +94,7 @@ export function LearningPathCard({ path, next, onPickSlide, onOpenDictionary }: 
               onClick={() => onPickSlide(next.index)}
               className="mt-4 flex w-full items-center gap-3 rounded-xl bg-surface-2 p-3 text-left hover:bg-tint-rose transition-colors cursor-pointer"
             >
-              <span lang="zh-CN" className="text-2xl font-bold text-ink">
+              <span lang="zh-CN" className="max-w-[35%] break-all text-2xl font-bold text-ink">
                 {next.slide.hanzi}
               </span>
               <span className="min-w-0 flex-1">

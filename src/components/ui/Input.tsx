@@ -20,13 +20,14 @@ export interface InputProps
   /** Thông báo lỗi: hiện dưới ô, đồng thời đặt aria-invalid. */
   error?: string;
   icon?: LucideIcon;
+  endAction?: React.ReactNode;
   size?: ControlSize;
   className?: string;
 }
 
 /** Ô nhập liệu có nhãn, gợi ý và thông báo lỗi nối đúng chuẩn ARIA. */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, hideLabel = false, hint, error, icon: Icon, size = 'md', id, className, ...rest },
+  { label, hideLabel = false, hint, error, icon: Icon, endAction, size = 'md', id, className, ...rest },
   ref
 ) {
   const autoId = useId();
@@ -60,12 +61,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
           className={cx(
             INPUT_BASE,
             FIELD_HEIGHT[size],
-            Icon ? 'pl-9 pr-3' : 'px-3',
+            Icon ? 'pl-9' : 'pl-3',
+            endAction ? 'pr-10' : 'pr-3',
             error && 'border-danger focus:border-danger focus:ring-danger/40',
             className
           )}
           {...rest}
         />
+        {endAction}
       </div>
       {hint && !error && (
         <p id={hintId} className="mt-1 text-xs text-ink-subtle">
@@ -81,35 +84,40 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   );
 });
 
-export interface SearchBarProps extends Omit<InputProps, 'icon' | 'type'> {
+export interface SearchBarProps extends Omit<InputProps, 'icon' | 'type' | 'endAction'> {
   /** Hiện nút xóa khi có nội dung. */
   onClear?: () => void;
 }
 
 /** Ô tìm kiếm: icon kính lúp, type="search", nút xóa nhanh. */
 export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(function SearchBar(
-  { onClear, value, size = 'md', ...rest },
+  { onClear, value, className, ...rest },
   ref
 ) {
   const hasValue = typeof value === 'string' && value.length > 0;
   return (
-    <div className="relative w-full">
-      <Input ref={ref} type="search" icon={Search} value={value} size={size} {...rest} />
-      {hasValue && onClear && (
+    <Input
+      ref={ref}
+      type="search"
+      icon={Search}
+      value={value}
+      className={cx(onClear && '[&::-webkit-search-cancel-button]:hidden', className)}
+      endAction={hasValue && onClear && (
         <button
           type="button"
           onClick={onClear}
           aria-label="Xóa nội dung tìm kiếm"
           className={cx(
-            'absolute right-1.5 top-[1.6rem] inline-flex h-8 w-8 items-center justify-center',
-            'rounded-lg text-ink-subtle hover:bg-surface-2 hover:text-ink cursor-pointer',
+            'absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center',
+            'rounded-lg text-ink-muted hover:bg-surface-2 hover:text-ink cursor-pointer',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
           )}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       )}
-    </div>
+      {...rest}
+    />
   );
 });
 

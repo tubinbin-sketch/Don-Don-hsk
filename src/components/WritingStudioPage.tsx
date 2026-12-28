@@ -4,17 +4,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
-  PenLine,
+  ArrowUp,
   Printer,
   Search,
   Sliders,
   Volume2,
   X,
 } from 'lucide-react';
-import { useReveal } from '../hooks/useReveal';
-import type { StrokeData, VocabSlide } from '../data/chineseData';
-import { fetchHanziWriterCharacter } from '../utils/chineseEngine';
-import { alignPinyinToChars } from '../utils/pinyinSyllables';
+import { Link } from 'react-router-dom';
+import { foldForSearch } from '../utils/globalSearch';
+import { normalizePinyinQuery } from '../utils/dictionarySearch';
+import './lesson/writing.css';
+import type { VocabSlide } from '../data/chineseData';
+import { useSlideCharacters } from '../hooks/useSlideCharacters';
 import { tonePlaybackText } from '../utils/tonePlayback';
 import {
   getPreferredSpeechRate,
@@ -24,11 +26,12 @@ import {
   subscribeSlideSettings,
 } from '../utils/speech';
 import {
+  isWordWritingPracticed,
   loadWritingProgress,
   WRITING_PROGRESS_EVENT,
   type WritingWordProgress,
 } from '../utils/storageService';
-import { StrokeWritingStudio, type StrokeWritingStudioHandle } from './lesson/StrokeWritingStudio';
+import { StrokeWritingStudio } from './lesson/StrokeWritingStudio';
 import { MiZiGeBackdrop } from './ui/MiZiGe';
 import { LazyErrorBoundary } from './LazyErrorBoundary';
 
@@ -37,6 +40,7 @@ const WorksheetPreviewModal = React.lazy(() =>
 );
 
 export interface WritingStudioPageProps {
+  sectionTabs: React.ReactNode;
   slides: VocabSlide[];
   activeSlideIndex: number;
   onSelectSlideIndex: (index: number) => void;
@@ -45,17 +49,17 @@ export interface WritingStudioPageProps {
 }
 
 const HSK_FILTER_OPTIONS = ['all', 'HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'] as const;
+const compactPinyin = (text: string) => normalizePinyinQuery(text).replace(/[\s'’]+/g, '');
 
 export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
+  sectionTabs,
   slides,
   activeSlideIndex,
   onSelectSlideIndex,
   onToggleLearned,
   onOpenFlashcard,
 }) => {
-  useReveal();
   const [activeCharIdx, setActiveCharIdx] = useState(0);
-  const [hydratedCharMap, setHydratedCharMap] = useState<Record<string, StrokeData>>({});
   const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
   const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
   const [levelFilter, setLevelFilter] = useState<string>('all');
@@ -65,7 +69,14 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
     loadWritingProgress()
   );
   const [notice, setNotice] = useState<string | null>(null);
-  const studioRef = useRef<StrokeWritingStudioHandle | null>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const library = useRef<HTMLElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+
+  const returnToWord = () => {
+    board.current?.focus({ preventScroll: true });
+    board.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
 
   const safeSlideIndex = Math.min(activeSlideIndex, Math.max(0, slides.length - 1));
   const currentSlide = slides[safeSlideIndex] || slides[0];
@@ -87,47 +98,11 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
     return () => window.removeEventListener(WRITING_PROGRESS_EVENT, syncProgress);
   }, []);
 
-  useEffect(() => {
-    if (!currentSlide) return;
-    let cancelled = false;
-    const pinyinParts = alignPinyinToChars(currentSlide.pinyin, currentSlide.characters.length);
-    currentSlide.characters.forEach((chObj, idx) => {
-      fetchHanziWriterCharacter(
-        chObj.char,
-        pinyinParts?.[idx] || chObj.pinyin,
-        chObj.radical
-      ).then((cdnData) => {
-        if (cancelled) return;
-        setHydratedCharMap((prev) => ({ ...prev, [chObj.char]: cdnData }));
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentSlide]);
-
-  const hydratedChars: StrokeData[] = useMemo(() => {
-    if (!currentSlide) return [];
-    if (!currentSlide.characters || currentSlide.characters.length === 0) {
-      return Array.from(currentSlide.hanzi).map((ch) => {
-        const cached = hydratedCharMap[ch];
-        return (
-          cached || {
-            char: ch,
-            pinyin: currentSlide.pinyin,
-            radical: 'Bộ thủ',
-            strokeCount: 6,
-            strokes: [],
-            strokePoints: [],
-          }
-        );
-      });
-    }
-    return currentSlide.characters.map((ch) => hydratedCharMap[ch.char] || ch);
-  }, [currentSlide, hydratedCharMap]);
+  const hydratedChars = useSlideCharacters(currentSlide);
 
   const filteredSlides = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = foldForSearch(searchQuery);
+    const pinyin = compactPinyin(q);
     return slides
       .map((slide, index) => ({ slide, index }))
       .filter(({ slide }) => {
@@ -135,31 +110,23 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
           return false;
         }
         if (!q) return true;
-        return (
-          slide.hanzi.toLowerCase().includes(q) ||
-          slide.pinyin.toLowerCase().includes(q) ||
-          (slide.hanViet || '').toLowerCase().includes(q) ||
-          slide.meaning.toLowerCase().includes(q)
-        );
+        if (pinyin && compactPinyin(slide.pinyin).includes(pinyin)) return true;
+        return [slide.hanzi, slide.hanViet, slide.meaning].some(text => text && foldForSearch(text).includes(q));
       });
   }, [slides, levelFilter, searchQuery]);
 
-  const practicedCount = useMemo(
-    () =>
-      slides.filter(
-        (s) =>
-          Boolean(writingProgress[s.hanzi]?.completedAt) ||
-          Object.keys(writingProgress[s.hanzi]?.chars || {}).length > 0 ||
-          s.learned
-      ).length,
-    [slides, writingProgress]
-  );
+  // Knowing a word and actually tracing its strokes are separate milestones.
+  const practicedCount = useMemo(() =>
+    slides.filter(slide => isWordWritingPracticed(slide.hanzi, writingProgress)).length,
+  [slides, writingProgress]);
 
   const safeCharIdx = Math.min(activeCharIdx, Math.max(0, hydratedChars.length - 1));
-  const currentChar = hydratedChars[safeCharIdx];
-
-  if (!currentSlide) return null;
-  const readings = alignPinyinToChars(currentSlide.pinyin, hydratedChars.length);
+  if (!currentSlide) return (
+    <>
+      {sectionTabs}
+      <p className="study-panel p-5">Chưa có từ để tập viết. <Link className="text-primary-text underline" to="/tu-dien">Tra từ để thêm vào bộ thẻ</Link></p>
+    </>
+  );
 
   const goPrevWord = () => {
     const prevIdx = (safeSlideIndex - 1 + slides.length) % slides.length;
@@ -174,78 +141,23 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   };
 
   return (
-    <section
-      className="space-y-5 pb-8"
-      data-testid="writing-studio-page"
-      aria-labelledby="writing-studio-heading"
-    >
-      {/* Studio Header */}
-      <header data-skill="write" className="skill-card reveal overflow-hidden rounded-3xl bg-surface border border-border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-(--ds-shadow-card)">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <span className="skill-chip skill-card-icon h-10 w-10 shrink-0" aria-hidden="true">
-            <PenLine className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="writing-studio-heading" className="text-lg sm:text-xl font-bold text-ink">
-                Phòng luyện viết chữ Hán (<span lang="zh-CN" className="font-hanzi">米字格</span>)
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-(--skill-bg) text-(--skill-fg) text-xs font-semibold tabular-nums">
-                Đã luyện {practicedCount}/{slides.length} từ
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs sm:text-sm text-ink-muted">
-              Xem thứ tự từng nét chuẩn HSK 3.0, tập tô theo nét mờ hoặc tự viết từ trí nhớ trên ô Mễ Tự Cách.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1 rounded-xl bg-surface-2 border border-border p-1 text-xs">
-            <Sliders className="w-3.5 h-3.5 text-primary ml-1.5" aria-hidden="true" />
-            <span className="text-ink-muted px-1">Tốc độ nét:</span>
-            {[
-              { label: 'Chậm', ms: 1000 },
-              { label: 'Vừa', ms: 660 },
-              { label: 'Nhanh', ms: 380 },
-            ].map((opt) => {
-              const active = Math.abs(strokeSpeedMs - opt.ms) < 90;
-              return (
-                <button
-                  key={opt.ms}
-                  type="button"
-                  onClick={() => {
-                    setPreferredStrokeSpeedMs(opt.ms);
-                    setStrokeSpeedMs(opt.ms);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
-                    active ? 'bg-primary text-on-primary' : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            data-testid="writing-page-print-btn"
-            onClick={() => setIsWorksheetModalOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface hover:bg-surface-2 px-3.5 text-xs sm:text-sm font-semibold text-ink transition-colors cursor-pointer"
-          >
-            <Printer className="w-4 h-4 text-primary" aria-hidden="true" />
-            In phiếu A4
+    <section className="writing-room" data-testid="writing-studio-page" aria-labelledby="writing-studio-heading">
+      <header className="lesson-heading writing-toolbar">
+        {sectionTabs}
+        <h1 className="sr-only" id="writing-studio-heading">Luyện viết chữ Hán</h1>
+        <span className="writing-count">Đã luyện {practicedCount}/{slides.length} từ</span>
+        <div className="writing-tools">
+          <button type="button" className="lg:hidden!" title="Tìm từ để viết" aria-controls="writing-library" onClick={() => {
+            search.current?.focus({ preventScroll: true });
+            library.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }}>
+            <Search size={18}/><span>Tìm từ</span>
           </button>
-
-          <button
-            type="button"
-            data-testid="writing-page-open-flashcard-btn"
-            onClick={onOpenFlashcard}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover px-3.5 text-xs sm:text-sm font-semibold text-on-primary transition-colors cursor-pointer"
-          >
-            <Layers className="w-4 h-4" aria-hidden="true" />
-            Ôn Flashcard
+          <button type="button" title="In phiếu A4" data-testid="writing-page-print-btn" onClick={() => setIsWorksheetModalOpen(true)}>
+            <Printer size={18}/><span>In phiếu A4</span>
+          </button>
+          <button type="button" title="Ôn Flashcard" data-testid="writing-page-open-flashcard-btn" onClick={onOpenFlashcard}>
+            <Layers size={18}/><span>Ôn Flashcard</span>
           </button>
         </div>
       </header>
@@ -267,163 +179,101 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
         </div>
       )}
 
-      {/* Main Two-Zone Writing Studio Layout: Central Writing Canvas + Word Context & Character Selector */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
-        {/* Left/Center Dominant Zone: Target Word Banner + Prominent MiZiGe Canvas */}
-        <div className="space-y-4 min-w-0">
-          {/* Active Word Context Card — Compact & Full-Width */}
-          <div className="rounded-3xl bg-surface border border-border p-4 sm:p-5 space-y-3.5 shadow-(--ds-shadow-card)">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2.5 py-0.5 rounded-lg bg-primary-soft text-primary text-xs font-semibold">
-                  {currentSlide.hskLevel}
-                </span>
-                {currentSlide.partOfSpeech && (
-                  <span className="px-2.5 py-0.5 rounded-lg bg-surface-2 text-ink-muted text-xs font-medium">
-                    {currentSlide.partOfSpeech}
-                  </span>
-                )}
-                {currentChar && (
-                  <span className="px-2.5 py-0.5 rounded-lg bg-surface-2 text-xs text-ink-muted">
-                    Bộ thủ: <strong lang="zh-CN" className="text-ink">{currentChar.radical}</strong> ·{' '}
-                    <strong className="text-primary">{currentChar.strokeCount} nét</strong>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="writing-speak-word-btn"
-                  onClick={() => speakChinese(currentSlide.hanzi, speechRate)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary-soft hover:bg-primary text-primary hover:text-on-primary px-3 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  Phát âm
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="writing-toggle-learned-btn"
-                  onClick={() => onToggleLearned(currentSlide.id)}
-                  aria-pressed={currentSlide.learned}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold border transition-colors cursor-pointer ${
-                    currentSlide.learned
-                      ? 'bg-success-soft border-success/40 text-success'
-                      : 'bg-surface border-border text-ink-muted hover:text-ink hover:bg-surface-2'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  {currentSlide.learned ? 'Đã thuộc' : 'Đánh dấu thuộc'}
-                </button>
-
-                <div className="inline-flex items-center rounded-xl border border-border bg-surface-2 p-0.5">
-                  <button
-                    type="button"
-                    onClick={goPrevWord}
-                    aria-label="Từ trước"
-                    className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-2 text-xs font-semibold text-ink tabular-nums">
-                    {safeSlideIndex + 1}/{slides.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={goNextWord}
-                    aria-label="Từ tiếp theo"
-                    className="w-8 h-8 grid place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+      <div className="writing-layout">
+        <div className="writing-board study-panel" ref={board} tabIndex={-1} role="region" aria-label="Bảng tập viết">
+          <div className="writing-actions">
+            <div className="writing-pager">
+              <button type="button" onClick={goPrevWord} aria-label="Từ trước"><ChevronLeft size={17}/></button>
+              <span>{safeSlideIndex + 1}/{slides.length}</span>
+              <button type="button" onClick={goNextWord} aria-label="Từ tiếp theo"><ChevronRight size={17}/></button>
             </div>
-
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex max-w-full flex-wrap items-center gap-2">
-                {hydratedChars.map((ch, idx) => {
-                  const active = idx === safeCharIdx;
-                  const playback = tonePlaybackText(currentSlide.hanzi, ch.char, readings?.[idx] || ch.pinyin);
-                  return (
-                    <button
-                      key={`${ch.char}-${idx}`}
-                      type="button"
-                      data-testid={`writing-hero-char-${idx}`}
-                      aria-pressed={active}
-                      aria-label={`Luyện viết chữ ${ch.char}, nghe ${playback}`}
-                      onClick={() => {
-                        setActiveCharIdx(idx);
-                        speakChinese(playback, speechRate);
-                      }}
-                      className={`relative w-16 h-16 rounded-2xl border overflow-hidden grid place-items-center transition-all cursor-pointer ${
-                        active
-                          ? 'border-primary bg-primary-soft/50 ring-2 ring-primary/30'
-                          : 'border-border bg-surface-2 hover:border-border-strong'
-                      }`}
+            <button type="button" data-testid="writing-speak-word-btn" title="Phát âm"
+              onClick={() => speakChinese(currentSlide.hanzi, speechRate)}>
+              <Volume2 size={17}/><span>Phát âm</span>
+            </button>
+            <button type="button" data-testid="writing-toggle-learned-btn"
+              onClick={() => onToggleLearned(currentSlide.id)} aria-pressed={!!currentSlide.learned}>
+              <Check size={16}/> {currentSlide.learned ? 'Đã thuộc' : 'Thuộc rồi'}
+            </button>
+          </div>
+          <div className="writing-word" aria-live="polite" aria-atomic="true">
+            <div className="writing-tiles">
+              {hydratedChars.map((ch, idx) => {
+                const active = idx === safeCharIdx;
+                const playback = tonePlaybackText(currentSlide.hanzi, ch.char, ch.pinyin);
+                return (
+                  <button
+                    key={`${ch.char}-${idx}`}
+                    type="button"
+                    data-testid={`writing-hero-char-${idx}`}
+                    aria-pressed={active}
+                    aria-label={`Luyện viết chữ ${ch.char}, nghe ${playback}`}
+                    onClick={() => {
+                      setActiveCharIdx(idx);
+                      speakChinese(playback, speechRate);
+                    }}
+                    className={`relative w-16 h-16 rounded-2xl border overflow-hidden grid place-items-center transition-all cursor-pointer ${
+                      active
+                        ? 'border-primary bg-primary-soft/50 ring-2 ring-primary/30'
+                        : 'border-border bg-surface-2 hover:border-border-strong'
+                    }`}
+                  >
+                    <MiZiGeBackdrop />
+                    <span
+                      lang="zh-CN"
+                      className="relative font-hanzi text-4xl font-semibold text-ink leading-none"
                     >
-                      <MiZiGeBackdrop />
-                      <span
-                        lang="zh-CN"
-                        className="relative font-hanzi text-4xl font-semibold text-ink leading-none"
-                      >
-                        {ch.char}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="text-xl sm:text-2xl font-bold text-primary">
-                    {currentSlide.pinyin}
-                  </span>
-                  {currentSlide.hanViet && (
-                    <span className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-gold">
-                      【{currentSlide.hanViet}】
+                      {ch.char}
                     </span>
-                  )}
-                </div>
-                <p className="text-sm sm:text-base font-medium text-ink">
-                  {currentSlide.meaning}
-                </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="writing-gloss">
+              <div>
+                <strong lang="zh-Latn-pinyin">{currentSlide.pinyin}</strong>
+                {currentSlide.hanViet && <span>{currentSlide.hanViet}</span>}
               </div>
+              <p>{currentSlide.meaning}</p>
+              <small>{[currentSlide.hskLevel, currentSlide.partOfSpeech?.toLocaleLowerCase('vi')].filter(Boolean).join(' · ')}</small>
             </div>
           </div>
 
-          {/* Dominant Centered Writing Canvas */}
-          <div className="[&>aside]:!col-span-12 [&>aside]:w-full">
-            <StrokeWritingStudio
-              ref={studioRef}
-              word={currentSlide.hanzi}
-              pinyin={currentSlide.pinyin}
-              characters={hydratedChars}
-              activeIndex={safeCharIdx}
-              onActiveIndexChange={setActiveCharIdx}
-              strokeSpeedMs={strokeSpeedMs}
-              speechRate={speechRate}
-              onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
-              onWordPracticed={(w) => {
-                setNotice(`Tuyệt vời! Bạn đã hoàn thành luyện viết chữ “${w}”.`);
-              }}
-            />
-          </div>
+          <StrokeWritingStudio
+            speedControl={
+              <label className="writing-speed">
+                <Sliders size={15}/> Tốc độ nét
+                <select value={strokeSpeedMs} onChange={event => setPreferredStrokeSpeedMs(Number(event.target.value))}>
+                  <option value={1000}>Chậm</option>
+                  <option value={660}>Vừa</option>
+                  <option value={380}>Nhanh</option>
+                  {![380, 660, 1000].includes(strokeSpeedMs) && <option value={strokeSpeedMs}>{strokeSpeedMs} ms</option>}
+                </select>
+              </label>
+            }
+            word={currentSlide.hanzi}
+            pinyin={currentSlide.pinyin}
+            characters={hydratedChars}
+            activeIndex={safeCharIdx}
+            onActiveIndexChange={setActiveCharIdx}
+            strokeSpeedMs={strokeSpeedMs}
+            speechRate={speechRate}
+            onOpenWorksheet={() => setIsWorksheetModalOpen(true)}
+            onWordPracticed={(w) => {
+              setNotice(`Tuyệt vời! Bạn đã hoàn thành luyện viết chữ “${w}”.`);
+            }}
+          />
         </div>
 
-        {/* Right Sidebar: Lesson Vocabulary List & Filter */}
-        <aside
-          aria-label="Danh sách từ luyện viết"
-          className="rounded-3xl bg-surface border border-border p-4 sm:p-5 space-y-3.5 shadow-(--ds-shadow-card)"
-        >
+        <aside ref={library} id="writing-library" className="writing-library study-panel" aria-label="Danh sách từ luyện viết">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-ink">Danh sách chữ luyện viết</h3>
-            <span className="text-xs text-ink-muted tabular-nums">
-              {filteredSlides.length} từ
-            </span>
+            <h2>Chọn từ để viết</h2>
+            <button type="button" className="study-icon lg:hidden!" aria-label="Về bảng tập viết" onClick={returnToWord}>
+              <ArrowUp size={18}/>
+            </button>
           </div>
-
+          <p className="text-sm text-ink-muted lg:hidden">Đã luyện {practicedCount}/{slides.length} từ</p>
           {/* Search box */}
           <div className="relative">
             <Search
@@ -431,19 +281,19 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
               aria-hidden="true"
             />
             <input
-              type="text"
+              ref={search} type="search" aria-label="Tìm từ để luyện viết"
               data-testid="writing-vocab-search-input"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm chữ Hán, Pinyin, nghĩa..."
-              className="w-full h-10 pl-9 pr-8 rounded-xl bg-surface-2 border border-border text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary"
+              placeholder="Chữ, pinyin, nghĩa…"
+              className="w-full h-11 pl-9 pr-11 rounded-xl bg-surface-2 border border-border text-base text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => { setSearchQuery(''); search.current?.focus(); }}
                 aria-label="Xóa tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-xl text-ink-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -451,13 +301,14 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
           </div>
 
           {/* HSK Level filter pills */}
-          <div className="flex flex-wrap gap-1">
+          <div className="writing-levels" role="group" aria-label="Lọc theo cấp HSK">
             {HSK_FILTER_OPTIONS.map((lvl) => {
               const active = levelFilter === lvl;
               return (
                 <button
                   key={lvl}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setLevelFilter(lvl)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     active
@@ -471,25 +322,27 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
             })}
           </div>
 
-          {/* Scrollable word list */}
+          <p role="status" className="text-sm text-ink-muted">
+            {filteredSlides.length ? filteredSlides.length + ' từ' : 'Chưa có từ phù hợp. Thử nhập pinyin không dấu hoặc đổi cấp HSK.'}
+          </p>
           <ul
             data-testid="writing-vocab-list"
             className="max-h-[460px] overflow-y-auto space-y-1.5 pr-1"
           >
             {filteredSlides.map(({ slide, index }) => {
               const isSelected = index === safeSlideIndex;
-              const wp = writingProgress[slide.hanzi];
-              const isPracticed = Boolean(
-                wp?.completedAt || Object.keys(wp?.chars || {}).length > 0 || slide.learned
-              );
+              const isPracticed = isWordWritingPracticed(slide.hanzi, writingProgress);
+              const started = !isPracticed && Object.keys(writingProgress[slide.hanzi]?.chars ?? {}).length > 0;
 
               return (
                 <li key={slide.id}>
                   <button
                     type="button"
                     data-testid={`writing-word-item-${slide.hanzi}`}
+                    aria-current={isSelected ? 'true' : undefined}
                     onClick={() => {
                       onSelectSlideIndex(index);
+                      if (window.matchMedia('(width < 64rem)').matches) returnToWord();
                       speakChinese(slide.hanzi, speechRate);
                     }}
                     className={`w-full flex items-center justify-between gap-2.5 rounded-2xl border p-2.5 text-left transition-all cursor-pointer ${
@@ -523,12 +376,13 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {started && <span className="text-xs font-medium text-primary-text">Đang tập</span>}
                       {isPracticed && (
                         <span
                           title="Đã luyện viết"
                           className="w-5 h-5 rounded-full bg-success-soft text-success grid place-items-center"
                         >
-                          <Check className="w-3 h-3" strokeWidth={2.8} />
+                          <Check className="w-3 h-3" strokeWidth={2.8} /><span className="sr-only">Đã luyện viết</span>
                         </span>
                       )}
                       <span className="text-[11px] font-medium text-ink-subtle tabular-nums">

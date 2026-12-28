@@ -63,7 +63,7 @@ export function SmartReviewCard({ dueCount, mistakes, reviewedRecords, onReview 
         type="button"
         onClick={onReview}
         data-testid="smart-review-cta"
-        className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:opacity-90 cursor-pointer"
+        className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:opacity-90 cursor-pointer"
       >
         <Layers className="h-4 w-4" aria-hidden="true" />
         {dueCount > 0 ? `Ôn ${dueCount} từ ngay` : 'Mở Flashcard'}

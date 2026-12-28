@@ -100,7 +100,7 @@ const COMPACT_TOOLS = [
   },
   {
     icon: BookOpen,
-    title: 'Luyện đề & bài tập HSK 1–9',
+    title: 'Luyện đề & bài tập HSK 1–6',
     description: 'Làm bài luyện theo từng cấp độ, tải đề cá nhân lên làm trực tiếp và xem lại các câu dễ nhầm.',
     route: '/luyen-tap',
     action: 'Chọn bài luyện',
@@ -165,8 +165,8 @@ const FAQ_ITEMS = [
     a: 'Bạn có thể học thử qua tranh, tra từ điển, dịch câu, tập viết chữ Hán, ôn Flashcard và luyện nghe ngay mà không cần đăng nhập. Đăng nhập giúp đồng bộ tiến độ giữa các thiết bị và tham gia lớp học.',
   },
   {
-    q: 'Nội dung bám theo chuẩn HSK 2.0 hay HSK 3.0?',
-    a: 'Kho từ vựng, bộ đề và lộ trình trên Don Don HSK được chuẩn hóa theo khung HSK 1–9 (cập nhật theo HSK 3.0), đồng thời tương thích tốt với giáo trình Hán ngữ và HSK tiêu chuẩn.',
+    q: 'Don Don HSK có những cấp độ nào?',
+    a: 'Bạn có thể học và luyện tập từ HSK 1 đến HSK 6. Trong từ điển, các từ vượt HSK 6 được xếp vào nhóm Mở rộng / Nâng cao.',
   },
   {
     q: 'Có dùng được trên điện thoại hoặc khi không có mạng không?',
@@ -222,7 +222,7 @@ export function PublicLandingPage({
             <p className="academy-eyebrow">
               <span lang="zh-Hans" className="font-hanzi">咚咚汉语</span>
               <span aria-hidden="true">·</span>
-              <span>HSK 1–9 cho lớp học &amp; tự học · Vào lớp bằng mã</span>
+              <span>HSK 1–6 · Tự học hoặc học cùng lớp</span>
             </p>
             <h1>
               Học tiếng Trung
@@ -288,7 +288,7 @@ export function PublicLandingPage({
 
             <ul className="academy-proof" aria-label="Điểm nổi bật">
               <li>
-                <strong>HSK 1–9</strong>
+                <strong>HSK 1–6</strong>
                 <span>lộ trình rõ từng cấp</span>
               </li>
               <li>
@@ -348,7 +348,7 @@ export function PublicLandingPage({
             <span aria-hidden="true">·</span>
             <span>Không gian tự học</span>
           </p>
-          <h2>Trọn bộ công cụ tự học HSK 1–9</h2>
+          <h2>Trọn bộ công cụ tự học HSK 1–6</h2>
           <p>Kết hợp tra từ, nhớ hình, luyện viết tay, nghe nói và làm đề trong cùng một không gian gọn nhẹ.</p>
         </div>
 
@@ -426,7 +426,7 @@ export function PublicLandingPage({
               <span aria-hidden="true">·</span>
               <span>Từ nhập môn đến thành thạo</span>
             </p>
-            <h2>Lộ trình HSK 1–9 rõ ràng</h2>
+            <h2>Lộ trình từ HSK 1 đến HSK 6</h2>
             <p>Chọn đúng cấp độ hiện tại để học mẫu câu trọng tâm, nghe phát âm chuẩn và tra từ ngay trong bài.</p>
           </div>
           <ol className="public-levels-grid">
@@ -591,7 +591,7 @@ export function PublicLandingPage({
                 <span>Mở web là học ngay</span>
               </p>
               <h2>Bắt đầu buổi học tiếng Trung đầu tiên hôm nay</h2>
-              <p>Từ điển HSK 1–9, luyện viết 米字格, Flashcard và video song ngữ đều sẵn sàng miễn phí.</p>
+              <p>Tra từ, luyện viết chữ Hán, ôn thẻ và xem video song ngữ miễn phí.</p>
             </div>
             <div className="public-final-actions">
               <button type="button" onClick={onStartLearning} className="academy-start">

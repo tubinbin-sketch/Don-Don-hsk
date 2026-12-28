@@ -1,10 +1,32 @@
-.nav-compact {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0 .75rem .8rem;
+/* Keep the shortcut list and the optional daily idiom in a single scroll area. */
+.sidebar-body { display: flex; flex-direction: column; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.nav-compact { padding: 0 .85rem .85rem; }
+.nav-compact > ul { display: grid; gap: .25rem; }
+.sidebar-idiom { display: none; }
+@media (width >= 64rem) and (height >= 41rem) {
+  .sidebar-idiom {
+    position: relative; isolation: isolate; overflow: hidden; flex: none;
+    display: grid; justify-items: start; margin: auto .9rem 1rem; padding: .95rem 1rem 4.5rem;
+    background: var(--token-canvas); border-radius: 1.15rem; font-size: .83rem;
+    color: var(--token-ink); line-height: 1.55;
+  }
+  .sidebar-idiom::before {
+    content: ""; position: absolute; inset: auto 0 0; height: 5.4rem; z-index: -1;
+    background: url('/illustrations/study-landscape.webp') center 79% / cover;
+    mask-image: linear-gradient(to bottom, transparent, black 86%);
+  }
+  html[data-theme="classic"] .sidebar-idiom::before { opacity: .64; }
+  .sidebar-idiom p:first-child { font-size: .8rem; font-weight: 600; color: var(--token-ink-muted); }
+  .sidebar-idiom button {
+    display: inline-flex; align-items: center; gap: .5rem; min-height: 44px;
+    font-size: 1.48rem; letter-spacing: .08em; font-weight: 600; cursor: pointer;
+    border-radius: .4rem;
+  }
+  .sidebar-idiom button:hover, .sidebar-idiom svg { color: var(--token-primary-text); }
+  .sidebar-idiom p[lang] { color: var(--token-primary-text); font-weight: 600; margin-bottom: .18rem; }
 }
 .nav-compact button, .nav-sheet button { cursor: pointer; }
-.nav-compact .app-nav-link { min-height: 44px; gap: .65rem; font-size: .9rem; }
+.nav-compact .app-nav-link { min-height: 46px; gap: .8rem; font-size: .915rem; }
 .nav-compact :is(.app-nav-link, .nav-zone button):focus-visible, .nav-sheet button:focus-visible {
   outline: 2px solid var(--token-focus);
   outline-offset: -2px;

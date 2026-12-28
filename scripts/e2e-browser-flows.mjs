@@ -203,6 +203,11 @@ async function runE2EFlows() {
     assert.equal(await page.getByTestId('flashcard-front').getAttribute('aria-hidden'), 'true');
     const back = page.getByTestId('flashcard-back');
     assert.equal(await back.getAttribute('aria-hidden'), 'false');
+    // The back becomes accessible before the animated card has finished rotating.
+    await back.evaluate(async face => {
+      const turn = face.closest('.review-turn');
+      await Promise.all((turn?.getAnimations() ?? []).map(animation => animation.finished.catch(() => {})));
+    });
     await back.getByTestId('open-word-model').click();
     const viewer = page.locator('dialog.model-dialog');
     await viewer.locator('.toy-objects[data-model="water"]').waitFor();
@@ -853,12 +858,46 @@ async function runE2EFlows() {
     console.log('   ✓ HSKK mở câu mẫu riêng, chỉ góp ý khi nhận được câu trả lời bằng chữ Hán.');
 
     // =========================================================================
+    // Search, open and return to the filtered shelf without losing the current book.
+    await page.goto(`${BASE_URL}/doc`, { waitUntil: 'domcontentloaded' });
+    const bookSearch = page.getByRole('searchbox', { name: /Tìm bài theo tên/ });
+    const catStory = page.getByTestId('reading-item-truyen-xiao-mao-mai-yu');
+    await bookSearch.pressSequentially('meo con');
+    assert.equal(await bookSearch.inputValue(), 'meo con');
+    await page.waitForURL(url => url.searchParams.get('tim') === 'meo con');
+    await catStory.waitFor();
+    const bookList = page.getByTestId('reading-studio').locator('[data-testid^="reading-item-"]');
+    assert.equal(await bookList.count(), 1);
+    await catStory.click();
+    await page.getByRole('button', { name: 'Danh sách bài' }).click();
+    await catStory.waitFor();
+    assert.equal(await bookSearch.inputValue(), 'meo con');
+    await page.locator('[data-testid="reading-item-truyen-xiao-mao-mai-yu"]:focus').waitFor();
+    await page.getByRole('button', { name: 'Xóa bộ lọc' }).click();
+    const showMore = page.getByRole('button', { name: /Xem thêm .* bài/ });
+    await showMore.waitFor();
+    const initialBooks = await bookList.count();
+    await showMore.click();
+    await bookList.nth(initialBooks).waitFor();
+    assert.ok(await bookList.count() > initialBooks);
+    console.log('   ✓ Phòng đọc tìm không dấu, giữ bộ lọc và vị trí bài, tải thêm sách.');
+
     // Reading a word from its last character must preserve the passage and hidden hints.
     await page.goto(`${BASE_URL}/doc?cap=so-cap&bai=truyen-xiao-mao-mai-yu`, { waitUntil: 'domcontentloaded' });
     const passage = page.getByTestId('reading-passage-view');
     const pinyinToggle = passage.getByRole('button', { name: 'Pinyin', exact: true });
-    await pinyinToggle.click();
-    await passage.getByRole('button', { name: '店', exact: true }).first().click();
+    const meaningToggle = passage.getByRole('button', { name: 'Bản dịch', exact: true });
+    // Send all three actions in one event loop turn to reproduce stale URL updates.
+    await passage.evaluate(root => {
+      const [pinyin, meaning] = root.querySelectorAll('.reader-tools [role="group"] button');
+      const word = [...root.querySelectorAll('.reader-zh button')].find(el => el.textContent === '店');
+      pinyin.click();
+      meaning.click();
+      word.click();
+    });
+    await page.waitForURL(url => url.searchParams.get('cau') === '2');
+    assert.equal(new URL(page.url()).searchParams.get('pinyin'), '0');
+    assert.equal(new URL(page.url()).searchParams.get('dich'), '0');
     const lookup = page.getByTestId('reading-lookup');
     await lookup.getByRole('button', { name: 'Lưu Flashcard' }).click();
     assert.equal(await lookup.locator('strong').textContent(), '商店');
@@ -868,6 +907,8 @@ async function runE2EFlows() {
     assert.equal(await page.getByTestId('flashcard-front-hanzi').innerText(), '商店');
     await page.getByTestId('return-to-lesson-btn').click();
     assert.equal(await pinyinToggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await meaningToggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(new URL(page.url()).searchParams.get('cau'), '2');
     const readingCheck = page.getByTestId('reading-check');
     await readingCheck.getByText('Mười tệ', { exact: true }).click();
     await readingCheck.getByText('Thử lại', { exact: true }).click();
@@ -1081,6 +1122,154 @@ async function runE2EFlows() {
       await nav('app-tabbar-more-sheet').waitFor({ state: 'detached' });
       assert.match(await activeQuiz.innerText(), /0\/10 câu/);
       console.log('   ✓ Thu gọn trang chủ, tìm nhanh, hủy, lưu và đặt lại lối tắt, mở Cài đặt và chọn bài luyện.');
+
+      // The primary flashcard actions must clear the bottom bar on a short phone.
+      await guest.setViewportSize({ width: 375, height: 667 });
+      await guest.goto(`${BASE_URL}/flashcard`, { waitUntil: 'domcontentloaded' });
+      const dock = nav('app-tabbar');
+      const checkAboveDock = async (control) => {
+        await control.waitFor();
+        await guest.evaluate(() => document.fonts.ready);
+        const [box, bar] = await Promise.all([control.boundingBox(), dock.boundingBox()]);
+        assert.ok(box && bar && box.y >= 0 && box.y + box.height <= bar.y + 1,
+          'Nút thao tác phải nằm trọn phía trên thanh điều hướng ' + JSON.stringify({ box, bar }));
+      };
+      const mobileFlip = nav('flashcard-flip-toggle-btn');
+      await checkAboveDock(mobileFlip);
+      await mobileFlip.click();
+      await checkAboveDock(nav('srs-grade-row'));
+      await nav('flashcard-focus-toggle-btn').click();
+      await dock.waitFor({ state: 'hidden' });
+      await guest.keyboard.press('Escape');
+      await dock.waitFor();
+      console.log('   ✓ Nút lật và chấm thẻ vừa màn hình thấp, phím Escape khôi phục điều hướng.');
+
+      await guest.emulateMedia({ reducedMotion: 'reduce' });
+      await guest.setViewportSize({ width: 320, height: 640 });
+      await guest.goto(BASE_URL + '/viet-chu', { waitUntil: 'domcontentloaded' });
+      const writing = nav('writing-studio-page');
+      await writing.getByRole('button', { name: 'Tìm từ', exact: true }).click();
+      const writingSearch = nav('writing-vocab-search-input');
+      assert.ok(await writingSearch.evaluate(input => document.activeElement === input));
+      await writingSearch.fill('ming2tian1');
+      const tomorrow = nav('writing-word-item-明天');
+      await tomorrow.click();
+      await nav('writing-hero-char-1').waitFor();
+      const canvas = nav('inline-mizige-canvas');
+      const trace = nav('writing-mode-trace');
+      const drawCharacter = async char => {
+        // Use the same reference paths as the app. No external service or microphone is needed.
+        const { medians } = require('hanzi-writer-data/' + char + '.json');
+        await writing.locator('svg[data-mode="demo"][aria-label*="' + char + '"] path[fill]').first().waitFor({ state: 'attached' });
+        await trace.click();
+        await guest.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await checkAboveDock(canvas);
+        const rect = await canvas.boundingBox();
+        for (const [i, points] of medians.entries()) {
+          for (const [j, [x, y]] of points.entries()) {
+            await guest.mouse.move(rect.x + x * rect.width / 1024, rect.y + (900 - y) * rect.height / 1024, { steps: j ? 2 : 1 });
+            if (!j) await guest.mouse.down();
+          }
+          await guest.mouse.up();
+          await nav('inline-stroke-counter').filter({ hasText: (i + 1) + '/' }).waitFor();
+        }
+      };
+      await drawCharacter('明');
+      await tomorrow.getByText('Đang tập').waitFor();
+      assert.equal(await nav('writing-practiced-badge').count(), 0);
+      await nav('writing-next-char-btn').click();
+      await drawCharacter('天');
+      await nav('writing-practiced-badge').waitFor();
+      await guest.reload({ waitUntil: 'domcontentloaded' });
+      await nav('writing-practiced-badge').waitFor();
+      console.log('   ✓ Tìm không dấu có số thanh, hoàn thành từng chữ của 明天 và giữ kết quả sau khi tải lại.');
+
+      await guest.goto(BASE_URL + '/luyen-tap/de-ca-nhan', { waitUntil: 'domcontentloaded' });
+      const examFile = nav('personal-exam-file');
+      const fileName = 'kiem-tra-ten-tep-dai-'.repeat(5) + 'mau.txt';
+      await examFile.setInputFiles({ name: fileName, mimeType: 'text/plain', buffer: Buffer.from('Mẫu thử bố cục') });
+      const fileLabel = guest.getByText(fileName, { exact: true });
+      await fileLabel.waitFor();
+      for (const field of [examFile, fileLabel, nav('personal-audio-files')]) {
+        const area = await field.boundingBox();
+        assert.ok(area && area.x >= 0 && area.x + area.width <= 321);
+      }
+      assert.ok(await nav('personal-analyze-btn').isEnabled());
+      await guest.getByRole('button', { name: 'Bỏ tệp đề' }).click();
+      assert.ok(await nav('personal-analyze-btn').isDisabled());
+      console.log('   ✓ Tên tệp dài vừa màn hình 320 px và có thể bỏ chọn trước khi phân tích.');
+
+      // Mobile grammar: the filtered result must survive fast typing, opening and Back.
+      await guest.goto(BASE_URL + '/van-hoc', { waitUntil: 'domcontentloaded' });
+      const grammarSearch = guest.getByRole('searchbox', { name: 'Tìm điểm ngữ pháp' });
+      const filters = guest.getByRole('button', { name: 'Lọc', exact: true });
+      const comparison = guest.locator('[data-lesson="hsk2-bi-compare"]');
+      await filters.click();
+      await guest.getByRole('button', { name: 'HSK 2', exact: true }).click();
+      await guest.waitForURL(url => url.searchParams.get('hsk') === '2');
+      await filters.click();
+      await grammarSearch.pressSequentially('so sanh');
+      assert.equal(await grammarSearch.inputValue(), 'so sanh');
+      await comparison.click();
+      await guest.waitForURL(url => url.searchParams.get('bai') === 'hsk2-bi-compare');
+      await checkAboveDock(guest.getByRole('button', { name: 'Danh sách', exact: true }));
+      await guest.goBack();
+      await guest.locator('[data-lesson="hsk2-bi-compare"]:focus').waitFor();
+      await checkAboveDock(comparison);
+      assert.equal(await grammarSearch.inputValue(), 'so sanh');
+      const clearQuery = guest.getByRole('button', { name: 'Xóa nội dung tìm kiếm' });
+      const [inputRect, clearRect] = await Promise.all([grammarSearch.boundingBox(), clearQuery.boundingBox()]);
+      assert.ok(clearRect && inputRect && clearRect.y >= inputRect.y && clearRect.y + clearRect.height <= inputRect.y + inputRect.height);
+      await clearQuery.click();
+      assert.equal(await grammarSearch.inputValue(), '');
+      assert.ok(await grammarSearch.evaluate(el => document.activeElement === el));
+      console.log('   ✓ Lọc Ngữ pháp trên điện thoại, nhập nhanh và quay lại đúng bài so sánh.');
+
+      await guest.goto(BASE_URL + '/?muc=tien-do', { waitUntil: 'domcontentloaded' });
+      await nav('home-calendar-next').waitFor();
+      await guest.evaluate(() => { document.documentElement.style.fontSize = '20px'; });
+      for (const item of [nav('home-calendar-next'), nav('home-calendar-prev'), guest.locator('.level-trail a').last()]) {
+        const bounds = await item.boundingBox();
+        assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 321);
+      }
+      const month = nav('home-study-calendar').locator('[aria-live="polite"]');
+      const before = await month.innerText();
+      await nav('home-calendar-next').click();
+      assert.notEqual(await month.innerText(), before);
+      await nav('home-calendar-prev').click();
+      assert.equal(await month.innerText(), before);
+      console.log('   ✓ Lộ trình và lịch không mất nút khi tăng cỡ chữ lên 125%.');
+
+      await guest.goto(BASE_URL + '/huong-dan', { waitUntil: 'domcontentloaded' });
+      const skipLink = guest.locator('a[href="#public-content"]');
+      await skipLink.waitFor({ state: 'attached' });
+      await guest.evaluate(() => { document.documentElement.style.fontSize = '20px'; });
+      await guest.keyboard.press('Tab');
+      await guest.locator('a[href="#public-content"]:focus').waitFor();
+      const skipBox = await skipLink.boundingBox();
+      const headerBox = await guest.locator('.public-header-row').boundingBox();
+      assert.ok(skipBox && headerBox && skipBox.width === 320 && skipBox.height === headerBox.height);
+      await guest.keyboard.press('Tab');
+      await guest.locator('.public-brand:focus').waitFor();
+      await guest.keyboard.press('Shift+Tab');
+      await guest.keyboard.press('Enter');
+      await guest.locator('#public-content:focus').waitFor();
+      console.log('   ✓ Dùng Tab để bỏ qua menu và Enter để đến nội dung chính trên màn hình nhỏ.');
+
+      await guest.setViewportSize({ width: 1280, height: 720 });
+      await guest.goto(BASE_URL + '/van-hoc', { waitUntil: 'domcontentloaded' });
+      await guest.locator('#library-tab-grammar').focus();
+      for (const [key, id] of [['End', 'literature'], ['Home', 'grammar']]) {
+        await guest.keyboard.press(key);
+        await guest.locator('#library-tab-' + id + '[aria-selected="true"]:focus').waitFor();
+      }
+      const grammar = guest.locator('#library-panel-grammar');
+      await grammar.getByRole('button', { name: 'Bài sau' }).click();
+      const title = grammar.locator('h2:focus').first();
+      await title.waitFor();
+      const [titleBox, toolbar] = await Promise.all([title.boundingBox(), guest.locator('.study-toolbar').boundingBox()]);
+      assert.ok(titleBox && toolbar && titleBox.y >= toolbar.y + toolbar.height && titleBox.y + titleBox.height <= 720);
+      console.log('   ✓ Home và End đổi thẻ đúng tiêu điểm, Bài sau hiện đầu bài mới.');
     } finally {
       await guest.close();
     }

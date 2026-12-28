@@ -16,6 +16,7 @@ import {
   normalizeCacheKey,
   setCachedAiResponse,
 } from './geminiClientOptimizer';
+import { alignPinyinToChars } from './pinyinSyllables';
 
 let firebaseTokenGetter: ((forceRefresh?: boolean) => Promise<string | null>) | null = null;
 let firebaseAppCheckGetter: (() => Promise<string | null>) | null = null;
@@ -1408,6 +1409,18 @@ export function getStrokeDataForChar(char: string, fallbackPinyin?: string): Str
   };
 }
 
+/** Recover missing character metadata without treating punctuation as a writing exercise. */
+export function getWritingCharacters(hanzi: string, pinyin: string, characters?: StrokeData[]): StrokeData[] {
+  const source = characters?.length ? characters : Array.from(hanzi)
+    .filter(char => /\p{Script=Han}/u.test(char))
+    .map(char => getStrokeDataForChar(char));
+  const readings = alignPinyinToChars(pinyin, source.length);
+  if (!readings) return source;
+  // Stroke shapes can be reused across words, but each reading belongs to its own context.
+  return source.map((char, index) => char.pinyin === readings[index]
+    ? char : { ...char, pinyin: readings[index] });
+}
+
 type HanziWriterJson = { strokes: string[]; medians: number[][][] };
 
 // Same package/version the Node server serves at /hanzi-data. Used when the app
@@ -1886,6 +1899,9 @@ export function repairAndUpgradeSlide(slide: VocabSlide): VocabSlide {
     }
   }
 
+  if (!slide.characters?.length) {
+    slide = { ...slide, characters: getWritingCharacters(cleanHanzi, slide.pinyin || '') };
+  }
   const dictEntry = SMART_HANZI_DICTIONARY[cleanHanzi];
   const presetEntry = INITIAL_VOCAB_SLIDES.find((s) => s.hanzi === cleanHanzi);
 
@@ -1930,9 +1946,8 @@ export function repairAndUpgradeSlide(slide: VocabSlide): VocabSlide {
     characters:
       presetEntry && presetEntry.characters.length > 0
         ? presetEntry.characters
-        : slide.characters.map((c, idx) =>
-            getStrokeDataForChar(c.char, (dictEntry?.pinyin || slide.pinyin).split(/\s+/)[idx] || c.pinyin)
-          ),
+        : getWritingCharacters(cleanHanzi, dictEntry?.pinyin || slide.pinyin || '',
+            slide.characters.map(c => getStrokeDataForChar(c.char, c.pinyin))),
   };
 }
 

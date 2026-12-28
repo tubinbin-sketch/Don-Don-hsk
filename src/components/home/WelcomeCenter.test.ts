@@ -38,3 +38,15 @@ test('Bộ từ trống hoặc thẻ chưa có ví dụ không hiện nút mở 
     assert.doesNotMatch(html, /Câu mẫu|overview-example|aria-current="step"/);
   }
 });
+
+test('Mục tiêu từ và thời gian có tiến độ riêng, giữ số thực khi vượt mục tiêu', () => {
+  const html = render({ reviewedToday: 13, minutesToday: 7, goalMinutes: 20, streakDays: 3 });
+  assert.equal(html.match(/role="progressbar"/g)?.length, 2);
+  assert.match(html, /aria-label="Tiến độ mục tiêu từ ôn hôm nay"[^>]*aria-valuemax="10" aria-valuenow="10"/);
+  assert.match(html, /aria-label="Tiến độ thời gian học hôm nay"[^>]*aria-valuemax="20" aria-valuenow="7"/);
+  assert.match(html, /13\/10 từ/);
+  assert.match(html, /aria-valuetext="13 trên 10 từ"/);
+  assert.match(html, /7\/20 phút/);
+  assert.match(html, /3 ngày liên tiếp/);
+  assert.equal(render({}).match(/role="progressbar"/g)?.length, 1);
+});

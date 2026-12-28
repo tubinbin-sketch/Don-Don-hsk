@@ -219,7 +219,7 @@ export function SuperAdminConsole({ onOpenLogin }: { onOpenLogin: () => void }) 
 
   return (
     <AdminLayout
-      title="Quản trị Nền tảng DonDon HSK"
+      title="Quản trị Nền tảng Don Don HSK"
       description="Giám sát chỉ số thực, phân quyền giáo viên, kiểm soát nhà cung cấp AI và nhật ký kiểm toán bất biến."
       breadcrumbs={[{ label: 'Tổng quan', to: '/' }, { label: 'Super Admin' }]}
       actions={

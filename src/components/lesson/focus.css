@@ -1,15 +1,16 @@
+html:has(:is(.guided, .review-layout)[data-focus-mode=true]) { scroll-padding-block: .8rem; }
 /* Scope the chrome change to the mounted lesson. A route change removes
    the marker even if the learner never toggles focus off. */
-#top:has(.guided[data-focus-mode=true]) {
+#top:has(:is(.guided, .review-layout)[data-focus-mode=true]) {
   padding-left: 0;
   transition: none;
 }
-#top:has(.guided[data-focus-mode=true]) :is(
+#top:has(:is(.guided, .review-layout)[data-focus-mode=true]) :is(
   .study-sidebar, [data-testid="app-sidebar-hot-edge"], .study-mobile-header,
   .study-toolbar, .ig-tabbar, [data-testid="return-to-lesson-banner"]
 ) { display: none; }
-#top:has(.guided[data-focus-mode=true]) > div:has(> #studio) { padding-bottom: 0; }
-#studio:has(.guided[data-focus-mode=true]) {
+#top:has(:is(.guided, .review-layout)[data-focus-mode=true]) > div:has(> #studio) { padding-bottom: 0; }
+#studio:has(:is(.guided, .review-layout)[data-focus-mode=true]) {
   padding-block: max(.8rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
 }
 .guided[data-focus-mode=true] { scroll-margin-top: .85rem; }
@@ -35,4 +36,9 @@
   .guided > header button { gap: .25rem; }
   .guided > header .guide-focus { padding-inline: .5rem; }
   .guided > header > button:first-child svg { display: none; }
+}
+@container (width < 17.75rem) {
+  .guided > header { font-size: .77rem; }
+  .guided > header .guide-focus { padding-inline: .5rem; }
+  .guided .guide-focus svg { display: none; }
 }

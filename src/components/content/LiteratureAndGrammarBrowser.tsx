@@ -1,5 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLibraryParams } from '../../hooks/useLibraryParams';
 import {
   ArrowLeft,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Library,
   PenLine,
   RotateCcw,
+  SlidersHorizontal,
   Volume2,
 } from 'lucide-react';
 import { PUBLIC_DOMAIN_LITERATURE, type LiteratureWorkEntry } from '../../utils/hskContentEngine';
@@ -78,24 +79,22 @@ function matchesQuery(fields: string[], query: string) {
 /** Thư viện Ngữ pháp HSK và Văn học Trung Hoa (tác phẩm thuộc phạm vi công cộng). */
 export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGrammarBrowserProps) {
   useReveal();
-  const [params, setParams] = useSearchParams();
+  const [params, updateParams] = useLibraryParams();
   const tab: LibraryTab = params.get('muc') === 'van-hoc' ? 'literature' : 'grammar';
   const query = params.get('tim') ?? '';
   const level = LEVELS.find((lv) => String(lv) === params.get('hsk')) ?? null;
-  const kind = params.get('loai');
+  const kind = tab === 'literature'
+    ? (Object.keys(KIND_LABEL) as LiteratureKind[]).find(k => k === params.get('loai'))
+    : undefined;
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilters = [level && 'HSK ' + level, kind && KIND_LABEL[kind]].filter(Boolean).join(' · ');
   const selectedId = params.get('bai');
 
-  function updateParams(changes: Record<string, string | null>, replace = true) {
-    setParams((previous) => {
-      const next = new URLSearchParams(previous);
-      for (const [key, value] of Object.entries(changes)) {
-        if (value) next.set(key, value);
-        else next.delete(key);
-      }
-      return next;
-    }, { replace, preventScrollReset: true });
-  }
-
+  const search = useRef<HTMLInputElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const itemsNav = useRef<HTMLElement>(null);
+  const previousLesson = useRef<string | null>(null);
   const [progress, setProgress] = useState<LibraryProgress>(readProgress);
 
   const grammarList = useMemo(
@@ -112,7 +111,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
       LITERATURE_WORKS.filter(
         (w) =>
           (level === null || w.hskLevel === level) &&
-          (kind === null || !Object.hasOwn(KIND_LABEL, kind) || w.kind === kind) &&
+          (!kind || w.kind === kind) &&
           matchesQuery([
             w.titleHanzi, w.titlePinyin, w.titleVi, w.author, KIND_LABEL[w.kind],
             ...w.lines.flatMap((line) => [line.hanzi, line.pinyin, line.vi]),
@@ -123,7 +122,7 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
 
   const visibleIds = tab === 'grammar' ? grammarList.map((g) => g.id) : literatureList.map((w) => w.id);
   const currentId = selectedId && visibleIds.includes(selectedId) ? selectedId : visibleIds[0];
-  const mobileDetail = Boolean(selectedId && currentId === selectedId);
+  const hasSelection = Boolean(selectedId && currentId === selectedId);
   const currentIndex = currentId ? visibleIds.indexOf(currentId) : -1;
   const learned = new Set(progress[tab]);
   const total = tab === 'grammar' ? GRAMMAR_LESSONS.length : LITERATURE_WORKS.length;
@@ -133,12 +132,37 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
     writeProgress(progress);
   }, [progress]);
 
-  const select = (id: string) => {
-    updateParams({ bai: id }, Boolean(mobileDetail));
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  // On a narrow screen the list and lesson share the same space. Return to the
+  // selected row even after stepping through several lessons or using Back.
+  useEffect(() => {
+    const last = previousLesson.current;
+    previousLesson.current = hasSelection ? selectedId : null;
+    if (!window.matchMedia('(width < 64rem)').matches) {
+      if (!hasSelection || !detail.current) return;
+      // Reading to the end of a long lesson must not leave the next one
+      // scrolled to its exercises. Keep keyboard focus in the list if used.
+      const title = detail.current.querySelector('h2');
+      if (!itemsNav.current?.contains(document.activeElement)) {
+        title?.focus({ preventScroll: true });
+        itemsNav.current?.querySelector('[aria-current="true"]')
+          ?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
+      const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      if (detail.current.getBoundingClientRect().top < inset ||
+          (title && title.getBoundingClientRect().bottom > window.innerHeight)) {
+        detail.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+      return;
     }
-  };
+    const target = hasSelection ? backButton.current : last && Array.from(
+      itemsNav.current?.querySelectorAll<HTMLButtonElement>('button[data-lesson]') ?? []
+    ).find(button => button.dataset.lesson === last);
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: hasSelection ? 'start' : 'nearest', behavior: 'instant' });
+  }, [hasSelection, selectedId]);
+
+  const select = (id: string) => updateParams({ bai: id }, hasSelection);
 
   const setLearned = (section: LibraryTab, id: string, value: boolean) => {
     setProgress((prev) => {
@@ -181,15 +205,18 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
         icon={Library}
         title="Ngữ pháp & Văn học"
         hanzi="语法 · 文学"
-        description="Học từng điểm ngữ pháp HSK 1–6 kèm bài tập, đọc thơ Đường, thành ngữ và văn cổ có pinyin, bản dịch và câu hỏi."
+        description="Chọn cấp HSK để luyện mẫu câu, đọc thơ và học thành ngữ."
+        className="max-sm:[&_p]:sr-only"
         testId="literature-room-header"
       />
 
       <Tabs
         label="Chọn thư viện"
         idPrefix="library"
+        className="max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:px-1 max-[25rem]:[&_svg]:hidden max-[22rem]:[&_span]:hidden"
         activeId={tab}
         onChange={(id) => {
+          setShowFilters(false);
           updateParams({ muc: id === 'literature' ? 'van-hoc' : null, bai: null, tim: null, hsk: null, loai: null }, false);
         }}
         items={[
@@ -205,59 +232,93 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
         className="mt-4 space-y-4"
       >
         {/* Bộ lọc */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border bg-surface p-3 sm:p-4">
-          <div className="w-full sm:w-64">
+        <div className={'flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3 sm:gap-x-4 sm:gap-y-3 sm:p-4' +
+          (hasSelection ? ' max-lg:hidden' : '')}>
+          <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
             <SearchBar
+              ref={search}
+              maxLength={100}
               size="sm"
               label={tab === 'grammar' ? 'Tìm điểm ngữ pháp' : 'Tìm tác phẩm'}
               hideLabel
-              placeholder={tab === 'grammar' ? 'Tìm: 把, so sánh, bị động…' : 'Tìm: 李白, 春晓, thành ngữ…'}
+              placeholder={tab === 'grammar' ? '把, so sánh…' : '李白, 春晓…'}
               value={query}
               onChange={(e) => updateParams({ tim: e.target.value, bai: null })}
-              onClear={() => updateParams({ tim: null, bai: null })}
+              onClear={() => {
+                updateParams({ tim: null, bai: null });
+                search.current?.focus();
+              }}
             />
           </div>
-          <div role="group" aria-label="Lọc theo cấp HSK" className="flex flex-wrap gap-1.5 sm:flex-nowrap">
-            <FilterChip active={level === null} onClick={() => updateParams({ hsk: null, bai: null })}>
-              Tất cả
-            </FilterChip>
-            {LEVELS.map((lv) => (
-              <FilterChip key={lv} active={level === lv} onClick={() => updateParams({ hsk: String(lv), bai: null })}>
-                HSK {lv}
+          <Button
+            size="sm"
+            variant={activeFilters || showFilters ? 'primary' : 'secondary'}
+            icon={SlidersHorizontal}
+            aria-controls="library-filters"
+            aria-expanded={showFilters}
+            className="sm:hidden"
+            onClick={() => setShowFilters(open => !open)}
+          >
+            <span className="max-[22rem]:sr-only">Lọc</span>
+          </Button>
+          <div id="library-filters" className={showFilters ? 'grid w-full gap-2 sm:contents' : 'hidden sm:contents'}>
+            <div role="group" aria-label="Lọc theo cấp HSK" className="grid w-full grid-cols-4 gap-1.5 max-sm:[&>button:first-child]:col-span-2 sm:flex sm:w-auto sm:flex-wrap">
+              <FilterChip active={level === null} onClick={() => updateParams({ hsk: null, bai: null })}>
+                Tất cả
               </FilterChip>
-            ))}
-          </div>
-          {tab === 'literature' && (
-            <div role="group" aria-label="Lọc theo thể loại" className="flex flex-wrap gap-1.5 sm:flex-nowrap">
-              <FilterChip active={!kind || !Object.hasOwn(KIND_LABEL, kind)} onClick={() => updateParams({ loai: null, bai: null })}>
-                Mọi thể loại
-              </FilterChip>
-              {(Object.keys(KIND_LABEL) as LiteratureKind[]).map((k) => (
-                <FilterChip key={k} active={kind === k} onClick={() => updateParams({ loai: k, bai: null })}>
-                  {KIND_LABEL[k]}
+              {LEVELS.map((lv) => (
+                <FilterChip key={lv} active={level === lv} onClick={() => updateParams({ hsk: String(lv), bai: null })}>
+                  HSK {lv}
                 </FilterChip>
               ))}
             </div>
+            {tab === 'literature' && (
+              <div role="group" aria-label="Lọc theo thể loại" className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
+                <FilterChip active={!kind} onClick={() => updateParams({ loai: null, bai: null })}>
+                  Mọi thể loại
+                </FilterChip>
+                {(Object.keys(KIND_LABEL) as LiteratureKind[]).map((k) => (
+                  <FilterChip key={k} active={kind === k} onClick={() => updateParams({ loai: k, bai: null })}>
+                    {KIND_LABEL[k]}
+                  </FilterChip>
+                ))}
+              </div>
+            )}
+          </div>
+          {activeFilters && !showFilters && (
+            <div className="flex w-full flex-wrap items-center justify-between gap-1 text-xs sm:hidden">
+              <span>{activeFilters}</span>
+              <button type="button" className="min-h-8 cursor-pointer font-semibold text-primary-text hover:underline"
+                onClick={() => { updateParams({ hsk: null, loai: null, bai: null }); search.current?.focus(); }}>
+                Bỏ lọc
+              </button>
+            </div>
+          )}
+          {visibleIds.length > 0 && (query || activeFilters) && (
+            <span role="status" className="sr-only">{visibleIds.length} bài phù hợp</span>
           )}
           <ProgressBar
             value={learnedCount}
             max={total}
             tone="success"
-            className="w-full sm:ml-auto sm:w-44"
+            className="w-full max-sm:flex max-sm:items-center max-sm:gap-3 max-sm:[&>div:first-child]:mb-0 max-sm:[&>div:first-child]:shrink-0 sm:ml-auto sm:w-44"
             label={`Đã học ${learnedCount}/${total}`}
           />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(14rem,28%)_minmax(0,1fr)]">
           {/* Danh sách */}
-          <nav
+          <nav ref={itemsNav}
             aria-label={tab === 'grammar' ? 'Danh sách điểm ngữ pháp' : 'Danh sách tác phẩm'}
-            className={`${mobileDetail ? 'hidden lg:block' : ''} lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto rounded-2xl border border-border bg-surface p-2`}
+            className={`${hasSelection ? 'hidden lg:block' : ''} min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto rounded-2xl border border-border bg-surface p-2`}
           >
             {groups.length === 0 ? (
               <div className="space-y-2 p-4">
                 <p role="status" className="text-sm text-ink-muted">Không có bài phù hợp với bộ lọc hiện tại.</p>
-                <Button size="sm" variant="outline" onClick={() => updateParams({ tim: null, loai: null, hsk: null, bai: null })}>
+                <Button size="sm" variant="outline" onClick={() => {
+                  updateParams({ tim: null, loai: null, hsk: null, bai: null });
+                  search.current?.focus();
+                }}>
                   Xóa bộ lọc
                 </Button>
               </div>
@@ -280,27 +341,28 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
                           <li key={item.id}>
                             <button
                               type="button"
+                              data-lesson={item.id}
                               onClick={() => select(item.id)}
                               aria-current={isActive ? 'true' : undefined}
                               className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                                isActive ? 'bg-primary-soft text-primary' : 'hover:bg-surface-2 text-ink'
+                                isActive ? 'bg-primary-soft text-primary-text' : 'hover:bg-surface-2 text-ink'
                               }`}
                             >
                               <span
                                 aria-hidden="true"
                                 className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                  isDone ? 'border-success bg-success text-white' : 'border-border'
+                                  isDone ? 'border-success bg-success text-on-primary' : 'border-border'
                                 }`}
                               >
                                 {isDone && <Check className="h-3 w-3" />}
                               </span>
                               <span className="min-w-0">
                                 <span
-                                  className={`block truncate text-sm font-semibold ${tab === 'literature' ? 'font-hanzi' : ''}`}
+                                  className={`block text-sm font-semibold leading-snug [overflow-wrap:anywhere] ${tab === 'literature' ? 'font-hanzi' : ''}`}
                                 >
                                   {item.primary}
                                 </span>
-                                <span className="block truncate text-xs text-ink-muted">{item.secondary}</span>
+                                <span className="block text-xs leading-relaxed text-ink-muted">{item.secondary}</span>
                               </span>
                               {isDone && <span className="sr-only">(đã học)</span>}
                             </button>
@@ -315,12 +377,13 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
           </nav>
 
           {/* Nội dung */}
-          <div className={`${mobileDetail ? '' : 'hidden lg:block'} min-w-0`}>
+          <div ref={detail} className={`${hasSelection ? '' : 'hidden lg:block'} min-w-0`}>
             <Button
               variant="ghost"
               size="sm"
               icon={ArrowLeft}
-              className="mb-2 lg:hidden"
+              ref={backButton}
+              className="mb-2 min-h-11 scroll-mt-[max(.75rem,env(safe-area-inset-top))] lg:hidden"
               onClick={() => updateParams({ bai: null })}
             >
               Danh sách
@@ -390,7 +453,7 @@ function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`min-h-9 rounded-full px-1 sm:px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
         active ? 'bg-primary text-on-primary' : 'bg-surface-2 text-ink-muted hover:text-ink'
       }`}
     >
@@ -454,7 +517,7 @@ function GrammarLessonView({
             <LearnedToggle learned={learned} onChange={onLearnedChange} />
           </div>
         </div>
-        <h2 className="text-xl font-bold text-ink sm:text-2xl">{lesson.title}</h2>
+        <h2 tabIndex={-1} className="text-xl font-bold text-ink sm:text-2xl">{lesson.title}</h2>
         <p className="rounded-xl bg-primary-soft px-4 py-3 text-base font-semibold text-primary">
           {lesson.pattern}
         </p>
@@ -644,7 +707,7 @@ function LiteratureWorkView({
             <LearnedToggle learned={learned} onChange={onLearnedChange} />
           </div>
         </div>
-        <h2 lang="zh-Hans" className="font-hanzi text-2xl font-bold text-ink sm:text-3xl">{work.titleHanzi}</h2>
+        <h2 tabIndex={-1} lang="zh-Hans" className="font-hanzi text-2xl font-bold text-ink sm:text-3xl">{work.titleHanzi}</h2>
         <p className="text-sm text-ink-muted">
           {work.titlePinyin} · {work.titleVi}
         </p>
