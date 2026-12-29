@@ -372,7 +372,8 @@ export default function App() {
     0,
     slideStorageScope
   );
-  const [writingModalSlide, setWritingModalSlide] = useState<VocabSlide | null>(null);
+  const [writingModal, setWritingModal] = useState<{ slide: VocabSlide; initialIndex: number } | null>(null);
+  const openWritingModal = (slide: VocabSlide, initialIndex = 0) => setWritingModal({ slide, initialIndex });
   const [selectedTheme, setSelectedTheme] = useState<TeacherThemePreset>(() => {
     let stored: string | null = null;
     try {
@@ -725,7 +726,7 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSettingsMenuOpen(false);
-        setWritingModalSlide(null);
+        setWritingModal(null);
         setAuthModalOpen(false);
       }
     };
@@ -876,8 +877,10 @@ export default function App() {
       }
       return updated;
     });
-    setWritingModalSlide((prev) =>
-      prev && prev.id === slideId ? { ...prev, learned: !prev.learned } : prev
+    setWritingModal((prev) =>
+      prev?.slide.id === slideId
+        ? { ...prev, slide: { ...prev.slide, learned: !prev.slide.learned } }
+        : prev
     );
   };
 
@@ -1644,7 +1647,7 @@ export default function App() {
                       dueReviewCount={dueReviewCount}
                       classroomStudentCount={classroomStudentCount}
                       onContinueLesson={() => goStudent('/hoc')}
-                      onPracticeWriting={(slide) => setWritingModalSlide(slide)}
+                      onPracticeWriting={openWritingModal}
                       onOpenFlashcard={() => goStudent('/flashcard')}
                       onOpenHomework={() => goStudent('/bai-tap')}
                       onOpenLeaderboard={() => goStudent('/bai-tap/leaderboard')}
@@ -1693,7 +1696,7 @@ export default function App() {
                     slides={slides}
                     activeSlideIndex={activeSlideIndex}
                     onSelectSlideIndex={setActiveSlideIndex}
-                    onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
+                    onOpenWritingModal={openWritingModal}
                     onToggleLearned={handleToggleLearnedSlide}
                     onAddSlides={handleAddSlides}
                     onUpdateSlide={handleUpdateSlide}
@@ -1752,7 +1755,7 @@ export default function App() {
                     slides={slides}
                     activeSlideIndex={activeSlideIndex}
                     onSelectSlideIndex={setActiveSlideIndex}
-                    onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
+                    onOpenWritingModal={openWritingModal}
                     onToggleLearned={handleToggleLearnedSlide}
                     onAddSlides={handleAddSlides}
                     onUpdateSlide={handleUpdateSlide}
@@ -1829,7 +1832,7 @@ export default function App() {
                     initialQuery={typeof location.state?.lookup === 'string' ? location.state.lookup : new URLSearchParams(location.search).get('q') || ''}
                     slides={slides}
                     onAddSlides={handleAddSlides}
-                    onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
+                    onOpenWritingModal={openWritingModal}
                     onGoFlashcards={(word) => {
                       // A dictionary detour should not replace the original reading or picture.
                       if (!word || !getLearningReturnContext()) {
@@ -1994,7 +1997,7 @@ export default function App() {
                     slides={slides}
                     activeSlideIndex={activeSlideIndex}
                     onSelectSlideIndex={setActiveSlideIndex}
-                    onOpenWritingModal={(slide) => setWritingModalSlide(slide)}
+                    onOpenWritingModal={openWritingModal}
                     onToggleLearned={handleToggleLearnedSlide}
                     onAddSlides={handleAddSlides}
                     onUpdateSlide={handleUpdateSlide}
@@ -2253,12 +2256,13 @@ export default function App() {
       )}
 
       {/* Optional Full-Screen Hanzi Stroke Order Modal */}
-      {writingModalSlide && (
+      {writingModal && (
         <LazyErrorBoundary fallbackLabel="Không thể tải bảng Luyện viết chữ Hán.">
           <Suspense fallback={null}>
             <StrokeWritingModal
-              slide={writingModalSlide}
-              onClose={() => setWritingModalSlide(null)}
+              slide={writingModal.slide}
+              initialIndex={writingModal.initialIndex}
+              onClose={() => setWritingModal(null)}
               onToggleLearned={handleToggleLearnedSlide}
             />
           </Suspense>

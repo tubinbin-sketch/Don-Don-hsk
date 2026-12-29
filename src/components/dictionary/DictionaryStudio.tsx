@@ -132,7 +132,7 @@ export function DictionaryStudio({
 }: {
   slides: VocabSlide[];
   onAddSlides: (slides: VocabSlide[]) => void;
-  onOpenWritingModal: (slide: VocabSlide) => void;
+  onOpenWritingModal: (slide: VocabSlide, initialIndex?: number) => void;
   onGoFlashcards: (word?: string) => void;
   onGoShadowing?: (hanzi?: string) => void;
   initialQuery?: string;
@@ -416,9 +416,10 @@ export function DictionaryStudio({
     [selected, slides, srsRecords]
   );
 
-  const alreadyInDeck = Boolean(
-    selected && slides.some((slide) => getCanonicalHanzi(slide.hanzi) === getCanonicalHanzi(selected.hanzi))
+  const deckSlide = selected && slides.find(slide =>
+    getCanonicalHanzi(slide.hanzi) === getCanonicalHanzi(selected.hanzi)
   );
+  const alreadyInDeck = Boolean(deckSlide);
 
   const handleQuickAddToFlashcards = useCallback(
     (entry: DictEntry) => {
@@ -1044,13 +1045,13 @@ export function DictionaryStudio({
                     handleQuickAddToFlashcards(selected);
                     onGoFlashcards(selected.hanzi);
                   }}
-                  onPractiseWriting={() => {
+                  onPracticeWriting={(initialIndex) => {
                     if (!alreadyInDeck) onAddSlides([slideForEntry]);
-                    onOpenWritingModal(slideForEntry);
-                  }}
-                  onPracticeWriting={() => {
-                    if (!alreadyInDeck) onAddSlides([slideForEntry]);
-                    onOpenWritingModal(slideForEntry);
+                    // Keep this lookup's reading, but update the existing card when it is marked learned.
+                    const writingSlide = deckSlide
+                      ? { ...slideForEntry, id: deckSlide.id, learned: deckSlide.learned }
+                      : slideForEntry;
+                    onOpenWritingModal(writingSlide, initialIndex);
                   }}
                   onPracticeSpeaking={
                     onGoShadowing ? () => onGoShadowing(selected.hanzi) : undefined

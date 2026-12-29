@@ -130,17 +130,20 @@ export function Tabs<T extends string = string>({
 export function TabPanel({
   id,
   idPrefix = 'tabs',
+  hidden,
   children,
   className,
 }: {
   id: string;
   idPrefix?: string;
+  hidden?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <div
       role="tabpanel"
+      hidden={hidden}
       id={`${idPrefix}-panel-${id}`}
       aria-labelledby={`${idPrefix}-tab-${id}`}
       tabIndex={0}

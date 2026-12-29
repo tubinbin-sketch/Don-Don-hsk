@@ -8,19 +8,13 @@ import './index.css';
 import { purgeLegacyDemoData } from './utils/storageService';
 import { initPauseOffscreenAnimations } from './utils/pauseOffscreenAnimations';
 
+import { cacheFirstVisitAssets } from './utils/firstVisitAssets';
 import { registerSW } from 'virtual:pwa-register';
 
 if (typeof window !== 'undefined') {
-  // Keep the local UI usable while the optional CJK stylesheet loads.
-  const hanziFonts = document.querySelector<HTMLLinkElement>('#hanzi-fonts');
-  if (hanziFonts) {
-    const applyFonts = () => { hanziFonts.media = 'all'; };
-    if (hanziFonts.sheet) applyFonts();
-    else hanziFonts.addEventListener('load', applyFonts, { once: true });
-  }
-
   // Remove sample data left by older versions before the app reads storage.
   purgeLegacyDemoData();
+  if (import.meta.env.PROD) cacheFirstVisitAssets();
   registerSW({ immediate: true });
 
   window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {

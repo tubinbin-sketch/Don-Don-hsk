@@ -8,12 +8,9 @@ import {
   Check,
   Compass,
   ExternalLink,
-  Feather,
-  History,
   Layers,
   Lightbulb,
   Link2,
-  PenTool,
   Sparkles,
   ThumbsUp,
   Volume2,
@@ -25,13 +22,15 @@ import {
 } from '../../utils/dictionarySearch';
 import { decomposeHanzi } from '../../utils/hanziSignals';
 import {
-  describeIdsStructure,
   getHanziDecompClient,
   type HanziCharInfo,
 } from '../../utils/hanziDecompClient';
 import { findGrammarForWord } from '../../utils/grammarSearch';
 import { getSlowSpeechRate, speakChinese } from '../../utils/speech';
 import { getToneReadingHint } from '../../utils/toneSandhi';
+import { TabPanel, Tabs, type TabItem } from '../ui/Tabs';
+import { alignPinyinToChars } from '../../utils/pinyinSyllables';
+import { CharacterBreakdown } from './CharacterBreakdown';
 import { WordComparison } from './WordComparison';
 import { HanziiLookup } from './HanziiLookup';
 import { PinyinText } from '../lesson/LessonWordHero';
@@ -48,7 +47,7 @@ import {
   type PersonalNotebook,
 } from '../../utils/notebooksAndTopics';
 import { practicalChinese } from '../../data/practicalChinese';
-import { characterOrigins, exchanges } from '../../data/wordUsage';
+import { exchanges } from '../../data/wordUsage';
 import { pictureByWord } from '../../data/pictureWords';
 import { useWordImage } from '../../hooks/useWordImage';
 import { ProgressiveImage } from '../ProgressiveImage';
@@ -92,8 +91,7 @@ interface WordDetailCardProps {
   onQuickAddToFlashcards?: () => void;
   onAddToDeck?: () => void;
   onAddToFlashcards?: () => void;
-  onPracticeWriting?: (hanzi: string) => void;
-  onPractiseWriting?: () => void;
+  onPracticeWriting?: (initialIndex?: number) => void;
   onPracticeSpeaking?: () => void;
   onSelectWord: (hanzi: string) => void;
   onAnalyze?: (zh: string) => void;
@@ -101,13 +99,13 @@ interface WordDetailCardProps {
   toneColors?: boolean;
 }
 
-const STROKE_DIGIT_NAMES: Record<string, string> = {
-  '1': 'Ngang (一)',
-  '2': 'Sổ (丨)',
-  '3': 'Phẩy (丿)',
-  '4': 'Chấm (丶)',
-  '5': 'Gập (乙)',
-};
+const detailTabs: TabItem<WordDetailTabId>[] = [
+  { id: 'vocab', label: 'Nghĩa', icon: BookOpen },
+  { id: 'hanzi', label: 'Hán tự', icon: Compass },
+  { id: 'collocations', label: 'Ghép từ', icon: Link2 },
+  { id: 'examples', label: 'Ví dụ', icon: Layers },
+  { id: 'mnemonics', label: 'Mẹo học', icon: Lightbulb },
+];
 
 export function WordDetailCard({
   entry,
@@ -120,13 +118,13 @@ export function WordDetailCard({
   onAddToFlashcards,
   onSelectWord,
   onPracticeWriting,
-  onPractiseWriting,
   onPracticeSpeaking,
   onAnalyze,
   onOpenGrammarLibrary,
   toneColors = true,
 }: WordDetailCardProps) {
 
+  const tabsId = React.useId();
   const [activeTab, setActiveTab] = useState<WordDetailTabId>('vocab');
   const [notebooks, setNotebooks] = useState<PersonalNotebook[]>(() => loadPersonalNotebooks());
   const [savedToast, setSavedToast] = useState<string>('');
@@ -197,7 +195,9 @@ export function WordDetailCard({
   const v2Classifiers = entry.classifiers || [];
   const seeAlsoRefs = entry.seeAlso || [];
 
-  const chars = Array.from(entry.hanzi);
+  const chars = Array.from(entry.hanzi).filter(char => /\p{Script=Han}/u.test(char));
+  const charReadings = alignPinyinToChars(entry.pinyin, chars.length);
+  const traditional = Array.from(entry.traditional || '').filter(char => /\p{Script=Han}/u.test(char));
 
   // Merge rich examples from LexiconEntry + Lesson examples
   const mergedExamples: WordExample[] = useMemo(() => {
@@ -322,7 +322,7 @@ export function WordDetailCard({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
             <div className="flex max-w-full flex-wrap items-center gap-2" data-testid="dictionary-word-hanzi">
-              {chars.map((ch, idx) => (
+              {Array.from(entry.hanzi).map((ch, idx) => (
                 <button
                   key={`${ch}-${idx}`}
                   type="button"
@@ -463,14 +463,7 @@ export function WordDetailCard({
             onQuickAddToFlashcards={onQuickAddToFlashcards}
             onAddToDeck={onAddToDeck}
             onOpenFlashcards={onAddToFlashcards}
-            onPracticeWriting={
-              onPractiseWriting || onPracticeWriting
-                ? () => {
-                    if (onPractiseWriting) onPractiseWriting();
-                    else if (onPracticeWriting) onPracticeWriting(entry.hanzi);
-                  }
-                : undefined
-            }
+            onPracticeWriting={onPracticeWriting ? () => onPracticeWriting() : undefined}
             onPracticeSpeaking={onPracticeSpeaking}
           />
 
@@ -504,49 +497,14 @@ export function WordDetailCard({
         </div>
       </section>
 
-      <section aria-label="Chi tiết từ" data-block="details" className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-(--ds-shadow-card) space-y-5">
-      {/* 4. Word Details: Giải thích cách dùng, ví dụ có Pinyin, bản dịch tiếng Việt, phát âm */}
-      <div
-        role="tablist"
-        aria-label="Chi tiết học thuật của từ"
-        data-testid="dict-detail-tabs"
-        className="flex flex-wrap gap-1.5 border-b border-border pb-2.5"
-      >
-        {[
-          { id: 'vocab' as const, label: 'Giải nghĩa & Ví dụ', icon: BookOpen },
-          { id: 'hanzi' as const, label: `Hán tự & Lục thư (${chars.length})`, icon: Compass },
-          {
-            id: 'collocations' as const,
-            label: `Kết hợp từ (${collocationPhrases.fromLexicon.length + collocationPhrases.fromCompounds.length})`,
-            icon: Link2,
-          },
-          { id: 'examples' as const, label: `Tất cả câu ví dụ (${mergedExamples.length})`, icon: Layers },
-          { id: 'mnemonics' as const, label: `Ngữ pháp & Mẹo nhớ (${matchedGrammar.length + mnemonics.length})`, icon: Lightbulb },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`dict-tab-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition cursor-pointer ${
-                active
-                  ? 'bg-primary text-on-primary shadow-sm'
-                  : 'bg-surface-2 text-ink-muted hover:text-ink'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <section aria-label="Chi tiết từ" data-block="details" className="dict-word-details rounded-3xl bg-surface border border-border shadow-(--ds-shadow-card)">
+        <div data-testid="dict-detail-tabs">
+          <Tabs items={detailTabs} activeId={activeTab} onChange={setActiveTab}
+            label="Chi tiết từ" idPrefix={tabsId} testIdPrefix="dict-tab"
+            scrollable={false} className="dict-word-tabs" />
+        </div>
 
-      {/* TAB 1: TỪ VỰNG (NGHĨA VIỆT, TRUNG-TRUNG, VÍ DỤ TIÊU BIỂU, LƯỢNG TỪ, ĐA ÂM, TỪ GHÉP) */}
+      <TabPanel idPrefix={tabsId} id="vocab" hidden={activeTab !== 'vocab'}>
       {activeTab === 'vocab' && (
         <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-vocab">
           {/* Nghĩa tiếng Việt & Giải nghĩa Trung - Trung */}
@@ -726,7 +684,12 @@ export function WordDetailCard({
                 {otherExamples.length > 2 && (
                   <button
                     type="button"
-                    onClick={() => setActiveTab('examples')}
+                    onClick={() => {
+                      setActiveTab('examples');
+                      const tab = document.getElementById(`${tabsId}-tab-examples`);
+                      tab?.focus({ preventScroll: true });
+                      tab?.scrollIntoView({ block: 'center' });
+                    }}
                     className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                   >
                     Xem tất cả {mergedExamples.length} ví dụ →
@@ -994,14 +957,15 @@ export function WordDetailCard({
           )}
         </div>
       )}
+      </TabPanel>
 
-      {/* TAB 2: HÁN TỰ, CHIẾT TỰ, LỤC THƯ & HÌNH THÁI CỔ VĂN (KIM VĂN / SỞ GIẢN / TIỂU TRIỆN) */}
+      <TabPanel idPrefix={tabsId} id="hanzi" hidden={activeTab !== 'hanzi'}>
       {activeTab === 'hanzi' && (
         <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-hanzi">
           <div className="grid gap-4">
             {(lexicon?.characters.length
               ? lexicon.characters
-              : chars.map((ch) => {
+              : chars.map((ch, index) => {
                   const sig = decomposeHanzi(ch);
                   const mmah = decompMap.get(ch);
                   const mmahComponents: Array<{
@@ -1028,7 +992,7 @@ export function WordDetailCard({
                   }
                   return {
                     char: ch,
-                    traditionalChar: ch,
+                    traditionalChar: traditional.length === chars.length ? traditional[index] : ch,
                     pinyin: mmah?.pinyin?.length ? mmah.pinyin : chars.length === 1 ? [entry.pinyin] : [],
                     sinoVietnamese: chars.length === 1 && entry.hanViet ? [entry.hanViet] : [],
                     radical: {
@@ -1054,163 +1018,20 @@ export function WordDetailCard({
                   };
                 })
             ).map((charItem, idx) => (
-              <div
+              <CharacterBreakdown
                 key={`${charItem.char}-${idx}`}
-                data-testid={`dict-char-card-${charItem.char}`}
-                className="rounded-2xl bg-surface-2/80 border border-border p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span
-                      lang="zh-CN"
-                      className="relative w-16 h-16 rounded-2xl bg-surface border border-border grid place-items-center font-hanzi text-4xl font-semibold text-ink"
-                    >
-                      <MiZiGeBackdrop />
-                      <span className="relative">{charItem.char}</span>
-                    </span>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-base font-bold text-ink">
-                          Hán tự: {charItem.char}
-                          {charItem.traditionalChar && charItem.traditionalChar !== charItem.char
-                            ? ` (Phồn thể: ${charItem.traditionalChar})`
-                            : ''}
-                        </span>
-                        {charItem.sixWritings && <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-semibold">
-                          Lục thư: {charItem.sixWritings.toUpperCase()}
-                        </span>}
-                        {charItem.strokeCount > 0 && (
-                          <span
-                            data-testid={`dict-char-strokes-${charItem.char}`}
-                            className="px-2 py-0.5 rounded-md bg-surface text-ink-muted text-xs font-semibold"
-                          >
-                            {charItem.strokeCount} nét
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-ink-muted mt-1">
-                        Bộ thủ <strong className="font-hanzi text-ink">{charItem.radical.char}</strong>
-                        {charItem.radical.name && ` (${charItem.radical.name}${charItem.radical.meaning ? ' — ' + charItem.radical.meaning : ''})`}
-                        {charItem.decomposition && (
-                          <>
-                            {' '}· Cấu trúc:{' '}
-                            <code className="font-mono text-primary">{charItem.decomposition}</code>{' '}
-                            {describeIdsStructure(charItem.decomposition) !== charItem.decomposition &&
-                              <span className="text-ink-subtle">({describeIdsStructure(charItem.decomposition)})</span>}
-                          </>
-                        )}
-                      </p>
-                      {charItem.strokeOrderCode && (
-                        <p className="text-xs text-ink-subtle mt-0.5">
-                          Mã thứ tự nét (<code className="font-mono">{charItem.strokeOrderCode}</code>
-                          ):{' '}
-                          {Array.from(charItem.strokeOrderCode)
-                            .slice(0, 6)
-                            .map((d) => STROKE_DIGIT_NAMES[d] || 'Nét')
-                            .join(' → ')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {onPracticeWriting && (
-                    <button
-                      type="button"
-                      onClick={() => onPracticeWriting(charItem.char)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-on-primary cursor-pointer"
-                    >
-                      <PenTool className="w-3.5 h-3.5" />
-                      Viết chữ {charItem.char}
-                    </button>
-                  )}
-                </div>
-
-                {characterOrigins[charItem.char] && <div className="text-sm leading-relaxed">
-                  <h4 className="font-semibold">Nguồn gốc chữ <span lang="zh-Hans">{charItem.char}</span></h4>
-                  <p className="mt-1">{characterOrigins[charItem.char]}</p>
-                </div>}
-                {/* Component Decomposition (Hình phù / Thanh phù) */}
-                {charItem.components.length > 0 && (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {charItem.components.map((comp, cIdx) => (
-                      <div
-                        key={`${comp.char}-${cIdx}`}
-                        className="rounded-xl bg-surface p-2.5 border border-border flex items-center gap-2.5 text-xs"
-                      >
-                        <span
-                          lang="zh-CN"
-                          className="w-9 h-9 rounded-lg bg-surface-2 grid place-items-center font-hanzi text-xl font-semibold text-primary shrink-0"
-                        >
-                          {comp.char}
-                        </span>
-                        <div>
-                          <span className="font-semibold text-ink">
-                            Thành phần {comp.char} {comp.sinoViet ? `(${comp.sinoViet.toUpperCase()})` : ''}
-                          </span>
-                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-surface-2 text-[10px] font-semibold text-ink-muted">
-                            {comp.role === 'semantic'
-                              ? 'Biểu ý (Hình phù)'
-                              : comp.role === 'phonetic'
-                              ? 'Gợi âm (Thanh phù)'
-                              : 'Biểu ý & Gợi âm'}
-                          </span>
-                          <p className="text-ink-muted mt-0.5">{comp.meaning}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Historical Paleography Evolution (Kim Văn · Sở Giản · Tiểu Triện) */}
-                {charItem.historicalForms && charItem.historicalForms.length > 0 && (
-                  <div
-                    data-testid={`dict-paleography-${charItem.char}`}
-                    className="space-y-2 pt-2 border-t border-border"
-                  >
-                    <h4 className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                      <History className="w-3.5 h-3.5 text-gold" />
-                      Lịch sử Tiến hóa Chữ Hán (Cổ văn học · 古文字演变)
-                    </h4>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      {charItem.historicalForms.map((hf) => (
-                        <div
-                          key={hf.era}
-                          className="rounded-xl bg-surface p-2.5 border border-border space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold text-gold">{hf.era}</span>
-                            <span lang="zh-Hant" className="font-hanzi text-lg font-bold text-ink">
-                              {hf.glyphLabel || charItem.traditionalChar}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-ink-muted leading-snug">{hf.note}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {charItem.classicalCitations && charItem.classicalCitations.length > 0 && (
-                  <p className="text-xs italic text-ink-muted">
-                    <Feather className="inline w-3.5 h-3.5 mr-1 text-primary" />
-                    Trích dẫn cổ tịch: {charItem.classicalCitations[0]}
-                  </p>
-                )}
-
-                {charItem.defaultMnemonic && (
-                  <p className="text-xs text-ink bg-gold/10 border border-gold/25 rounded-xl px-3 py-2">
-                    <strong className="text-gold">Gợi nhớ chiết tự: </strong>
-                    {charItem.defaultMnemonic}
-                  </p>
-                )}
-              </div>
+                info={charItem}
+                reading={charReadings?.[idx]}
+                onWrite={onPracticeWriting ? () => onPracticeWriting(idx) : undefined}
+              />
             ))}
           </div>
         </div>
       )}
+      </TabPanel>
 
-      {/* TAB 3: VÍ DỤ SONG NGỮ KÈM PINYIN TỪNG CHỮ */}
       {/* TAB: KẾT HỢP TỪ (COLLOCATIONS) */}
+      <TabPanel idPrefix={tabsId} id="collocations" hidden={activeTab !== 'collocations'}>
       {activeTab === 'collocations' && (
         <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-collocations">
           {collocationPhrases.fromLexicon.length > 0 && (
@@ -1276,7 +1097,9 @@ export function WordDetailCard({
           )}
         </div>
       )}
+      </TabPanel>
 
+      <TabPanel idPrefix={tabsId} id="examples" hidden={activeTab !== 'examples'}>
       {activeTab === 'examples' && (
         <div className="space-y-3 animate-rise-in" data-testid="dict-tabpanel-examples">
           {mergedExamples.map((ex, i) => (
@@ -1327,8 +1150,10 @@ export function WordDetailCard({
           ))}
         </div>
       )}
+      </TabPanel>
 
       {/* TAB 4: NGỮ PHÁP, KẾT HỢP TỪ & MẸO NHỚ CỘNG ĐỒNG + AI */}
+      <TabPanel idPrefix={tabsId} id="mnemonics" hidden={activeTab !== 'mnemonics'}>
       {activeTab === 'mnemonics' && (
         <div className="space-y-4 animate-rise-in" data-testid="dict-tabpanel-mnemonics">
           {/* Liên kết 2 chiều: Thư viện Ngữ pháp HSK 1–6 */}
@@ -1491,6 +1316,7 @@ export function WordDetailCard({
           </div>
         </div>
       )}
+      </TabPanel>
       </section>
     </article>
   );

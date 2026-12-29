@@ -146,7 +146,7 @@ export const ArenaSpeedTestSection: React.FC<ArenaSpeedTestSectionProps> = ({
             <div className="flex items-center gap-3.5">
               <div
                 lang="zh-CN"
-                className="w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-['Noto_Serif_SC'] text-2xl font-bold border border-transparent shrink-0"
+                className="w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-hanzi text-2xl font-bold border border-transparent shrink-0"
               >
                 证
               </div>

@@ -18,8 +18,18 @@ import { checkStroke, resampleStroke } from './strokeMatcher';
 import {
   isWordWritingPracticed,
   loadWritingProgress,
+  nextUnpracticedIndex,
   recordCharWritingPractice,
 } from './storageService';
+
+test('writing resumes at the next missing character, even when starting at the end', () => {
+  const saved = { bestAccuracy: 91, mode: 'trace' as const, practicedAt: 10 };
+  assert.equal(nextUnpracticedIndex(['温', '暖'], 1, { chars: { 暖: saved } }), 0);
+  assert.equal(nextUnpracticedIndex(['温', '暖'], 0, { chars: { 暖: saved, 温: saved } }), null);
+  assert.equal(nextUnpracticedIndex(['火', '车', '站'], 0, { chars: { 车: saved } }), 2);
+  assert.equal(nextUnpracticedIndex(['妈', '妈'], 0), null);
+  assert.equal(nextUnpracticedIndex(['家'], 0), null);
+});
 
 test('pinyin: tones and syllable splitting', () => {
   assert.equal(getPinyinTone('wēn'), 1);

@@ -24,10 +24,12 @@ import type { StrokeData } from '../../data/chineseData';
 import { alignPinyinToChars, getCharacterInsight, STRUCTURE_LABELS } from '../../utils/lessonInsights';
 import { getPinyinSyllableArrayForHanzi } from '../../utils/polyphonicTts';
 import { tonePlaybackText } from '../../utils/tonePlayback';
+import { strokeLabelPositions } from '../../utils/strokeLabels';
 import { checkStroke } from '../../utils/strokeMatcher';
 import { playGentleChime, speakChinese } from '../../utils/speech';
 import {
   loadWritingProgress,
+  nextUnpracticedIndex,
   recordCharWritingPractice,
   WRITING_PROGRESS_EVENT,
   WritingWordProgress,
@@ -77,17 +79,6 @@ function pointAlong(points: Pt[] | undefined, percent: number): Pt | null {
   return points[points.length - 1];
 }
 
-/** Where to draw a stroke's number: just before its start, nudged inside the box. */
-function labelPoint(points: Pt[] | undefined): Pt | null {
-  if (!points || points.length < 2) return points?.[0] || null;
-  const [x0, y0] = points[0];
-  const [x1, y1] = points[Math.min(points.length - 1, 2)];
-  const len = Math.hypot(x1 - x0, y1 - y0) || 1;
-  const x = x0 - ((x1 - x0) / len) * 5;
-  const y = y0 - ((y1 - y0) / len) * 5;
-  return [Math.max(5, Math.min(95, x)), Math.max(5, Math.min(95, y))];
-}
-
 export const StrokeWritingStudio = forwardRef<
   StrokeWritingStudioHandle,
   {
@@ -99,11 +90,12 @@ export const StrokeWritingStudio = forwardRef<
     strokeSpeedMs: number;
     speedControl?: React.ReactNode;
     speechRate: number;
-    onOpenWorksheet: () => void;
+    strokeRequest: { pending: (char: string) => boolean; retry: (char: string) => void };
+    onOpenWorksheet?: () => void;
     onWordPracticed?: (word: string) => void;
   }
 >(function StrokeWritingStudio(
-  { word, pinyin, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speedControl, speechRate, onOpenWorksheet, onWordPracticed },
+  { word, pinyin, characters, activeIndex, onActiveIndexChange, strokeSpeedMs, speedControl, speechRate, strokeRequest, onOpenWorksheet, onWordPracticed },
   ref
 ) {
   const uid = useId().replace(/:/g, '');
@@ -126,7 +118,7 @@ export const StrokeWritingStudio = forwardRef<
   const [doneCount, setDoneCount] = useState(0);
   const [accuracies, setAccuracies] = useState<number[]>([]);
   const [currentStroke, setCurrentStroke] = useState<Pt[]>([]);
-  const drawingRef = useRef(false);
+  const drawingRef = useRef<{ pointerId: number; points: Pt[] } | null>(null);
   const [missesOnStroke, setMissesOnStroke] = useState(0);
   const [totalMistakes, setTotalMistakes] = useState(0);
   const [hintIdx, setHintIdx] = useState<number | null>(null);
@@ -138,8 +130,11 @@ export const StrokeWritingStudio = forwardRef<
 
   const outlines = char?.hanziWriterStrokes && char.hanziWriterStrokes.length > 0 ? char.hanziWriterStrokes : null;
   const medians = char?.strokePoints || [];
-  const total = Math.max(1, outlines?.length || char?.strokes.length || char?.strokeCount || 1);
-  const isComplete = mode !== 'demo' && doneCount >= total;
+  const labels = useMemo(() => strokeLabelPositions(medians), [medians]);
+  const total = Math.max(1, outlines?.length || char?.strokeCount || char?.strokes.length || 1);
+  const ready = Boolean(char && (outlines || !strokeRequest.pending(char.char))) &&
+    medians.length === total && medians.every(points => points.length >= 2);
+  const isComplete = ready && mode !== 'demo' && doneCount >= total;
   const info = useMemo(() => (char ? getCharacterInsight(char) : null), [char]);
   const wordChars = useMemo(() => characters.map((c) => c.char), [characters]);
   const wordProgress = progress[word];
@@ -154,7 +149,7 @@ export const StrokeWritingStudio = forwardRef<
     setDoneCount(0);
     setAccuracies([]);
     setCurrentStroke([]);
-    drawingRef.current = false;
+    drawingRef.current = null;
     setMissesOnStroke(0);
     setTotalMistakes(0);
     setHintIdx(null);
@@ -164,17 +159,17 @@ export const StrokeWritingStudio = forwardRef<
 
   /** Hoàn tác đúng 1 nét vừa viết xong (không xóa cả bài như "Xóa viết lại"). */
   const undoStroke = useCallback(() => {
-    if (mode === 'demo' || doneCount === 0) return;
+    if (mode === 'demo' || !doneCount || isComplete) return;
     const prevDone = doneCount - 1;
     setDoneCount(prevDone);
     setAccuracies((prev) => prev.slice(0, -1));
     setCurrentStroke([]);
-    drawingRef.current = false;
+    drawingRef.current = null;
     setMissesOnStroke(0);
     setHintIdx(null);
     setLastCompletedStrokeIdx(null);
     setFeedback({ tone: 'info', text: `Đã hoàn tác nét ${doneCount}. Viết lại nét ${doneCount}/${total}.` });
-  }, [mode, doneCount, total]);
+  }, [mode, doneCount, total, isComplete]);
 
   // New word or new character: back to the demo.
   useEffect(() => {
@@ -189,7 +184,7 @@ export const StrokeWritingStudio = forwardRef<
 
   // Stroke-by-stroke demo animation.
   useEffect(() => {
-    if (mode !== 'demo' || !isAnimating) {
+    if (!ready || mode !== 'demo' || !isAnimating) {
       setAnimIndex(total);
       setSubProgress(100);
       return;
@@ -218,7 +213,7 @@ export const StrokeWritingStudio = forwardRef<
       }
     }, 38);
     return () => window.clearInterval(id);
-  }, [mode, isAnimating, strokeSpeedMs, total, char?.char]);
+  }, [ready, mode, isAnimating, strokeSpeedMs, total, char?.char]);
 
   const switchMode = (next: WritingMode) => {
     resetPractice();
@@ -291,7 +286,7 @@ export const StrokeWritingStudio = forwardRef<
   };
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!char || isComplete) return;
+    if (!char || isComplete || drawingRef.current || !e.isPrimary || e.button !== 0) return;
     if (mode === 'demo') {
       // Drawing on the demo starts tracing right away.
       resetPractice();
@@ -301,33 +296,44 @@ export const StrokeWritingStudio = forwardRef<
     const pt = toBoxPoint(e);
     if (!pt) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drawingRef.current = true;
+    drawingRef.current = { pointerId: e.pointerId, points: [pt] };
     setCurrentStroke([pt]);
   };
 
+  // Keep the last points even if React batches a quick pen move with pointerup.
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!drawingRef.current) return;
+    const stroke = drawingRef.current;
+    if (!stroke || stroke.pointerId !== e.pointerId) return;
     const pt = toBoxPoint(e);
     if (!pt) return;
-    setCurrentStroke((prev) => {
-      const last = prev[prev.length - 1];
-      if (last && Math.hypot(last[0] - pt[0], last[1] - pt[1]) < 0.8) return prev;
-      return [...prev, pt];
-    });
+    const last = stroke.points[stroke.points.length - 1];
+    if (Math.hypot(last[0] - pt[0], last[1] - pt[1]) < 0.8) return;
+    stroke.points = [...stroke.points, pt];
+    setCurrentStroke(stroke.points);
   };
 
-  const finishStroke = () => {
-    if (!drawingRef.current) return;
-    drawingRef.current = false;
-    const drawn = currentStroke;
+  const cancelStroke = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (drawingRef.current?.pointerId !== e.pointerId) return;
+    drawingRef.current = null;
     setCurrentStroke([]);
-    if (!char || drawn.length < 2) return;
+  };
+
+  const finishStroke = (e: React.PointerEvent<SVGSVGElement>) => {
+    const stroke = drawingRef.current;
+    if (!stroke || stroke.pointerId !== e.pointerId) return;
+    onPointerMove(e);
+    const drawn = stroke.points;
+    cancelStroke(e);
+    if (!char) return;
 
     const expected = doneCount;
     const result = checkStroke(drawn, medians, expected);
     const n = expected + 1;
 
-    if (result.status === 'too-short') return;
+    if (result.status === 'too-short') {
+      setFeedback({ tone: 'info', text: `Kéo bút thêm một chút để viết nét ${n}.` });
+      return;
+    }
 
     if (result.status === 'correct') {
       const nextDone = expected + 1;
@@ -343,7 +349,7 @@ export const StrokeWritingStudio = forwardRef<
         playGentleChime(783.99, 0.2);
         setFeedback({
           tone: 'success',
-          text: `Hoàn thành chữ ${char.char} · chính xác ${avg}%${totalMistakes ? ` · ${totalMistakes} lần sai` : ''}.`,
+          text: `Hoàn thành ${char.char} · Khớp nét ${avg}%${totalMistakes ? ` · ${totalMistakes} lần sửa` : ''}`,
         });
         if (saved.justCompleted) onWordPracticed?.(word);
       } else {
@@ -376,6 +382,30 @@ export const StrokeWritingStudio = forwardRef<
   };
 
   if (!char || !info) return null;
+  if (!ready) {
+    const pending = strokeRequest.pending(char.char);
+    return (
+      <section data-testid="inline-stroke-panel" className="py-6 space-y-3 text-center text-ink">
+        <span lang="zh-Hans" className="font-hanzi text-5xl">{char.char}</span>
+        <p role="status" className="text-sm">{pending ? 'Đang tải mẫu nét…' : 'Chưa tải được mẫu viết cho chữ này.'}</p>
+        {!pending && (
+          <button type="button" onClick={() => strokeRequest.retry(char.char)}
+            className="min-h-11 rounded-xl bg-primary text-on-primary px-4 font-semibold cursor-pointer">
+            Thử lại
+          </button>
+        )}
+        {characters.length > 1 && (
+          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Chọn chữ để luyện">
+            {characters.map((item, index) => (
+              <button type="button" key={index} lang="zh-Hans" aria-pressed={index === safeIndex}
+                className="min-h-11 min-w-11 rounded-xl border border-border font-hanzi text-xl aria-pressed:text-primary-text aria-pressed:bg-primary-soft"
+                onClick={() => onActiveIndexChange(index)}>{item.char}</button>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   /* ------------------------------ rendering ------------------------------ */
 
@@ -421,7 +451,7 @@ export const StrokeWritingStudio = forwardRef<
   const practicedChars = wordProgress?.chars || {};
   const wordDone = Boolean(wordProgress?.completedAt);
   const counter = mode === 'demo' ? Math.min(animIndex, total) : Math.min(doneCount, total);
-  const nextCharIndex = safeIndex + 1 < characters.length ? safeIndex + 1 : null;
+  const nextCharIndex = isComplete ? nextUnpracticedIndex(wordChars, safeIndex, wordProgress) : null;
 
   return (
     <section
@@ -573,8 +603,8 @@ export const StrokeWritingStudio = forwardRef<
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={finishStroke}
-            onPointerCancel={finishStroke}
-            onPointerLeave={finishStroke}
+            onPointerCancel={cancelStroke}
+            onLostPointerCapture={cancelStroke}
             data-testid="inline-mizige-canvas"
             data-mode={mode}
           >
@@ -702,18 +732,23 @@ export const StrokeWritingStudio = forwardRef<
 
             {/* Stroke numbers */}
             {numbersToShow.map((idx) => {
-              const p = labelPoint(medians[idx]);
+              const p = labels[idx];
               if (!p) return null;
+              const [x, y] = medians[idx][0];
+              const dx = x - p[0], dy = y - p[1];
               const active = mode === 'demo' ? idx === animIndex - 1 && isAnimating : true;
               return (
                 <g key={`n-${idx}`} transform={`translate(${p[0]}, ${p[1]})`} data-testid={`stroke-number-${idx + 1}`}>
+                  {Math.hypot(dx, dy) > 6 && (
+                    <line x2={dx} y2={dy} stroke="var(--token-primary-text)" strokeWidth=".6" />
+                  )}
                   <circle r="3.9" fill={active ? 'var(--token-primary)' : 'var(--token-surface)'} stroke="var(--token-primary)" strokeWidth="0.6" />
                   <text
                     textAnchor="middle"
                     dominantBaseline="central"
                     fontSize="4.4"
                     fontWeight="700"
-                    fill={active ? 'var(--token-on-primary)' : 'var(--token-primary)'}
+                    fill={active ? 'var(--token-on-primary)' : 'var(--token-primary-text)'}
                   >
                     {idx + 1}
                   </text>
@@ -735,49 +770,39 @@ export const StrokeWritingStudio = forwardRef<
           </svg>
 
           {isComplete && (
-            <>
-              {/* Celebratory Confetti & Sparkle Burst over the 米字格 box */}
-              <div
-                aria-hidden="true"
-                data-testid="stroke-complete-confetti"
-                className="pointer-events-none absolute inset-0 overflow-hidden"
-              >
-                {[
-                  { left: '50%', top: '52%', tx: '-54px', ty: '-58px', rot: '-140deg', color: 'var(--token-gold)' },
-                  { left: '50%', top: '52%', tx: '56px', ty: '-52px', rot: '160deg', color: 'var(--token-success)' },
-                  { left: '50%', top: '52%', tx: '-62px', ty: '18px', rot: '-95deg', color: 'var(--token-primary)' },
-                  { left: '50%', top: '52%', tx: '64px', ty: '22px', rot: '120deg', color: 'var(--token-highlight)' },
-                  { left: '50%', top: '52%', tx: '-24px', ty: '-68px', rot: '-65deg', color: 'var(--token-success)' },
-                  { left: '50%', top: '52%', tx: '28px', ty: '-66px', rot: '80deg', color: 'var(--token-gold)' },
-                  { left: '50%', top: '52%', tx: '-38px', ty: '52px', rot: '-130deg', color: 'var(--token-highlight)' },
-                  { left: '50%', top: '52%', tx: '42px', ty: '48px', rot: '145deg', color: 'var(--token-primary)' },
-                ].map((p, idx) => (
-                  <span
-                    key={idx}
-                    className="confetti-sparkle-particle absolute h-2.5 w-2.5 rounded-full"
-                    style={
-                      {
-                        left: p.left,
-                        top: p.top,
-                        backgroundColor: p.color,
-                        boxShadow: `0 0 8px ${p.color}`,
-                        '--tx': p.tx,
-                        '--ty': p.ty,
-                        '--rot': p.rot,
-                        animationDelay: `${idx * 25}ms`,
-                      } as React.CSSProperties
-                    }
-                  />
-                ))}
-              </div>
-              <div
-                data-testid="stroke-complete-reward-badge"
-                className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-success px-2.5 py-1 text-xs font-bold text-on-primary shadow-lg animate-badge-bounce"
-              >
-                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
-                <span>Hoàn thành!</span>
-              </div>
-            </>
+            <div
+              aria-hidden="true"
+              data-testid="stroke-complete-confetti"
+              className="pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden"
+            >
+              {[
+                { left: '50%', top: '52%', tx: '-54px', ty: '-58px', rot: '-140deg', color: 'var(--token-gold)' },
+                { left: '50%', top: '52%', tx: '56px', ty: '-52px', rot: '160deg', color: 'var(--token-success)' },
+                { left: '50%', top: '52%', tx: '-62px', ty: '18px', rot: '-95deg', color: 'var(--token-primary)' },
+                { left: '50%', top: '52%', tx: '64px', ty: '22px', rot: '120deg', color: 'var(--token-highlight)' },
+                { left: '50%', top: '52%', tx: '-24px', ty: '-68px', rot: '-65deg', color: 'var(--token-success)' },
+                { left: '50%', top: '52%', tx: '28px', ty: '-66px', rot: '80deg', color: 'var(--token-gold)' },
+                { left: '50%', top: '52%', tx: '-38px', ty: '52px', rot: '-130deg', color: 'var(--token-highlight)' },
+                { left: '50%', top: '52%', tx: '42px', ty: '48px', rot: '145deg', color: 'var(--token-primary)' },
+              ].map((p, idx) => (
+                <span
+                  key={idx}
+                  className="confetti-sparkle-particle absolute h-2.5 w-2.5 rounded-full"
+                  style={
+                    {
+                      left: p.left,
+                      top: p.top,
+                      backgroundColor: p.color,
+                      boxShadow: `0 0 8px ${p.color}`,
+                      '--tx': p.tx,
+                      '--ty': p.ty,
+                      '--rot': p.rot,
+                      animationDelay: `${idx * 25}ms`,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </div>
           )}
         </div>
 
@@ -796,6 +821,12 @@ export const StrokeWritingStudio = forwardRef<
               : 'text-ink-subtle'
           }`}
         >
+          {isComplete && (
+            <span data-testid="stroke-complete-reward-badge" aria-hidden="true"
+              className="mr-1 inline-flex size-5 items-center justify-center rounded-full bg-success text-on-primary align-middle animate-badge-bounce">
+              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            </span>
+          )}
           {feedback?.text ||
             (mode === 'demo' ? (isAnimating ? `Đang viết nét ${Math.min(animIndex, total)}/${total}…` : 'Bấm “Tập tô” hoặc vẽ thẳng lên ô để luyện.') : '')}
         </p>
@@ -804,7 +835,13 @@ export const StrokeWritingStudio = forwardRef<
           <button
             type="button"
             data-testid="writing-next-char-btn"
-            onClick={() => onActiveIndexChange(nextCharIndex)}
+            onClick={() => {
+              onActiveIndexChange(nextCharIndex);
+              requestAnimationFrame(() => {
+                modeChooser.current?.querySelector<HTMLButtonElement>('[role="radio"]')?.focus({ preventScroll: true });
+                modeChooser.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+              });
+            }}
             className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
           >
             Chữ tiếp theo
@@ -863,7 +900,7 @@ export const StrokeWritingStudio = forwardRef<
             type="button"
             data-testid="writing-undo-stroke-btn"
             onClick={undoStroke}
-            disabled={mode === 'demo' || doneCount === 0}
+            disabled={mode === 'demo' || doneCount === 0 || isComplete}
             title="Hoàn tác 1 nét vừa viết"
             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl liquid-glass-bar px-2 text-[13px] sm:text-sm font-medium text-ink hover:-translate-y-px transition-transform disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
           >
@@ -889,7 +926,7 @@ export const StrokeWritingStudio = forwardRef<
             <Lightbulb className="h-4 w-4 text-gold" aria-hidden="true" />
             Gợi ý 1 nét
           </button>
-          <button
+          {onOpenWorksheet && <button
             type="button"
             data-testid="open-print-worksheet-btn"
             onClick={onOpenWorksheet}
@@ -898,7 +935,7 @@ export const StrokeWritingStudio = forwardRef<
           >
             <Printer className="h-4 w-4 text-ink-muted" aria-hidden="true" />
             In phiếu
-          </button>
+          </button>}
         </div>
       </div>
     </section>

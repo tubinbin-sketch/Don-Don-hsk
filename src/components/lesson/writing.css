@@ -120,3 +120,21 @@
   .writing-board [role=radio] svg, .writing-speed svg { display: none; }
   .writing-board [data-testid="writing-char-stats"] > div { padding-inline: .15rem; }
 }
+
+/* The modal uses the same board, inside a smaller container without print controls. */
+.writing-dialog { padding: clamp(.75rem, 3vw, 1.125rem); overflow-wrap: anywhere; }
+.writing-dialog .writing-board { padding: 0; }
+.writing-dialog .stroke-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.writing-dialog button, .writing-dialog select { min-height: 2.75rem; }
+.writing-dialog [data-testid="inline-stroke-panel"] { gap: .5rem; }
+.writing-dialog .mizige-tile.aspect-square { max-width: min(100%, clamp(12.5rem, 30dvh, 17rem)); }
+.writing-dialog [data-testid="writing-char-stats"] { padding-block: .35rem; }
+.writing-dialog .stroke-actions button { font-size: .8125rem; line-height: 1.2; }
+.writing-dialog [aria-pressed="true"][data-testid^="char-tab-"] {
+  outline: 2px solid var(--token-primary-text);
+  outline-offset: 1px;
+}
+@container (width < 24rem) {
+  .writing-dialog .stroke-actions button { padding-inline: .3rem; font-size: .75rem; }
+  .writing-dialog .stroke-actions svg { display: none; }
+}

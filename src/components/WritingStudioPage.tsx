@@ -7,24 +7,17 @@ import {
   ArrowUp,
   Printer,
   Search,
-  Sliders,
   Volume2,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { foldForSearch } from '../utils/globalSearch';
 import { normalizePinyinQuery } from '../utils/dictionarySearch';
-import './lesson/writing.css';
+import { WritingSpeed, useWritingSpeed } from './lesson/WritingSpeed';
 import type { VocabSlide } from '../data/chineseData';
 import { useSlideCharacters } from '../hooks/useSlideCharacters';
 import { tonePlaybackText } from '../utils/tonePlayback';
-import {
-  getPreferredSpeechRate,
-  getPreferredStrokeSpeedMs,
-  setPreferredStrokeSpeedMs,
-  speakChinese,
-  subscribeSlideSettings,
-} from '../utils/speech';
+import { speakChinese } from '../utils/speech';
 import {
   isWordWritingPracticed,
   loadWritingProgress,
@@ -60,8 +53,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   onOpenFlashcard,
 }) => {
   const [activeCharIdx, setActiveCharIdx] = useState(0);
-  const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
-  const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
+  const { strokeSpeedMs, speechRate } = useWritingSpeed();
   const [levelFilter, setLevelFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isWorksheetModalOpen, setIsWorksheetModalOpen] = useState(false);
@@ -86,19 +78,12 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
   }, [currentSlide?.id]);
 
   useEffect(() => {
-    return subscribeSlideSettings(() => {
-      setStrokeSpeedMs(getPreferredStrokeSpeedMs());
-      setSpeechRate(getPreferredSpeechRate());
-    });
-  }, []);
-
-  useEffect(() => {
     const syncProgress = () => setWritingProgress(loadWritingProgress());
     window.addEventListener(WRITING_PROGRESS_EVENT, syncProgress);
     return () => window.removeEventListener(WRITING_PROGRESS_EVENT, syncProgress);
   }, []);
 
-  const hydratedChars = useSlideCharacters(currentSlide);
+  const { characters: hydratedChars, strokeRequest } = useSlideCharacters(currentSlide);
 
   const filteredSlides = useMemo(() => {
     const q = foldForSearch(searchQuery);
@@ -241,17 +226,8 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
           </div>
 
           <StrokeWritingStudio
-            speedControl={
-              <label className="writing-speed">
-                <Sliders size={15}/> Tốc độ nét
-                <select value={strokeSpeedMs} onChange={event => setPreferredStrokeSpeedMs(Number(event.target.value))}>
-                  <option value={1000}>Chậm</option>
-                  <option value={660}>Vừa</option>
-                  <option value={380}>Nhanh</option>
-                  {![380, 660, 1000].includes(strokeSpeedMs) && <option value={strokeSpeedMs}>{strokeSpeedMs} ms</option>}
-                </select>
-              </label>
-            }
+            speedControl={<WritingSpeed value={strokeSpeedMs} />}
+            strokeRequest={strokeRequest}
             word={currentSlide.hanzi}
             pinyin={currentSlide.pinyin}
             characters={hydratedChars}

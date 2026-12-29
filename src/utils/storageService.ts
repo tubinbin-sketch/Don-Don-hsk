@@ -545,6 +545,15 @@ export function isWordWritingPracticed(word: string, progress = loadWritingProgr
   return Boolean(progress[word]?.completedAt);
 }
 
+/** Start after the current character, then wrap for practice opened mid-word. */
+export function nextUnpracticedIndex(chars: readonly string[], current: number, progress?: WritingWordProgress) {
+  for (let offset = 1; offset < chars.length; offset++) {
+    const index = (current + offset) % chars.length;
+    if (chars[index] !== chars[current] && !progress?.chars[chars[index]]) return index;
+  }
+  return null;
+}
+
 /**
  * Save one finished character of `word`. Returns whether the whole word is
  * now practiced and whether this call completed it.

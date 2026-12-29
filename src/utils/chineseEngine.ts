@@ -1389,14 +1389,13 @@ export function inferIllustrationCategory(
   return 'nature';
 }
 
+function withReading(data: StrokeData, pinyin?: string): StrokeData {
+  return pinyin && pinyin !== data.pinyin ? { ...data, pinyin } : data;
+}
+
 export function getStrokeDataForChar(char: string, fallbackPinyin?: string): StrokeData {
-  const cached = HANZI_WRITER_CACHE.get(char);
-  if (cached) {
-    return cached;
-  }
-  if (STROKE_LIBRARY[char]) {
-    return STROKE_LIBRARY[char];
-  }
+  const source = HANZI_WRITER_CACHE.get(char) ?? STROKE_LIBRARY[char];
+  if (source) return withReading(source, fallbackPinyin);
   const meta = CHAR_META_DICTIONARY[char];
   return {
     char,
@@ -1411,14 +1410,13 @@ export function getStrokeDataForChar(char: string, fallbackPinyin?: string): Str
 
 /** Recover missing character metadata without treating punctuation as a writing exercise. */
 export function getWritingCharacters(hanzi: string, pinyin: string, characters?: StrokeData[]): StrokeData[] {
-  const source = characters?.length ? characters : Array.from(hanzi)
-    .filter(char => /\p{Script=Han}/u.test(char))
-    .map(char => getStrokeDataForChar(char));
+  const source = characters?.length
+    ? characters.filter(item => /\p{Script=Han}/u.test(item.char))
+    : Array.from(hanzi).filter(char => /\p{Script=Han}/u.test(char)).map(char => getStrokeDataForChar(char));
   const readings = alignPinyinToChars(pinyin, source.length);
   if (!readings) return source;
   // Stroke shapes can be reused across words, but each reading belongs to its own context.
-  return source.map((char, index) => char.pinyin === readings[index]
-    ? char : { ...char, pinyin: readings[index] });
+  return source.map((char, index) => withReading(char, readings[index]));
 }
 
 type HanziWriterJson = { strokes: string[]; medians: number[][][] };
@@ -1434,24 +1432,39 @@ async function fetchStrokeJson(url: string): Promise<HanziWriterJson | null> {
   const type = res.headers.get('content-type') || '';
   if (!res.ok || !type.includes('json')) return null;
   const data = (await res.json()) as HanziWriterJson;
-  return Array.isArray(data?.strokes) && data.strokes.length > 0 ? data : null;
+  // Both the outline and a complete reference path are required to grade a stroke.
+  if (!Array.isArray(data?.strokes) || !data.strokes.length ||
+      !data.strokes.every(path => typeof path === 'string' && path.trim()) ||
+      !Array.isArray(data.medians) || data.medians.length !== data.strokes.length) return null;
+  return data.medians.every(path => Array.isArray(path) && path.length >= 2 &&
+    path.every(point => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]))
+  ) ? data : null;
 }
 
 // One request per character, however many components ask at the same time
-// (hero, writing panel, flashcard…). Failures are remembered too, so a missing
-// character is not fetched again on every render.
+// (hero, writing panel, flashcard…). A failed offline request must be retryable.
 const HANZI_JSON_INFLIGHT = new Map<string, Promise<HanziWriterJson>>();
 
 function loadHanziWriterJson(char: string): Promise<HanziWriterJson> {
   let pending = HANZI_JSON_INFLIGHT.get(char);
   if (!pending) {
-    pending = loadHanziWriterJsonUncached(char);
+    pending = loadHanziWriterJsonUncached(char).finally(() => {
+      HANZI_JSON_INFLIGHT.delete(char);
+    });
     HANZI_JSON_INFLIGHT.set(char, pending);
   }
   return pending;
 }
 
 async function loadHanziWriterJsonUncached(char: string): Promise<HanziWriterJson> {
+  if (STROKE_LIBRARY[char] || char === '水' || char === '茶' || char === '书') {
+    try {
+      const { starterOutlines } = await import('../data/starterOutlines');
+      if (starterOutlines[char]) return starterOutlines[char];
+    } catch {
+      // During a version change the local route can still supply a missing chunk.
+    }
+  }
   const name = `${encodeURIComponent(char)}.json`;
   try {
     const local = await fetchStrokeJson(`/hanzi-data/${name}`);
@@ -1475,13 +1488,11 @@ export async function fetchHanziWriterCharacter(
   fallbackRadical?: string
 ): Promise<StrokeData> {
   const cached = HANZI_WRITER_CACHE.get(char);
-  if (cached && cached.hanziWriterStrokes && cached.hanziWriterStrokes.length > 0) {
-    return cached;
-  }
+  if (cached?.hanziWriterStrokes?.length) return withReading(cached, fallbackPinyin);
 
   const existingLib = STROKE_LIBRARY[char];
   const meta = CHAR_META_DICTIONARY[char];
-  const resolvedPinyin = fallbackPinyin || existingLib?.pinyin || meta?.pinyin || char;
+  const defaultReading = existingLib?.pinyin || meta?.pinyin || char;
   const resolvedRadical =
     fallbackRadical || existingLib?.radical || meta?.radical || 'Bộ thủ chuẩn';
 
@@ -1504,7 +1515,7 @@ export async function fetchHanziWriterCharacter(
 
       const hydrated: StrokeData = {
         char,
-        pinyin: resolvedPinyin,
+        pinyin: defaultReading,
         radical: resolvedRadical,
         strokeCount: data.strokes.length,
         strokes: medianPathStrings100,
@@ -1512,32 +1523,29 @@ export async function fetchHanziWriterCharacter(
         hanziWriterStrokes: data.strokes,
       };
       HANZI_WRITER_CACHE.set(char, hydrated);
-      return hydrated;
+      return withReading(hydrated, fallbackPinyin);
     }
   } catch {
     // Fallback to STROKE_LIBRARY if offline
   }
 
-  if (existingLib) {
-    return existingLib;
-  }
-  return getStrokeDataForChar(char, resolvedPinyin);
+  return getStrokeDataForChar(char, fallbackPinyin);
 }
 
 /**
  * Hydrates all characters of a VocabSlide with real HanziWriter CDN stroke data
  */
 export async function hydrateSlideStrokesFromCDN(slide: VocabSlide): Promise<VocabSlide> {
-  const pinyinSyllables = slide.pinyin.split(/\s+/);
-  const chars = Array.from(slide.hanzi).filter((c) => /[\u4e00-\u9fff]/.test(c));
-  const targetChars = chars.length > 0 ? chars : Array.from(slide.hanzi);
+  const targetChars = Array.from(slide.hanzi).filter(c => /\p{Script=Han}/u.test(c));
+  const pinyinSyllables = alignPinyinToChars(slide.pinyin, targetChars.length);
 
   const hydratedCharacters = await Promise.all(
     targetChars.map((ch, idx) => {
-      const existingChar = slide.characters.find((c) => c.char === ch);
+      const existingChar = slide.characters[idx]?.char === ch ? slide.characters[idx]
+        : slide.characters.find(c => c.char === ch);
       return fetchHanziWriterCharacter(
         ch,
-        pinyinSyllables[idx] || existingChar?.pinyin,
+        pinyinSyllables?.[idx] || existingChar?.pinyin,
         existingChar?.radical
       );
     })
@@ -1839,10 +1847,7 @@ export function parseQuickSlideInput(rawInput: string, nextIndex: number): Vocab
     existingPreset?.illustrationKey ||
     inferIllustrationCategory(hanzi, meaning);
 
-  const pinyinSyllables = pinyin.split(/\s+/);
-  const characters = charList.map((ch, idx) =>
-    getStrokeDataForChar(ch, pinyinSyllables[idx] || pinyin)
-  );
+  const characters = getWritingCharacters(hanzi, pinyin);
 
   return {
     id: `slide-custom-${nextIndex}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

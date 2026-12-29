@@ -66,6 +66,7 @@ export default defineConfig(() => {
           // Cache large optional resources on demand, including only pictures the learner visits.
           globIgnores: [
             'voices/doi-chieu.html',
+            '**/hanzi-lookup-*.woff2',
             '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
             'illustrations/**/*.webp', 'illustrations/**/*.svg',
@@ -161,31 +162,17 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              // Starter and lesson faces are precached. Fetch other Hanzi only when displayed.
+              urlPattern: ({ url }) => url.origin === self.location.origin &&
+                /^\/assets\/hanzi-lookup-[\w-]+\.woff2$/.test(url.pathname),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'google-fonts-cache',
+                cacheName: 'dondon-hanzi-fonts-v1',
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 32,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 20,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
+                cacheableResponse: { statuses: [200] },
               },
             },
           ],

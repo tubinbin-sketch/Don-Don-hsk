@@ -111,28 +111,32 @@ export function accuracyFromDistance(distance: number): number {
  */
 export function checkStroke(user: Pt[], targets: Pt[][], expectedIndex: number): StrokeCheckResult {
   const base = { expectedIndex, matchedIndex: null as number | null };
-  if (!user || user.length < 2 || pathLength(user) < MIN_USER_LENGTH) {
+  const target = targets[expectedIndex];
+  // A few real dots are shorter than the usual tap threshold, even on the model path.
+  const minLength = target?.length ? Math.min(MIN_USER_LENGTH, Math.max(0.5, pathLength(target) * 0.75)) : MIN_USER_LENGTH;
+  if (!user || user.length < 2 || pathLength(user) < minLength) {
     return { ...base, status: 'too-short', accuracy: 0 };
   }
-  const target = targets[expectedIndex];
   if (!target || target.length < 2) {
     // No reference data for this stroke: accept any deliberate stroke.
     return { ...base, status: 'correct', accuracy: 90 };
   }
 
   const expected = compareStroke(user, target);
-  if (isMatch(expected)) {
-    return { ...base, status: 'correct', accuracy: accuracyFromDistance(expected.distance) };
-  }
-  if (isReversedMatch(expected)) {
-    return { ...base, status: 'reversed', accuracy: accuracyFromDistance(expected.reversedDistance) };
-  }
-
+  // Short strokes may fit both ways. Compare direction before accepting by distance.
+  const reversed = isReversedMatch(expected);
+  const fits = reversed || isMatch(expected);
+  const distance = reversed ? expected.reversedDistance : expected.distance;
+  // Adjacent strokes often fit the same tolerance. Require a clear advantage
+  // before calling a shaky but plausible stroke out of order.
+  const limit = fits ? Math.min(distance - 2, distance * 0.65) : Infinity;
   let best: { index: number; distance: number } | null = null;
-  for (let j = expectedIndex + 1; j < targets.length; j++) {
+  for (let j = expectedIndex + 1; limit > 0 && j < targets.length; j++) {
     if (!targets[j] || targets[j].length < 2) continue;
     const c = compareStroke(user, targets[j]);
-    if (isMatch(c) && (!best || c.distance < best.distance)) best = { index: j, distance: c.distance };
+    if (c.distance < (best?.distance ?? limit) && isMatch(c) && !isReversedMatch(c)) {
+      best = { index: j, distance: c.distance };
+    }
   }
   if (best) {
     return {
@@ -142,5 +146,6 @@ export function checkStroke(user: Pt[], targets: Pt[][], expectedIndex: number):
       accuracy: accuracyFromDistance(expected.distance),
     };
   }
-  return { ...base, status: 'mismatch', accuracy: accuracyFromDistance(expected.distance) };
+  if (reversed) return { ...base, status: 'reversed', accuracy: accuracyFromDistance(distance) };
+  return { ...base, status: fits ? 'correct' : 'mismatch', accuracy: accuracyFromDistance(distance) };
 }

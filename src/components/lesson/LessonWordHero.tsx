@@ -32,7 +32,7 @@ export function PinyinText({
   const normalized = (pinyin || '').normalize('NFC');
   if (!toneColors) {
     return (
-      <span className={`font-dondon text-primary ${className}`} data-testid={testId}>
+      <span lang="zh-Latn-pinyin" className={`font-dondon text-primary ${className}`} data-testid={testId}>
         {normalized}
       </span>
     );
@@ -40,7 +40,7 @@ export function PinyinText({
   // Keep the original spacing; colour each syllable inside every word.
   const words = normalized.split(/(\s+)/);
   return (
-    <span className={`font-dondon ${className}`} data-testid={testId} data-tone-colors="on">
+    <span lang="zh-Latn-pinyin" className={`font-dondon ${className}`} data-testid={testId} data-tone-colors="on">
       {words.map((word, wi) =>
         /^\s+$/.test(word) ? (
           word

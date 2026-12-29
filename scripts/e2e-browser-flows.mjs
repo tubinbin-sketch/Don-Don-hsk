@@ -81,6 +81,25 @@ async function ensureServerRunning() {
   throw new Error(`Timed out waiting for server at ${BASE_URL}/healthz`);
 }
 
+// Exercise actual pointer input on the same reference paths as the writing board.
+async function traceCharacter(page, board, char, checkPosition) {
+  const { medians } = require('hanzi-writer-data/' + char + '.json');
+  const canvas = board.getByTestId('inline-mizige-canvas');
+  await board.locator('svg[aria-label*="' + char + '"]').waitFor();
+  await board.getByTestId('writing-mode-trace').click();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if (checkPosition) await checkPosition(canvas);
+  for (const [i, points] of medians.entries()) {
+    const rect = await canvas.boundingBox();
+    for (const [j, [x, y]] of points.entries()) {
+      await page.mouse.move(rect.x + x * rect.width / 1024, rect.y + (900 - y) * rect.height / 1024, { steps: j ? 2 : 1 });
+      if (!j) await page.mouse.down();
+    }
+    await page.mouse.up();
+    await board.getByTestId('inline-stroke-counter').filter({ hasText: new RegExp('^' + (i + 1) + '/') }).waitFor();
+  }
+}
+
 async function runE2EFlows() {
   const serverHandle = await ensureServerRunning();
   const { chromium } = await loadPlaywright();
@@ -393,6 +412,41 @@ async function runE2EFlows() {
     }
     assert.equal(await addBtn.isDisabled(), true);
     console.log(`   ✓ Tra từ: gõ pinyin không dấu ra ${dictHanzi}, nối thẳng sang danh sách học.`);
+
+    // Character-specific practice must open the chosen occurrence and never credit a demo.
+    const beforePractice = await page.evaluate(() => localStorage.getItem('hanu_writing_progress_v1'));
+    const tabs = page.getByTestId('dict-detail-tabs');
+    await tabs.getByRole('tab', { selected: true }).press('ArrowRight');
+    const warm = page.getByTestId('dict-char-card-暖');
+    await warm.waitFor();
+    assert.equal(await warm.locator('h3 [lang|="zh-Latn"]').innerText(), 'nuǎn');
+    const steps = warm.getByTestId('dict-order-暖');
+    await steps.locator('summary').click();
+    await steps.getByRole('img').nth(12).waitFor();
+    assert.equal(await steps.getByRole('img').count(), 13);
+    const write = warm.getByRole('button', { name: 'Viết chữ 暖' });
+    await write.click();
+    const writingDialog = page.getByTestId('stroke-writing-dialog');
+    const writingGrid = writingDialog.getByTestId('inline-mizige-canvas');
+    await writingGrid.waitFor();
+    assert.match(await writingGrid.getAttribute('aria-label'), /暖.*13 nét/);
+    assert.equal(await writingDialog.getByTestId('char-tab-暖').getAttribute('aria-pressed'), 'true');
+    await writingDialog.getByTestId('writing-mode-memory').click();
+    await writingDialog.getByTestId('flash-stroke-hint-btn').click();
+    assert.equal(await writingGrid.getAttribute('data-mode'), 'memory');
+    assert.equal(await page.evaluate(() => localStorage.getItem('hanu_writing_progress_v1')), beforePractice);
+    await traceCharacter(page, writingDialog, '暖');
+    assert.equal(await writingDialog.getByTestId('writing-practiced-badge').count(), 0);
+    assert.ok(await writingDialog.getByTestId('writing-undo-stroke-btn').isDisabled());
+    const nextMissing = writingDialog.getByTestId('writing-next-char-btn');
+    assert.match(await nextMissing.innerText(), /温/);
+    await nextMissing.click();
+    await writingDialog.locator('svg[data-mode="demo"][aria-label*="温"]').waitFor();
+    await page.keyboard.press('Escape');
+    await writingDialog.waitFor({ state: 'hidden' });
+    await page.getByTestId('dict-tab-hanzi').press('Home');
+    await page.getByTestId('dict-tabpanel-vocab').waitFor();
+    console.log('   ✓ Xem mẫu không cộng điểm, tô đủ 13 nét của 暖 rồi quay lại chữ 温 còn thiếu.');
 
     // Searching by Vietnamese meaning without diacritics also works.
     await page.getByTestId('dictionary-search-input').fill('hoc tap');
@@ -713,9 +767,24 @@ async function runE2EFlows() {
     // [In phiếu] Print-ready A4 Worksheet (Current Word vs All 27 Words + Stroke progression + 8 fading MiZiGe boxes)
     await page.getByTestId('open-print-worksheet-btn').click();
     await page.getByTestId('worksheet-a4-modal').waitFor({ state: 'visible' });
-    await page.getByTestId('worksheet-scope-current').click();
-    await page.getByTestId('worksheet-scope-all').click();
-    await page.getByTestId('close-worksheet-modal-btn').click();
+    const worksheet = page.getByTestId('worksheet-a4-modal');
+    await worksheet.getByTestId('worksheet-scope-current').click();
+    assert.equal(await worksheet.locator('.ws-table tbody tr').count(), 1);
+    const wordLength = (lessonWord.match(/\p{Script=Han}/gu) || []).length;
+    assert.equal(await worksheet.locator('.ws-review .ws-box').count(), wordLength === 4 ? 4 : 9);
+    await worksheet.getByTestId('worksheet-scope-all').click();
+    for (const [char, count] of [['暖', 13], ['融', 16]]) {
+      const steps = worksheet.getByTestId('worksheet-stroke-progression-' + char);
+      await steps.waitFor();
+      assert.equal(await steps.locator('svg').count(), count);
+      assert.equal(await worksheet.getByTestId('worksheet-mizige-8boxes-' + char).locator('svg').count(), 9);
+    }
+    assert.ok(await worksheet.locator('.ws-clue').count() > 0);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    assert.equal(await page.locator('#worksheet-print-root .ws-row').count(), await worksheet.locator('.ws-row').count());
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    assert.equal(await page.locator('#worksheet-print-root').count(), 0);
+    await worksheet.getByTestId('close-worksheet-modal-btn').click();
     console.log(`   ✓ Bài học: 3 tab gọn 1 màn hình, FAB Trợ giảng 咚咚 (Ctrl+K), Phiếu in A4 8 ô 米字格 mờ dần hoạt động (${lessonWord}).`);
 
     // Khu giáo viên: mỗi phòng có RoomHeader đúng màu kỹ năng.
@@ -1170,30 +1239,11 @@ async function runE2EFlows() {
       const tomorrow = nav('writing-word-item-明天');
       await tomorrow.click();
       await nav('writing-hero-char-1').waitFor();
-      const canvas = nav('inline-mizige-canvas');
-      const trace = nav('writing-mode-trace');
-      const drawCharacter = async char => {
-        // Use the same reference paths as the app. No external service or microphone is needed.
-        const { medians } = require('hanzi-writer-data/' + char + '.json');
-        await writing.locator('svg[data-mode="demo"][aria-label*="' + char + '"] path[fill]').first().waitFor({ state: 'attached' });
-        await trace.click();
-        await guest.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        await checkAboveDock(canvas);
-        const rect = await canvas.boundingBox();
-        for (const [i, points] of medians.entries()) {
-          for (const [j, [x, y]] of points.entries()) {
-            await guest.mouse.move(rect.x + x * rect.width / 1024, rect.y + (900 - y) * rect.height / 1024, { steps: j ? 2 : 1 });
-            if (!j) await guest.mouse.down();
-          }
-          await guest.mouse.up();
-          await nav('inline-stroke-counter').filter({ hasText: (i + 1) + '/' }).waitFor();
-        }
-      };
-      await drawCharacter('明');
+      await traceCharacter(guest, writing, '明', checkAboveDock);
       await tomorrow.getByText('Đang tập').waitFor();
       assert.equal(await nav('writing-practiced-badge').count(), 0);
       await nav('writing-next-char-btn').click();
-      await drawCharacter('天');
+      await traceCharacter(guest, writing, '天', checkAboveDock);
       await nav('writing-practiced-badge').waitFor();
       await guest.reload({ waitUntil: 'domcontentloaded' });
       await nav('writing-practiced-badge').waitFor();

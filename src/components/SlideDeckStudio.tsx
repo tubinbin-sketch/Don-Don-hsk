@@ -464,7 +464,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     };
   }, [vocabSearchQuery, vocabSearchTopic]);
 
-  const hydratedChars = useSlideCharacters(currentSlide);
+  const { characters: hydratedChars, strokeRequest } = useSlideCharacters(currentSlide);
 
   // Reset character index when switching slides
   useEffect(() => {
@@ -1341,7 +1341,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 saveStep(slides[index], 0);
                 handleSelectSlide(index);
               } : undefined}>
-              <StrokeWritingStudio word={currentSlide.hanzi} pinyin={currentSlide.pinyin} characters={hydratedChars}
+              <StrokeWritingStudio strokeRequest={strokeRequest} word={currentSlide.hanzi} pinyin={currentSlide.pinyin} characters={hydratedChars}
                 activeIndex={activeCharIdx} onActiveIndexChange={setActiveCharIdx}
                 strokeSpeedMs={strokeSpeedMs} speechRate={speechRate}
                 onOpenWorksheet={() => setIsWorksheetModalOpen(true)} />
@@ -1443,6 +1443,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                 <StrokeWritingStudio
                   key={currentSlide.id}
                   ref={writingStudioRef}
+                  strokeRequest={strokeRequest}
                   word={currentSlide.hanzi}
                   pinyin={currentSlide.pinyin}
                   characters={hydratedChars}
