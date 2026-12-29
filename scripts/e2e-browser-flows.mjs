@@ -1245,9 +1245,12 @@ async function runE2EFlows() {
       await nav('writing-next-char-btn').click();
       await traceCharacter(guest, writing, '天', checkAboveDock);
       await nav('writing-practiced-badge').waitFor();
+      const strokeSpeed = writing.locator('.writing-speed select');
+      await strokeSpeed.selectOption('380');
       await guest.reload({ waitUntil: 'domcontentloaded' });
       await nav('writing-practiced-badge').waitFor();
-      console.log('   ✓ Tìm không dấu có số thanh, hoàn thành từng chữ của 明天 và giữ kết quả sau khi tải lại.');
+      assert.equal(await strokeSpeed.inputValue(), '380', 'Tốc độ nét phải được giữ sau khi tải lại');
+      console.log('   ✓ Tìm theo số thanh, viết từng chữ của 明天 và giữ kết quả cùng tốc độ nét sau khi tải lại.');
 
       await guest.goto(BASE_URL + '/luyen-tap/de-ca-nhan', { waitUntil: 'domcontentloaded' });
       const examFile = nav('personal-exam-file');
@@ -1311,9 +1314,20 @@ async function runE2EFlows() {
       await guest.evaluate(() => { document.documentElement.style.fontSize = '20px'; });
       await guest.keyboard.press('Tab');
       await guest.locator('a[href="#public-content"]:focus').waitFor();
-      const skipBox = await skipLink.boundingBox();
-      const headerBox = await guest.locator('.public-header-row').boundingBox();
-      assert.ok(skipBox && headerBox && skipBox.width === 320 && skipBox.height === headerBox.height);
+      // Compare both boxes in the same frame after switching to the larger type.
+      const focusArea = await skipLink.evaluate(async link => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const rect = link.getBoundingClientRect();
+        const row = document.querySelector('.public-header-row').getBoundingClientRect();
+        return {
+          left: rect.left, width: rect.width, top: rect.top, height: rect.height,
+          rowTop: row.top, rowHeight: row.height,
+          reachable: link.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
+        };
+      });
+      assert.ok(focusArea.left === 0 && focusArea.width === 320 && focusArea.height === focusArea.rowHeight
+        && focusArea.top === focusArea.rowTop && focusArea.reachable, JSON.stringify(focusArea));
       await guest.keyboard.press('Tab');
       await guest.locator('.public-brand:focus').waitFor();
       await guest.keyboard.press('Shift+Tab');

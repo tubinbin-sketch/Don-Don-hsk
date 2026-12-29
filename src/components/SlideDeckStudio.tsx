@@ -50,14 +50,11 @@ const LiveTeachingToolkit = React.lazy(() =>
 );
 import {
   getIsSpeaking,
-  getPreferredSpeechRate,
   getSlowSpeechRate,
-  getPreferredStrokeSpeedMs,
   setPreferredSpeechRate,
   setPreferredStrokeSpeedMs,
   speakChinese,
   playGentleChime,
-  subscribeSlideSettings,
   subscribeSpeakingState,
   cancelChineseSpeech,
   subscribeSpeechUnavailable,
@@ -66,6 +63,7 @@ import {
 import { LessonAudioControls, LessonAudioSource, LessonWordHero } from './lesson/LessonWordHero';
 import { LessonPanels, WordInsightContent, type LessonPanel } from './lesson/WordInsightTabs';
 import { LessonVoicePicker } from './lesson/LessonVoicePicker';
+import { useWritingSpeed } from './lesson/WritingSpeed';
 import { LessonExample } from './lesson/LessonExample';
 import { LessonPager } from './lesson/LessonPager';
 import { FlashcardReviewStudio } from './flashcard/FlashcardReviewStudio';
@@ -207,8 +205,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     }
   });
   const [audioSource, setAudioSource] = useState<LessonAudioSource | null>(null);
-  const [strokeSpeedMs, setStrokeSpeedMs] = useState<number>(() => getPreferredStrokeSpeedMs());
-  const [speechRate, setSpeechRate] = useState<number>(() => getPreferredSpeechRate());
+  const { strokeSpeedMs, speechRate } = useWritingSpeed();
   // Add Custom Vocab Modal State (+ Tự thêm từ vựng mới)
   const [isAddVocabModalOpen, setIsAddVocabModalOpen] = useState(false);
   // Printable A4 Mi Zi Ge Worksheet Preview Modal State
@@ -411,24 +408,6 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
     },
     [onToggleLearned, srsRecords]
   );
-
-  // Synchronize stroke speed and AI voice speed across components
-  useEffect(() => {
-    return subscribeSlideSettings(() => {
-      setStrokeSpeedMs(getPreferredStrokeSpeedMs());
-      setSpeechRate(getPreferredSpeechRate());
-    });
-  }, []);
-
-  const handleUpdateStrokeSpeed = (ms: number) => {
-    setPreferredStrokeSpeedMs(ms);
-    setStrokeSpeedMs(ms);
-  };
-
-  const handleUpdateSpeechRate = (rate: number) => {
-    setPreferredSpeechRate(rate);
-    setSpeechRate(rate);
-  };
 
   // Instant 0ms local vocabulary lookup + debounced live Gemini AI vocabulary suggestions
   useEffect(() => {
@@ -1004,9 +983,9 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
                   onToggleMeaning={() => setShowMeaning((v) => !v)}
                   toneColors={toneColors}
                   onToggleToneColors={toggleToneColors}
-                  onUpdateStrokeSpeed={handleUpdateStrokeSpeed}
+                  onUpdateStrokeSpeed={setPreferredStrokeSpeedMs}
                   onUpdateSpeechRate={(rate) => {
-                    handleUpdateSpeechRate(rate);
+                    setPreferredSpeechRate(rate);
                     speakChinese(currentSlide.hanzi, rate);
                   }}
                 />

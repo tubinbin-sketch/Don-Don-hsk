@@ -3328,11 +3328,15 @@ body::before, body::after { content: none; }
 .public-header-row, .public-header-actions, .public-desktop-nav { display: flex; align-items: center; }
 .public-header-row { min-height: 4.5rem; gap: 1rem; justify-content: space-between; }
 .public-header :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; gap: .55rem; cursor: pointer; white-space: nowrap; }
-.public-header .public-skip:focus {
-  position: absolute; inset: 0; z-index: 1;
+.public-header .public-skip {
+  position: absolute; inset: 0; z-index: 1; min-height: 0;
   justify-content: center; padding-inline: .75rem; white-space: normal; text-align: center;
   color: var(--token-primary-text); background: var(--token-surface);
-  font-weight: 700; outline-offset: -4px;
+  font-weight: 700; outline-offset: -4px; transition: none;
+}
+.public-header .public-skip:not(:focus) {
+  width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; pointer-events: none;
 }
 .public-header .public-brand { font: 800 1.45rem/1.2 var(--font-dondon); letter-spacing: -.025em; }
 .public-brand img { background: transparent; }

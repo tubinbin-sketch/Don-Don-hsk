@@ -69,7 +69,7 @@ export function PublicLayout({
   return (
     <div className={cx('min-h-dvh flex flex-col bg-canvas text-ink', className)}>
       <header className="public-header" ref={headerRef}>
-        <a href="#public-content" className="public-skip sr-only focus:not-sr-only">
+        <a href="#public-content" className="public-skip">
           <ArrowDown size={18} aria-hidden="true" />
           Chuyển đến nội dung chính
         </a>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { Sliders } from 'lucide-react';
 import {
   getPreferredSpeechRate,
@@ -9,12 +9,8 @@ import {
 import './writing.css';
 
 export function useWritingSpeed() {
-  const [strokeSpeedMs, setStrokeSpeedMs] = useState(getPreferredStrokeSpeedMs);
-  const [speechRate, setSpeechRate] = useState(getPreferredSpeechRate);
-  useEffect(() => subscribeSlideSettings(() => {
-    setStrokeSpeedMs(getPreferredStrokeSpeedMs());
-    setSpeechRate(getPreferredSpeechRate());
-  }), []);
+  const strokeSpeedMs = useSyncExternalStore(subscribeSlideSettings, getPreferredStrokeSpeedMs);
+  const speechRate = useSyncExternalStore(subscribeSlideSettings, getPreferredSpeechRate);
   return { strokeSpeedMs, speechRate };
 }
 

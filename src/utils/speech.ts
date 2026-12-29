@@ -9,6 +9,8 @@ export const LESSON_VOICES = [
 export type LessonVoice = (typeof LESSON_VOICES)[number]['id'];
 const PACK_KEY = 'hanu_lesson_voice_v1';
 const RATE_KEY = 'hanu_voice_speed_v1';
+const STROKE_KEY = 'hanu_stroke_speed_ms_v1';
+const VOICE_KEY = 'hanu_tts_voice_v1';
 
 function readSetting(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -27,9 +29,18 @@ export function lessonRecording(text: string, voice: LessonVoice = pack): string
   return recordingFor(text, voice);
 }
 
-const storedRate = Number(readSetting(RATE_KEY));
-let preferredSpeechRate = storedRate >= 0.5 && storedRate <= 1.5 ? storedRate : 1;
-let preferredStrokeSpeedMs = 660;
+function readSpeechRate() {
+  const rate = Number(readSetting(RATE_KEY));
+  return rate >= 0.5 && rate <= 1.5 ? rate : 1;
+}
+
+function readStrokeSpeed() {
+  const ms = Number(readSetting(STROKE_KEY));
+  return Number.isInteger(ms) && ms >= 300 && ms <= 1200 ? ms : 660;
+}
+
+let preferredSpeechRate = readSpeechRate();
+let preferredStrokeSpeedMs = readStrokeSpeed();
 let isCurrentlySpeakingState = false;
 let stopActiveAudio: (() => void) | null = null;
 const settingsListeners = new Set<() => void>();
@@ -83,7 +94,6 @@ export function selectBestChineseVoice(
 }
 
 /* ---------------------------- voice preference ---------------------------- */
-const VOICE_KEY = 'hanu_tts_voice_v1';
 let preferredVoiceName: string | null | undefined;
 
 export function getPreferredChineseVoiceName(): string | null {
@@ -157,6 +167,7 @@ export function getSlowSpeechRate(rate = preferredSpeechRate): number {
 }
 
 export function setPreferredSpeechRate(rate: number): void {
+  if (!Number.isFinite(rate)) return;
   const clamped = Math.max(0.5, Math.min(1.5, Math.round(rate * 100) / 100));
   preferredSpeechRate = clamped;
   try { localStorage.setItem(RATE_KEY, String(clamped)); } catch { /* session only */ }
@@ -168,9 +179,28 @@ export function getPreferredStrokeSpeedMs(): number {
 }
 
 export function setPreferredStrokeSpeedMs(ms: number): void {
+  if (!Number.isFinite(ms)) return;
   const clamped = Math.max(300, Math.min(1200, Math.round(ms)));
   preferredStrokeSpeedMs = clamped;
+  try { localStorage.setItem(STROKE_KEY, String(clamped)); } catch { /* session only */ }
   settingsListeners.forEach((fn) => fn());
+}
+
+// Read the latest value instead of replaying an older change from another tab.
+function refreshSlideSettings(event: StorageEvent) {
+  const { key } = event;
+  if (key !== null && ![PACK_KEY, VOICE_KEY, RATE_KEY, STROKE_KEY].includes(key)) return;
+  try { if (event.storageArea !== localStorage) return; } catch { return; }
+  if (key === null || key === STROKE_KEY) preferredStrokeSpeedMs = readStrokeSpeed();
+  if (key === null || key === RATE_KEY) preferredSpeechRate = readSpeechRate();
+  if (key === null || key === PACK_KEY) pack = readSetting(PACK_KEY) === 'yunxi' ? 'yunxi' : 'xiaoxiao';
+  if (key === null || key === VOICE_KEY) preferredVoiceName = readSetting(VOICE_KEY);
+  settingsListeners.forEach((fn) => fn());
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('storage', refreshSlideSettings);
+  import.meta.hot?.dispose(() => window.removeEventListener('storage', refreshSlideSettings));
 }
 
 export function subscribeSlideSettings(listener: () => void): () => void {
