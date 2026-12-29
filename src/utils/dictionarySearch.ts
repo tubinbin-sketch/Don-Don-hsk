@@ -7,6 +7,9 @@
  * dùng được cả trên luồng chính, trong Web Worker và trong unit test.
  */
 
+import { dictionaryPinyin, pinyinReadingKey } from './pinyinSyllables';
+export { pinyinReadingKey } from './pinyinSyllables';
+
 /** Một dòng trong hskDictionary.json, theo thứ tự cột của `fields`. */
 export type RawDictRow = [
   hanzi: string,
@@ -140,8 +143,30 @@ export function normalizePinyinQuery(text: string): string {
   return withoutTones;
 }
 
+/** A tone is a ranking preference, not a reason to discard Vietnamese matches. */
+export function explicitPinyinReading(input: string): string {
+  const raw = input.toLowerCase().normalize('NFC');
+  if (!/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]|[a-zü:][1-5](?!\d)/.test(raw) ||
+      /[^a-zāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜ1-5:\s'’·-]/.test(raw)) return '';
+  // A final y, t, etc. rules out pinyin in common queries such as “máy tính”.
+  if (!stripDiacritics(raw).trim().split(/\s+/).every(part => /(?:[aeiouüvnr1-5]|ng)$/.test(part))) return '';
+  return pinyinReadingKey(raw);
+}
+
 export function levelLabel(level: number): string {
   return dictionaryLevelLabel(level);
+}
+
+/** Keep the dictionary's references readable in the results and on the full card. */
+export function formatDefinition(value: string): string {
+  const display = value
+    .replace(/(\p{Script=Han}{1,32})\|(\p{Script=Han}{1,32})/gu, '$2 / $1')
+    .replace(/\s?\[([a-zü:]+[1-5](?:\s+[a-zü:]+[1-5])*)\]/gi,
+      (_, reading: string) => ' (' + dictionaryPinyin(reading) + ')')
+    .trim();
+  return /^LT:/i.test(display)
+    ? display.replace(/^LT:\s*/i, 'Lượng từ ').replace(/[,，]\s*/g, ', ')
+    : display.replace(/\bLT:\s*/gi, 'lượng từ ');
 }
 
 export const POS_LABELS: Record<string, string> = {
@@ -214,6 +239,18 @@ export const VERIFIED_HSK_PEDAGOGICAL_OVERRIDES: Record<
   拿: { pinyin: 'ná', hanViet: 'nã', meaning: 'cầm, nắm, lấy, mang' },
   家: { pinyin: 'jiā', hanViet: 'gia', meaning: 'nhà, gia đình' },
   好: { pinyin: 'hǎo', hanViet: 'hảo', meaning: 'tốt, đẹp, khỏe, hay' },
+  妈: { pinyin: 'mā', meaning: 'mẹ, má' },
+  麻: { pinyin: 'má', meaning: 'cây gai; tê, tê rần' },
+  马: { pinyin: 'mǎ', meaning: 'ngựa; họ Mã' },
+  骂: { pinyin: 'mà', meaning: 'mắng, chửi' },
+  吗: { pinyin: 'ma', meaning: 'trợ từ cuối câu hỏi có hoặc không' },
+  嘛: { pinyin: 'ma', meaning: 'trợ từ nhấn mạnh điều hiển nhiên hoặc dùng để thuyết phục' },
+  路: { pinyin: 'lù', meaning: 'đường, lối đi' },
+  区: { pinyin: 'qū', hanViet: 'khu', meaning: 'khu vực, vùng, quận' },
+  闻: { pinyin: 'wén', meaning: 'nghe, nghe thấy; tin tức; ngửi' },
+  青: { pinyin: 'qīng', meaning: 'màu xanh; tuổi trẻ' },
+  绿: { pinyin: 'lǜ', meaning: 'màu xanh lá cây' },
+  乐: { pinyin: 'lè', meaning: 'vui, vui vẻ' },
   要: { pinyin: 'yào', hanViet: 'yếu', meaning: 'muốn, cần, phải, sắp' },
   还: { pinyin: 'hái', hanViet: 'hoàn', meaning: 'vẫn, còn, hơn nữa; trả lại (huán)' },
   少: { pinyin: 'shǎo', hanViet: 'thiểu', meaning: 'ít, thiếu; trẻ tuổi (shào)' },
@@ -234,7 +271,7 @@ export function rowToEntry(row: RawDictRow): DictEntry {
   const override = VERIFIED_HSK_PEDAGOGICAL_OVERRIDES[hanzi];
   return {
     hanzi,
-    pinyin: override?.pinyin ?? row[1],
+    pinyin: override?.pinyin ?? dictionaryPinyin(row[1]),
     hanViet: override?.hanViet ?? row[2],
     level: row[3],
     meaning: override?.meaning ?? row[4],
@@ -431,11 +468,16 @@ export function searchDictionary(
   const raw = (query || '').trim();
   if (!raw) return [];
   const plain = normalizePinyinQuery(raw).replace(/\s+/g, ' ').trim();
+  const reading = explicitPinyinReading(raw);
 
   const hits: DictSearchHit[] = [];
   for (const item of index.indexed) {
     if (levels && !levels.has(item.entry.level)) continue;
     const hit = scoreEntry(item, raw, plain);
+    if (hit?.matchedOn === 'pinyin' && reading && pinyinReadingKey(item.entry.pinyin) === reading) {
+      // Preserve the learner-friendly order when the two dictionaries merge.
+      hit.score = 1500 + commonnessBonus(item.entry);
+    }
     if (hit) hits.push(hit);
   }
 

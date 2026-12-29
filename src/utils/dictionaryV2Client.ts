@@ -10,8 +10,10 @@
  * - Kiến trúc tách fetcher + cache store để unit test chạy trực tiếp bằng `node:test`.
  */
 import {
+  explicitPinyinReading,
   hasHanzi,
   normalizeTraditionalToSimplified,
+  pinyinReadingKey,
   stripDiacritics,
   type DictEntry,
   type DictSearchHit,
@@ -176,6 +178,8 @@ interface CandidateScore {
 }
 
 const TOKEN_RE = /[a-z0-9]+/g;
+const RECENT_QUERIES = 24;
+const RANKS_PER_QUERY = 160; // up to 40 results with the 4× reserve for HSK filters
 
 function tokenizePlain(text: string): string[] {
   return stripDiacritics(text).match(TOKEN_RE) || [];
@@ -192,6 +196,9 @@ export class DictionaryV2Client {
   private readonly fetcher: DictV2Fetcher;
   private readonly cache: DictV2CacheStore;
   private readonly memCache = new Map<string, unknown>();
+  // Only short, complete rankings live in this tab. Never cache a partial lookup
+  // or a mutable result object returned to a caller.
+  private readonly recentRanks = new Map<string, CandidateScore[]>();
   private readonly inflight = new Map<string, Promise<unknown>>();
   private manifest: DictV2Manifest | null = null;
   private manifestPromise: Promise<DictV2Manifest | null> | null = null;
@@ -365,6 +372,38 @@ export class DictionaryV2Client {
     const levelSet =
       options.levels && options.levels.length > 0 ? new Set(options.levels) : null;
 
+    if (limit <= 0) return [];
+    const budget = levelSet ? Math.max(limit * 4, 80) : limit + 10;
+    const ranked = await this.rankCandidates(manifest, raw, levelSet, budget, options.onIncomplete);
+    const hits: DictSearchHit[] = [];
+    // A word can live in its own file. Fetch just the visible results first.
+    // Read reserves only to replace missing entries or apply the HSK filter.
+    for (const [start, end] of [[0, limit], [limit, budget]]) {
+      if (start >= ranked.length) break;
+      const batch = ranked.slice(start, end);
+      const entries = await this.getEntriesByWordIds(batch.map(item => item.wordId));
+      for (const item of batch) {
+        const entry = entries.get(item.wordId);
+        if (!entry) { options.onIncomplete?.(); continue; }
+        if (!matchesLevelFilter(entry.hsk3 || 0, entry.hsk2 || 0, levelSet)) continue;
+        hits.push({ entry, score: item.score, matchedOn: item.matchedOn });
+        if (hits.length >= limit) return hits;
+      }
+    }
+    return hits;
+  }
+
+  private async rankCandidates(
+    manifest: DictV2Manifest, raw: string, levelSet: Set<number> | null, budget: number,
+    notifyIncomplete?: () => void
+  ): Promise<CandidateScore[]> {
+    const key = raw.length <= 64 && (levelSet?.size ?? 0) <= 9 && budget <= RANKS_PER_QUERY
+      ? JSON.stringify([raw, levelSet && [...levelSet].sort()]) : null;
+    const cached = key && this.recentRanks.get(key);
+    if (cached) return cached;
+
+    let incomplete = false;
+    const onIncomplete = () => { incomplete = true; notifyIncomplete?.(); };
     const candidates = new Map<string, CandidateScore>();
     const addCandidate = (
       wordId: string,
@@ -378,37 +417,19 @@ export class DictionaryV2Client {
     };
 
     if (hasHanzi(raw)) {
-      await this.collectHanziCandidates(manifest, raw, levelSet, addCandidate, options.onIncomplete);
+      await this.collectHanziCandidates(manifest, raw, levelSet, addCandidate, onIncomplete);
     } else {
-      await this.collectLatinCandidates(manifest, raw, levelSet, addCandidate, options.onIncomplete);
+      await this.collectLatinCandidates(manifest, raw, levelSet, addCandidate, onIncomplete);
     }
 
-    if (candidates.size === 0) return [];
-
-    const ranked = Array.from(candidates.values()).sort((a, b) => b.score - a.score);
-    // Nạp dư một chút để lọc theo cấp HSK chính xác (với chỉ mục ngược không mang hsk trong posting)
-    const fetchCount = levelSet ? Math.min(ranked.length, Math.max(limit * 4, 80)) : Math.min(ranked.length, limit + 10);
-    const slice = ranked.slice(0, fetchCount);
-    const entryMap = await this.getEntriesByWordIds(slice.map((c) => c.wordId));
-
-    const hits: DictSearchHit[] = [];
-    for (const item of slice) {
-      const entry = entryMap.get(item.wordId);
-      if (!entry) { options.onIncomplete?.(); continue; }
-      if (levelSet) {
-        const h3 = entry.hsk3 || 0;
-        const h2 = entry.hsk2 || 0;
-        if (!matchesLevelFilter(h3, h2, levelSet)) continue;
-      }
-      hits.push({
-        entry,
-        score: item.score,
-        matchedOn: item.matchedOn,
-      });
-      if (hits.length >= limit) break;
+    // Match order must not depend on which language index reached the browser first.
+    const ranked = Array.from(candidates.values()).sort((a, b) =>
+      b.score - a.score || (a.wordId < b.wordId ? -1 : a.wordId > b.wordId ? 1 : 0));
+    if (key && !incomplete && ranked.length) {
+      if (this.recentRanks.size >= RECENT_QUERIES) this.recentRanks.delete(this.recentRanks.keys().next().value!);
+      this.recentRanks.set(key, ranked.slice(0, RANKS_PER_QUERY));
     }
-
-    return hits;
+    return ranked;
   }
 
   private async collectHanziCandidates(
@@ -437,7 +458,7 @@ export class DictionaryV2Client {
     let matchedAny = false;
     for (const bucket of buckets) {
       if (!bucket) { onIncomplete?.(); continue; }
-      for (const [key, refs] of Object.entries(bucket)) {
+      for (const key of Object.keys(bucket)) {
         let baseScore = 0;
         if (key === raw || key === simplified) {
           baseScore = 12000;
@@ -448,7 +469,7 @@ export class DictionaryV2Client {
         }
         if (baseScore === 0) continue;
         matchedAny = true;
-        for (const [wid, rank, h3, h2] of refs) {
+        for (const [wid, rank, h3, h2] of bucket[key]) {
           if (!matchesLevelFilter(h3, h2, levelSet)) continue;
           addCandidate(wid, baseScore + rank, 'hanzi');
         }
@@ -487,6 +508,7 @@ export class DictionaryV2Client {
     const plain = stripDiacritics(raw).replace(/\s+/g, ' ').trim();
     if (!plain) return;
     const pyKey = pinyinNoSpaceKey(raw);
+    const reading = explicitPinyinReading(raw);
     const words = tokenizePlain(plain);
     const phrase = words.join(' ');
     const hasDiacriticsVi = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(
@@ -495,8 +517,8 @@ export class DictionaryV2Client {
 
     const tasks: Promise<void>[] = [];
 
-    // 1. Pinyin channel (chỉ chạy nếu truy vấn không chứa dấu tiếng Việt đặc trưng)
-    if (!hasDiacriticsVi && pyKey.length >= 1) {
+    // Acute and grave accents can be either Vietnamese or Mandarin tones.
+    if ((!hasDiacriticsVi || reading) && pyKey.length >= 1) {
       const p3 = pyKey.slice(0, 3);
       const bIdx = fnv1a32Utf8(p3) % manifest.shards.py.count;
       tasks.push(
@@ -508,7 +530,8 @@ export class DictionaryV2Client {
           if (exact) {
             for (const [wid, rank, h3, h2] of exact) {
               if (!matchesLevelFilter(h3, h2, levelSet)) continue;
-              addCandidate(wid, 9500 + rank, 'pinyin');
+              const toneMatch = reading && pinyinReadingKey(wid.slice(wid.indexOf('|') + 1)) === reading;
+              addCandidate(wid, (toneMatch ? 12500 : 9500) + rank, 'pinyin');
             }
           }
           if (pyKey.length >= 2) {

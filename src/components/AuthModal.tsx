@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { SheepLogo } from './brand/SheepLogo';
+import './auth.css';
 import {
   X,
   GraduationCap,
@@ -8,7 +10,6 @@ import {
   CheckCircle2,
   AlertCircle,
   KeyRound,
-  LogIn,
   LogOut,
   Loader2,
   Lock,
@@ -55,7 +56,9 @@ interface AuthModalProps {
   onClose: () => void;
   currentUser?: UserProfile;
   onSelectRoleAndLogin?: (profile: UserProfile) => void;
-  currentRole?: 'student' | 'teacher';
+  entryMode: AuthEntry;
+  onSelectEntry: (entry: AuthEntry) => void;
+  teacherUnlocked?: boolean;
   studentName?: string;
   onSelectStudent?: (name: string, studentCode?: string, classId?: string) => void;
   onUnlockTeacher?: (classroom?: ClassroomMetadata) => void;
@@ -67,7 +70,7 @@ interface AuthModalProps {
 type AuthTab = 'login' | 'register';
 
 /** Ba lối vào ngang hàng ở đầu thẻ: vào lớp bằng mã, tự học, giáo viên. */
-type EntryMode = 'class' | 'self' | 'teacher';
+export type AuthEntry = 'class' | 'self' | 'teacher';
 
 const inputClass =
   'w-full h-11 px-3 rounded-xl border border-border-strong bg-surface lg-solid text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -85,17 +88,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   currentUser,
   onSelectRoleAndLogin,
-  currentRole = currentUser?.role || 'student',
+  entryMode,
+  onSelectEntry,
+  teacherUnlocked = false,
   studentName = currentUser?.name || 'Học viên HSK',
   onSelectStudent,
   onUnlockTeacher,
   onSignOut,
   standalonePage = false,
 }) => {
-  const { hash } = useLocation();
   const [tab, setTab] = useState<AuthTab>('login');
-  // Học sinh thấy ngay lựa chọn vào lớp ở đầu thẻ; vào từ #vao-lop thì mở sẵn lối đó.
-  const [entryMode, setEntryMode] = useState<EntryMode>(hash === '#vao-lop' ? 'class' : 'self');
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -112,13 +114,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     currentUser?.studentCode || ''
   );
   const [studentError, setStudentError] = useState('');
+  const [invalidCode, setInvalidCode] = useState<'join-code-input' | 'student-code-input' | null>(null);
   const [teacherError, setTeacherError] = useState('');
   const [isStudentLoading, setIsStudentLoading] = useState(false);
   const [isTeacherLoading, setIsTeacherLoading] = useState(false);
-
-  useEffect(() => {
-    if (hash === '#vao-lop') setEntryMode('class');
-  }, [hash]);
 
   useEffect(() => {
     if (!isOpen && !standalonePage) return;
@@ -282,12 +281,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanJoin = joinCodeInput.trim().toUpperCase();
     const cleanCode = studentCodeInput.trim().toUpperCase();
 
-    if (!cleanJoin) {
-      setStudentError('Vui lòng nhập Mã lớp do giáo viên cấp.');
-      return;
-    }
-    if (!useGooglePopup && !cleanCode) {
-      setStudentError('Vui lòng nhập Mã học sinh (ví dụ: HV-001) hoặc chọn Đăng nhập Google.');
+    // Google can rejoin an existing enrolment without asking for the student code again.
+    const needsStudentCode = !useGooglePopup || cleanCode.length > 0;
+    const invalid = cleanJoin.length < 6 || cleanJoin.length > 32 ? 'join-code-input'
+      : needsStudentCode && (cleanCode.length < 6 || cleanCode.length > 40) ? 'student-code-input' : null;
+    setInvalidCode(invalid);
+    if (invalid) {
+      if (invalid === 'join-code-input') {
+        setStudentError(cleanJoin.length > 32
+          ? 'Mã lớp có tối đa 32 ký tự. Kiểm tra xem bạn có dán dư nội dung không.'
+          : 'Mã lớp cần ít nhất 6 ký tự. Kiểm tra lại mã giáo viên gửi.');
+      } else {
+        setStudentError(cleanCode.length > 40
+          ? 'Mã học sinh có tối đa 40 ký tự. Chỉ nhập mã cá nhân giáo viên gửi.'
+          : 'Mã học sinh cần ít nhất 6 ký tự. Nếu đã liên kết Google, bạn có thể bỏ trống ô này và chọn Vào lớp bằng Google.');
+      }
+      document.getElementById(invalid)?.focus();
       return;
     }
 
@@ -334,18 +343,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   // Khi đã đăng nhập, lối tự học không còn ý nghĩa: chỉ còn vào lớp / giáo viên.
-  const effectiveEntry: EntryMode =
+  const effectiveEntry: AuthEntry =
     signedInUser && entryMode === 'self' ? 'class' : entryMode;
   const entryOptions: Array<{
-    value: EntryMode;
+    value: AuthEntry;
     label: string;
     icon: typeof GraduationCap;
     testId: string;
   }> = [
-    { value: 'class', label: 'Vào lớp', icon: GraduationCap, testId: 'auth-entry-class' },
     ...(signedInUser
       ? []
-      : [{ value: 'self' as EntryMode, label: 'Tự học', icon: Sparkles, testId: 'auth-entry-self' }]),
+      : [{ value: 'self' as AuthEntry, label: 'Tự học', icon: Sparkles, testId: 'auth-entry-self' }]),
+    { value: 'class', label: 'Vào lớp', icon: GraduationCap, testId: 'auth-entry-class' },
     { value: 'teacher', label: 'Giáo viên', icon: ShieldCheck, testId: 'auth-entry-teacher' },
   ];
 
@@ -353,13 +362,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     <div
       role={standalonePage ? 'region' : undefined}
       aria-labelledby="auth-modal-title"
-      className="lg-solid relative w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl border border-border bg-surface text-ink"
+      className="auth-card lg-solid relative w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl border border-border bg-surface text-ink"
     >
-      <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-3">
+      <div className="auth-heading px-6 pt-5 pb-4 flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div lang="zh-CN" className="app-seal !w-10 !h-10">
-            羊
-          </div>
+          <SheepLogo className="auth-brand size-11 shrink-0" />
           <div>
             <div className="text-xs text-ink-muted">
               Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
@@ -393,7 +400,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div
           role="group"
           aria-label="Chọn cách vào Don Don HSK"
-          className={`grid gap-1 rounded-2xl bg-surface-2 lg-solid p-1 ${signedInUser ? 'grid-cols-2' : 'grid-cols-3'}`}
+          className={`auth-choices grid gap-1 rounded-2xl bg-surface-2 lg-solid p-1 ${signedInUser ? 'grid-cols-2' : 'grid-cols-3'}`}
         >
           {entryOptions.map(({ value, label, icon: Icon, testId }) => (
             <button
@@ -401,7 +408,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="button"
               data-testid={testId}
               aria-pressed={effectiveEntry === value}
-              onClick={() => setEntryMode(value)}
+              onClick={() => onSelectEntry(value)}
               className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:text-sm ${
                 effectiveEntry === value
                   ? 'bg-surface lg-solid text-ink shadow-xs'
@@ -427,7 +434,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               data-testid="auth-sign-out-btn"
               onClick={handleSignOut}
               disabled={isAccountLoading}
-              className="w-full h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full min-h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
               Đăng xuất
@@ -435,7 +442,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         ) : effectiveEntry === 'self' ? (
           <>
-            <div role="tablist" aria-label="Đăng nhập hoặc đăng ký" className="grid grid-cols-2 rounded-xl bg-surface-2 lg-solid p-1">
+            <div role="group" aria-label="Đăng nhập hoặc đăng ký" className="grid grid-cols-2 rounded-xl bg-surface-2 lg-solid p-1">
               {(
                 [
                   ['login', 'Đăng nhập'],
@@ -445,15 +452,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   key={value}
                   type="button"
-                  role="tab"
-                  aria-selected={tab === value}
+                  aria-pressed={tab === value}
                   data-testid={`auth-tab-${value}`}
                   onClick={() => {
                     setTab(value);
                     setAccountError('');
                     setAccountNotice('');
                   }}
-                  className={`h-11 rounded-lg text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                  className={`min-h-11 rounded-lg text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                     tab === value ? 'bg-surface lg-solid text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -494,7 +500,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                   <label htmlFor="auth-password" className="block text-xs font-semibold text-ink-muted">
                     Mật khẩu
                   </label>
@@ -561,7 +567,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 type="submit"
                 data-testid="auth-submit-btn"
                 disabled={isAccountLoading}
-                className="w-full h-11 rounded-xl font-semibold text-sm text-on-primary bg-primary hover:bg-primary-hover transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="w-full min-h-11 rounded-xl font-semibold text-sm text-on-primary bg-primary hover:bg-primary-hover transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {isAccountLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 {tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
@@ -579,7 +585,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               data-testid="auth-google-btn"
               onClick={handleLearnerGoogle}
               disabled={isAccountLoading}
-              className="w-full h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="w-full min-h-11 rounded-xl border border-border-strong text-sm font-semibold text-ink hover:bg-surface-2 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <GoogleMark />
               Tiếp tục với Google
@@ -604,10 +610,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {effectiveEntry === 'class' && (
           <section id="vao-lop" aria-labelledby="auth-class-entry-title" className="rounded-2xl border border-border bg-surface-2/60 p-4">
-          <h3 id="auth-class-entry-title" className="text-sm font-semibold text-ink mb-1">Có mã lớp từ giáo viên?</h3>
+          <h3 id="auth-class-entry-title" className="text-sm font-semibold text-ink mb-1">Dùng mã giáo viên đã gửi</h3>
 
           <p id="auth-class-hint" className="text-sm text-ink-muted mb-3 leading-relaxed">
-            Nhập mã lớp và mã học viên giáo viên đã gửi. Tiến độ được lưu vào lớp của bạn.
+            Lần đầu vào lớp, hãy nhập cả hai mã. Chỉ bạn được dùng mã học sinh của mình.
           </p>
           <form onSubmit={(e) => handleStudentJoinSubmit(e, false)} className="space-y-3">
             <div>
@@ -615,12 +621,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="join-code-input"
                 className="block text-sm font-semibold text-ink-muted mb-1"
               >
-                1. Mã lớp học (do Giáo viên cấp):
+                Mã lớp
               </label>
               <div className="relative">
                 <KeyRound className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   id="join-code-input"
+                  aria-invalid={Boolean(studentError) && invalidCode === 'join-code-input'}
                   data-autofocus="true"
                   type="text"
                   value={joinCodeInput}
@@ -628,7 +635,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     setJoinCodeInput(e.target.value.toUpperCase());
                     setStudentError('');
                   }}
-                  placeholder="Mã lớp giáo viên gửi"
+                  placeholder="Nhập mã lớp"
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
@@ -643,10 +650,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="student-code-input"
                 className="block text-sm font-semibold text-ink-muted mb-1"
               >
-                2. Mã học sinh của riêng bạn:
+                Mã học sinh
               </label>
-                <input
+              <input
                 id="student-code-input"
+                aria-invalid={Boolean(studentError) && invalidCode === 'student-code-input'}
                 type="text"
                 value={studentCodeInput}
                 onChange={(e) => {
@@ -654,10 +662,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   setStudentError('');
                 }}
                 placeholder="VD: HV-8K4M9P"
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  aria-describedby={studentError ? 'auth-class-hint auth-student-error' : 'auth-class-hint'}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                aria-describedby={studentError ? 'auth-class-hint auth-student-error' : 'auth-class-hint'}
                 className="w-full h-11 px-3 rounded-xl border border-border-strong bg-surface text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus uppercase"
               />
             </div>
@@ -689,10 +697,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="button"
               disabled={isStudentLoading}
               onClick={(e) => handleStudentJoinSubmit(e, true)}
-              className="w-full min-h-11 rounded-xl font-semibold text-sm text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/30 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="w-full min-h-11 rounded-xl font-semibold text-sm text-ink bg-surface hover:bg-surface-2 border border-border-strong transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <LogIn className="w-4 h-4" />
-              <span>Đăng nhập Google &amp; Tham gia lớp</span>
+              <GoogleMark />
+              <span>Vào lớp bằng Google</span>
             </button>
 
             {auth.currentUser?.isAnonymous && (
@@ -739,7 +747,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <section aria-labelledby="auth-teacher-entry-title" className="rounded-2xl border border-border bg-surface-2/60 p-4">
           <h3 id="auth-teacher-entry-title" className="text-sm font-semibold text-ink mb-1">
             Bạn là giáo viên?
-            {currentRole === 'teacher' && (
+            {teacherUnlocked && (
               <span className="ml-2 text-xs font-semibold text-success">Đã mở khóa</span>
             )}
           </h3>
@@ -777,17 +785,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       </div>
 
       {/* Footer Privacy Link */}
-      <div className="px-6 py-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-          Dữ liệu cá nhân được bảo vệ theo Nghị định 13/2023/NĐ-CP
-        </span>
+      <div className="px-6 py-1 border-t border-border text-center text-xs text-ink-muted">
         <Link
           to="/chinh-sach-rieng-tu"
           onClick={standalonePage ? undefined : onClose}
-          className="font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          Quyền riêng tư
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          Chính sách quyền riêng tư
         </Link>
       </div>
     </div>
@@ -795,7 +800,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (standalonePage) {
     return (
-      <div className="min-h-[calc(100vh-120px)] w-full flex items-center justify-center p-4">
+      <div className="min-h-[calc(100dvh-var(--bottom-nav-height)-10rem)] w-full flex items-center justify-center">
         {cardContent}
       </div>
     );

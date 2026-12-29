@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Headphones, RotateCcw, Snail, Volume2, X } from 'lucide-react';
 import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
-import { buildRound, connectedTones, optionReading, pairedTones, singleTones, type ToneWord } from './toneDrill';
+import { buildRound, connectedTones, optionReading, pairedTones, singleTones, toneReferences, type ToneWord } from './toneDrill';
 import './tone-practice.css';
 
 const paths = ['', 'M4 5H48', 'M4 17 Q20 22 48 3', 'M4 10 Q26 38 48 4', 'M4 4 Q16 4 48 23', 'M22 14h8'];
@@ -29,6 +29,7 @@ export default function TonePractice() {
   const [missed, setMissed] = useState<ToneWord[]>([]);
   const [answer, setAnswer] = useState('');
   const [playing, setPlaying] = useState('');
+  const [reference, setReference] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const [showWord, setShowWord] = useState(false);
   const generation = useRef(0);
@@ -50,11 +51,13 @@ export default function TonePractice() {
     setPlaying('');
     setUnavailable(false);
   }
-  function play(word: ToneWord, id: string, speed?: number) {
+  function play(word: Pick<ToneWord, 'hanzi' | 'reading'>, id: string, speed?: number) {
+    if (playing === id && id.startsWith('sample-')) return stop();
     const request = ++generation.current;
     setPlaying(id);
     setUnavailable(false);
     void speakChineseAsync(word.hanzi, speed, {
+      reading: word.reading,
       onUnavailable() { if (generation.current === request) setUnavailable(true); },
     }).finally(() => { if (generation.current === request) setPlaying(''); });
   }
@@ -162,15 +165,31 @@ export default function TonePractice() {
           </div>}
         </>}
       </div>
-      <details className="tone-guide" open>
-        <summary><Headphones size={19} aria-hidden="true"/> Nghe thử bốn thanh <ChevronDown size={18}/></summary>
-        {singleTones.map((w, i) => <button key={w.hanzi} type="button" data-playing={playing === w.hanzi}
-          onClick={() => play(w, w.hanzi)}>
+      <details className="tone-guide" open onToggle={e => {
+        if (!e.currentTarget.open && playing.startsWith('sample-')) stop();
+      }}>
+        <summary><Headphones size={19} aria-hidden="true"/> Nghe đối chiếu <ChevronDown size={18}/></summary>
+        <select data-testid="tone-reference" aria-label="Chọn nhóm âm mẫu" value={reference}
+          onChange={e => { stop(); setReference(Number(e.target.value)); }}>
+          {toneReferences.map((set, i) => <option key={set.label} value={i}>{set.label}</option>)}
+        </select>
+        {toneReferences[reference].words.map((w, i) => <button key={w.hanzi} type="button"
+          data-testid={'tone-sample-' + (i + 1)} data-playing={playing === 'sample-' + w.hanzi}
+          onClick={() => play(w, 'sample-' + w.hanzi)}>
           <Contour tone={i + 1}/>
           <b className="font-hanzi" lang="zh-Hans">{w.hanzi}</b>
-          <span><strong>{w.reading} · {w.meaning}</strong><small>Thanh {i + 1} · {names[i + 1]}</small></span>
-          <Volume2 size={19}/>
+          <span><strong><span lang="zh-Latn">{w.reading}</span> · {w.meaning}</strong><small>Thanh {i + 1} · {names[i + 1]}</small></span>
+          <Volume2 size={19} aria-hidden="true"/>
         </button>)}
+        {reference === 0 && <button type="button" data-testid="tone-sample-5"
+          data-playing={playing === 'sample-ma'} onClick={() => play({ hanzi: '你忙吗？', reading: 'nǐ máng ma' }, 'sample-ma')}>
+          <Contour tone={5}/>
+          <b className="font-hanzi" lang="zh-Hans">吗</b>
+          <span><strong><span lang="zh-Latn">ma</span> · thanh nhẹ</strong>
+            <small lang="zh-Hans">你忙吗？</small><small>Bạn bận không?</small>
+          </span>
+          <Volume2 size={19} aria-hidden="true"/>
+        </button>}
       </details>
     </div>
     {finished && unavailable && <p className="tone-warning" role="alert">Không phát được âm mẫu. Kiểm tra mạng rồi nhấn nghe lại.</p>}

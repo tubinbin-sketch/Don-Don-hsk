@@ -395,7 +395,8 @@ export const ShadowingStudio: React.FC<{
   const [slowTake, setSlowTake] = useState(false);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [playingMine, setPlayingMine] = useState(false);
-  const [progress, setProgress] = useState(() => loadShadowProgress());
+  const [progress, setProgress] = useState(loadShadowProgress);
+  const progressRef = useRef(progress);
   const recognitionSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
   const runIdRef = useRef(0);
@@ -691,7 +692,11 @@ export const ShadowingStudio: React.FC<{
   /* --------------------------------- listen --------------------------------- */
 
   const saveAttempt = (sentence: ShadowSentence, score: number | null) => {
-    setProgress((prev) => recordShadowAttempt(prev, sentence.id, score));
+    // A recording loop can finish several attempts before its callback is recreated.
+    // Persist and award the quest once here, never inside a React state updater.
+    const next = recordShadowAttempt(progressRef.current, sentence.id, score);
+    progressRef.current = next;
+    setProgress(next);
     // recordShadowAttempt đã cộng nhiệm vụ Shadowing; ghi riêng vào completedActivities (không phải từ vựng).
     recordStudyActivity(slides, new Date(), {
       id: `shadowing:${sentence.id}`,

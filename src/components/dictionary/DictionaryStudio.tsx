@@ -26,6 +26,7 @@ import {
   prefetchDictionary,
 } from '../../utils/dictionaryClient';
 import {
+  formatDefinition,
   hasHanzi,
   levelLabel,
   normalizeTraditionalToSimplified,
@@ -768,7 +769,7 @@ export function DictionaryStudio({
                               </span>
                             )}
                           </p>
-                          <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{hit.entry.meaning}</p>
+                          <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{formatDefinition(hit.entry.meaning)}</p>
                         </button>
 
                         <div className="mt-2 pt-1.5 border-t border-border/60 flex items-center gap-1.5">
@@ -788,8 +789,8 @@ export function DictionaryStudio({
                           <button
                             type="button"
                             data-testid={`dictionary-result-listen-${i}`}
-                            aria-label={`Nghe phát âm ${hit.entry.hanzi}`}
-                            onClick={() => speakChinese(hit.entry.hanzi)}
+                            aria-label={`Nghe phát âm ${hit.entry.hanzi} ${hit.entry.pinyin}`}
+                            onClick={() => speakChinese(hit.entry.hanzi, undefined, hit.entry.pinyin)}
                             className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-primary hover:bg-primary-soft"
                           >
                             <Volume2 size={19} aria-hidden="true" />

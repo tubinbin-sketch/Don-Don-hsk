@@ -46,7 +46,13 @@ jobs:
       - name: Install Playwright Chromium for Real-Browser E2E Tests
         run: bun add -d playwright && npx playwright install --with-deps chromium
 
-      - name: Run Real-Browser E2E Tests (Login, Flashcard SRS, Homework Submission)
+      - name: Test browser flows with isolated Firestore
         timeout-minutes: 8
-        run: npm run test:e2e
+        env:
+          FIREBASE_PROJECT_ID: demo-hanu-hsk-security-test
+          FIRESTORE_DATABASE_ID: '(default)'
+        run: >-
+          npx --yes --ignore-scripts firebase-tools@16.0.1 emulators:exec
+          --config firebase.emulators.json --only firestore
+          --project "$FIREBASE_PROJECT_ID" "npm run test:e2e"
 

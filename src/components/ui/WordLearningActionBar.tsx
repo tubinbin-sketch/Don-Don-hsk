@@ -13,6 +13,7 @@ import { getSlowSpeechRate, speakChinese } from '../../utils/speech';
 
 interface WordLearningActionBarProps {
   hanzi: string;
+  reading?: string;
   status: UnifiedWordStatus;
   onQuickAddToFlashcards?: () => void;
   onAddToDeck?: () => void;
@@ -35,6 +36,7 @@ const STAGE_BADGE_STYLES: Record<UnifiedWordStatus['stage'], string> = {
  */
 export function WordLearningActionBar({
   hanzi,
+  reading,
   status,
   onQuickAddToFlashcards,
   onAddToDeck,
@@ -68,7 +70,7 @@ export function WordLearningActionBar({
         <button
           type="button"
           data-testid="dictionary-speak-btn"
-          onClick={() => speakChinese(hanzi)}
+          onClick={() => speakChinese(hanzi, undefined, reading)}
           className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-surface hover:bg-primary-soft text-ink text-xs font-semibold border border-border active:scale-95 transition cursor-pointer"
         >
           <Volume2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
@@ -78,7 +80,7 @@ export function WordLearningActionBar({
         <button
           type="button"
           data-testid="dictionary-speak-slow-btn"
-          onClick={() => speakChinese(hanzi, getSlowSpeechRate())}
+          onClick={() => speakChinese(hanzi, getSlowSpeechRate(), reading)}
           title="Nghe chậm hơn tốc độ đã chọn"
           className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl bg-surface hover:bg-primary-soft text-ink text-xs font-semibold border border-border transition cursor-pointer"
         >

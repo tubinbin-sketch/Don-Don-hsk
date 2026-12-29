@@ -14,9 +14,12 @@ import {
   fnv1a32Utf8,
   getEntryShardPath,
   normalizeNumericPinyin,
+  v2EntryToDictEntry,
   type DictV2Manifest,
   type RawV2Entry,
 } from '../dictionaryV2Types';
+import { pinyinReadingKey } from '../pinyinSyllables';
+import { formatDefinition } from '../dictionarySearch';
 import { mergeHskAndV2Hits } from '../dictionaryClient';
 import {
   findSrsRecordForHanzi,
@@ -26,6 +29,42 @@ import { loadStoredSrsRecords } from '../hskStudyHelpers';
 
 const DICT_V2_DIR = path.resolve(process.cwd(), 'public/dict/v2');
 const MAX_GZIP_BYTES = 100 * 1024;
+
+test('Thẻ từ ưu tiên nghĩa thường dùng, giữ chú thích và trình bày pinyin của từ được dẫn', () => {
+  const short = 'viết tắt của Malaysia 馬來西亞|马来西亚[Ma3 lai2 xi1 ya4]';
+  const vi = ['họ [Ma3]', short, 'ngựa', 'Lượng từ: 匹[pi3]', 'quân mã trong cờ tướng'];
+  const en = ['surname Ma', 'abbr. for Malaysia 馬來西亞|马来西亚[Ma3 lai2 xi1 ya4]', 'horse'];
+  const horse = v2EntryToDictEntry({ s: '马', id: '马|ma3', py: 'Mǎ', pyn: 'ma3', vi, en });
+  assert.deepEqual(horse.meaningsEn, ['horse', en[0], en[1]]);
+  assert.equal(formatDefinition(en[1]), 'abbr. for Malaysia 马来西亚 / 馬來西亞 (Mǎ lái xī yà)');
+  assert.deepEqual(horse.meaningsVi, ['ngựa', 'quân mã trong cờ tướng', vi[0], short, vi[3]]);
+  assert.equal(vi[0], 'họ [Ma3]');
+  assert.equal(formatDefinition(short), 'viết tắt của Malaysia 马来西亚 / 馬來西亞 (Mǎ lái xī yà)');
+  assert.equal(formatDefinition('LT:趟[tang4],次[ci4]'), 'Lượng từ 趟 (tàng), 次 (cì)');
+  assert.equal(formatDefinition('đường (LT:條|条[tiao2])'), 'đường (lượng từ 条 / 條 (tiáo))');
+  assert.equal(formatDefinition('xem [phụ lục]'), 'xem [phụ lục]');
+  const hemp = v2EntryToDictEntry({ s: '麻', id: '麻|ma2', py: 'má', pyn: 'ma2', vi: ['biến thể của 麻[ma2]', 'cây gai'] });
+  assert.equal(hemp.meaningsVi?.[0], 'cây gai');
+});
+
+test('Pinyin hiển thị khớp phiên âm số, bảo toàn tên riêng, dấu câu và khóa ôn tập', () => {
+  for (const [s, py, pyn, expected] of [
+    ['区', 'Oū', 'ou1', 'Ōu'],
+    ['欧洲', 'Oū zhōu', 'ou1 zhou1', 'Ōu zhōu'],
+    ['奥运会', 'Aò yùn huì', 'ao4 yun4 hui4', 'Ào yùn huì'],
+    ['虐待', 'nu:è dài', 'nu:e4 dai4', 'nüè dài'],
+    ['闺女', 'guī ˙nu:', 'gui1 nu:5', 'guī nü'],
+    ['瓩', 'qian1wa3', 'qian1wa3', 'qiān wǎ'],
+    ['11区', '11 qū', '11 qu1', '11 qū'],
+    ['好，好', 'hǎo , hǎo', 'hao3 , hao3', 'hǎo , hǎo'],
+  ]) {
+    const id = s + '|' + pyn;
+    const entry = v2EntryToDictEntry({ id, s, py, pyn });
+    assert.equal(entry.wordId, id);
+    assert.equal(entry.pinyin, expected);
+    assert.equal(pinyinReadingKey(entry.pinyin), pinyinReadingKey(pyn));
+  }
+});
 
 function createFsFetcher(rootDir: string): DictV2Fetcher {
   return async (relativePath: string) => {
@@ -137,13 +176,17 @@ test('toàn bộ >120.000 mục từ: 0 trùng wordId, mọi mục đều có pi
 
 test('tra mẫu thực tế: 你好, 一帆风顺, 电脑, tra ngược Việt→Trung "máy tính" và tiếng Anh "computer"', async () => {
   const cache = new MemoryDictV2Cache();
+  const readShard = createFsFetcher(DICT_V2_DIR);
+  let reads = 0;
+  // Tăng giới hạn khi đo sẽ tải thêm mục từ chưa từng được yêu cầu.
+  const limit = 15;
   const client = new DictionaryV2Client({
-    fetcher: createFsFetcher(DICT_V2_DIR),
+    fetcher: path => { reads++; return readShard(path); },
     cache,
   });
 
   // 1. 你好
-  const nihaoHits = await client.search('你好', { limit: 10 });
+  const nihaoHits = await client.search('你好', { limit });
   assert.ok(nihaoHits.length > 0, 'phải tìm thấy 你好');
   assert.equal(nihaoHits[0].entry.hanzi, '你好');
   assert.equal(nihaoHits[0].entry.wordId, '你好|ni3 hao3');
@@ -152,7 +195,7 @@ test('tra mẫu thực tế: 你好, 一帆风顺, 电脑, tra ngược Việt�
   assert.ok((nihaoHits[0].entry.meaningsEn?.length || 0) > 0, '你好 phải có nghĩa tiếng Anh');
 
   // 2. 一帆风顺 (thành ngữ 4 chữ ngoài HSK 1-6)
-  const idiomHits = await client.search('一帆风顺', { limit: 10 });
+  const idiomHits = await client.search('一帆风顺', { limit });
   assert.ok(idiomHits.length > 0, 'phải tìm thấy thành ngữ 一帆风顺');
   assert.equal(idiomHits[0].entry.hanzi, '一帆风顺');
   assert.equal(idiomHits[0].entry.wordId, '一帆风顺|yi1 fan1 feng1 shun4');
@@ -161,7 +204,7 @@ test('tra mẫu thực tế: 你好, 一帆风顺, 电脑, tra ngược Việt�
   assert.ok((idiomHits[0].entry.meaningsEn?.length || 0) > 0, '一帆风顺 phải có nghĩa tiếng Anh');
 
   // 3. 电脑 (lượng từ CL:, HSK 2.0 & 3.0, nghĩa Việt & Anh)
-  const compHits = await client.search('电脑', { limit: 10 });
+  const compHits = await client.search('电脑', { limit });
   assert.ok(compHits.length > 0, 'phải tìm thấy 电脑');
   const comp = compHits[0].entry;
   assert.equal(comp.hanzi, '电脑');
@@ -183,13 +226,13 @@ test('tra mẫu thực tế: 你好, 一帆风顺, 电脑, tra ngược Việt�
   assert.equal(tradEntry?.hanzi, '电脑');
 
   // 5. Tra bằng pinyin không dấu & pinyin số
-  const pyHits = await client.search('yifanfengshun', { limit: 5 });
+  const pyHits = await client.search('yifanfengshun', { limit });
   assert.equal(pyHits[0]?.entry.hanzi, '一帆风顺');
   const pyNumHits = await client.search('dian4 nao3', { limit: 5 });
   assert.equal(pyNumHits[0]?.entry.hanzi, '电脑');
 
   // 6. Tra ngược Việt → Trung: "máy tính" phải trả về 电脑 trong top kết quả
-  const reverseVi = await client.search('máy tính', { limit: 15 });
+  const reverseVi = await client.search('máy tính', { limit });
   assert.ok(
     reverseVi.slice(0, 8).some((h) => h.entry.hanzi === '电脑'),
     `tra ngược "máy tính" phải có 电脑 trong top 8, nhận được: ${reverseVi
@@ -199,7 +242,7 @@ test('tra mẫu thực tế: 你好, 一帆风顺, 电脑, tra ngược Việt�
   );
 
   // 7. Tra ngược Anh → Trung: "computer" phải trả về 电脑
-  const reverseEn = await client.search('computer', { limit: 15 });
+  const reverseEn = await client.search('computer', { limit });
   assert.ok(
     reverseEn.slice(0, 8).some((h) => h.entry.hanzi === '电脑'),
     `tra "computer" phải có 电脑 trong top 8, nhận được: ${reverseEn
@@ -210,10 +253,12 @@ test('tra mẫu thực tế: 你好, 一帆风顺, 电脑, tra ngược Việt�
 
   // 8. Độ trễ truy vấn khi đã cache phải < 100 ms
   const queries = ['你好', '一帆风顺', '电脑', 'máy tính', 'computer', 'yifanfengshun'];
+  const initialReads = reads;
   for (const q of queries) {
     const start = performance.now();
-    const res = await client.search(q, { limit: 15 });
+    const res = await client.search(q, { limit });
     const elapsed = performance.now() - start;
+    assert.equal(reads, initialReads, `truy vấn đã cache "${q}" vẫn tải thêm tệp`);
     assert.ok(res.length > 0, `cached query "${q}" phải có kết quả`);
     assert.ok(
       elapsed < 100,
@@ -372,4 +417,65 @@ test('partial lookup alerts each caller and recovers without a reload', async ()
   assert.equal(recovered.partial, false);
   assert.ok(recovered.hits.some(h => h.entry.hanzi === '学习'));
   assert.equal((await lookup('zzzzzzzzzz')).partial, false);
+});
+
+test('Tra nhanh chỉ tải mục cần hiển thị, đổi giới hạn hoặc cấp lọc không làm sai kết quả', async () => {
+  const manifest = readManifest();
+  const ids = ['好|hao3', '好|hao4'];
+  const paths = ids.map(id => getEntryShardPath(id, manifest.shards.entries));
+  assert.notEqual(paths[0], paths[1]);
+  const fetched: string[] = [];
+  const client = new DictionaryV2Client({
+    cache: new MemoryDictV2Cache(),
+    fetcher: async path => {
+      if (path === 'manifest.json') return manifest;
+      const i = paths.indexOf(path);
+      if (i < 0) return { 好: [[ids[0], 900, 1, 1], [ids[1], 800, 3, 3]] };
+      fetched.push(path);
+      return { [ids[i]]: { id: ids[i], s: '好', py: i ? 'hào' : 'hǎo', h3: i ? 3 : 1 } };
+    },
+  });
+  const one = await client.search('好', { limit: 1 });
+  assert.deepEqual(fetched, [paths[0]]);
+  one[0].entry.hanzi = 'đã sửa';
+  one[0].score = -1;
+  const both = await client.search('好', { limit: 2 });
+  assert.deepEqual(both.map(hit => hit.entry.pinyin), ['hǎo', 'hào']);
+  assert.equal(both[0].entry.hanzi, '好');
+  assert.ok(both[0].score > 0);
+  const filtered = await client.search('好', { levels: [3] });
+  assert.deepEqual(filtered.map(hit => hit.entry.pinyin), ['hào']);
+  assert.equal((await client.search('好', { limit: 1 }))[0].entry.pinyin, 'hǎo');
+  assert.deepEqual(fetched, paths);
+  const hsk = { ...both[0], entry: { ...both[0].entry, wordId: undefined, meaning: 'tốt' } };
+  const separate = mergeHskAndV2Hits([hsk], [both[1]]);
+  assert.equal(separate.length, 2);
+  assert.equal(separate.find(h => h.entry.pinyin === 'hǎo')?.entry.wordId, undefined);
+  assert.equal(separate.find(h => h.entry.pinyin === 'hào')?.entry.wordId, ids[1]);
+});
+
+test('Khi thiếu tệp đầu tiên, tra tiếp mục dự phòng và thử lại tệp bị thiếu sau khi có mạng', async () => {
+  const manifest = readManifest();
+  const first = '行|xing2', next = '行|hang2';
+  const firstPath = getEntryShardPath(first, manifest.shards.entries);
+  const nextPath = getEntryShardPath(next, manifest.shards.entries);
+  assert.notEqual(firstPath, nextPath);
+  let offline = true;
+  const client = new DictionaryV2Client({
+    cache: new MemoryDictV2Cache(),
+    fetcher: async path => {
+      if (path === 'manifest.json') return manifest;
+      if (path === nextPath) return { [next]: { id: next, s: '行', py: 'háng' } };
+      if (path !== firstPath) return { 行: [[first, 200, 1, 1], [next, 100, 2, 2]] };
+      if (offline) throw new Error('offline');
+      return { [first]: { id: first, s: '行', py: 'xíng' } };
+    },
+  });
+  let missing = 0;
+  const find = () => client.search('行', { limit: 1, onIncomplete: () => { missing++; } });
+  assert.equal((await find())[0].entry.wordId, next);
+  assert.equal(missing, 1);
+  offline = false;
+  assert.equal((await find())[0].entry.wordId, first);
+  assert.equal(missing, 1);
 });

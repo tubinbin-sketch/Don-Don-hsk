@@ -8,6 +8,7 @@
  */
 import type { DictEntry } from './dictionarySearch';
 import { stripDiacritics } from './dictionarySearch';
+import { dictionaryPinyin } from './pinyinSyllables';
 
 export interface DictV2SourceMeta {
   name: string;
@@ -195,16 +196,17 @@ export function parseV2Classifier(raw: string): DictV2Classifier {
  * `classifiers`, `seeAlso`, `hsk2`, `hsk3`).
  */
 export function v2EntryToDictEntry(raw: RawV2Entry): DictEntry {
-  // Lead with everyday senses. Keep surname and classifier references after them.
-  const viList = [...(raw.vi || [])].sort((a, b) =>
-    Number(/^(?:họ \[|LT:)/i.test(a)) - Number(/^(?:họ \[|LT:)/i.test(b)));
-  const enList = raw.en || [];
+  // Keep names, short forms, variants and classifiers after everyday meanings.
+  const reference = /^(?:họ \[|LT:|lượng từ:|viết tắt của |biến thể (?:cổ )?của |surname |abbr\.? for |(?:old )?variant of |CL:)/i;
+  const bySense = (a: string, b: string) => Number(reference.test(a)) - Number(reference.test(b));
+  const viList = [...(raw.vi || [])].sort(bySense);
+  const enList = [...(raw.en || [])].sort(bySense);
   const primaryMeaning =
     viList.length > 0 ? viList.slice(0, 4).join('; ') : enList.slice(0, 4).join('; ');
 
   return {
     hanzi: raw.s,
-    pinyin: raw.py,
+    pinyin: dictionaryPinyin(raw.py),
     hanViet: raw.hv || '',
     level: raw.h3 ?? raw.h2 ?? 0,
     meaning: primaryMeaning,

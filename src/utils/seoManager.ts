@@ -177,7 +177,7 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
     return {
       title: `Hướng dẫn sử dụng — ${SITE_NAME}`,
       description:
-        'Hướng dẫn từng bước bắt đầu học tiếng Trung HSK, ôn tập Flashcard SRS, luyện viết chữ Hán và sử dụng lớp học trực tuyến.',
+        'Hướng dẫn tự học tiếng Trung HSK, vào lớp bằng mã và quản lý lớp cho giáo viên. Nghe phát âm, tra từ, luyện viết và in phiếu A4.',
       canonicalPath: '/huong-dan',
       robots: 'index, follow',
     };

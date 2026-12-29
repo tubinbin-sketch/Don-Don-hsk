@@ -10,12 +10,12 @@ import {
   frequentWords,
   relatedWords,
   searchDictionary,
+  pinyinReadingKey,
   type DictEntry,
   type DictionaryIndex,
   type DictSearchHit,
 } from './dictionarySearch';
 import { getDictionaryV2Client } from './dictionaryV2Client';
-import { pinyinNoSpaceKey } from './dictionaryV2Types';
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
@@ -122,7 +122,7 @@ function withLearnerSenses(entry: DictEntry): DictEntry {
 
 /** Hợp nhất metadata phong phú từ v2 (wordId, nghĩa Anh, lượng từ CL:, see also, HSK 2.0/3.0) vào mục từ HSK. */
 function enrichEntryWithV2(primary: DictEntry, v2?: DictEntry | null): DictEntry {
-  if (!v2) return primary;
+  if (!v2 || pinyinReadingKey(primary.pinyin) !== pinyinReadingKey(v2.pinyin)) return primary;
   return {
     ...primary,
     traditional: primary.traditional || v2.traditional,
@@ -141,7 +141,7 @@ function enrichEntryWithV2(primary: DictEntry, v2?: DictEntry | null): DictEntry
 
 /**
  * Gộp kết quả từ kho HSK (nhanh, offline, ưu tiên chuẩn sư phạm) với kho v2 (>120.000 mục từ).
- * Chống trùng mục từ dựa trên cặp `(hanzi, pinyin không dấu)` để không lặp kết quả.
+ * Chỉ gộp khi cùng chữ và cùng cách đọc. Ví dụ 好 (hǎo) và 好 (hào) có nghĩa khác nhau.
  */
 export function mergeHskAndV2Hits(
   hskHits: DictSearchHit[],
@@ -149,20 +149,18 @@ export function mergeHskAndV2Hits(
   limit = 30
 ): DictSearchHit[] {
   const byKey = new Map<string, DictSearchHit>();
-  const keyOf = (e: DictEntry) => `${e.hanzi}|${pinyinNoSpaceKey(e.numericPinyin || e.pinyin)}`;
+  const keyOf = (e: DictEntry) => e.hanzi + '|' + pinyinReadingKey(e.pinyin);
 
   // Đưa v2 vào map trước để có thể làm giàu metadata cho bản HSK
   const v2ByKey = new Map<string, DictSearchHit>();
-  const v2ByHanzi = new Map<string, DictEntry>();
   for (const hit of v2Hits) {
     const k = keyOf(hit.entry);
     if (!v2ByKey.has(k)) v2ByKey.set(k, hit);
-    if (!v2ByHanzi.has(hit.entry.hanzi)) v2ByHanzi.set(hit.entry.hanzi, hit.entry);
   }
 
   for (const hit of hskHits) {
     const k = keyOf(hit.entry);
-    const matchedV2 = v2ByKey.get(k)?.entry || v2ByHanzi.get(hit.entry.hanzi);
+    const matchedV2 = v2ByKey.get(k)?.entry;
     const enriched = enrichEntryWithV2({ ...hit.entry, source: hit.entry.source || 'hsk' }, matchedV2);
     // Nếu v2 có điểm khớp rất cao (vd khớp chính xác cụm Việt→Trung), giữ mức điểm tốt nhất
     const v2Score = v2ByKey.get(k)?.score ?? 0;
@@ -180,15 +178,25 @@ export function mergeHskAndV2Hits(
     byKey.set(k, hit);
   }
 
-  return Array.from(byKey.values())
+  const sorted = Array.from(byKey.values())
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       if (a.entry.hanzi.length !== b.entry.hanzi.length) {
         return a.entry.hanzi.length - b.entry.hanzi.length;
       }
       return a.entry.hanzi.localeCompare(b.entry.hanzi);
-    })
-    .slice(0, limit);
+    });
+
+  // Keep a search such as "ma" useful: show one result per character before
+  // the less common readings of the same spelling. A Hanzi search keeps them together.
+  const seen = new Set<string>();
+  const primary: DictSearchHit[] = [], alternatives: DictSearchHit[] = [];
+  for (const hit of sorted) {
+    const secondary = hit.matchedOn === 'pinyin' && seen.has(hit.entry.hanzi);
+    (secondary ? alternatives : primary).push(hit);
+    seen.add(hit.entry.hanzi);
+  }
+  return primary.concat(alternatives).slice(0, limit);
 }
 
 /** Nạp sẵn kho từ (chỉ nạp worker HSK và manifest.json nhỏ gọn của v2, không tải shard). */

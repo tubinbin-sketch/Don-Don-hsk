@@ -3,6 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import dictionaryTracks from '../data/dictionaryAudio.json';
+import readingAudio from '../data/readingAudio.json';
+import { pinyinReadingKey } from './pinyinSyllables';
 import { mandarinPhrases } from './mandarinPhrasing';
 import { offlineRecordings } from './recordingCatalog';
 import { cancelChineseSpeech, getIsSpeaking, getSlowSpeechRate, lessonRecording, setLessonVoice,
@@ -105,4 +107,29 @@ test('Khi máy đọc trực tuyến lỗi trước khi phát, chuyển sang gi�
     await run;
     assert.deepEqual(mark, [6]);
   } finally { cancelChineseSpeech(); Object.assign(g, before); }
+});
+
+test('Phát đúng cách đọc đã chọn của chữ đa âm, không cắt ghép câu', () => {
+  for (const [py, name] of Object.entries(readingAudio)) {
+    const numeric = name.replace(/^tone-/, '');
+    assert.equal(pinyinReadingKey(numeric), py);
+    const url = '/voices/scenes/' + name + '.mp3';
+    assert.ok(offlineRecordings.includes(url));
+  }
+  for (const voice of ['xiaoxiao', 'yunxi'] as const) {
+    for (const [hanzi, readings] of [
+      ['区', ['qū', 'Ōu']],
+      ['好', ['hǎo', 'hao4']], ['行', ['háng', 'xíng']], ['长', ['cháng', 'zhǎng']],
+      ['重', ['chóng', 'zhòng']], ['得', ['dé', 'de5', 'děi']], ['还', ['hái', 'huán']],
+      ['觉', ['jiào', 'jué']], ['乐', ['lè', 'yuè']], ['了', ['le', 'liǎo']],
+    ] as const) {
+      const urls = readings.map(py => lessonRecording(hanzi, voice, py));
+      assert.ok(urls.every(Boolean), hanzi);
+      assert.equal(new Set(urls).size, readings.length, hanzi);
+    }
+    assert.equal(lessonRecording('绿', voice, 'lu:4'), lessonRecording('绿', voice, 'lǜ'));
+    assert.notEqual(lessonRecording('绿', voice, 'lv4'), lessonRecording('路', voice, 'lu4'));
+    assert.equal(lessonRecording('银行', voice, 'háng'), lessonRecording('银行', voice));
+    assert.equal(lessonRecording('你忙吗？', voice, 'ma5'), lessonRecording('你忙吗？', voice));
+  }
 });

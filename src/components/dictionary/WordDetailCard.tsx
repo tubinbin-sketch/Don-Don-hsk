@@ -1,6 +1,5 @@
 import { WordModel } from '../toys/WordModel';
 import React, { useEffect, useMemo, useState } from 'react';
-import { convert } from 'pinyin-pro';
 import {
   BookMarked,
   BookmarkPlus,
@@ -16,6 +15,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
+  formatDefinition,
   levelLabel,
   posLabels,
   type DictEntry,
@@ -56,14 +56,6 @@ import { WordLearningActionBar } from '../ui/WordLearningActionBar';
 import { getCanonicalHanzi, getCanonicalWordId, type UnifiedWordStatus } from '../../utils/unifiedVocab';
 
 import type { VocabSlide } from '../../data/chineseData';
-
-/** Some CVDICT rows include classifiers as a Vietnamese definition, e.g. LT:趟[tang4],次[ci4]. */
-function formatDefinition(value: string) {
-  if (!/^LT:/i.test(value)) return value.replace(/\[([A-Za-züÜ:]+[1-5])\]/g, (_, syllable: string) => `(${convert(syllable)})`);
-  return value.replace(/^LT:\s*/i, 'Lượng từ ')
-    .replace(/\[([A-Za-zü:]+[1-5])\]/g, (_, syllable: string) => ` (${convert(syllable)})`)
-    .replace(/[,，]\s*/g, ', ');
-}
 
 export interface WordExample {
   hanzi: string;
@@ -326,8 +318,8 @@ export function WordDetailCard({
                 <button
                   key={`${ch}-${idx}`}
                   type="button"
-                  onClick={() => speakChinese(entry.hanzi)}
-                  title={`Nghe phát âm ${entry.hanzi}`}
+                  onClick={() => speakChinese(entry.hanzi, undefined, entry.pinyin)}
+                  title={`Nghe phát âm ${entry.hanzi} ${entry.pinyin}`}
                   className="relative size-16 sm:size-20 rounded-2xl bg-surface-2 border border-border overflow-hidden grid place-items-center group cursor-pointer"
                 >
                   <MiZiGeBackdrop />
@@ -444,6 +436,7 @@ export function WordDetailCard({
         <div data-testid="dictionary-quick-actions" className="space-y-3">
           <WordLearningActionBar
             hanzi={entry.hanzi}
+            reading={entry.pinyin}
             status={
               wordStatus || {
                 wordId: getCanonicalWordId(entry.hanzi),
@@ -622,7 +615,7 @@ export function WordDetailCard({
                   Nghĩa tiếng Anh (CC-CEDICT)
                 </span>
                 <p className="text-sm text-ink-muted leading-relaxed">
-                  {englishMeanings.slice(0, 6).join(' · ')}
+                  {englishMeanings.slice(0, 6).map(formatDefinition).join(' · ')}
                 </p>
               </div>
             )}

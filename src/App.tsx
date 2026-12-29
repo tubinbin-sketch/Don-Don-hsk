@@ -33,6 +33,7 @@ import {
   Navigate,
   useLocation,
   useNavigate,
+  useNavigationType,
   useParams,
   Link,
 } from 'react-router-dom';
@@ -83,7 +84,7 @@ import {
   saveStoredClassSubmissions,
   STORAGE_KEY_STUDENTS,
 } from './components/classroom/classroomRosterData';
-import type { UserProfile, UserRole } from './components/AuthModal';
+import type { AuthEntry, UserProfile, UserRole } from './components/AuthModal';
 import { LazyErrorBoundary } from './components/LazyErrorBoundary';
 const HomeDashboard = React.lazy(() =>
   import('./components/HomeDashboard').then(m => ({ default: m.HomeDashboard }))
@@ -150,7 +151,7 @@ const TermsOfServicePage = React.lazy(() =>
   import('./components/marketing/LegalAndGuidePages').then((m) => ({ default: m.TermsOfServicePage }))
 );
 const UserGuidePage = React.lazy(() =>
-  import('./components/marketing/LegalAndGuidePages').then((m) => ({ default: m.UserGuidePage }))
+  import('./components/marketing/UserGuidePage').then((m) => ({ default: m.UserGuidePage }))
 );
 const ProfileSettingsPage = React.lazy(() =>
   import('./components/ProfileSettingsPage').then((m) => ({ default: m.ProfileSettingsPage }))
@@ -297,8 +298,15 @@ function AssistantLauncher(props: DonDonAssistantProps) {
   );
 }
 
+// These fragments only choose the sign-in form. Permission checks stay separate.
+const authHashes: Record<AuthEntry, string> = { self: '', class: '#vao-lop', teacher: '#giao-vien' };
+
+const publicPages = new Set(['/gioi-thieu', '/bang-gia', '/huong-dan', '/dieu-khoan']);
+const isEntryPage = (pathname: string) => publicPages.has(pathname) || pathname === '/dang-nhap';
+
 export default function App() {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const desktop = React.useSyncExternalStore(subscribeWidth, isWide, () => false);
   usePageSeo(location.pathname, location.search);
   // Stop an outgoing lesson, including pending voice discovery. Query-only
@@ -344,7 +352,13 @@ export default function App() {
     };
   });
 
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authEntry, setAuthEntry] = useState<AuthEntry | null>(null);
+  const standaloneEntry = (Object.keys(authHashes) as AuthEntry[]).find(entry => authHashes[entry] === location.hash) ?? 'self';
+
+  function openAuth(entry: AuthEntry) {
+    if (location.pathname !== '/dang-nhap') return setAuthEntry(entry);
+    navigate({ search: location.search, hash: authHashes[entry] }, { replace: true, preventScrollReset: true });
+  }
 
   const [teacherTab, setTeacherTab] = useState<TeacherTab>('lesson-builder');
   const [studentTab, setStudentTab] = useState<StudentTab>('today-lesson');
@@ -391,9 +405,15 @@ export default function App() {
   );
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => getCurrentSyncStatus());
 
+  // Teacher pages need a teacher sign-in on this device (the server re-checks every request).
+  const hasTeacherAccess = () =>
+    isTeacherSessionUnlocked() || loadActiveClassroomSession()?.role === 'teacher';
+  const teacherLocked = !hasTeacherAccess();
+
   // Sync URL pathname with userProfile.role, studentTab, and teacherTab
   useEffect(() => {
     const path = location.pathname;
+    if (path === '/dang-nhap') setAuthEntry(null);
     if (path === '/tu-dien' || path === '/flashcard') window.scrollTo({ top: 0, behavior: 'instant' });
     if (path === '/hoc') {
       if (userProfile.role !== 'student') {
@@ -418,6 +438,7 @@ export default function App() {
       }
       setStudentTab('quiz-leaderboard');
     } else if (path === '/giao-vien/soan-bai') {
+      if (teacherLocked) return;
       if (userProfile.role !== 'teacher') {
         setUserProfile((prev) => ({
           ...prev,
@@ -427,6 +448,7 @@ export default function App() {
       }
       setTeacherTab('lesson-builder');
     } else if (path.startsWith('/giao-vien/lop/')) {
+      if (teacherLocked) return;
       const routeClassId = path.split('/giao-vien/lop/')[1]?.split('/')[0] || '';
       setUserProfile((prev) => ({
         ...prev,
@@ -439,16 +461,12 @@ export default function App() {
       }));
       setTeacherTab('class-manager');
     }
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, teacherLocked]);
 
   // Firebase loads in the background after the first screen (see firebaseClient.ts).
   // firebaseUid is the reactive "signed in" signal for the effects below.
   const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
   useJourneySync(firebaseUid);
-
-  // Teacher pages need a teacher sign-in on this device (the server re-checks every request).
-  const hasTeacherAccess = () =>
-    isTeacherSessionUnlocked() || loadActiveClassroomSession()?.role === 'teacher';
 
   // A saved real session means the profile is about to be restored: show the home
   // skeleton until Firebase answers (capped so a slow network never blocks the page).
@@ -707,10 +725,18 @@ export default function App() {
 
   // Gentle fade/rise of the page content on navigation. Uses the Web Animations
   // API so the route components are not remounted (their state is kept).
-  const lastAnimatedPath = useRef(location.pathname);
-  useEffect(() => {
-    if (lastAnimatedPath.current === location.pathname) return;
-    lastAnimatedPath.current = location.pathname;
+  const previousPath = useRef(location.pathname);
+  React.useLayoutEffect(() => {
+    const from = previousPath.current;
+    const to = location.pathname;
+    if (from === to) return;
+    previousPath.current = to;
+    // A footer link must not land halfway down the next page. Keep Back/Forward
+    // restoration and section anchors. The sign-in fragments select forms.
+    if (navigationType !== 'POP' && (isEntryPage(from) || isEntryPage(to)) &&
+        (!location.hash || to === '/dang-nhap')) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     const el = studioSectionRef.current;
     if (!el || prefersReducedMotion() || typeof el.animate !== 'function') return;
     el.animate(
@@ -720,14 +746,14 @@ export default function App() {
       ],
       { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
     );
-  }, [location.pathname]);
+  }, [location.pathname, location.hash, navigationType]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSettingsMenuOpen(false);
         setWritingModal(null);
-        setAuthModalOpen(false);
+        setAuthEntry(null);
       }
     };
     const handleClickOutside = (e: MouseEvent) => {
@@ -789,7 +815,7 @@ export default function App() {
         applyRoleSwitch('teacher', desiredTeacherTab);
         return;
       }
-      setAuthModalOpen(true);
+      openAuth('teacher');
       return;
     }
     applyRoleSwitch(targetRole, desiredTeacherTab);
@@ -975,7 +1001,6 @@ export default function App() {
   const isDarkTheme = !isLightThemeId(selectedTheme.id);
   const activeClassIdForUrl = userProfile.classId || 'lop-cua-toi';
   const displayName = userProfile.name.replace(/\s*\(.*?\)\s*/g, '').trim() || 'Học viên';
-  const teacherLocked = !hasTeacherAccess();
 
   const goStudent = (path: string) => {
     if (path === '/flashcard') setStudentTab('flashcard-srs');
@@ -1350,19 +1375,13 @@ export default function App() {
         ))}
       </ul>
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => setAuthModalOpen(true)}>Đăng nhập giáo viên</Button>
+        <Button variant="primary" onClick={() => openAuth('teacher')}>Đăng nhập giáo viên</Button>
         <Button variant="secondary" onClick={() => goStudent('/hoc')}>Về trang học</Button>
       </div>
     </section>
   );
 
-  const isStandalonePublicRoute =
-    path === '/gioi-thieu' ||
-    path === '/bang-gia' ||
-    path === '/huong-dan' ||
-    path === '/dieu-khoan';
-
-  if (isStandalonePublicRoute) {
+  if (publicPages.has(path)) {
     const startAction = () => {
       navigate('/');
       scrollToStudio();
@@ -1380,6 +1399,7 @@ export default function App() {
             {path === '/gioi-thieu' && (
               <PublicLandingPage
                 slides={slides} onAddSlides={handleAddSlides}
+                teacherReady={!teacherLocked}
                 onStartLearning={startAction}
                 onOpenLogin={loginAction}
                 isSignedIn={signedInFlag}
@@ -1453,7 +1473,7 @@ export default function App() {
           <button
             type="button"
             data-testid="header-auth-btn"
-            onClick={() => setAuthModalOpen(true)}
+            onClick={() => openAuth('self')}
             className="w-full flex items-center gap-2.5 rounded-xl px-2 py-2 min-h-11 hover:bg-surface-2 transition-colors text-left cursor-pointer"
             title={`${displayName} — ${roleLabel}${userProfile.classCode ? ` · Lớp ${userProfile.classCode}` : ''}`}
           >
@@ -1490,10 +1510,15 @@ export default function App() {
               <Sparkles aria-hidden="true" className="h-3.5 w-3.5" /> Hỏi AI
             </span>
           </button>
-          <button type="button" onClick={() => setAuthModalOpen(true)} className="mobile-account inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
-            {userProfile.uid && !userProfile.isDemo && <span className="hidden min-[400px]:inline-flex"><Avatar name={userProfile.name} size={28} /></span>}
-            {userProfile.uid && !userProfile.isDemo ? 'Tài khoản' : 'Đăng nhập'}
-          </button>
+          {path === '/dang-nhap' ? (
+            <Link to={standaloneEntry === 'self' ? '/huong-dan' : '/huong-dan?cho=' + location.hash.slice(1)}
+              className="mobile-account inline-flex min-h-11 items-center text-sm font-semibold">Hướng dẫn</Link>
+          ) : (
+            <button type="button" onClick={() => openAuth('self')} className="mobile-account inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+              {userProfile.uid && !userProfile.isDemo && <span className="hidden min-[400px]:inline-flex"><Avatar name={userProfile.name} size={28} /></span>}
+              {userProfile.uid && !userProfile.isDemo ? 'Tài khoản' : 'Đăng nhập'}
+            </button>
+          )}
         </header>
         {/* Các tab cố định ở cạnh dưới trên điện thoại. */}
         <AppTabBar key={JSON.stringify([location.key, firebaseUid, userProfile.role])} navigation={navigation} activeId={sidebarActiveId} />
@@ -1589,7 +1614,7 @@ export default function App() {
                   }}
                   onOpenAccount={() => {
                     setSettingsMenuOpen(false);
-                    setAuthModalOpen(true);
+                    openAuth('self');
                   }}
                   privacyLink={
                     <Link
@@ -1660,7 +1685,7 @@ export default function App() {
                       isSelfStudy={isSelfStudy}
                       isSignedIn={Boolean(userProfile.uid) && !userProfile.isDemo}
                       onRenameSelf={handleRenameSelf}
-                      onJoinClass={() => setAuthModalOpen(true)}
+                      onJoinClass={() => openAuth('class')}
                     />
                   )}
                 </Suspense>
@@ -2049,7 +2074,10 @@ export default function App() {
               <Suspense fallback={<PageSkeleton label="Đang mở trang đăng nhập…" />}>
                 <AuthModal
                   isOpen={true}
-                  standalonePage={true}
+                  standalonePage
+                  entryMode={standaloneEntry}
+                  onSelectEntry={openAuth}
+                  teacherUnlocked={!teacherLocked}
                   currentUser={userProfile}
                   onSelectRoleAndLogin={(nextProfile) => {
                     if (nextProfile.role === 'student' && nextProfile.name) {
@@ -2089,7 +2117,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được Phòng học.">
                 <Suspense fallback={<PageSkeleton label="Đang tải phòng học…" />}>
-                  <StudyRoom onOpenLogin={() => setAuthModalOpen(true)} />
+                  <StudyRoom onOpenLogin={() => openAuth('self')} />
                 </Suspense>
               </LazyErrorBoundary>
             }
@@ -2140,7 +2168,7 @@ export default function App() {
                     selectedThemeId={selectedTheme.id}
                     onSelectTheme={setSelectedTheme}
                     onRenameSelf={handleRenameSelf}
-                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onOpenAuth={() => openAuth('self')}
                   />
                 </Suspense>
               </LazyErrorBoundary>
@@ -2159,7 +2187,7 @@ export default function App() {
                     selectedThemeId={selectedTheme.id}
                     onSelectTheme={setSelectedTheme}
                     onRenameSelf={handleRenameSelf}
-                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onOpenAuth={() => openAuth('self')}
                   />
                 </Suspense>
               </LazyErrorBoundary>
@@ -2172,7 +2200,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được Bảng điều khiển Quản trị.">
                 <Suspense fallback={<PageSkeleton label="Đang xác thực quyền quản trị…" />}>
-                  <SuperAdminConsole onOpenLogin={() => setAuthModalOpen(true)} />
+                  <SuperAdminConsole onOpenLogin={() => openAuth('self')} />
                 </Suspense>
               </LazyErrorBoundary>
             }
@@ -2229,10 +2257,13 @@ export default function App() {
       </LazyErrorBoundary>
 
       {/* Login & Role Selection Portal Modal (loaded on first open) */}
-      {authModalOpen && (
+      {authEntry && path !== '/dang-nhap' && (
         <Suspense fallback={null}>
           <AuthModal
-            isOpen={authModalOpen}
+            isOpen
+            entryMode={authEntry}
+            onSelectEntry={openAuth}
+            teacherUnlocked={!teacherLocked}
             currentUser={userProfile}
             onSignOut={() => setUserProfile({ role: 'student', name: loadSelfStudyName() })}
             onSelectRoleAndLogin={(nextProfile) => {
@@ -2240,7 +2271,7 @@ export default function App() {
                 setSelectedStudentName(nextProfile.name);
               }
               setUserProfile(nextProfile);
-              setAuthModalOpen(false);
+              setAuthEntry(null);
               if (nextProfile.role === 'teacher') {
                 setTeacherTab('class-manager');
                 navigate(`/giao-vien/lop/${nextProfile.classId || 'lop-cua-toi'}`);
@@ -2250,7 +2281,7 @@ export default function App() {
               }
               scrollToStudio();
             }}
-            onClose={() => setAuthModalOpen(false)}
+            onClose={() => setAuthEntry(null)}
           />
         </Suspense>
       )}

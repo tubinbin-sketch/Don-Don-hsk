@@ -32,3 +32,15 @@ test('other readings keep their own meanings when a lesson matches the same char
   const other = { ...preview[0], entry: { ...preview[0].entry, pinyin: 'háng', meaning: 'hàng' } };
   assert.deepEqual(mergePreview(preview, [other]).map(h => h.entry.meaning), ['đi', 'hàng']);
 });
+
+test('a lesson with a different tone cannot displace an explicitly requested reading', () => {
+  const find = lessonLookup([
+    { ...warm, hanzi: '妈', pinyin: 'mā', hanViet: 'ma', meaning: 'mẹ, má' },
+    { ...warm, hanzi: '马', pinyin: 'mǎ', hanViet: 'mã', meaning: 'ngựa' },
+  ]);
+  assert.deepEqual(find('ma').map(x => x.entry.hanzi), ['妈', '马']);
+  assert.deepEqual(find('ma3').map(x => x.entry.hanzi), ['马']);
+  assert.deepEqual(find('mǎ').map(x => x.entry.hanzi), ['马']);
+  assert.deepEqual(find('ma4'), []);
+  assert.equal(find('mẹ')[0].entry.hanzi, '妈');
+});

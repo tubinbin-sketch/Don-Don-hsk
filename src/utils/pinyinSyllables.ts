@@ -62,3 +62,26 @@ export function alignPinyinToChars(pinyin: string, charCount: number): string[] 
   const syllables = splitPinyinSyllables(pinyin);
   return syllables.length === charCount ? syllables : null;
 }
+
+/** Repair the display spelling of imported dictionary readings without changing word IDs. */
+export function dictionaryPinyin(input: string): string {
+  if (!/[:˙]|[a-z][1-5]|a[īíǐìōóǒò]|o[ūúǔù]/i.test(input)) return input;
+  return input
+    .replace(/˙/g, '').replace(/([nl])u:/gi, '$1ü')
+    .replace(/r5(?=$|\s)/g, 'r')
+    // Some proper names carry the mark on the second vowel (Oū, Aò).
+    .replace(/(^|\s)(a[īíǐìōóǒò]|o[ūúǔù])(?=$|\s)/gi, (_, gap: string, syllable: string) =>
+      gap + changeSyllableTone(syllable, getPinyinTone(syllable)))
+    // A few units are stored as joined numeric syllables, e.g. qian1wa3.
+    .replace(/(^|\s)((?:[a-zü]+[1-5])+)(?=$|\s)/gi, (_, gap: string, token: string) =>
+      gap + splitPinyinSyllables(token).map(part => part.replace(/5$/, '')).join(' '));
+}
+
+/** One reading across input styles. Keep tone and ü, unlike the broad search key. */
+export function pinyinReadingKey(input: string): string {
+  const spelling = input.normalize('NFC').toLowerCase().replace(/([nljqxy])(?:v|u:)/g, '$1ü');
+  const marked = /[1-5]/.test(spelling) ? splitPinyinSyllables(spelling).join('') : spelling;
+  return marked.replace(/[\s'’·˙,，:：-]|5/g, '')
+    .replace(/([jqxy])([üǖǘǚǜ])/g, (_, initial: string, vowel: string) =>
+      initial + 'uūúǔù'['üǖǘǚǜ'.indexOf(vowel)]);
+}

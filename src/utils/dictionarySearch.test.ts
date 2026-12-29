@@ -5,12 +5,25 @@ import {
   frequentWords,
   levelLabel,
   normalizePinyinQuery,
+  explicitPinyinReading,
+  pinyinReadingKey,
   posLabels,
   relatedWords,
+  rowToEntry,
   searchDictionary,
   stripDiacritics,
   type RawDictRow,
 } from './dictionarySearch';
+
+test('HSK dùng nghĩa phổ thông của 区 và hiển thị dấu trên đúng nguyên âm', () => {
+  const lookup = (word: string, py: string) => rowToEntry([word, py, '', 3, '', '', '', 0, '']);
+  assert.equal(lookup('区', 'Oū').pinyin, 'qū');
+  assert.match(lookup('区', 'Oū').meaning, /khu vực/);
+  assert.equal(lookup('奥运会', 'Aò yùn huì').pinyin, 'Ào yùn huì');
+  assert.equal(lookup('闺女', 'guī ˙nu:').pinyin, 'guī nü');
+  assert.equal(lookup('战略', 'zhàn lu:è').pinyin, 'zhàn lüè');
+  assert.equal(lookup('名牌儿', 'míngpáir5').pinyin, 'míngpáir');
+});
 
 const ROWS: RawDictRow[] = [
   ['温暖', 'wēn nuǎn', 'ôn noãn', 3, 'ấm áp', 'an,a,v', '氵', 2753, '溫暖'],
@@ -56,6 +69,34 @@ test('tra bằng pinyin có dấu, không dấu và liền nhau', () => {
 
 test('tra bằng pinyin viết tắt chữ đầu', () => {
   assert.equal(searchDictionary(index, 'py')[0].entry.hanzi, '朋友');
+});
+
+test('Gõ số hoặc dấu để xếp đúng thanh, phân biệt u với ü', () => {
+  const sameBase: RawDictRow[] = [
+    ['吗', 'má', 'ma', 1, 'gì', '', '', 83, '嗎'],
+    ['妈', 'mā', 'ma', 1, 'mẹ', '', '', 517, '媽'],
+    ['麻', 'má', 'ma', 6, 'gai', '', '', 4988, ''],
+    ['马', 'Mǎ', 'mã', 3, 'họ Mã', '', '', 605, '馬'],
+    ['骂', 'mà', 'mạ', 5, 'mắng', '', '', 2622, '罵'],
+    ['路', 'Lù', 'lộ', 1, 'họ Lộ', '', '', 409, ''],
+    ['绿', 'lǜ', 'lục', 2, 'xanh', '', '', 2608, '綠'],
+  ];
+  const words = buildDictionaryIndex(sameBase);
+  for (const [word, ...queries] of [
+    ['妈', 'ma1', 'mā'], ['麻', 'ma2', 'má'], ['马', 'ma3', 'MǍ', 'ma\u030c'],
+    ['骂', 'ma4', 'mà'], ['吗', 'ma5'], ['路', 'lu4', 'lù'], ['绿', 'lü4', 'lv4', 'lu:4', 'lǜ'],
+  ]) {
+    for (const q of queries) assert.equal(searchDictionary(words, q, { limit: 1 })[0].entry.hanzi, word, q);
+  }
+  assert.equal(searchDictionary(words, 'ma')[0].entry.hanzi, '吗');
+  assert.equal(searchDictionary(words, 'ma3', { levels: [1] }).some(x => x.entry.hanzi === '马'), false);
+  assert.equal(pinyinReadingKey('Nǐ hǎo'), pinyinReadingKey('ni3hao3'));
+  assert.equal(pinyinReadingKey('lü4'), pinyinReadingKey('lu:4'));
+  assert.notEqual(pinyinReadingKey('lu4'), pinyinReadingKey('lv4'));
+  assert.equal(pinyinReadingKey('peng2 you5'), pinyinReadingKey('péngyou'));
+  for (const query of ['ma', 'máy tính', 'học tập', '电脑', 'HSK 3', '2026', 'ma25']) {
+    assert.equal(explicitPinyinReading(query), '', query);
+  }
 });
 
 test('tra bằng âm Hán Việt, có dấu hoặc không', () => {

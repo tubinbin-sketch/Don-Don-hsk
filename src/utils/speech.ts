@@ -25,8 +25,8 @@ export function setLessonVoice(value: LessonVoice): void {
 }
 
 // Only match an exact built-in phrase. A teacher's edited sentence must never play old audio.
-export function lessonRecording(text: string, voice: LessonVoice = pack): string | null {
-  return recordingFor(text, voice);
+export function lessonRecording(text: string, voice: LessonVoice = pack, reading?: string): string | null {
+  return recordingFor(text, voice, reading);
 }
 
 function readSpeechRate() {
@@ -222,8 +222,8 @@ export function getSpeechGeneration(): number {
   return speechGeneration;
 }
 
-export function speakChinese(text: string, customRate?: number): void {
-  void speakChineseAsync(text, customRate);
+export function speakChinese(text: string, customRate?: number, reading?: string): void {
+  void speakChineseAsync(text, customRate, { reading });
 }
 
 /** Rough duration of a Chinese utterance, used for shadowing pauses and fallbacks. */
@@ -248,6 +248,8 @@ export function subscribeSpeechUnavailable(listener: () => void) {
 }
 
 export interface SpeakProgressOptions {
+  /** Optional pinyin to select the reading of a single character. */
+  reading?: string;
   /** Actual play time at the chosen speed, if known. */
   onStart?: (durationMs?: number) => void;
   onBoundary?: (charIndex: number) => void;
@@ -264,7 +266,7 @@ export function speakChineseAsync(
   cancelChineseSpeech();
   const generation = speechGeneration;
   const speed = Number.isFinite(rate) ? Math.max(0.45, Math.min(1.5, rate)) : preferredSpeechRate;
-  const recording = lessonRecording(text);
+  const recording = lessonRecording(text, pack, opts.reading);
   const phrases = mandarinPhrases(text, speed, { keepTogether: !!recording });
   if (!phrases.length) return Promise.resolve();
 

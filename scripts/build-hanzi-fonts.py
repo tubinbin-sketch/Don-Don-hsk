@@ -10,6 +10,7 @@ The web build uses the generated files and never needs Python or a CDN.
 import argparse
 import hashlib
 import re
+from bisect import bisect_left
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -155,8 +156,20 @@ def main():
     if not (first | study).issubset(supported):
         raise ValueError('A lesson needs extra glyphs. Include them in an offline subset.')
     codes = sorted(lookup & supported)
-    for i in range(0, len(codes), 800):
-        jobs.append((args.source, 'Sans', 400, f'lookup-{i // 800:02}', codes[i:i+800]))
+    # Retain the boundaries of the original ~800-glyph files. Moving one word
+    # into the offline lessons must not invalidate every later dictionary font.
+    stops = (
+        0x5095, 0x5467, 0x57C2, 0x5B21, 0x5EBF, 0x6243, 0x65CB, 0x695B,
+        0x6CB6, 0x7010, 0x736A, 0x76B9, 0x7A19, 0x7D82, 0x80F0, 0x8448,
+        0x877B, 0x8AC3, 0x8E40, 0x91B1, 0x94E9, 0x985B, 0x9BA8, 0x9EDF,
+        0x110000,
+    )
+    start = 0
+    for index, stop in enumerate(stops):
+        end = bisect_left(codes, stop, start)
+        if end > start:
+            jobs.append((args.source, 'Sans', 400, f'lookup-{index:02}', codes[start:end]))
+        start = end
     # Include the dictionary's supplementary-plane ideographs, not an entire second CJK font.
     missing = lookup - supported
     for index, (name, digest) in enumerate(EXTENDED.items(), 1):

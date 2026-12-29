@@ -32,3 +32,8 @@ in 光阴似箭. They are available in both voice packs.
 The six tip-* tracks use local MeloTTS Mandarin for complete phrases in
 src/data/dailyTips.ts, including unstressed le, de and ma. The examples
 不是, 一个, 一天 and 你好 reuse dict-not, dict-one, dict-day and hello.
+
+The tone-* tracks are isolated Mandarin syllables for dictionary lookups
+and side-by-side tone listening. They were rendered locally with the same
+MeloTTS model and pitch-adjusted in Praat. See src/data/readingAudio.json
+for the readings. They are never concatenated to synthesize sentences.

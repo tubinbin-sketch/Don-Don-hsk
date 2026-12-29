@@ -30,6 +30,7 @@ export interface PublicLandingPageProps extends PictureWordCardProps {
   onStartLearning: () => void;
   onOpenLogin: () => void;
   isSignedIn?: boolean;
+  teacherReady?: boolean;
 }
 
 const QUICK_SEARCH_SUGGESTIONS = [
@@ -186,6 +187,7 @@ export function PublicLandingPage({
   onStartLearning,
   onOpenLogin,
   isSignedIn = false,
+  teacherReady = false,
   slides,
   onAddSlides,
 }: PublicLandingPageProps) {
@@ -473,14 +475,14 @@ export function PublicLandingPage({
                 <Check size={17} aria-hidden="true" /> Xem bài nộp, chấm điểm, sửa câu và gửi nhận xét trực tiếp
               </li>
             </ul>
-            <button
-              type="button"
-              onClick={isSignedIn ? onStartLearning : onOpenLogin}
+            <Link
+              to={teacherReady ? '/giao-vien' : '/dang-nhap#giao-vien'}
+              data-testid="landing-cta-teacher"
               className="public-outline-button"
             >
-              {isSignedIn ? 'Vào bảng học tập' : 'Đăng nhập khu vực giáo viên'}{' '}
+              {teacherReady ? 'Quản lý lớp học' : 'Đăng nhập giáo viên'}
               <ArrowRight size={16} aria-hidden="true" />
-            </button>
+            </Link>
           </div>
           <div className="public-image-frame depth-frame reveal" data-flashlight>
             <span className="fl-overlay" aria-hidden="true" />

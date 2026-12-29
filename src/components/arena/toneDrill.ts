@@ -17,6 +17,29 @@ export const singleTones: ToneWord[] = [
   { hanzi: '换', reading: 'huàn', meaning: 'đổi', tip: 'Bắt đầu cao, hạ giọng nhanh và dứt khoát.' },
 ];
 
+// Compare one syllable at a time. Reference playback never changes the quiz.
+export const toneReferences = [
+  { label: 'Âm ma', words: [
+    { hanzi: '妈', reading: 'mā', meaning: 'mẹ' },
+    { hanzi: '麻', reading: 'má', meaning: 'cây gai' },
+    { hanzi: '马', reading: 'mǎ', meaning: 'ngựa' },
+    { hanzi: '骂', reading: 'mà', meaning: 'mắng' },
+  ] },
+  { label: 'Âm qing', words: [
+    { hanzi: '青', reading: 'qīng', meaning: 'xanh' },
+    { hanzi: '情', reading: 'qíng', meaning: 'tình cảm' },
+    { hanzi: '请', reading: 'qǐng', meaning: 'mời' },
+    { hanzi: '庆', reading: 'qìng', meaning: 'chúc mừng' },
+  ] },
+  { label: 'Âm wen', words: [
+    { hanzi: '温', reading: 'wēn', meaning: 'ấm' },
+    { hanzi: '闻', reading: 'wén', meaning: 'nghe thấy' },
+    { hanzi: '吻', reading: 'wěn', meaning: 'hôn' },
+    { hanzi: '问', reading: 'wèn', meaning: 'hỏi' },
+  ] },
+  { label: 'Từ quen thuộc', words: singleTones },
+];
+
 // Use complete recordings. Splicing isolated characters would lose light tones and phrasing.
 export const pairedTones: ToneWord[] = [
   { hanzi: '温暖', reading: 'wēn nuǎn', meaning: 'ấm áp', tip: 'Giữ wēn ngang, rồi hạ giọng ở nuǎn.' },

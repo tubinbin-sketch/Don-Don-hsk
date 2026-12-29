@@ -70,5 +70,21 @@
   "客户": "dict-client",
   "承诺": "dict-promise",
   "情绪": "dict-mood",
-  "遗憾": "dict-regret"
+  "遗憾": "dict-regret",
+  "妈": "tone-ma1",
+  "麻": "tone-ma2",
+  "马": "tone-ma3",
+  "骂": "tone-ma4",
+  "路": "tone-lu4",
+  "绿": "tone-lv4",
+  "女": "tone-nv3",
+  "青": "tone-qing1",
+  "情": "tone-qing2",
+  "请": "tone-qing3",
+  "庆": "tone-qing4",
+  "买": "tone-mai3",
+  "卖": "tone-mai4",
+  "闻": "tone-wen2",
+  "吻": "tone-wen3",
+  "问": "tone-wen4"
 }

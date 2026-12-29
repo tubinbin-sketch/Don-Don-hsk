@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lessonRecording } from '../../utils/speech';
 import { getPinyinTone } from '../../utils/pinyinSyllables';
-import { buildRound, connectedTones, singleTones, pairedTones, optionReading } from './toneDrill';
+import { buildRound, connectedTones, singleTones, toneReferences, pairedTones, optionReading } from './toneDrill';
 
 test('The four reference tones have distinct contours and every prompt has both voice packs', () => {
   assert.deepEqual(singleTones.map(w => w.reading), ['shū', 'chá', 'shuǐ', 'huàn']);
@@ -48,4 +48,14 @@ test('A retry has only missed prompts, with fresh independent choices', () => {
   assert.equal(words[0].hanzi, '水');
   assert.notEqual(round[0].options, buildRound([round[0].word])[0].options);
   assert.deepEqual(buildRound([]), []);
+});
+
+test('Mỗi nhóm nghe đối chiếu có bốn thanh theo thứ tự và bốn tệp phát âm khác nhau', () => {
+  for (const { words } of toneReferences) {
+    assert.deepEqual(words.map(w => getPinyinTone(w.reading)), [1, 2, 3, 4]);
+    const urls = words.map(w => lessonRecording(w.hanzi, 'xiaoxiao', w.reading));
+    assert.ok(urls.every(Boolean));
+    assert.equal(new Set(urls).size, words.length);
+  }
+  assert.ok(lessonRecording('你忙吗？'));
 });

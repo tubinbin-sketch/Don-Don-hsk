@@ -1,6 +1,6 @@
 import type { VocabSlide } from '../../data/chineseData';
 import {
-  hasHanzi, normalizePinyinQuery, stripDiacritics, type DictEntry, type DictSearchHit,
+  explicitPinyinReading, hasHanzi, normalizePinyinQuery, pinyinReadingKey, stripDiacritics, type DictEntry, type DictSearchHit,
 } from '../../utils/dictionarySearch';
 import { getCanonicalHanzi } from '../../utils/unifiedVocab';
 
@@ -35,6 +35,7 @@ export function lessonLookup(slides: VocabSlide[]) {
   return (term: string): DictSearchHit[] => {
     const han = hasHanzi(term);
     const text = plain(term);
+    const reading = explicitPinyinReading(term);
     if (!text || (!han && text.length < 2)) return [];
     if (!keys.size) build();
     const matches = han ? (keys.get(getCanonicalHanzi(term)) ?? []).filter(m => m.matchedOn === 'hanzi')
@@ -43,6 +44,9 @@ export function lessonLookup(slides: VocabSlide[]) {
     const seen = new Set<string>();
     const hits: DictSearchHit[] = [];
     for (const { slide, matchedOn } of matches) {
+      // A preview stays first after the dictionary loads. Don't pin the wrong tone.
+      if (reading && pinyinReadingKey(slide.pinyin || '') !== reading &&
+          (matchedOn === 'pinyin' || pinyin(slide.pinyin || '') === pinyin(term))) continue;
       const hanzi = getCanonicalHanzi(slide.hanzi);
       if (seen.has(hanzi)) continue;
       seen.add(hanzi);
@@ -59,8 +63,7 @@ export function lessonLookup(slides: VocabSlide[]) {
 }
 
 export function sameReading(a: DictEntry, b: DictEntry) {
-  const key = (s: string) => s.toLowerCase().normalize('NFC').replace(/[\s'’]/g, '');
-  return a.hanzi === b.hanzi && key(a.pinyin) === key(b.pinyin);
+  return a.hanzi === b.hanzi && pinyinReadingKey(a.pinyin) === pinyinReadingKey(b.pinyin);
 }
 
 // Keep the visible choices in place. Supplement a lesson with richer metadata

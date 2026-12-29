@@ -46,10 +46,17 @@ export function PublicLayout({
       setMenuOpen(false);
       menuToggle.current?.focus();
     };
+    // Close the drawer when resizing or changing text size brings back desktop navigation.
+    const toggle = menuToggle.current;
+    const observer = toggle && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      if (!toggle.getClientRects().length) setMenuOpen(false);
+    }) : null;
+    if (toggle) observer?.observe(toggle);
     document.addEventListener('focusin', closeOutside);
     document.addEventListener('pointerdown', closeOutside);
     document.addEventListener('keydown', escape);
     return () => {
+      observer?.disconnect();
       document.removeEventListener('focusin', closeOutside);
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('keydown', escape);
@@ -101,9 +108,9 @@ export function PublicLayout({
 
       <main id="public-content" tabIndex={-1} className="flex-1 scroll-mt-32">{children}</main>
 
-      <footer className="border-t border-border bg-surface">
+      <footer className="public-footer border-t border-border bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="public-footer-grid">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
@@ -118,37 +125,37 @@ export function PublicLayout({
 
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Học tập</h2>
-              <ul className="mt-3 space-y-2 text-sm text-ink-muted">
+              <ul className="mt-1 text-sm text-ink-muted">
                 <li><Link to="/" className="hover:text-ink">Bảng tổng quan</Link></li>
                 <li><Link to="/tu-dien" className="hover:text-ink">Tra cứu &amp; dịch</Link></li>
-                <li><Link to="/flashcard" className="hover:text-ink">Flashcard SRS</Link></li>
-                <li><Link to="/shadowing" className="hover:text-ink">Shadowing &amp; Đọc hiểu</Link></li>
+                <li><Link to="/flashcard" className="hover:text-ink">Ôn thẻ nhớ</Link></li>
+                <li><Link to="/shadowing" className="hover:text-ink">Luyện nghe và nói</Link></li>
                 <li><Link to="/luyen-tap" className="hover:text-ink">Luyện đề HSK</Link></li>
               </ul>
             </div>
 
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Nền tảng</h2>
-              <ul className="mt-3 space-y-2 text-sm text-ink-muted">
-                <li><Link to="/gioi-thieu" className="hover:text-ink">Giới thiệu Don Don HSK</Link></li>
-                <li><Link to="/bang-gia" className="hover:text-ink">Gói học &amp; Giáo viên</Link></li>
+              <ul className="mt-1 text-sm text-ink-muted">
+                <li><Link to="/gioi-thieu" className="hover:text-ink">Giới thiệu</Link></li>
+                <li><Link to="/bang-gia" className="hover:text-ink">Gói học</Link></li>
                 <li><Link to="/huong-dan" className="hover:text-ink">Hướng dẫn sử dụng</Link></li>
-                <li><Link to="/dang-nhap" className="hover:text-ink">Đăng nhập lớp học</Link></li>
+                <li><Link to="/dang-nhap#vao-lop" className="hover:text-ink">Vào lớp bằng mã</Link></li>
               </ul>
             </div>
 
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">Pháp lý &amp; Liên hệ</h2>
-              <ul className="mt-3 space-y-2 text-sm text-ink-muted">
+              <ul className="mt-1 text-sm text-ink-muted">
                 <li><Link to="/dieu-khoan" className="hover:text-ink">Điều khoản sử dụng</Link></li>
                 <li><Link to="/chinh-sach-rieng-tu" className="hover:text-ink">Chính sách quyền riêng tư</Link></li>
-                <li><Link to="/cai-dat" className="hover:text-ink">Quản lý &amp; Xuất dữ liệu</Link></li>
-                <li className="text-ink-subtle">Hỗ trợ: hotro@dondonhsk.vn</li>
+                <li><Link to="/cai-dat" className="hover:text-ink">Quản lý và xuất dữ liệu</Link></li>
+                <li className="text-ink-subtle"><a href="mailto:hotro@dondonhsk.vn">hotro@dondonhsk.vn</a></li>
               </ul>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-5 text-xs text-ink-subtle items-center justify-between">
             <p>© {new Date().getFullYear()} Don Don HSK (咚咚汉语). Bảo lưu mọi quyền.</p>
             <p>Từ điển · Luyện tập · Lớp học</p>
           </div>

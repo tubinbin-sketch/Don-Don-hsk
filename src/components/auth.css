@@ -1,0 +1,31 @@
+.auth-card {
+  container: auth / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.auth-card :where(input, button, a) { scroll-margin-block: 1rem; }
+.auth-card .auth-brand { background: transparent; }
+.auth-card input { font-size: max(16px, .875rem); }
+.auth-card button.w-full { padding: .4rem .6rem; }
+.auth-card button.w-full svg { flex: none; }
+.auth-card .auth-choices button { text-wrap: balance; }
+#studio:has(.auth-card) { padding-inline: min(1.5rem, 4vw); }
+
+@container auth (width < 25rem) {
+  .auth-card > div { padding-inline: min(1rem, 5cqi); }
+  .auth-card .auth-heading { padding-block: .9rem; gap: .45rem; }
+  .auth-card .auth-heading > div { gap: .65rem; }
+  .auth-card .auth-choices svg { display: none; }
+  .auth-card .auth-choices button { font-size: .82rem; padding-inline: .15rem; }
+  .auth-card section { padding: min(.9rem, 4cqi); }
+}
+@container auth (width < 18rem) {
+  .auth-card .auth-brand { display: none; }
+  .auth-card .auth-choices { grid-template-columns: minmax(0, 1fr); }
+  .auth-card .auth-choices button { min-height: max(44px, 2rem); }
+  .auth-card .auth-choices svg { display: block; }
+  .auth-card button.w-full svg:not(.animate-spin) { display: none; }
+  .auth-card #join-code-input { padding-inline: .6rem; }
+  .auth-card .relative:has(> #join-code-input) svg { display: none; }
+}

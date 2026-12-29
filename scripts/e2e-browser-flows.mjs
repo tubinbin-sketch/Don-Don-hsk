@@ -117,6 +117,11 @@ async function runE2EFlows() {
     const page = await context.newPage();
 
     const pageErrors = [];
+    page.on('console', message => {
+      if (message.type() === 'error' && /Cannot update a component.*while rendering a different component/i.test(message.text())) {
+        pageErrors.push(message.text());
+      }
+    });
     page.on('pageerror', (err) => {
       // Lỗi nội bộ của script nhúng YouTube (www-widgetapi tải từ youtube.com/ytimg.com) không phải lỗi app.
       const stack = String(err.stack || '');
@@ -163,6 +168,22 @@ async function runE2EFlows() {
       true,
       `Expected class/student code validation message, got: ${alertText}`
     );
+
+    await page.locator('#join-code-input[aria-invalid=true]:focus').waitFor();
+    await page.locator('#join-code-input').fill('TEST01');
+    await studentCodeInput.fill('AB');
+    await studentCodeInput.press('Enter');
+    await page.locator('#student-code-input[aria-invalid=true]:focus').waitFor();
+    assert.match(await validationAlert.innerText(), /Mã học sinh.*6 ký tự/);
+    await page.locator('#join-code-input').fill('A'.repeat(33));
+    await studentCodeInput.press('Enter');
+    await page.locator('#join-code-input[aria-invalid=true]:focus').waitFor();
+    assert.match(await validationAlert.innerText(), /Mã lớp.*32 ký tự/);
+    await page.locator('#join-code-input').fill('A'.repeat(32));
+    await studentCodeInput.fill('B'.repeat(41));
+    await page.getByRole('button', { name: 'Vào lớp bằng Google' }).click();
+    await page.locator('#student-code-input[aria-invalid=true]:focus').waitFor();
+    assert.match(await validationAlert.innerText(), /Mã học sinh.*40 ký tự/);
 
     // Demo mode was removed: no "sample student" entry and no demo data in storage.
     assert.equal(await page.getByTestId('demo-mode-student-btn').count(), 0);
@@ -457,6 +478,12 @@ async function runE2EFlows() {
 
     // One composer handles words, translation and all three video providers.
     const unifiedField = page.getByTestId('dictionary-search-input');
+    for (const [query, expected] of [['ma3', '马 mǎ'], ['lǜ', '绿 lǜ']]) {
+      await unifiedField.fill(query);
+      await page.getByTestId('dictionary-result-listen-0')
+        .and(page.getByRole('button', { name: 'Nghe phát âm ' + expected, exact: true })).waitFor();
+    }
+    console.log('   ✓ Tra theo số thanh và dấu, phân biệt u với ü.');
     assert.equal(await page.getByTestId('dict-mode-translate').count(), 0);
     await unifiedField.fill('我想喝茶。');
     const translation = page.getByTestId('dict-translator-result');
@@ -522,9 +549,14 @@ async function runE2EFlows() {
     // Syllable scoring with a deterministic transcript (the sentence itself).
     await page.evaluate((text) => {
       window.__HANU_MOCK_SPEECH_TRANSCRIPT = text;
+      window.shadowingAwards = 0;
+      window.addEventListener('hanu_daily_quests_updated', event => {
+        if (event.detail?.type === 'shadowing') window.shadowingAwards++;
+      });
     }, hanzi);
     await page.getByTestId('shadowing-record-btn').click();
     await page.getByTestId('shadowing-result').waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await page.evaluate(() => window.shadowingAwards), 1, 'Mỗi lượt đọc chỉ được cộng nhiệm vụ một lần');
     const firstStatus = await page.getByTestId('shadowing-syl-0').getAttribute('data-status');
     assert.equal(firstStatus, 'good', `Expected the first syllable to be scored good, got ${firstStatus}`);
     // Có điểm thì chữ tự hiện để đối chiếu; chỉ còn một nút nghe lại ở cụm điều khiển.
@@ -1055,6 +1087,14 @@ async function runE2EFlows() {
     await page.getByTestId('home-tone-practice').click();
     const lab = page.getByTestId('practice-tone-drill-section');
     await lab.getByTestId('tone-play').waitFor();
+    const reference = lab.getByTestId('tone-reference');
+    await lab.getByTestId('tone-sample-5').getByText('你忙吗？').waitFor();
+    for (const [value, hanzi] of [['1', '请'], ['2', '吻'], ['0', '马']]) {
+      await reference.selectOption(value);
+      assert.equal(await lab.getByTestId('tone-sample-3').locator('b').textContent(), hanzi);
+      assert.equal(await lab.getByTestId('tone-sample-5').count(), value === '0' ? 1 : 0);
+      assert.equal(await lab.locator('.tone-word').count(), 0);
+    }
     const toneByChar = { '书': 1, '茶': 2, '水': 3, '换': 4 };
     let missedChar;
     for (let i = 0; i < 4; i++) {
@@ -1334,6 +1374,70 @@ async function runE2EFlows() {
       await guest.keyboard.press('Enter');
       await guest.locator('#public-content:focus').waitFor();
       console.log('   ✓ Dùng Tab để bỏ qua menu và Enter để đến nội dung chính trên màn hình nhỏ.');
+
+      await guest.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+      const hamburger = guest.locator('.public-nav-toggle');
+      for (const control of [hamburger, guest.locator('.public-header-start'), nav('guide-tab-giao-vien')]) {
+        const box = await control.boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= 321 && box.height >= 44, JSON.stringify(box));
+      }
+      await hamburger.click();
+      await guest.locator('#public-mobile-nav a').first().waitFor();
+      await guest.keyboard.press('Escape');
+      await guest.locator('.public-nav-toggle[aria-expanded="false"]:focus').waitFor();
+      await hamburger.click();
+      await guest.locator('#public-mobile-nav a').first().waitFor();
+      await guest.evaluate(() => { document.documentElement.style.fontSize = '16px'; });
+      await guest.setViewportSize({ width: 1280, height: 720 });
+      await guest.locator('.public-desktop-nav a').first().waitFor();
+      await guest.locator('#public-mobile-nav[hidden]').waitFor({ state: 'attached' });
+      await guest.setViewportSize({ width: 320, height: 640 });
+      await guest.locator('.public-nav-toggle[aria-expanded="false"]').waitFor();
+      console.log('   ✓ Menu còn đủ nút ở cỡ chữ 200%, đóng khi nhấn Escape hoặc chuyển sang máy tính.');
+
+      await nav('guide-tab-tu-hoc').focus();
+      await guest.keyboard.press('End');
+      await guest.locator('#guide-tab-giao-vien[aria-selected="true"]:focus').waitFor();
+      assert.equal(new URL(guest.url()).searchParams.get('cho'), 'giao-vien');
+      assert.equal(new URL(await nav('guide-lookup').getAttribute('href'), guest.url()).searchParams.get('q'), '老师');
+      await nav('guide-step-1').click();
+      await nav('teacher-google-login-btn').waitFor();
+      assert.equal(await nav('auth-entry-teacher').getAttribute('aria-pressed'), 'true');
+      await guest.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+      const formFits = await guest.locator('.auth-card').evaluate(async card => {
+        await document.fonts.ready;
+        return [card, ...card.querySelectorAll('button, h2, h3, section')].every(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= 321 && el.scrollWidth <= el.clientWidth + 1;
+        });
+      });
+      assert.ok(formFits, 'Biểu mẫu không được cắt chữ khi phóng to');
+      await guest.goBack({ waitUntil: 'domcontentloaded' });
+      await guest.locator('#guide-tab-giao-vien[aria-selected="true"]').waitFor();
+      await nav('guide-step-3').click();
+      const gate = nav('teacher-signin-gate');
+      await gate.getByRole('button', { name: 'Đăng nhập giáo viên' }).click();
+      await nav('teacher-google-login-btn').waitFor();
+      assert.equal(await nav('lesson-builder-room-header').count(), 0);
+      assert.equal(await guest.getByText('Đã mở khóa', { exact: true }).count(), 0);
+      await guest.keyboard.press('Escape');
+      await nav('auth-portal-dialog').waitFor({ state: 'detached' });
+      await guest.goto(BASE_URL + '/huong-dan?cho=vao-lop', { waitUntil: 'domcontentloaded' });
+      await nav('guide-step-1').click();
+      await guest.locator('#join-code-input').waitFor();
+      assert.equal(await nav('auth-entry-class').getAttribute('aria-pressed'), 'true');
+      console.log('   ✓ Hướng dẫn mở đúng biểu mẫu, khách chưa đăng nhập không thấy trạng thái đã mở khóa.');
+
+      await guest.locator('.study-mobile-header .mobile-account').click();
+      await guest.locator('#guide-tab-vao-lop[aria-selected="true"]').waitFor();
+      await guest.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+      await guest.locator('.public-footer a[href="/gioi-thieu"]').click();
+      await nav('landing-cta-teacher').click();
+      await nav('teacher-google-login-btn').waitFor();
+      assert.equal(await guest.locator('#auth-modal-title').count(), 1);
+      const signInHeading = await guest.locator('#auth-modal-title').boundingBox();
+      assert.ok(signInHeading && signInHeading.y >= 0 && signInHeading.y + signInHeading.height <= 640);
+      console.log('   ✓ Nút giáo viên ở cuối trang Giới thiệu mở đầu biểu mẫu, ngay cả khi tăng cỡ chữ.');
 
       await guest.setViewportSize({ width: 1280, height: 720 });
       await guest.goto(BASE_URL + '/van-hoc', { waitUntil: 'domcontentloaded' });
