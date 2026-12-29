@@ -99,8 +99,8 @@ npm run test:e2e
 # Có thể dùng Chromium đã cài sẵn trên Linux
 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v chromium)" npm run test:e2e
 
-# 3. Kiểm thử Firestore Security Rules với Emulator:
-npx firebase-tools emulators:exec --only firestore "npm run test:rules"
+# 3. Kiểm thử Firestore Rules trên máy cục bộ với JDK 25 và dự án demo
+npm run test:rules:emulator
 ```
 
 ---

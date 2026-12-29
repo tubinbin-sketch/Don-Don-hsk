@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "npx --yes tsx --test src/utils/*.test.ts src/utils/__tests__/*.test.ts src/components/**/*.test.ts",
     "test:rules": "npx --yes eslint firestore.rules && npx --yes tsx --test src/utils/firestore.rules.test.ts",
+    "test:rules:emulator": "npx --yes --ignore-scripts firebase-tools@16.0.1 emulators:exec --config firebase.emulators.json --only firestore --project demo-hanu-hsk-security-test \"npm run test:rules\"",
     "test:e2e": "node scripts/e2e-browser-flows.mjs",
     "deploy:rules": "npx --yes eslint firestore.rules && npx --yes firebase-tools deploy --only firestore:rules",
     "deploy:cloudrun": "bash scripts/deploy-cloudrun.sh",

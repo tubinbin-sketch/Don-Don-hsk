@@ -14,7 +14,7 @@
 
 | Tệp cấu hình | Những gì đã làm tốt | Khoảng trống phát hiện (Cần bổ sung trước Scale) | Trạng thái |
 | --- | --- | --- | --- |
-| `.github/workflows/ci.yml` | Chạy `bun install --frozen-lockfile`, cài Java 21 + chạy **Live Firebase Firestore Emulator** (`firebase-tools emulators:exec --only firestore "npm run test:rules"`), chạy `npm test`, `npm run lint && npm run build`, và `npm run test:e2e`. | **Thiếu bước kiểm tra lỗ hổng dependency** (`bun audit --prod`); nên bổ sung bước báo cáo `bun audit --prod` (tối thiểu cảnh báo hoặc chặn Critical/High mới). | `NEEDS CONFIGURATION` |
+| `.github/workflows/ci.yml` | Chạy `bun install --frozen-lockfile`, cài Java 25 + chạy **Live Firebase Firestore Emulator** (`npm run test:rules:emulator`), chạy `npm test`, `npm run lint && npm run build`, và `npm run test:e2e`. | **Thiếu bước kiểm tra lỗ hổng dependency** (`bun audit --prod`); nên bổ sung bước báo cáo `bun audit --prod` (tối thiểu cảnh báo hoặc chặn Critical/High mới). | `NEEDS CONFIGURATION` |
 | `.github/workflows/deploy-cloud-run.yml` | Build container, cấu hình `env.yaml` và deploy Cloud Run tự động, có smoke check `/api/health`. | **Thiếu nhiều biến môi trường quan trọng trong `env.yaml`**: chưa thấy khai báo `SUPER_ADMIN_EMAIL_ALLOWLIST`, `FIRESTORE_DATABASE_ID`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `PAYMENT_WEBHOOK_SECRET`, `VITE_SITE_URL`, `APP_CHECK_ENFORCE`. Phải bổ sung (ưu tiên Secret Manager) trước khi chạy deploy tự động. | `BLOCKED` (chưa dùng thẳng cho Prod nếu chưa cập nhật secret/env) |
 | `firebase.json` | Đã cấu hình `firestore.rules`, `firestore.indexes.json` và **đã đăng ký `"storage": { "rules": "storage.rules" }`** trong vòng hardening `2026-11-21`. | Cần chạy `firebase deploy --only firestore:rules,firestore:indexes,storage` lên dự án Production thực tế. | `READY` (mã nguồn) / `NEEDS CONFIGURATION` (deploy thực) |
 | `vercel.json` | Đã cấu hình rewrite SPA & `/api/*` tương thích Express serverless. | Nếu triển khai trên Vercel, phải cài đầy đủ env vars trong Vercel Project Settings và kiểm tra giới hạn timeout hàm serverless cho các route AI nặng (ưu tiên **Cloud Run** cho Production). | `READY` (dự phòng) |
@@ -44,7 +44,7 @@ Tất cả các chỉ số dưới đây chạy trực tiếp trong một vòng 
 Mọi mục có ký hiệu `[ ]` đều là việc **operator phải tự thực hiện trên GCP / Firebase / DNS / CI**:
 
 ### A1. Xác minh tự động trên CI thật
-- [ ] Chạy GitHub Actions `.github/workflows/ci.yml` trên nhánh phát hành và xác nhận **Live Firebase Firestore Emulator** (`firebase-tools emulators:exec --only firestore "npm run test:rules"`) **PASS 100%**.
+- [ ] Chạy GitHub Actions `.github/workflows/ci.yml` trên nhánh phát hành và xác nhận **Live Firebase Firestore Emulator** (`npm run test:rules:emulator`) **PASS 100%**.
 - [ ] Xác nhận toàn bộ `npm test` (`329/329`), `npm run lint`, `npm run build`, `npm run test:e2e` đều xanh trên CI.
 
 ### A2. Cấu hình Firebase & Security Rules Production

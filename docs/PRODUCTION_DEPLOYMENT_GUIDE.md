@@ -35,14 +35,14 @@
    - Lưu lại Site Key để nạp vào `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` ở **cả lúc build (`vite build`) lẫn runtime**.
 
 ### 2.2. Chạy kiểm thử Live Firestore Emulator & Triển khai Security Rules
-> **Bắt buộc**: Không triển khai `firestore.rules` nếu chưa vượt qua Live Emulator (yêu cầu Java 17/21+).
+> **Bắt buộc**: Không triển khai `firestore.rules` nếu chưa vượt qua Live Emulator (yêu cầu JDK 25).
 
 ```bash
 # 1. Cài đúng lockfile
 bun install --frozen-lockfile
 
 # 2. Kiểm tra Rules trên Live Firebase Firestore Emulator
-npx --yes firebase-tools emulators:exec --only firestore --project demo-hanu-hsk-test "npm run test:rules"
+npm run test:rules:emulator
 
 # 3. Triển khai cả Firestore Rules và Storage Rules lên project đích
 npx --yes firebase-tools use <FIREBASE_PROJECT_ID>
