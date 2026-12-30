@@ -22,6 +22,14 @@ const words = {
   friend: ['朋友', 'péngyou', 'bạn bè'],
   clock: ['钟', 'zhōng', 'đồng hồ'],
   plant: ['植物', 'zhíwù', 'thực vật'],
+  noodles: ['面条', 'miàntiáo', 'mì sợi'],
+  water: ['水', 'shuǐ', 'nước'],
+  passport: ['护照', 'hùzhào', 'hộ chiếu'],
+  suitcase: ['箱子', 'xiāngzi', 'vali'],
+  plane: ['飞机', 'fēijī', 'máy bay'],
+  apple: ['苹果', 'píngguǒ', 'táo'],
+  basket: ['篮子', 'lánzi', 'giỏ hàng'],
+  egg: ['鸡蛋', 'jīdàn', 'trứng gà'],
   classmate: ['同学', 'tóngxué', 'bạn cùng lớp'],
 } as const;
 

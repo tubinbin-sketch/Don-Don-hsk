@@ -1,3 +1,4 @@
+import { flashcardPath } from './utils/flashcardLink';
 import { SheepLogo } from './components/brand/SheepLogo';
 /**
  * @license
@@ -1858,7 +1859,7 @@ export default function App() {
                     slides={slides}
                     onAddSlides={handleAddSlides}
                     onOpenWritingModal={openWritingModal}
-                    onGoFlashcards={(word) => {
+                    onGoFlashcards={(word, reading) => {
                       // A dictionary detour should not replace the original reading or picture.
                       if (!word || !getLearningReturnContext()) {
                         saveLearningReturnContext({
@@ -1868,7 +1869,7 @@ export default function App() {
                         });
                       }
                       setStudentTab('flashcard-srs');
-                      navigate(word ? `/flashcard?tu=${encodeURIComponent(word)}` : '/flashcard');
+                      navigate(flashcardPath(word, reading));
                     }}
                     onGoShadowing={(hanzi) => {
                       saveLearningReturnContext({

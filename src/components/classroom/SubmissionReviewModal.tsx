@@ -37,7 +37,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
   useEffect(() => {
     if (!isOpen || !student) return;
     const initialScore =
-      typeof submission?.score === 'number' && submission.score > 0
+      typeof submission?.score === 'number' && Number.isFinite(submission.score)
         ? submission.score
         : student.totalPoints ?? 0;
     setScoreInput(String(Math.max(0, Math.min(100, Math.round(initialScore)))));

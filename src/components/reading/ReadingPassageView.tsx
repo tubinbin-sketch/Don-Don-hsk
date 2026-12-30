@@ -12,7 +12,8 @@ import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 import { alignPinyinToChars } from '../../utils/pinyinSyllables';
 import { analyzeConnectedTones } from '../../utils/toneSandhi';
 import { contextualPlaybackText } from '../../utils/polyphonicTts';
-import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
+import { flashcardPath } from '../../utils/flashcardLink';
+import { findSrsRecordForHanzi, quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { ReadingQuestion } from './ReadingQuestion';
 
 export interface ReadingDeckProps {
@@ -22,13 +23,17 @@ export interface ReadingDeckProps {
 
 // Use the occurrence tapped by the learner. 行 can have two readings even
 // within the same line, and its standalone reading may be the wrong one.
-function readingSample(line: ReadingPassage['lines'][number], from: number, word: string) {
+function readingAt(line: ReadingPassage['lines'][number], from: number, word: string) {
   const chars = Array.from(line.hanzi);
   const isHan = (ch: string) => /[\u3400-\u9fff]/.test(ch);
   const pinyin = alignPinyinToChars(line.pinyin, chars.filter(isHan).length);
   const start = chars.slice(0, from).filter(isHan).length;
+  const end = start + Array.from(word).length;
   const spoken = pinyin && analyzeConnectedTones(line.hanzi, pinyin).spoken;
-  return contextualPlaybackText(word, line.hanzi, spoken?.slice(start, start + word.length).join(' '));
+  return {
+    lexical: pinyin?.slice(start, end).join(' '),
+    sample: contextualPlaybackText(word, line.hanzi, spoken?.slice(start, end).join(' ')),
+  };
 }
 
 interface Selection {
@@ -51,7 +56,8 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
   const latest = useRef(params);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [entry, setEntry] = useState<DictEntry | null | undefined>();
-  const [saved, setSaved] = useState(() => new Set(Object.values(loadStoredSrsRecords(slides)).map(r => r.hanzi)));
+  const [records, setRecords] = useState(() => loadStoredSrsRecords(slides));
+  const saved = entry && findSrsRecordForHanzi(entry.hanzi, slides, records, entry.wordId, entry.pinyin);
   const [resumeLine] = useState(() => Number(params.get('cau')) - 1);
   const start = useRef<HTMLDivElement>(null);
   const showPinyin = params.get('pinyin') !== '0';
@@ -71,8 +77,9 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
     let active = true;
     const singleChar = Array.from(passage.lines[selection.line].hanzi)[selection.index];
     const word = selection.single ? singleChar : selection.word;
+    const { lexical } = readingAt(passage.lines[selection.line], selection.single ? selection.index : selection.start, word);
     async function fetchEntry() {
-      const result = await lookupEntry(word);
+      const result = await lookupEntry(word, undefined, lexical);
       if (!active) return;
       if (!result && word !== singleChar) {
         setSelection(prev => prev && { ...prev, single: true });
@@ -93,7 +100,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
   const toggleHint = (key: 'pinyin' | 'dich') => update(key, latest.current.get(key) === '0' ? '1' : '0');
 
   function saveWord() {
-    if (!selection || !entry || saved.has(entry.hanzi)) return;
+    if (!selection || !entry || saved) return;
     const line = passage.lines[selection.line];
     const result = quickAddWordToPersonalFlashcards({
       hanzi: entry.hanzi, pinyin: entry.pinyin, hanViet: entry.hanViet,
@@ -101,7 +108,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
       wordId: entry.wordId, numericPinyin: entry.numericPinyin, sourceLabel: passage.titleVi,
       exampleHanzi: line.hanzi, examplePinyin: line.pinyin, exampleMeaning: line.meaning,
     }, slides, onAddSlides);
-    if (result.slide) setSaved(old => new Set(old).add(entry.hanzi));
+    if (result.slide) setRecords(loadStoredSrsRecords(slides));
   }
 
   const remember = () => saveLearningReturnContext({
@@ -134,7 +141,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
           const chars = Array.from(line.hanzi);
           const word = active && (active.single ? chars[active.index] : active.word);
           const from = active ? active.single ? active.index : active.start : -1;
-          const sample = word && readingSample(line, from, word);
+          const sample = word && readingAt(line, from, word).sample;
           return (
             <li key={li} data-line={li}>
               <div className="reader-line">
@@ -161,7 +168,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
                 <section className="reader-lookup" aria-label="Tra nhanh" data-testid="reading-lookup">
                   <div className="flex items-center gap-2">
                     <strong lang="zh-Hans" className="text-xl font-hanzi">{word}</strong>
-                    <button type="button" className="reader-listen" aria-label={sample === word ? `Nghe ${word}` : `Nghe ${word} trong câu`} onClick={() => speakChinese(sample || word)}><Volume2 size={17}/></button>
+                    <button type="button" className="reader-listen" aria-label={sample === word ? `Nghe ${word}` : `Nghe ${word} trong câu`} onClick={() => speakChinese(sample || word, undefined, sample === word ? entry?.pinyin : undefined)}><Volume2 size={17}/></button>
                     <button type="button" className="reader-listen ml-auto" aria-label="Đóng tra nhanh" onClick={() => { cancelChineseSpeech(); setSelection(null); }}><X size={17}/></button>
                   </div>
                   <div role="status">
@@ -175,8 +182,8 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
                     {active.single ? 'Tra cả từ ' + active.word : 'Tra riêng chữ ' + chars[active.index]}
                   </button>}
                   <div className="reader-actions">
-                    {entry && (saved.has(entry.hanzi)
-                      ? <Link className="reader-action" onClick={remember} to={`/flashcard?tu=${encodeURIComponent(entry.hanzi)}`}><Check size={16}/> Đã lưu · Ôn ngay</Link>
+                    {entry && (saved
+                      ? <Link className="reader-action" onClick={remember} to={flashcardPath(entry.hanzi, entry.pinyin)}><Check size={16}/> Đã lưu · Ôn ngay</Link>
                       : <button className="reader-action" type="button" onClick={saveWord}><BookmarkPlus size={16}/> Lưu Flashcard</button>)}
                     <Link className="inline-flex gap-1.5 items-center" onClick={remember} to={`/tu-dien?q=${encodeURIComponent(word)}`}><Search size={16}/> Tra chi tiết</Link>
                   </div>

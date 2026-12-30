@@ -142,3 +142,9 @@ body:has(.model-dialog[open]) { overflow:hidden; }
 .city-mission h3 { margin-top:1.15rem; font:700 1.26rem/1.35 var(--font-dondon); }
 .city-mission .model-example span { font-size:1.5rem; }
 .city-mission form p { font-size:.88rem; color:var(--token-ink-muted); }
+
+.toy-load {
+  position: absolute; bottom: .4rem; left: 50%; transform: translateX(-50%); min-height: 44px; padding: .48rem .85rem;
+  border: 1px solid var(--token-border-strong); border-radius: .85rem; background: var(--token-surface);
+  color: var(--token-primary-text); font-size: .88rem; font-weight: 650; white-space: nowrap;
+}

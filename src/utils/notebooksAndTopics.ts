@@ -3,6 +3,7 @@
  * and Community + AI Mnemonics (`Mẹo nhớ Cộng đồng & AI`) (`src/utils/notebooksAndTopics.ts`).
  */
 
+import { pinyinReadingKey } from './pinyinSyllables';
 import type { VocabSlide } from '../data/chineseData';
 
 export interface PersonalNotebookItem {
@@ -193,7 +194,7 @@ export function addWordToPersonalNotebook(
   const current = loadPersonalNotebooks();
   const updated = current.map((nb) => {
     if (nb.id !== notebookId) return nb;
-    const exists = nb.words.some((w) => w.hanzi === word.hanzi);
+    const exists = nb.words.some(w => w.hanzi === word.hanzi && pinyinReadingKey(w.pinyin || '') === pinyinReadingKey(word.pinyin || ''));
     if (exists) return nb;
     return {
       ...nb,
@@ -206,14 +207,15 @@ export function addWordToPersonalNotebook(
 
 export function removeWordFromPersonalNotebook(
   notebookId: string,
-  hanzi: string
+  hanzi: string,
+  pinyin?: string
 ): PersonalNotebook[] {
   const current = loadPersonalNotebooks();
   const updated = current.map((nb) => {
     if (nb.id !== notebookId) return nb;
     return {
       ...nb,
-      words: nb.words.filter((w) => w.hanzi !== hanzi),
+      words: nb.words.filter(w => w.hanzi !== hanzi || (pinyin && pinyinReadingKey(w.pinyin || '') !== pinyinReadingKey(pinyin))),
     };
   });
   savePersonalNotebooks(updated);
@@ -228,12 +230,13 @@ export function convertNotebookWordsToSlides(
   items: PersonalNotebookItem[],
   existingSlides: VocabSlide[] = []
 ): VocabSlide[] {
-  const byHanzi = new Map(existingSlides.map((s) => [s.hanzi, s]));
+  const key = (item: { hanzi: string; pinyin?: string }) => item.hanzi + ':' + pinyinReadingKey(item.pinyin || '');
+  const byReading = new Map(existingSlides.map(s => [key(s), s]));
   return items.map((item, idx) => {
-    const matched = byHanzi.get(item.hanzi);
+    const matched = byReading.get(key(item));
     if (matched) return matched;
     return {
-      id: `nb-slide-${idx + 1}-${item.hanzi}`,
+      id: 'nb-slide-' + key(item),
       index: idx + 1,
       hanzi: item.hanzi,
       pinyin: item.pinyin || '',

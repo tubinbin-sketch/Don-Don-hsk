@@ -7,7 +7,8 @@ import { dailyPictureIndex, PICTURE_TOPICS, PICTURE_WORDS } from '../../data/pic
 import { PictureQuiz } from './PictureQuiz';
 import { usePictureNavigation } from './usePictureNavigation';
 import type { VocabSlide } from '../../data/chineseData';
-import { quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
+import { flashcardPath } from '../../utils/flashcardLink';
+import { findSrsRecordForHanzi, quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
 import { speakChinese } from '../../utils/speech';
 import { ProgressiveImage } from '../ProgressiveImage';
@@ -41,13 +42,14 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
     const frame = requestAnimationFrame(() => reader.current?.scrollIntoView({ block: 'start', behavior: 'instant' }));
     return () => cancelAnimationFrame(frame);
   }, [restorePosition]);
-  const [saved, setSaved] = useState(() => new Set(Object.values(loadStoredSrsRecords(slides)).map(record => record.hanzi)));
+  const [records, setRecords] = useState(() => loadStoredSrsRecords(slides));
   const [ready, setReady] = useState<typeof cards[number] | null>(null);
   const [retained, setRetained] = useState<typeof cards[number] | null>(null);
   const revealed = params.get('nghia') === '1';
   const { onKeyDown, swipe } = usePictureNavigation(move);
   const meaningId = useId();
   const card = cards[index];
+  const saved = card && findSrsRecordForHanzi(card.word, slides, records, undefined, card.pinyin);
   const previous = retained !== card ? retained : null;
 
   function showCard(name: string, start: number, showMeaning = false) {
@@ -74,13 +76,13 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
   }
 
   function saveCard() {
-    if (!onAddSlides || saved.has(card.word)) return;
+    if (!onAddSlides || saved) return;
     const result = quickAddWordToPersonalFlashcards({
       hanzi: card.word, pinyin: card.pinyin, meaning: card.meaning, hskLevel: slides.find(s => s.hanzi === card.word)?.hskLevel || 'Học qua tranh',
       sourceLabel: 'Học qua tranh',
       exampleHanzi: card.example.hanzi, examplePinyin: card.example.pinyin, exampleMeaning: card.example.meaning,
     }, slides, onAddSlides);
-    if (result.slide) setSaved(prev => new Set(prev).add(card.word));
+    if (result.slide) setRecords(loadStoredSrsRecords(slides));
   }
 
   return (
@@ -147,7 +149,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
           <div className="picture-word-copy" aria-live="polite" aria-atomic="true">
             <div className="picture-pronunciation">
               <p lang="zh-Hans" className="picture-word-hanzi font-hanzi">{card.word}</p>
-              <button type="button" aria-label={`Nghe phát âm ${card.word}`} onClick={() => speakChinese(card.word)}>
+              <button type="button" aria-label={`Nghe phát âm ${card.word}`} onClick={() => speakChinese(card.word, undefined, card.pinyin)}>
                 <Volume2 size={21} />
               </button>
             </div>
@@ -167,8 +169,8 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
               {revealed ? <EyeOff size={17} /> : <Eye size={17} />}
               {revealed ? 'Ẩn nghĩa' : 'Xem nghĩa'}
             </button>
-            {onAddSlides && (saved.has(card.word) ? (
-              <Link className="picture-review" onClick={rememberCard} to={`/flashcard?tu=${encodeURIComponent(card.word)}`}>
+            {onAddSlides && (saved ? (
+              <Link className="picture-review" onClick={rememberCard} to={flashcardPath(card.word, card.pinyin)}>
                 <Check size={16}/> Đã lưu · Ôn ngay
               </Link>
             ) : (

@@ -9,6 +9,7 @@ import {
 } from './hskStudyHelpers';
 import type { DailyQuestState } from './storageService';
 
+import { pinyinReadingKey } from './pinyinSyllables';
 import { buildStableWordId, normalizeNumericPinyin } from './dictionaryV2Types';
 
 export type UnifiedMasteryStage = 'unseen' | 'learning' | 'due' | 'mastered';
@@ -86,55 +87,54 @@ export function getCanonicalHanzi(hanzi: string): string {
   return normalizeTraditionalToSimplified((hanzi || '').trim()).replace(/\s+/g, '');
 }
 
-/**
- * Tìm bản ghi SRS của một từ vựng bất kể trước đó được lưu theo `slideId`,
- * khóa ổn định `${giản thể}|${pinyin số}`, `openquiz-video-*`, `shadow-srs-*` hay `word:*`
- * để tránh trùng lặp.
- */
+// A legacy record may have no pinyin. A dictionary ID still identifies its
+// reading, even when an older client overwrote the display pinyin on re-save.
+function readingOf(id?: string, pinyin = '') {
+  return pinyinReadingKey(id?.includes('|') ? id.split('|')[1] : pinyin);
+}
+
+function findDeckSlide(canonical: string, slides: VocabSlide[], reading: string) {
+  return slides.find(slide => getCanonicalHanzi(slide.hanzi) === canonical &&
+    (!reading || readingOf(slide.id, slide.pinyin) === reading)) ?? null;
+}
+
 export function findSrsRecordForHanzi(
   hanzi: string,
   slides: VocabSlide[],
   srsRecords: Record<string, SrsWordRecord>,
-  stableWordId?: string
+  stableWordId?: string,
+  pinyin?: string
 ): SrsWordRecord | null {
   const canonical = getCanonicalHanzi(hanzi);
   if (!canonical) return null;
-
-  if (stableWordId && srsRecords[stableWordId]) {
-    return srsRecords[stableWordId];
+  const reading = readingOf(stableWordId, pinyin);
+  const slide = findDeckSlide(canonical, slides, reading);
+  // Prefer the key actually used by the review queue. Old imports can have a
+  // different key from the dictionary, or no associated slide yet.
+  for (const id of [slide?.id, stableWordId, getCanonicalWordId(canonical)]) {
+    if (!id || !Object.hasOwn(srsRecords, id)) continue;
+    const record = srsRecords[id];
+    const stored = readingOf(id, record.pinyin);
+    if (!reading || stored === reading || (!stored && id === slide?.id)) return record;
   }
-
-  const matchingSlide = slides.find((s) => getCanonicalHanzi(s.hanzi) === canonical);
-  if (matchingSlide && srsRecords[matchingSlide.id]) {
-    return srsRecords[matchingSlide.id];
-  }
-
-  const canonicalKey = getCanonicalWordId(canonical);
-  if (srsRecords[canonicalKey]) {
-    return srsRecords[canonicalKey];
-  }
-
   for (const [key, record] of Object.entries(srsRecords)) {
-    if (key.startsWith(`${canonical}|`) || getCanonicalHanzi(record.hanzi) === canonical) {
-      return record;
-    }
+    if (getCanonicalHanzi(record.hanzi) !== canonical) continue;
+    if (!reading || readingOf(key, record.pinyin) === reading) return record;
   }
   return null;
 }
 
-/**
- * Trả về trạng thái học tập thống nhất của một từ vựng từ mọi phân hệ.
- */
 export function getWordLearningStatus(
   hanzi: string,
   slides: VocabSlide[],
   srsRecords: Record<string, SrsWordRecord>,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  pinyin?: string
 ): UnifiedWordStatus {
   const canonicalHanzi = getCanonicalHanzi(hanzi);
   const wordId = getCanonicalWordId(canonicalHanzi);
-  const deckSlide = slides.find((s) => getCanonicalHanzi(s.hanzi) === canonicalHanzi) || null;
-  const srsRecord = findSrsRecordForHanzi(canonicalHanzi, slides, srsRecords);
+  const deckSlide = findDeckSlide(canonicalHanzi, slides, readingOf(undefined, pinyin));
+  const srsRecord = findSrsRecordForHanzi(canonicalHanzi, slides, srsRecords, undefined, pinyin);
 
   const inDeck = Boolean(deckSlide);
   const learned = Boolean(deckSlide?.learned);
@@ -199,7 +199,10 @@ export function quickAddWordToPersonalFlashcards(
     return { slide: null, alreadyInDeck: false, alreadyInSrs: false, srsKey: '' };
   }
 
-  const existingSlide = slides.find((s) => getCanonicalHanzi(s.hanzi) === canonicalHanzi) || null;
+  const stableId = input.wordId?.trim() ||
+    (input.numericPinyin ? buildStableWordId(canonicalHanzi, input.numericPinyin) : '');
+  const reading = readingOf(stableId, input.pinyin);
+  const existingSlide = findDeckSlide(canonicalHanzi, slides, reading);
   const slideToUse =
     existingSlide ||
     createCustomVocabSlide(
@@ -217,22 +220,20 @@ export function quickAddWordToPersonalFlashcards(
       slides.length + 1
     );
 
-  const stableId =
-    input.wordId?.trim() ||
-    (input.numericPinyin ? buildStableWordId(canonicalHanzi, input.numericPinyin) : '');
-  if (!existingSlide && slideToUse && onAddSlides) {
+  if (!existingSlide && slideToUse) {
     // The review queue looks up records by slide ID, including words from the extended dictionary.
     if (stableId) slideToUse.id = stableId;
-    onAddSlides([slideToUse]);
+    onAddSlides?.([slideToUse]);
   }
   const srsRecords = loadStoredSrsRecords(slides, studentScope);
-  const existingSrs = findSrsRecordForHanzi(canonicalHanzi, slides, srsRecords, stableId || undefined);
+  const existingSrs = findSrsRecordForHanzi(canonicalHanzi, slides, srsRecords, stableId || undefined, input.pinyin);
   // Ưu tiên khóa slide bài học đang có; nếu là từ thêm từ Từ điển v2 có `wordId` ổn định thì dùng `wordId`
   const srsKey =
     existingSlide?.id ||
     stableId ||
-    slideToUse?.id ||
+    (onAddSlides && slideToUse?.id) ||
     existingSrs?.slideId ||
+    slideToUse?.id ||
     getCanonicalWordId(canonicalHanzi);
 
   // Loại bỏ khóa trùng cũ nếu từ trước đây được lưu bằng khóa tạm (`shadow-srs-*` / `openquiz-video-*`)
@@ -241,6 +242,7 @@ export function quickAddWordToPersonalFlashcards(
   }
 
   srsRecords[srsKey] = {
+    ...existingSrs,
     slideId: srsKey,
     hanzi: canonicalHanzi,
     pinyin: input.pinyin || slideToUse?.pinyin || existingSrs?.pinyin || '',
@@ -252,7 +254,7 @@ export function quickAddWordToPersonalFlashcards(
     reviewCount: existingSrs?.reviewCount || 0,
     inMistakeBook: existingSrs?.inMistakeBook ?? false,
     nextReviewTimestamp: existingSrs?.nextReviewTimestamp ?? nowMs,
-    updatedAt: input.sourceLabel || 'Thêm nhanh từ Từ điển',
+    updatedAt: existingSrs?.updatedAt || input.sourceLabel || 'Thêm nhanh từ Từ điển',
   };
 
   saveStoredSrsRecords(srsRecords, studentScope);

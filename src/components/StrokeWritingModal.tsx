@@ -33,7 +33,7 @@ export function StrokeWritingModal({ slide, initialIndex = 0, onClose, onToggleL
             </span>
           </h2>
           <button type="button" className="study-icon text-primary-text"
-            aria-label={`Nghe từ ${slide.hanzi}`} onClick={() => speakChinese(slide.hanzi, speechRate)}>
+            aria-label={`Nghe từ ${slide.hanzi}`} onClick={() => speakChinese(slide.hanzi, speechRate, slide.pinyin)}>
             <Volume2 aria-hidden="true" size={21} />
           </button>
           <button type="button" data-autofocus="true" className="study-icon" onClick={onClose} aria-label="Đóng cửa sổ tập viết">

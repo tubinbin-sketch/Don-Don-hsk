@@ -3,18 +3,18 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { TodayPlanCard } from './TodayPlanCard';
+import { StudyShortcuts, TodayPlanCard } from './TodayPlanCard';
 
 function render(hasMistakes: boolean, dueCount: number) {
   const quest = { title: '', subtitle: '', xpReward: 5, completed: false, current: 0 };
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(TodayPlanCard, {
-    hasMistakes, dueCount, xp: 5, onOpen() {},
+    dueCount, xp: 5, onOpen() {},
     quests: [
       { ...quest, id: 'flashcard_10', target: 10 },
       { ...quest, id: 'writing_3', target: 3, current: 3, completed: true },
       { ...quest, id: 'shadowing_2', target: 2 },
     ],
-  })));
+  }), createElement(StudyShortcuts, { dueCount, hasMistakes })));
 }
 
 test('Lối tắt gia sư giữ nguyên số bài luyện, tiến độ và điểm thưởng', () => {

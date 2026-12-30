@@ -5,6 +5,8 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { batchClay } from './batchClay';
+import { modelBudget } from './modelBudget';
+import type { Place } from '../home/dialogueScenes';
 import { bindActor, type Reaction } from './actor';
 import { prepareWelcome, prepareClassroom } from './diorama';
 import { bindClassroom, bindWelcome } from './gestures';
@@ -37,16 +39,17 @@ const disposeModel = (model: Group) => {
 // The exported models are local, untextured meshes. No render loop runs while idle.
 export async function createStage(
   canvas: HTMLCanvasElement, context: WebGL2RenderingContext, file: ToyFile,
-  signal: AbortSignal, onFirstDraw: () => void,
+  signal: AbortSignal, onFirstDraw: () => void, setting?: Place,
 ) {
-  const response = await fetch('/models/' + file + '.glb', { signal });
+  const [response, station] = await Promise.all([
+    fetch('/models/' + file + '.glb', { signal }),
+    setting ? import('./lessonSetting') : null,
+  ]);
   if (!response.ok) throw new Error('Model unavailable');
   const { scene: model } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
   if (signal.aborted) { disposeModel(model); return; }
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  const weak = navigator.hardwareConcurrency <= 4 || (memory != null && memory <= 4)
-    || window.innerWidth < 600 || (canvas.clientWidth > 0 && canvas.clientWidth < 200);
-  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const weak = modelBudget(navigator, window.innerWidth).lite || (canvas.clientWidth > 0 && canvas.clientWidth < 200);
+  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: !weak });
   const scene = new Scene();
   const camera = new OrthographicCamera(-3, 3, 3, -3, .01, 60);
   camera.position.z = 14;
@@ -64,7 +67,7 @@ export async function createStage(
   const react = hero ? bindWelcome(model, prepareWelcome(model)) : room ? bindClassroom(model) : null;
   const optimized = new Map<Object3D, ReturnType<typeof bindActor>>();
   let express: ReturnType<typeof bindActor>;
-  const pitch = hero ? .15 : room ? .36 : file === 'cities' ? .32 : file === 'medals' ? .04 : .19;
+  const pitch = setting ? .16 : hero ? .15 : room ? .36 : file === 'cities' ? .32 : file === 'medals' ? .04 : .19;
   pivot.rotation.x = pitch;
   const key = new DirectionalLight(0xfff0d9, 2.08);
   key.position.set(-4, 7, 5);
@@ -92,7 +95,7 @@ export async function createStage(
   const ray = new Raycaster();
   // Keep occlusion accurate, even with a desk ornament or a hidden avatar.
   function pick(x: number, y: number): SceneWord | undefined {
-    if (!visible || !drawn || (!hero && !room)) return;
+    if (!visible || !drawn || (!hero && !room && !setting)) return;
     const meshes: Mesh[] = [];
     model.traverseVisible(node => { if (node instanceof Mesh) meshes.push(node); });
     ray.setFromCamera(new Vector2(x, y), camera);
@@ -178,7 +181,7 @@ export async function createStage(
     react?.(pose.focusWord, phase, lookX, lookY);
     if (actor) {
       express?.(pose.reaction, phase);
-      const lift = pose.reaction && express ? 0 : Math.sin(phase);
+      const lift = setting || (pose.reaction && express) ? 0 : Math.sin(phase);
       pivot.rotation.x = pitch + .16 * lift * Math.sin(phase * 3);
       pivot.rotation.z = .09 * lift;
       turn.rotation.y += .19 * lift;
@@ -239,7 +242,7 @@ export async function createStage(
     },
     pick,
     pose(next: Pose) {
-      if ((hero || room) && next.focusWord !== pose.focusWord) {
+      if ((hero || room || setting) && next.focusWord !== pose.focusWord) {
         // Only the baked materials are unique to one object in the lesson.
         // Shared source materials (e.g. the eyes) retain their original colour.
         model.traverse(node => {
@@ -269,6 +272,7 @@ export async function createStage(
         if (!optimized.has(selected)) {
           const rig = actor ? bindActor(selected) : undefined;
           if (!rig) batchClay(selected);
+          if (setting && station && actor) selected.add(station.buildSetting(setting));
           optimized.set(selected, rig);
         }
         express = optimized.get(selected);
@@ -280,8 +284,8 @@ export async function createStage(
         const bounds = new Box3().setFromObject(selected, true);
         model.position.copy(bounds.getCenter(new Vector3())).negate();
         const dim = bounds.getSize(new Vector3());
-        spanX = Math.hypot(dim.x, dim.z) * 1.05;
-        spanY = (dim.y + Math.sin(pitch) * Math.max(dim.x, dim.z)) * 1.11;
+        spanX = Math.hypot(dim.x, dim.z) * (setting ? .99 : 1.05);
+        spanY = (dim.y + Math.sin(pitch) * Math.max(dim.x, dim.z)) * (setting ? 1.02 : 1.11);
         pivot.rotation.x = pitch;
       }
       const resize = pose.item !== next.item || !drawn;

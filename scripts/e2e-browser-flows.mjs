@@ -1112,6 +1112,76 @@ async function runE2EFlows() {
     assert.equal(await lab.locator('.tone-word b').innerText(), missedChar);
     console.log('   ✓ Luyện thanh điệu không lộ đáp án và chỉ ôn lại câu sai.');
 
+    // Full daily flow in a disposable guest profile. Skipping an audio
+    // exercise must not block a learner on a silent device or award credit.
+    const daily = await browser.newPage({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block' });
+    daily.on('pageerror', error => pageErrors.push(error.message));
+    try {
+      const id = name => daily.getByTestId(name);
+      const aiRequests = [];
+      daily.on('request', req => { if (req.url().includes('/api/binbin/chat')) aiRequests.push(req.url()); });
+      await daily.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+      await id('home-day-plan').click();
+      await id('day-plan').getByText('Luyện theo trình độ HSK 1').waitFor();
+      await id('day-plan').locator('select').selectOption('15');
+      await id('day-plan').getByText('Luyện theo trình độ HSK 1').waitFor();
+      await daily.keyboard.press('Escape');
+      await id('day-plan').waitFor({ state: 'hidden' });
+      await id('home-banner-cta-btn').click();
+      await id('daily-session').waitFor();
+      assert.equal(await daily.locator('.daily-stages li').count(), 5);
+      for (let i = 0; i < 3; i++) {
+        assert.equal(await daily.locator('.sound-answers button:enabled').count(), 0);
+        await daily.getByRole('button', { name: 'Bỏ qua câu nghe' }).click();
+      }
+      const pick = id('daily-choices').locator('button').first();
+      await pick.click();
+      await id('word-next').waitFor();
+      await daily.reload({ waitUntil: 'domcontentloaded' });
+      await daily.locator('.daily-counter').filter({ hasText: 'Câu 2/4' }).waitFor();
+      await id('home-back').click();
+      await daily.locator('.canal-copy').filter({ hasText: 'Câu 2/4' }).waitFor();
+      await id('home-banner-cta-btn').click();
+      for (let i = 0; i < 3; i++) {
+        await pick.click();
+        await id('word-next').click();
+      }
+      await id('writing-next').click();
+      await daily.locator('.dialogue-lesson select').selectOption('2');
+      await daily.locator('.dialogue-words button').filter({ hasText: '苹果' }).click();
+      await daily.locator('.dialogue-visual [role=status]').filter({ hasText: 'píngguǒ' }).waitFor();
+      for (let i = 0; i < 2; i++) {
+        await id('dialogue-choices').locator('button').first().click();
+        await id('dialogue-next').click();
+      }
+      for (let i = 0; i < 3; i++) {
+        await pick.click();
+        await id('word-next').click();
+      }
+      await id('daily-finish').getByText(/bỏ qua 3 lượt/i).waitFor();
+      await id('home-back').click();
+      await id('home-banner-cta-btn').filter({ hasText: 'Xem kết quả' }).waitFor();
+      await daily.goto(BASE_URL + '/?muc=gia-su', { waitUntil: 'domcontentloaded' });
+      assert.equal(await id('personal-tutor').locator('header select').inputValue(), '1');
+      await id('home-back').click();
+      await id('home-progress-link').click();
+      const examPlan = id('exam-plan');
+      await examPlan.getByRole('button', { name: 'Đặt ngày thi' }).click();
+      await examPlan.locator('select').selectOption('3');
+      await examPlan.locator('input[type=date]').fill('2098-03-10');
+      await examPlan.getByRole('button', { name: 'Lưu lịch' }).click();
+      await examPlan.getByText(/10\/03\/2098/).waitFor();
+      await daily.reload({ waitUntil: 'domcontentloaded' });
+      await examPlan.getByRole('button', { name: 'Đổi lịch' }).click();
+      await examPlan.getByRole('button', { name: 'Gỡ ngày thi' }).click();
+      await examPlan.getByRole('button', { name: 'Đặt ngày thi' }).waitFor();
+      assert.deepEqual(aiRequests, []);
+      assert.equal(await daily.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      console.log('   ✓ Trang chủ, buổi học năm phần, khôi phục khi tải lại, hội thoại mẫu và lịch thi.');
+    } finally {
+      await daily.close();
+    }
+
     // A fresh browser checks the guest defaults independently of the classroom session.
     const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     guest.on('pageerror', error => pageErrors.push(error.message));

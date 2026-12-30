@@ -215,3 +215,14 @@ test('tutor and vocabulary routes enforce access on every request with a mocked 
     assert.equal(count, 2);
   });
 });
+
+test('Tutor accepts only a contextual reading confirmed for this exact character', () => {
+  const input = { ...exercise, target: '好', reading: 'hào', sentence: '我的爱好是看书。' };
+  const valid = validateAndSanitizeBinBinChatPayload({ ...request, prompt: JSON.stringify(input) });
+  assert.ok(valid.ok);
+  assert.match(valid.data.structuredTurnText, /hào/);
+  for (const reading of ['xíng','free text','hao4',false,null,['hào']]) {
+    const invalid = validateAndSanitizeBinBinChatPayload({ ...request, prompt: JSON.stringify({ ...input, reading }) });
+    assert.equal(invalid.ok, false);
+  }
+});

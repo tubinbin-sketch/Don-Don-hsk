@@ -24,9 +24,13 @@ export function ConversationPractice({ stop }: { stop?: () => void }) {
   </>;
 }
 
-function Conversation() {
+export function Conversation({ situation, level: requestedLevel, onReply }: {
+  situation?: readonly [name: string, question: string, pinyin: string, meaning: string];
+  level?: number;
+  onReply?: () => void;
+} = {}) {
   const { plan } = useJourney();
-  const level = plan?.level || loadUserLearningProfile().targetHskLevel;
+  const level = requestedLevel || plan?.level || loadUserLearningProfile().targetHskLevel;
   const [topic, select] = useState(0);
   const [text, draft] = useState('');
   const [pending, wait] = useState(false);
@@ -35,7 +39,7 @@ function Conversation() {
   const [turns, setTurns] = useState<{ input: string; reply: BinBinReply }[]>([]);
   const stop = useRef<() => void>(undefined);
   const current = turns.at(-1)?.reply;
-  const [name, first, reading, translation] = topics[topic];
+  const [name, first, reading, translation] = situation ?? topics[topic];
   const question = current?.chinesePhrase || first;
   useEffect(() => () => { stop.current?.(); cancelChineseSpeech(); }, []);
   const busy = pending || listening;
@@ -58,17 +62,19 @@ function Conversation() {
       history.push({ role: 'user', text: row.input }, { role: 'model', text: row.reply.chinesePhrase });
     }
     try {
+      const owner = currentFirebaseUid();
       const reply = await askDonDonAssistant('conversation', 'HSK ' + level + ' · ' + name + '\n' + question + '\n' + text.trim(), null, null, history);
+      if (owner !== currentFirebaseUid()) return;
       if (reply.usedOfflineFallback) { warn(reply.fallbackNotice || reply.replyText); return; }
-      setTurns([...turns, { input: text.trim(), reply }]); draft('');
+      setTurns([...turns, { input: text.trim(), reply }]); draft(''); onReply?.();
     } catch { warn('Chưa gửi được. Câu bạn vừa nhập vẫn được giữ lại.'); }
     finally { wait(false); }
   }
   return <div className="tutor-talk">
-    <label>HSK {level} · Chủ đề <select aria-label="Chủ đề hội thoại" value={topic} disabled={busy}
+    {!situation && <label>HSK {level} · Chủ đề <select aria-label="Chủ đề hội thoại" value={topic} disabled={busy}
       onChange={e => { cancelChineseSpeech(); select(Number(e.target.value)); setTurns([]); draft(''); warn(''); }}>
       {topics.map(([title], i) => <option key={title} value={i}>{title}</option>)}
-    </select></label>
+    </select></label>}
     {turns.length > 0 && <details><summary>Xem lại {turns.length} lượt nói</summary>
       {turns.map(({ input, reply }, i) => <div key={i}><p lang="zh-Hans">{i ? turns[i - 1].reply.chinesePhrase : first}</p>
         <strong lang="zh-Hans">{input}</strong><p>{reply.replyText}</p></div>)}</details>}
@@ -86,6 +92,6 @@ function Conversation() {
       </div>
     </form>
     {error && <p role="alert">{error}</p>}
-    <small>Khi gửi, AI nhận câu của bạn và tối đa 3 lượt trước. Phản hồi có thể có sai sót.</small>
+    <small>Khi bạn bấm gửi, AI nhận câu trả lời, chủ đề, cấp HSK và tối đa 3 lượt trước. Đừng nhập thông tin cá nhân. Phản hồi có thể có sai sót.</small>
   </div>;
 }

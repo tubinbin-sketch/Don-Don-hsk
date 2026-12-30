@@ -5,7 +5,7 @@ import { ModelDialog } from '../toys/ModelDialog';
 import { cities } from '../toys/collection';
 import { dayPlan } from '../../utils/dayPlan';
 import { loadActivityTimes } from '../../utils/studyTime';
-import { loadUserLearningProfile, saveUserLearningProfile } from '../../utils/learningRecommendationEngine';
+import { DEFAULT_LEARNING_PROFILE, loadUserLearningProfile, saveUserLearningProfile, type UserLearningProfile } from '../../utils/learningRecommendationEngine';
 import { readTutorProgress } from '../../utils/tutorProgress';
 import { tutorPlan } from '../../utils/tutorCoach';
 
@@ -36,7 +36,12 @@ export function DayPlan({ goal, minutes, level, focus, due, close }: Props) {
           const n = Number(event.target.value);
           const option = ([5,10,15,20,30,45,60] as const).find(v => v === n);
           if (option) {
-            saveUserLearningProfile({ dailyGoalMinutes: option });
+            const profile = loadUserLearningProfile();
+            saveUserLearningProfile({
+              dailyGoalMinutes: option,
+              targetHskLevel: profile.updatedAt === DEFAULT_LEARNING_PROFILE.updatedAt
+                ? selected as UserLearningProfile['targetHskLevel'] : profile.targetHskLevel,
+            });
             setError(loadUserLearningProfile().dailyGoalMinutes !== option);
           }
         }}>
@@ -52,6 +57,9 @@ export function DayPlan({ goal, minutes, level, focus, due, close }: Props) {
           <b>{remaining} phút</b><ArrowRight size={16}/>
         </Link>;
       })}
+      <Link className="day-quick" to="/?muc=buoi-hoc" replace>
+        <BookOpen size={19}/><span><strong>Buổi học 15 phút</strong><small>Luyện âm, ôn từ, viết, hội thoại và kiểm tra</small></span><ArrowRight size={16}/>
+      </Link>
       {rows.length > 0 && <Link className="day-quick" to="/?muc=gia-su&on=nghe" replace>
         <Headphones size={19}/><span><strong>Nghe nhanh</strong><small>Ôn tối đa 3 từ · khoảng 1 phút</small></span><ArrowRight size={16}/>
       </Link>}

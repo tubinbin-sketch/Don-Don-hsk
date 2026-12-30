@@ -25,6 +25,9 @@ import {
   recordFlashcardReview,
   recordStudyActivity,
 } from '../hskStudyHelpers';
+import { loadStoredSrsRecords, saveStoredSrsRecords, mergeRemoteFirestoreSrsIntoLocal } from '../hskStudyHelpers';
+import { repairAndUpgradeSlide } from '../chineseEngine';
+import { requestedFlashcard, flashcardPath } from '../flashcardLink';
 import { loadDailyQuests } from '../storageService';
 
 class MemoryStorage {
@@ -156,10 +159,52 @@ describe('Unified Vocabulary & Quick Add to Flashcards', () => {
     assert.equal(unseen.inFlashcards, false);
   });
 
+  it('keeps homographs separate in search, review, links, reload and remote undo', (t) => {
+    if (typeof window === 'undefined') {
+      Object.defineProperty(globalThis, 'window', { value: { localStorage, dispatchEvent: () => true }, configurable: true });
+      t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+    }
+    const deck: VocabSlide[] = [];
+    const append = (batch: VocabSlide[]) => { deck.push(...batch); };
+    const scope = 'HV-TONES';
+    for (const [hanzi, first, second] of [
+      ['好', ['hao3', 'hǎo', 'tốt'], ['hao4', 'hào', 'thích']],
+      ['行', ['xing2', 'xíng', 'được'], ['hang2', 'háng', 'hàng']],
+    ] as const) {
+      const input = ([numericPinyin, pinyin, meaning]: readonly string[]) => ({ hanzi, numericPinyin, pinyin, meaning });
+      const a = quickAddWordToPersonalFlashcards(input(first), deck, append, scope, 45);
+      const records = loadStoredSrsRecords(deck, scope);
+      const progress = { ...records[a.srsKey], easeFactor: 2.16, lapses: 2, reviewCount: 12, inMistakeBook: true };
+      records[a.srsKey] = progress;
+      saveStoredSrsRecords(records, scope);
+      assert.equal(getWordLearningStatus(hanzi, deck, records, 50, second[1]).stage, 'unseen');
+      const b = quickAddWordToPersonalFlashcards(input(second), deck, append, scope, 70);
+      assert.notEqual(a.srsKey, b.srsKey);
+      assert.equal(b.alreadyInDeck || b.alreadyInSrs, false);
+      const duplicate = quickAddWordToPersonalFlashcards({ hanzi, pinyin: first[1] }, deck, append, scope, 80);
+      assert.equal(duplicate.srsKey, a.srsKey);
+      const after = loadStoredSrsRecords(deck, scope);
+      assert.deepEqual(after[a.srsKey], progress);
+      assert.equal(after[b.srsKey].reviewCount, 0);
+      const reloaded = deck.map(repairAndUpgradeSlide);
+      const params = new URL(flashcardPath(hanzi, second[1]), 'https://local.test').searchParams;
+      const requested = requestedFlashcard(params, reloaded);
+      assert.ok(requested);
+      assert.equal(requested.pinyin, second[1]);
+      assert.equal(requested.meaning, second[2]);
+      assert.equal(getWordLearningStatus(hanzi, reloaded, after, 75, second[0]).inMistakeBook, false);
+      const undo = { wordId: a.srsKey, hanzi, learned: false, intervalDays: 0, easeFactor: 2.5, repetitions: 0, dueAt: 0 };
+      const remaining = mergeRemoteFirestoreSrsIntoLocal([requested], { id: undo }, scope);
+      assert.deepEqual(remaining[b.srsKey], after[b.srsKey]);
+      assert.equal(remaining[a.srsKey], undefined);
+    }
+    assert.equal(deck.length, 4);
+  });
+
   it('quickAddWordToPersonalFlashcards adds a new word once and deduplicates repeat clicks', (t) => {
     // Exercise browser persistence instead of the stateless server fallback.
     if (typeof window === 'undefined') {
-      Object.defineProperty(globalThis, 'window', { value: { localStorage }, configurable: true });
+      Object.defineProperty(globalThis, 'window', { value: { localStorage, dispatchEvent: () => true }, configurable: true });
       t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
     }
     let deck = [...SAMPLE_SLIDES];

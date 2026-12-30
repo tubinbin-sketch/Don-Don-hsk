@@ -424,7 +424,7 @@ export function WordDetailCard({
             <p className="text-ink-muted pb-2">{toneHint.explanationVi}</p>
           </details>
         )}
-        <WordComparison word={canonicalHanzi} onAnalyze={onAnalyze}/>
+        <WordComparison key={canonicalHanzi} word={canonicalHanzi} reading={entry.pinyin} onAnalyze={onAnalyze}/>
       </section>
 
       {/* 5. Word Learning Action System: 1 chạm Nghe, Luyện viết, Luyện nói, Lưu nhanh Flashcard, Kiểm tra SRS */}

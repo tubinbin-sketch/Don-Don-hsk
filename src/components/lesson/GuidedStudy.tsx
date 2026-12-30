@@ -76,7 +76,7 @@ function GuidedWord({ word, words, exit, next, rate, children, focused, focusBut
     setWrong(''); setHint(false); setListened(false); setStep(n);
   }
   const sound = (speed?: number) => {
-    speakChinese(word.hanzi, speed);
+    speakChinese(word.hanzi, speed, word.pinyin);
     if (step === 1) setListened(true);
   };
   const titles = ['Làm quen với từ mới', 'Bạn nghe thấy chữ nào?', 'Đọc từng âm', 'Viết theo thứ tự nét', 'Chọn nghĩa của từ'];

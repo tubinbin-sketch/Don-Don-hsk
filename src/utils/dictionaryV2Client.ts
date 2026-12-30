@@ -324,7 +324,7 @@ export class DictionaryV2Client {
   }
 
   /** Tra chính xác một từ theo chữ Hán (giản thể hoặc phồn thể), trả về bản tốt nhất. */
-  async lookupExactByHanzi(hanzi: string): Promise<DictEntry | null> {
+  async lookupExactByHanzi(hanzi: string, pinyin?: string): Promise<DictEntry | null> {
     const manifest = await this.getManifest();
     if (!manifest) return null;
     const raw = (hanzi || '').trim();
@@ -351,7 +351,9 @@ export class DictionaryV2Client {
     }
     if (refs.length === 0) return null;
     refs.sort((a, b) => b[1] - a[1]);
-    return this.getEntryByWordId(refs[0][0]);
+    const reading = pinyinReadingKey(pinyin || '');
+    const preferred = reading && refs.find(([id]) => pinyinReadingKey(id.split('|')[1] || '') === reading);
+    return this.getEntryByWordId((preferred || refs[0])[0]);
   }
 
   /**

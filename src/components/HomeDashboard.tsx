@@ -17,12 +17,12 @@ import { WelcomeCenter } from './home/WelcomeCenter';
 import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
 import { PictureWordCard } from './home/PictureWordCard';
-import { StudyWeek, TodayPlanCard } from './home/TodayPlanCard';
+import { StudyWeek, TodayPlanCard, StudyShortcuts, CityPreview } from './home/TodayPlanCard';
 import { DailyTipCard } from './home/DailyTipCard';
 import { StreakMilestoneCard } from './home/StreakMilestoneCard';
 import { buildLearningPath, findNextUnlearned } from '../utils/dashboardSummary';
 import { MobileDictSearch } from './home/MobileDictSearch';
-import { loadUserLearningProfile } from '../utils/learningRecommendationEngine';
+import { DEFAULT_LEARNING_PROFILE, loadUserLearningProfile } from '../utils/learningRecommendationEngine';
 import { STUDY_TIME_EVENT, studyMinutesToday } from '../utils/studyTime';
 import {
   DAILY_QUESTS_EVENT,
@@ -54,8 +54,16 @@ import {
 import { HskMasteryHeatmap } from './HskMasteryHeatmap';
 import { DailyHanziCard } from './home/DailyHanziCard';
 
-import { resumeStep } from '../utils/guidedStudy';
+import { resumeStep, steps } from '../utils/guidedStudy';
 
+import { dueCardsByLevel } from '../utils/examPreparation';
+import { dailyRunKey, dailyStages, readRun, runActivities } from '../utils/dailyRun';
+import { readTutorProgress, tutorKey, tutorUpdated } from '../utils/tutorProgress';
+import { soundReview } from '../utils/soundReview';
+
+const ExamPlan = React.lazy(() => import('./home/ExamPlan'));
+const DailySession = React.lazy(() => import('./home/DailySession'));
+const DialogueStudio = React.lazy(() => import('./home/DialogueLesson'));
 const PersonalTutor = React.lazy(() => import('./tutor/PersonalTutor'));
 
 interface HomeDashboardProps {
@@ -127,7 +135,7 @@ export function HomeDashboard({
   onJoinClass,
 }: HomeDashboardProps) {
   const greetingName = displayGreetingName(userProfile.name, isSelfStudy);
-  const greeting = useMemo(() => greetingForNow(), []);
+  const greeting = greetingForNow();
   const latestAssignment = useAppStoreSelector((st) => st.latestAssignment);
   const activeAssignment = useMemo(
     () => latestAssignment || getStoredAssignment(),
@@ -139,7 +147,10 @@ export function HomeDashboard({
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
 
   const [params, setParams] = useSearchParams();
-  const view = params.has('tranh') ? 'pictures' : params.get('muc') === 'gia-su' ? 'tutor' : params.get('muc') === 'tien-do' ? 'progress' : 'today';
+  const section = params.get('muc');
+  const view = params.has('tranh') ? 'pictures'
+    : section === 'buoi-hoc' ? 'daily' : section === 'hoi-thoai' ? 'dialogue'
+    : section === 'gia-su' ? 'tutor' : section === 'tien-do' ? 'progress' : 'today';
   const previousView = React.useRef(view);
   useSectionAnchor('meo-hoc', view === 'pictures');
   // These views share a route. Changing cards inside the reader must not reset scroll.
@@ -166,13 +177,28 @@ export function HomeDashboard({
     const syncSrs = () =>
       setSrsRecords(loadStoredSrsRecords(slides));
     const syncDaily = () => setDailyProgress(getDailyStudyProgress(slides));
+    syncDaily();
+    const refreshDay = () => {
+      if (getLocalDayKey() !== dailyProgress.todayDate) syncDaily();
+    };
+    const refreshStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === dailyRunKey() || e.key === tutorKey() || e.key.includes('daily_study_progress')) syncDaily();
+    };
+    const timer = window.setInterval(refreshDay, 60_000);
+    window.addEventListener('focus', refreshDay);
+    window.addEventListener('storage', refreshStorage);
+    window.addEventListener(tutorUpdated, syncDaily);
     window.addEventListener('hanu_srs_updated', syncSrs);
     window.addEventListener('hanu_daily_progress_updated', syncDaily);
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshDay);
+      window.removeEventListener('storage', refreshStorage);
+      window.removeEventListener(tutorUpdated, syncDaily);
       window.removeEventListener('hanu_srs_updated', syncSrs);
       window.removeEventListener('hanu_daily_progress_updated', syncDaily);
     };
-  }, [slides, userProfile.studentCode, userProfile.name]);
+  }, [slides, userProfile.uid, userProfile.studentCode, dailyProgress.todayDate]);
 
   // Hồ sơ học (giờ nhắc giữ chuỗi, mục tiêu phút) do người học chọn trong Cài đặt;
   // đổi ở tab khác cũng cập nhật.
@@ -180,13 +206,14 @@ export function HomeDashboard({
   const streakReminderHour = learningProfile.streakReminderHour;
   useEffect(() => {
     const sync = () => setLearningProfile(loadUserLearningProfile());
+    sync();
     window.addEventListener('dondon_learning_profile_updated', sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener('dondon_learning_profile_updated', sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [userProfile.uid, userProfile.studentCode]);
 
   // Phút học thật hôm nay (đo bởi StudyTimeTracker, không ước lượng).
   const [minutesToday, setMinutesToday] = useState(() => studyMinutesToday());
@@ -244,7 +271,7 @@ export function HomeDashboard({
       active = false;
       window.removeEventListener(DAILY_QUESTS_EVENT, handleQuestUpdate);
     };
-  }, [userProfile.uid, userProfile.studentCode]);
+  }, [userProfile.uid, userProfile.studentCode, dailyProgress.todayDate]);
 
   const currentIndex = slides[activeSlideIndex] ? activeSlideIndex : 0;
   const current = slides[currentIndex];
@@ -307,13 +334,28 @@ export function HomeDashboard({
     </Link>
   );
 
+  const tutorHistory = readTutorProgress();
+  const preferredLevel = tutorHistory.selected?.level ?? journey.plan?.level;
+  const level = preferredLevel ?? (learningProfile.updatedAt === DEFAULT_LEARNING_PROFILE.updatedAt
+    ? learningPath.currentLevel : null) ?? learningProfile.targetHskLevel;
+  if (view === 'daily' || view === 'dialogue') {
+    return <div className="overview overview-secondary" data-testid="home-dashboard">
+      {back}
+      <React.Suspense fallback={<p role="status">Đang chuẩn bị buổi học…</p>}>
+        {view === 'daily'
+          ? <DailySession key={dailyRunKey() + dailyProgress.todayDate} level={level} slides={slides} records={srsRecords}/>
+          : <DialogueStudio key={tutorKey()} level={level}/>}
+      </React.Suspense>
+    </div>;
+  }
+
   if (view === 'tutor') {
     return (
       <div className="overview overview-secondary" data-testid="home-dashboard">
         {back}
         <React.Suspense fallback={<p role="status">Đang chuẩn bị bài ôn…</p>}>
-          <PersonalTutor quick={params.get('on') === 'nghe'} slides={slides} records={srsRecords}
-            level={journey.plan?.level ?? learningProfile.targetHskLevel}
+          <PersonalTutor key={tutorKey()} quick={params.get('on') === 'nghe'} slides={slides} records={srsRecords}
+            level={level}
             focus={journey.plan?.focus ?? learningProfile.focusSkills[0] ?? 'vocabulary'} />
         </React.Suspense>
       </div>
@@ -347,6 +389,9 @@ export function HomeDashboard({
           <p>{dailyQuests.totalXp} XP tích lũy</p>
         </div>
         <PersonalPlan due={effectiveDueReviewCount} />
+        <React.Suspense fallback={null}>
+          <ExamPlan key={tutorKey()} today={dailyProgress.todayDate} level={level} dueByLevel={dueCardsByLevel(slides, srsRecords)}/>
+        </React.Suspense>
         <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-2" data-testid="home-progress-card">
           <LearningPathCard path={learningPath} next={resume} onPickSlide={onPickSlide} onOpenDictionary={onOpenDictionary}/>
           <SmartReviewCard dueCount={effectiveDueReviewCount} mistakes={mistakeList}
@@ -382,20 +427,43 @@ export function HomeDashboard({
 
   const pending = resumeStep(slides);
   const lesson = pending ? { slide: slides[pending.index], index: pending.index } : resume || (current ? { slide: current, index: currentIndex } : null);
-  const primaryAction = !lesson ? { label: 'Thêm từ mới', onClick: onOpenDictionary }
-    : !resume && !pending ? { label: 'Ôn lại bộ từ', onClick: onOpenFlashcard }
-    : { label: firstLesson && !pending ? 'Bắt đầu học' : pending ? 'Tiếp tục học' : 'Học tiếp', onClick: () => onPickSlide(lesson.index, true) };
+  const run = readRun(slides, dailyProgress.todayDate);
+  const stage = run ? runActivities(run) : null;
+  const dueSounds = soundReview(tutorHistory.sounds, dailyProgress.todayDate).due.length;
+  const openDaily = () => setParams({ muc: 'buoi-hoc' });
+  // A paused 15-minute session has a single resume button. A separate word
+  // exercise remains accessible on the "Từ đang học" card below.
+  const primaryAction = stage?.task && run?.results.length
+    ? { label: 'Học tiếp hôm nay', onClick: openDaily,
+        description: 'Phần ' + (stage.index + 1) + '/5 · ' + dailyStages[stage.index].title
+          + (stage.count > 1 ? ' · Câu ' + (stage.cursor + 1) + '/' + stage.count : '') }
+    : pending && lesson
+    ? { label: 'Học tiếp hôm nay', onClick: () => onPickSlide(lesson.index, true),
+        description: 'Tiếp tục bước ' + (pending.step + 1) + '/5 · ' + steps[pending.step] + ' với từ ' + lesson.slide.hanzi + '.' }
+    : !lesson
+    ? { label: 'Thêm từ mới', onClick: onOpenDictionary, description: 'Chọn từ đầu tiên để bắt đầu buổi học.' }
+    : stage && !stage.task
+    ? { label: 'Xem kết quả', description: 'Bạn đã kết thúc buổi học hôm nay.', onClick: openDaily }
+    : { label: firstLesson ? 'Bắt đầu học' : 'Học tiếp hôm nay', minutes: 15,
+        description: dueSounds ? 'Ôn lại ' + Math.min(dueSounds, 3) + ' âm bạn từng nhầm, rồi học từ mới.'
+          : effectiveDueReviewCount ? 'Có ' + effectiveDueReviewCount + ' từ đến hạn ôn. Cùng ôn lại nhé!'
+          : 'Cùng DonDon luyện nghe, nói và viết chữ Hán.',
+        onClick: openDaily };
 
   return (
     <div className="overview" data-testid="home-dashboard">
       <MobileDictSearch includeTeacher={userProfile.role === 'teacher'} />
       {params.get('muc') === 'ke-hoach' && <DayPlan goal={learningProfile.dailyGoalMinutes} minutes={minutesToday}
-        level={journey.plan?.level ?? learningProfile.targetHskLevel}
+        level={level}
         focus={journey.plan?.focus ?? learningProfile.focusSkills[0] ?? 'vocabulary'}
         due={effectiveDueReviewCount} close={() => setParams({}, { replace:true })}/>}
       <WelcomeCenter
         openPlan={() => setParams({ muc:'ke-hoach' }, { replace:true })}
         primaryAction={primaryAction}
+        activeDates={dailyProgress.activeDates}
+        today={dailyProgress.todayDate}
+        practiceWord={lesson ? () => onPickSlide(lesson.index, true) : undefined}
+        shortcuts={<StudyShortcuts dueCount={effectiveDueReviewCount} hasMistakes={mistakeList.length > 0}/>}
         stepIndex={pending?.step ?? (resume ? 0 : undefined)}
         greeting={greeting}
         name={isSignedIn || userProfile.name !== DEFAULT_SELF_STUDY_NAME ? greetingName : ''}
@@ -412,34 +480,35 @@ export function HomeDashboard({
         goalMinutes={learningProfile.dailyGoalMinutes}
         progressLink={
           <Link to="/?muc=tien-do" className="overview-progress" data-testid="home-progress-link" aria-label="Tiến độ học tập" title="Tiến độ học tập">
-            <ChartNoAxesColumn size={18} aria-hidden="true"/> <span>Tiến độ</span> <ChevronRight size={15} aria-hidden="true"/>
+            <ChartNoAxesColumn size={16} aria-hidden="true"/> <span>Tiến độ</span> <ChevronRight size={14} aria-hidden="true"/>
           </Link>
         }
-      />
+      >
+        {hasRealAssignment && (
+          <section data-testid="home-assignment-overview" className="overview-assignment" aria-label="Bài tập được giao">
+            <button type="button" onClick={onOpenHomework} data-testid="home-homework-btn">
+              <ClipboardList size={21}/>
+              <span>
+                <strong>{assignedTitle}</strong>
+                <small>{activeAssignment.teacherName && activeAssignment.teacherName + ' · '}{assignedCount} câu · {assignmentSubmitted
+                  ? 'Đã nộp' : activeAssignment.dueDate ? 'Hạn ' + formatDueDateVi(activeAssignment.dueDate) : 'Chưa nộp'}</small>
+              </span>
+              <span>{assignmentSubmitted ? 'Xem kết quả' : 'Làm bài'}</span><ChevronRight size={17}/>
+            </button>
+          </section>
+        )}
 
-      {hasRealAssignment && (
-        <section data-testid="home-assignment-overview" className="overview-assignment" aria-label="Bài tập được giao">
-          <button type="button" onClick={onOpenHomework} data-testid="home-homework-btn">
-            <ClipboardList size={21}/>
-            <span>
-              <strong>{assignedTitle}</strong>
-              <small>{activeAssignment.teacherName && activeAssignment.teacherName + ' · '}{assignedCount} câu · {assignmentSubmitted
-                ? 'Đã nộp' : activeAssignment.dueDate ? 'Hạn ' + formatDueDateVi(activeAssignment.dueDate) : 'Chưa nộp'}</small>
-            </span>
-            <span>{assignmentSubmitted ? 'Xem kết quả' : 'Làm bài'}</span><ChevronRight size={17}/>
-          </button>
-        </section>
-      )}
-
-      <div className="overview-today" data-testid="home-today-zone">
-        <TodayPlanCard hasMistakes={mistakeList.length > 0} quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
+        <TodayPlanCard quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
           onOpen={id => {
             if (id === 'flashcard_10') onOpenFlashcard();
             else if (id === 'writing_3') lesson ? onPracticeWriting(lesson.slide) : onContinueLesson();
             else onOpenShadowing();
           }}
         />
+      </WelcomeCenter>
+      <div className="overview-today" data-testid="home-today-zone">
         <PicturePreview />
+        <CityPreview level={level}/>
       </div>
       <nav className="overview-links" aria-label="Lớp học và giới thiệu">
         {!isSelfStudy && <button type="button" onClick={onOpenLeaderboard}><Trophy size={17}/>Xếp hạng</button>}

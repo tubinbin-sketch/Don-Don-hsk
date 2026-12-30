@@ -16,7 +16,7 @@ import {
   normalizeCacheKey,
   setCachedAiResponse,
 } from './geminiClientOptimizer';
-import { alignPinyinToChars } from './pinyinSyllables';
+import { alignPinyinToChars, pinyinReadingKey } from './pinyinSyllables';
 
 let firebaseTokenGetter: ((forceRefresh?: boolean) => Promise<string | null>) | null = null;
 let firebaseAppCheckGetter: (() => Promise<string | null>) | null = null;
@@ -1804,8 +1804,11 @@ export function parseQuickSlideInput(rawInput: string, nextIndex: number): Vocab
   if (!hanzi) return null;
 
   // 1. Check INITIAL_VOCAB_SLIDES or SMART_HANZI_DICTIONARY
-  const existingPreset = INITIAL_VOCAB_SLIDES.find((s) => s.hanzi === hanzi);
-  const dictEntry = SMART_HANZI_DICTIONARY[hanzi];
+  const reading = pinyinReadingKey(parts[1] || '');
+  const matches = (pinyin: string) => !reading || pinyinReadingKey(pinyin || '') === reading;
+  const existingPreset = INITIAL_VOCAB_SLIDES.find(s => s.hanzi === hanzi && matches(s.pinyin));
+  const candidate = SMART_HANZI_DICTIONARY[hanzi];
+  const dictEntry = candidate && matches(candidate.pinyin) ? candidate : undefined;
 
   // 2. Compose syllable-by-syllable Pinyin & Hán Việt from CHAR_META_DICTIONARY if not in word dict
   const charList = Array.from(hanzi);
@@ -1909,6 +1912,12 @@ export function repairAndUpgradeSlide(slide: VocabSlide): VocabSlide {
   }
   const dictEntry = SMART_HANZI_DICTIONARY[cleanHanzi];
   const presetEntry = INITIAL_VOCAB_SLIDES.find((s) => s.hanzi === cleanHanzi);
+
+  // A preset for 行 xíng must not silently replace a saved 行 háng on reload.
+  const presetReading = dictEntry?.pinyin || presetEntry?.pinyin;
+  if (presetReading && slide.pinyin && pinyinReadingKey(slide.pinyin) !== pinyinReadingKey(presetReading)) {
+    return slide;
+  }
 
   const hasMechanicalMeaning =
     slide.meaning.includes(' · ') || slide.meaning.startsWith('Từ vựng tiếng Trung:');

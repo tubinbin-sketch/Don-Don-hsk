@@ -1,3 +1,4 @@
+import { requestedFlashcard } from '../../utils/flashcardLink';
 import { WordModel } from '../toys/WordModel';
 import { useSearchParams } from 'react-router-dom';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -222,8 +223,7 @@ export function FlashcardReviewStudio({
 
   const [params] = useSearchParams();
   const [session, setSession] = useState<SessionState>(() => {
-    const word = params.get('tu');
-    const requested = word && slides.find(slide => slide.hanzi === word);
+    const requested = requestedFlashcard(params, slides);
     if (requested) {
       const filter = !srsRecords[requested.id] ? 'new' : isDueRecord(srsRecords[requested.id], now) ? 'due' : 'random';
       return { ...startSession(filter, [requested.id]), singleWord: requested.hanzi };
@@ -282,7 +282,7 @@ export function FlashcardReviewStudio({
 
   const speakWord = useCallback(() => {
     if (!current || pronunciation.isRecording) return;
-    speakChinese(current.hanzi, speechRate);
+    speakChinese(current.hanzi, speechRate, current.pinyin);
     setSpeaking(getIsSpeaking() ? 'word' : null);
   }, [current, pronunciation.isRecording, speechRate]);
 
@@ -920,7 +920,7 @@ export function FlashcardReviewStudio({
                   type="button"
                   data-testid={`mistake-word-${item.hanzi}`}
                   disabled={pronunciation.isRecording}
-                  onClick={() => speakChinese(item.hanzi, speechRate)}
+                  onClick={() => speakChinese(item.hanzi, speechRate, item.pinyin)}
                   className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-surface-2 cursor-pointer"
                 >
                   <span lang="zh-CN" className="min-w-10 whitespace-nowrap rounded-md border border-border px-1.5 py-1 text-center font-hanzi text-base text-ink">

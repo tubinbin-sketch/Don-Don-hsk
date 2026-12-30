@@ -73,7 +73,8 @@ import {
 } from './classroom/classroomRosterData';
 import { TeacherControlOverview } from './classroom/TeacherControlOverview';
 import { ClassroomGradingGrid } from './classroom/ClassroomGradingGrid';
-import { ClassroomAnalyticsPanel } from './classroom/ClassroomAnalyticsPanel';
+import { ClassSkillReport } from './classroom/ClassSkillReport';
+import { ClassroomAnalyticsPanel, loadDevicePractice } from './classroom/ClassroomAnalyticsPanel';
 import { StudentProgressTable } from './classroom/StudentProgressTable';
 import { SubmissionReviewModal } from './classroom/SubmissionReviewModal';
 
@@ -113,23 +114,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
   );
   const studentCount = studentsList.length;
 
-  const [readingHistory, setReadingHistory] = useState<any[]>(() => {
-    try {
-      const raw = localStorage.getItem('hanu_student_reading_eval_history_v2');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [handwritingHistory, setHandwritingHistory] = useState<any[]>(() => {
-    try {
-      const raw = localStorage.getItem('hanu_student_handwriting_history_v2');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [{ readingHistory, handwritingHistory }, setDevicePractice] = useState(loadDevicePractice);
 
   const [isWorksheetModalOpen, setIsWorksheetModalOpen] = useState(false);
   const [activeClassMeta, setActiveClassMeta] = useState<ActiveClassroomSession | null>(() =>
@@ -162,14 +147,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
     setStudentsList(getStoredStudentRoster());
     setSubmissionsList(getStoredClassSubmissions());
     setActiveClassMeta(loadActiveClassroomSession());
-    try {
-      const rRaw = localStorage.getItem('hanu_student_reading_eval_history_v2');
-      if (rRaw) setReadingHistory(JSON.parse(rRaw));
-      const hRaw = localStorage.getItem('hanu_student_handwriting_history_v2');
-      if (hRaw) setHandwritingHistory(JSON.parse(hRaw));
-    } catch {
-      // ignore
-    }
+    setDevicePractice(loadDevicePractice());
   }, [
     storeRevisions.students,
     storeRevisions.submissions,
@@ -276,12 +254,26 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       setAssignError('Không tìm thấy bộ đề HSK mẫu đã chọn.');
       return;
     }
+    await publishPrepared(pkg, false);
+  };
+
+  const publishPrepared = async (pkg: UploadedAssignmentPackage, review: boolean) => {
+    if (isExtracting) return;
+    const session = loadActiveClassroomSession();
+    if (review) {
+      setSuccessBanner(null);
+      setAssignError(null);
+      setActiveTab('giao-bai');
+      if ((session?.classId ?? '') !== (activeClassMeta?.classId ?? '') || getStoredAssignment().id !== activePackage.id) {
+        setAssignError('Lớp hoặc đề đang giao đã thay đổi. Mở lại báo cáo trước khi giao bài bổ trợ.');
+        return;
+      }
+    }
     setIsExtracting(true);
     try {
       const total = countAssignmentQuestions(pkg);
       saveStoredAssignment(pkg);
       setActivePackage(pkg);
-      const session = loadActiveClassroomSession();
       let cloudSyncNote = '';
       if (session?.classId && auth.currentUser && !auth.currentUser.isAnonymous) {
         try {
@@ -290,10 +282,14 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
           cloudSyncNote = ' (Đã lưu trên máy này, chưa đồng bộ lên Firestore — kiểm tra mạng rồi thử lại.)';
         }
       }
-      setAssignmentTitle('');
-      setAssignmentDueDate('');
-      setSuccessBanner(`Đã giao đề mẫu "${pkg.sessionTitle}" (${total} câu).${cloudSyncNote}`);
+      if (!review) {
+        setAssignmentTitle('');
+        setAssignmentDueDate('');
+      }
+      setSuccessBanner(`Đã giao ${review ? 'bài bổ trợ' : 'đề mẫu'} "${pkg.sessionTitle}" (${total} câu).${cloudSyncNote}`);
       playGentleChime(783.99, 0.3);
+    } catch {
+      setAssignError('Chưa lưu được bài tập. Vui lòng kiểm tra lại và thử lại.');
     } finally {
       setIsExtracting(false);
     }
@@ -1023,9 +1019,13 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
             icon={BarChart3}
             title="Báo cáo lớp"
             hanzi="学习报告"
-            description="Lịch sử đọc và luyện viết của học viên"
+            description="Xem kết quả bài tập và chuẩn bị bài ôn cho lớp"
             testId="report-room-header"
           />
+        <ClassSkillReport key={(activeClassMeta?.classId ?? '') + ':' + activePackage.id}
+          students={studentsList} submissions={submissionsList} active={activePackage}
+          teacher={cleanTeacherName || 'Giáo viên HSK'} busy={isExtracting}
+          onPublish={pkg => void publishPrepared(pkg, true)}/>
         <ClassroomAnalyticsPanel
           readingHistory={readingHistory}
           handwritingHistory={handwritingHistory}

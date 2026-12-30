@@ -8,7 +8,9 @@ import { answerMode, makeSession, retryMisses, shortMeaning, type TutorWord } fr
 import { cities } from '../toys/collection';
 import { Phrase, TutorWriting } from './TutorWriting';
 import { levelDeck } from '../../utils/tutorLevels';
-import { tutorPlan, skillReviews, skills } from '../../utils/tutorCoach';
+import { soundReview } from '../../utils/soundReview';
+import { practiceKey } from '../../utils/readingContexts';
+import { tutorPlan, deckHistory, skillReviews, skills } from '../../utils/tutorCoach';
 import { ReviewPairs } from './ReviewPairs';
 import { summarizeRound } from '../../utils/roundReview';
 import { TutorSync } from './TutorSync';
@@ -90,8 +92,7 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
   drafts: Map<string, string>; history: TutorProgress; lock: () => void; locked: boolean; scope: string;
 }) {
   const plan = useMemo(() => {
-    const words = new Set(slides.map(word => word.hanzi));
-    const answers = history.answers.filter(row => words.has(row.word));
+    const answers = deckHistory(history.answers, slides);
     return tutorPlan({ ...history, answers }, level, focus);
   }, [slides, history, level, focus]);
   const { recent, weakest, passes, practice, skill, total, correct } = plan;
@@ -123,15 +124,16 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
   const mode = question && answerMode(question.mode, heard, revealed);
   const assisted = review.some(item => item.viaReading);
   const city = cities[level - 1];
-  const memory = useMemo(() => skillReviews(quick
-    ? history.answers.filter(a => a.mode === 'listen') : history.answers), [history, quick]);
-  const pending = slides.filter(w => memory.get(w.hanzi)?.last.missed);
-  const writingFocus = (hanzi: string) => {
-    const last = memory.get(hanzi)?.last;
+  const memory = useMemo(() => skillReviews(deckHistory(quick
+    ? history.answers.filter(a => a.mode === 'listen') : history.answers, slides)), [history, quick, slides]);
+  const pending = new Set([...memory].filter(([, value]) => value.last.missed).map(([key]) => key));
+  const sounds = soundReview(history.sounds);
+  const writingFocus = (word: TutorWord) => {
+    const last = memory.get(practiceKey(word.hanzi, word.pinyin))?.last;
     return last?.missed ? skills[last.mode] : skill;
   };
   const reviewDelay = !question && round.length ? Math.min(...round.map(q =>
-    memory.get(q.word.hanzi)?.next ?? Infinity)) - Date.now() : 0;
+    memory.get(practiceKey(q.word.hanzi, q.word.pinyin))?.next ?? Infinity)) - Date.now() : 0;
   const reviewDays = Math.max(1, Math.ceil(reviewDelay / 86400000));
   const target = word ?? missed[0]?.word ?? round[0]?.word ?? slides.find(w => /^\p{Script=Han}{1,16}$/u.test(w.hanzi));
   useEffect(() => () => cancelChineseSpeech(), []);
@@ -148,6 +150,7 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
   function play(slow = false) {
     setAudioFailed(false);
     void speakChineseAsync(word.hanzi, slow ? getSlowSpeechRate() : undefined, {
+      reading: word.pinyin,
       onStart: () => setHeard(true),
       onUnavailable: () => { setHeard(false); setAudioFailed(true); },
     });
@@ -165,13 +168,15 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
     if (question.mode === 'listen' && mode === 'meaning') setReadInstead([...readInstead, index]);
     setPicks([...picks, hanzi]);
     const saved = rememberPractice(scope, {
-      word: word.hanzi, mode, missed: word.hanzi !== hanzi, at: Date.now(),
+      word: word.hanzi, reading: word.pinyin, mode, missed: word.hanzi !== hanzi, at: Date.now(),
     });
     if (!saved) setStorageError(true);
   }
-  function start(retry: boolean) {
-    setRound(retry ? retryMisses(round, picks, Math.random, readInstead)
-      : makeSession(slides, records, readTutorProgress(scope).answers, level, quick ? 'quick-listen' : skill));
+  function start(retry: boolean, onlyMissed = false) {
+    const nextRound = retry ? retryMisses(round, picks, Math.random, readInstead)
+      : makeSession(slides, records, readTutorProgress(scope).answers, level, quick ? 'quick-listen' : skill);
+    setRound(onlyMissed ? nextRound.filter(q => pending.has(practiceKey(q.word.hanzi, q.word.pinyin))) : nextRound);
+    setWriting(false);
     setStorageError(false);
     setReadInstead([]);
     setPicks([]);
@@ -268,7 +273,7 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
     {quick ? <div className="tutor-quick-footer">
       <Link to="/?muc=gia-su" replace>Về gia sư cá nhân</Link>
       <TutorSync scope={scope}/>
-    </div> : <aside className="tutor-guide">
+    </div> : <section className="tutor-guide" aria-label="Gợi ý ôn tập">
       <Link className="tutor-quick-link" to="/?muc=gia-su&on=nghe"><Headphones size={18}/> Nghe nhanh · 1 phút</Link>
       <img onError={e => { e.currentTarget.hidden = true; }} src="/models/welcome.webp" alt="" width="90" height="78"/>
       <h2>Ưu tiên {labels[skill]}</h2>
@@ -277,14 +282,24 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
         ' gần đây. Gia sư sẽ tăng luyện phần này trong bài tiếp theo.' : weakest ? 'Bạn làm đúng ' + weakest.correct + '/' + weakest.total + ' câu ' + labels[weakest.skill] +
         ' trong các đề gần đây. Đây là kỹ năng cần ôn nhất.' :
         'Bài ôn ưu tiên từ vừa nhầm, thẻ khó và thẻ đến hạn, sau đó chọn từ theo cấp HSK trong bộ học.'}</p>
-      {pending.length > 0 && <p className="tutor-note" data-testid="tutor-pending-skills">
-        Còn {pending.length} từ cần ôn. Gia sư sẽ hỏi lại đúng phần bạn đã nhầm.
-      </p>}
+      {pending.size > 0 && <div className="tutor-note" data-testid="tutor-pending-skills">
+        <p>Còn {pending.size} từ cần ôn. Gia sư sẽ hỏi lại đúng phần bạn đã nhầm.</p>
+        {round.length > 0 && (!picks.length || !question) && !writing &&
+          <button type="button" className="tutor-missed" onClick={() => { lock(); start(false, true); }}>
+            Ôn riêng từ đã nhầm <ArrowRight size={16}/>
+          </button>}
+      </div>}
+      {(sounds.due.length > 0 || sounds.tomorrow.length > 0) &&
+        <Link to="/luyen-tap/phan-xa-thanh"><Headphones size={17}/>
+          {sounds.due.length ? 'Đến hạn ôn ' + sounds.due.length + ' âm'
+            : 'Ngày mai ôn lại ' + sounds.tomorrow.length + ' âm'}
+        </Link>}
       {total > 0 && <div className="tutor-evidence">
         <small>Trong bộ từ này · 14 ngày qua · tối đa 30 câu</small>
         <strong>Đúng {correct}/{total} câu</strong>
         <progress aria-label="Số câu trả lời đúng gần đây" max={total} value={correct}/>
       </div>}
+      <Link to="/?muc=hoi-thoai">Luyện hội thoại tình huống <ArrowRight size={16}/></Link>
       <Link to={'/shadowing?city=' + city.model}><Headphones size={18}/> Hội thoại ở {city.name}</Link>
       <hr/>
       <h3>Thi thử HSK {level}</h3>
@@ -295,7 +310,8 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
         <p>Điểm thi thử không dự báo điểm thi thật.</p>
       </details>
       <Link to="/luyen-tap">Luyện thi HSK <ArrowRight size={16}/></Link>
+      <Link to="/?muc=tien-do">{history.examGoal?.date ? 'Lịch thi HSK ' + history.examGoal.level : 'Đặt ngày thi HSK'}</Link>
       <TutorSync scope={scope}/>
-    </aside>}
+    </section>}
   </div>;
 }

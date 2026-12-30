@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ArrowRight, Volume2 } from 'lucide-react';
+import { pinyinReadingKey } from '../../utils/pinyinSyllables';
 import { speakChinese } from '../../utils/speech';
 import { listeningPairs, sentencePairs } from './wordComparisons';
 
-export function WordComparison({ word, onAnalyze }: { word: string; onAnalyze?: (zh: string) => void }) {
+export function WordComparison({ word, reading, onAnalyze }: { word: string; reading?: string; onAnalyze?: (zh: string) => void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const pair = sentencePairs.find(group => group.words.includes(word));
@@ -15,9 +16,12 @@ export function WordComparison({ word, onAnalyze }: { word: string; onAnalyze?: 
         {pair ? 'Phân biệt ' + pair.words.join(' và ') : audio?.prompt}
       </summary>
       {audio && <div className="grid grid-cols-2 gap-2">
-        {audio.examples.map(([text, pinyin, vi]) => (
-          <button key={text} type="button" onClick={() => speakChinese(text)}
+        {[...audio.examples, ...(audio.more ?? [])].map(([text, pinyin, vi], i) => (
+          <button key={text} type="button" onClick={() => speakChinese(text, undefined, pinyin)}
             className="cursor-pointer rounded-xl p-2.5 bg-surface-2 hover:bg-primary-soft text-left flex flex-col gap-0.5">
+            {audio.readings && <span className="text-xs text-ink-muted">
+              {audio.readings[i % 2]}{word === audio.keys[0] && reading && pinyinReadingKey(reading) === audio.readings[i % 2] && ' · đang tra'}
+            </span>}
             <span className="flex items-center flex-wrap gap-x-1 text-primary-text font-hanzi text-lg">
               <span lang="zh-CN">{text}</span><Volume2 size={16} aria-label="Nghe"/>
             </span>

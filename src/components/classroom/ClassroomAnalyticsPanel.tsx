@@ -5,9 +5,30 @@ import {
   Star,
 } from 'lucide-react';
 
-interface ClassroomAnalyticsPanelProps {
-  readingHistory: any[];
-  handwritingHistory: any[];
+import { averagePercent } from '../../utils/classSkillReport';
+
+function practiceRows(key: string): Record<string, unknown>[] {
+  try {
+    const items = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(items) ? items.filter(item => !!item && typeof item === 'object').slice(0, 50) : [];
+  } catch { return []; }
+}
+
+const label = (value: unknown) => typeof value === 'string' ? value.slice(0, 500) : '';
+export function loadDevicePractice() {
+  const readingHistory = practiceRows('hanu_student_reading_eval_history_v2').map((item, index) => ({
+    id: 'r' + index, hanzi: label(item.hanzi), targetSentence: label(item.targetSentence),
+    score: item.score, feedback: label(item.feedback), transcript: label(item.transcript),
+  }));
+  const handwritingHistory = practiceRows('hanu_student_handwriting_history_v2').map((item, index) => ({
+    id: 'w' + index, char: label(item.char), hanziWord: label(item.hanziWord),
+    accuracy: item.accuracy, feedback: label(item.feedback), isReversedDirection: item.isReversedDirection === true,
+    stars: typeof item.stars === 'number' && [1,2,3].includes(item.stars) ? item.stars : 0,
+  }));
+  return { readingHistory, handwritingHistory };
+}
+
+interface ClassroomAnalyticsPanelProps extends ReturnType<typeof loadDevicePractice> {
   onOpenWorksheetModal: () => void;
 }
 
@@ -26,10 +47,10 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
         <div>
           <h3 id="analytics-heading" className="text-sm font-semibold text-ink flex items-center gap-1.5">
             <Mic className="w-4 h-4 text-gold" />
-            <span>Thống kê Luyện Đọc Phát Âm &amp; Viết Tay Ô Mễ Tự Cách (Học viên)</span>
+            <span>Lịch sử nghe đọc và viết trên máy này</span>
           </h3>
           <p className="text-xs text-ink-muted mt-0.5 max-w-[65ch]">
-            Đồng bộ tức thì từ bài tập &ldquo;Đọc thử&rdquo; (Web Speech API zh-CN) và &ldquo;Viết thử&rdquo; (<span lang="zh-CN">米字格</span>) của học viên trong lớp.
+            Chỉ gồm các lượt lưu trên trình duyệt này. Điểm đọc thể hiện mức khớp với câu mẫu qua nhận dạng giọng nói.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -57,37 +78,27 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
           </dd>
         </div>
         <div className="p-4">
-          <dt className="text-xs text-ink-muted font-medium">Độ chuẩn phát âm TB</dt>
+          <dt className="text-xs text-ink-muted font-medium">Độ khớp câu đọc trung bình</dt>
           <dd className="text-xl font-bold text-gold mt-1 tabular-nums">
-            {readingHistory.length > 0
-              ? `${Math.round(
-                  readingHistory.reduce((acc, cur) => acc + (cur.score || 90), 0) /
-                    readingHistory.length
-                )}%`
-              : '94%'}
+            {averagePercent(readingHistory.map(row => row.score))}
           </dd>
           <dd className="text-xs text-success font-semibold mt-0.5">
-            Thanh điệu chuẩn Bắc Kinh
+            Tham khảo khi luyện đọc
           </dd>
         </div>
         <div className="p-4">
-          <dt className="text-xs text-ink-muted font-medium">Lượt viết tay Ô Mễ Tự Cách</dt>
+          <dt className="text-xs text-ink-muted font-medium">Lượt luyện viết</dt>
           <dd className="text-xl font-bold text-ink mt-1 tabular-nums">
-            {handwritingHistory.length} nét
+            {handwritingHistory.length} lượt
           </dd>
           <dd className="text-xs text-ink-muted font-semibold mt-0.5">
             Đối chiếu HanziWriter
           </dd>
         </div>
         <div className="p-4">
-          <dt className="text-xs text-ink-muted font-medium">Độ chính xác viết nét TB</dt>
+          <dt className="text-xs text-ink-muted font-medium">Điểm viết trung bình</dt>
           <dd className="text-xl font-bold text-accent mt-1 tabular-nums">
-            {handwritingHistory.length > 0
-              ? `${Math.round(
-                  handwritingHistory.reduce((acc, cur) => acc + (cur.accuracy || 88), 0) /
-                    handwritingHistory.length
-                )}%`
-              : '91%'}
+            {averagePercent(handwritingHistory.map(row => row.accuracy))}
           </dd>
           <dd className="text-xs text-success font-semibold mt-0.5">
             Bút thuận &amp; tọa độ nét
@@ -111,7 +122,7 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
           <div className="divide-y divide-border max-h-[320px] overflow-y-auto pr-1">
             {readingHistory.length === 0 ? (
               <p className="py-4 text-xs text-ink-muted leading-relaxed">
-                Chưa có lượt ghi âm mới. Khi học sinh bấm &ldquo;Đọc thử&rdquo; ở thẻ câu ví dụ, dữ liệu sẽ tự động đồng bộ về đây.
+                Chưa có kết quả đọc câu ví dụ trên máy này.
               </p>
             ) : (
               readingHistory.slice(0, 10).map((r) => (
@@ -124,7 +135,7 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
                       {r.hanzi} · &ldquo;{r.targetSentence}&rdquo;
                     </span>
                     <span className="text-primary font-bold text-xs tabular-nums">
-                      {r.score}%
+                      {averagePercent([r.score])}
                     </span>
                   </div>
                   <div className="text-ink-muted text-xs">
@@ -153,7 +164,7 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
           <div className="divide-y divide-border max-h-[320px] overflow-y-auto pr-1">
             {handwritingHistory.length === 0 ? (
               <p className="py-4 text-xs text-ink-muted leading-relaxed">
-                Chưa có lượt viết tay mới. Khi học sinh luyện viết nét trong Ô Mễ Tự Cách, kết quả chấm điểm sẽ hiển thị tại đây.
+                Chưa có kết quả viết tay trên máy này.
               </p>
             ) : (
               handwritingHistory.slice(0, 10).map((h) => (
@@ -167,10 +178,10 @@ export const ClassroomAnalyticsPanel: React.FC<ClassroomAnalyticsPanelProps> = (
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span className="text-ink font-bold text-xs tabular-nums">
-                        {h.accuracy}%
+                        {averagePercent([h.accuracy])}
                       </span>
-                      <span className="inline-flex text-gold" aria-label={`${h.stars || 1} sao`}>
-                        {Array.from({ length: h.stars || 1 }, (_, k) => (
+                      <span className="inline-flex text-gold" aria-label={`${h.stars} sao`}>
+                        {Array.from({ length: h.stars }, (_, k) => (
                           <Star key={k} className="w-3 h-3 fill-current" aria-hidden="true" />
                         ))}
                       </span>

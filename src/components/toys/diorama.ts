@@ -239,3 +239,5 @@ export function prepareClassroom(model: Group) {
   fixedParts(model, 'room', [seat, ...decor, ...parts]);
   [...seat.children, ...decor, ...parts].forEach(batchClay);
 }
+
+export { box, oval, cord, piece, type Point };

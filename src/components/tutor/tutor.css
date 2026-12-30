@@ -131,3 +131,9 @@
 @container (max-width: 20rem) {
   .tutor-prompt .tutor-actions button { min-width: 6.65rem; padding-inline: .55rem; font-size: .92rem; }
 }
+
+.tutor-missed {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; font-weight: 620;
+  color: var(--token-primary-text); text-align: left; cursor: pointer;
+}
+.tutor-missed:hover { text-decoration: underline; text-underline-offset: .22rem; }

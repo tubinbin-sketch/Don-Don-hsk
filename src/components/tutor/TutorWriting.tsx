@@ -4,13 +4,14 @@ import { Sparkles, Volume2 } from 'lucide-react';
 import { currentFirebaseUid } from '../../firebaseClient';
 import { getAuthBearerHeaders } from '../../utils/chineseEngine';
 import { getTutorFeedback, sentenceIssue, type Feedback } from '../../utils/tutorFeedback';
+import { practiceKey } from '../../utils/readingContexts';
 import { tutorKey } from '../../utils/tutorProgress';
 import type { TutorWord } from '../../utils/tutorSession';
 import { speakChinese } from '../../utils/speech';
 
 export function Phrase({ text, meaning, pinyin }: { text: string; meaning: string; pinyin?: string }) {
   return <div className="tutor-phrase">
-    <button type="button" onClick={() => speakChinese(text)} aria-label={'Nghe ' + text}>
+    <button type="button" onClick={() => speakChinese(text, undefined, pinyin)} aria-label={'Nghe ' + text}>
       <span className="font-hanzi" lang="zh-Hans">{text}</span><Volume2 size={18}/>
     </button>
     {pinyin && <p lang="zh-Latn">{pinyin}</p>}
@@ -19,10 +20,10 @@ export function Phrase({ text, meaning, pinyin }: { text: string; meaning: strin
 }
 
 export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
-  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focusFor: (hanzi: string) => string; level: number;
+  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focusFor: (word: TutorWord) => string; level: number;
 }) {
   const [word, select] = useState(start);
-  const [sentence, write] = useState(() => drafts?.get(start.hanzi) ?? '');
+  const [sentence, write] = useState(() => drafts?.get(practiceKey(start.hanzi, start.pinyin)) ?? '');
   const input = useRef<HTMLTextAreaElement>(null);
   const [feedback, setFeedback] = useState<Feedback>();
   const [error, setError] = useState('');
@@ -50,7 +51,7 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
     try {
       const headers = await getAuthBearerHeaders();
       if (signal.aborted || scope !== tutorKey()) return;
-      const result = await getTutorFeedback({ word: word.hanzi, sentence, level, focus: focusFor(word.hanzi) }, headers, signal);
+      const result = await getTutorFeedback({ word: word.hanzi, sentence, level, reading: word.pinyin, focus: focusFor(word) }, headers, signal);
       if (!signal.aborted && scope === tutorKey()) setFeedback(result);
     } catch (e) {
       if (!signal.aborted) setError(e instanceof TypeError ? 'Kiểm tra kết nối mạng rồi thử lại.'
@@ -68,19 +69,19 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
         className="font-hanzi" aria-pressed={w === word}
         onClick={() => {
           if (w === word) return;
-          select(w); write(drafts?.get(w.hanzi) ?? ''); setFeedback(undefined); setError('');
+          select(w); write(drafts?.get(practiceKey(w.hanzi, w.pinyin)) ?? ''); setFeedback(undefined); setError('');
         }}>{w.hanzi}</button>)}
     </div>
     <Phrase text={word.hanzi} pinyin={word.pinyin} meaning={word.meaning}/>
     <label htmlFor="tutor-draft">Câu tiếng Trung của bạn</label>
     <textarea ref={input} id="tutor-draft" lang="zh-Hans" className="font-hanzi" rows={3} autoComplete="off"
       readOnly={busy} maxLength={220} value={sentence} onChange={e => {
-        drafts?.set(word.hanzi, e.target.value);
+        drafts?.set(practiceKey(word.hanzi, word.pinyin), e.target.value);
         write(e.target.value); setError(''); setFeedback(undefined);
       }}/>
     <p className="tutor-note" aria-live="polite">{sentence.trim() && (issue || 'Câu đã có từ cần luyện.')}</p>
     {signedIn ? <>
-      <p className="tutor-note">Khi bấm gửi, AI nhận câu này, từ cần luyện, cấp HSK và kỹ năng. Hãy bỏ thông tin cá nhân trước khi gửi.</p>
+      <p className="tutor-note">Khi bấm gửi, AI nhận câu này, từ cần luyện, cách đọc nếu là chữ đa âm, cấp HSK và kỹ năng. Hãy bỏ thông tin cá nhân trước khi gửi.</p>
       <button type="button" className="tutor-next" disabled={busy || !!issue} onClick={ask}>
         <Sparkles size={18}/>{busy ? 'Đang xem câu…' : 'Gửi AI chữa câu'}
       </button>

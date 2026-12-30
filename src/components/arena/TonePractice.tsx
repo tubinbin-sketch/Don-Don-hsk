@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Headphones, RotateCcw, Snail, Volume2, X } from 'lucide-react';
 import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
 import { buildRound, connectedTones, optionReading, pairedTones, singleTones, toneReferences, type ToneWord } from './toneDrill';
+import { readTutorProgress, tutorKey } from '../../utils/tutorProgress';
+import { rememberSound, soundReview, type SoundKey } from '../../utils/soundReview';
+import { SoundPractice } from './SoundChallenge';
+import { soundPrompt, toneLabel } from './soundPairs';
 import './tone-practice.css';
 
 const paths = ['', 'M4 5H48', 'M4 17 Q20 22 48 3', 'M4 10 Q26 38 48 4', 'M4 4 Q16 4 48 23', 'M22 14h8'];
@@ -18,11 +22,12 @@ function Contour({ tone }: { tone: number }) {
   </svg>;
 }
 
-function toneLabel(pattern: string) {
-  return 'Thanh ' + pattern.split('-').map(t => t === '5' ? 'nhẹ' : t).join(' + ');
-}
-
 export default function TonePractice() {
+  const [scope] = useState(tutorKey);
+  const [practice, setPractice] = useState<SoundKey[] | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const review = soundReview(readTutorProgress(scope).sounds);
+  const due = review.due.map(row => row.target).filter(soundPrompt);
   const [mode, setMode] = useState(modes[0]);
   const [round, setRound] = useState(() => buildRound(singleTones));
   const [index, setIndex] = useState(0);
@@ -82,6 +87,7 @@ export default function TonePractice() {
   function choose(pattern: string) {
     if (answer) return;
     setAnswer(pattern);
+    setSaveFailed(!rememberSound(scope, { kind: 'tone', word: question.word.hanzi }, pattern !== question.answer));
     if (pattern !== question.answer) setMissed(prev => [...prev, question.word]);
     requestAnimationFrame(() => {
       const button = next.current;
@@ -93,6 +99,14 @@ export default function TonePractice() {
     });
   }
 
+  if (practice) return <section className="tone-lab" data-testid="practice-tone-drill-section">
+    <SoundPractice review={practice} close={() => {
+      cancelChineseSpeech();
+      setPractice(null);
+      requestAnimationFrame(() => heading.current?.focus());
+    }}/>
+  </section>;
+
   return <section className="tone-lab" data-testid="practice-tone-drill-section" aria-labelledby="tone-title">
     <header className="tone-top">
       <h2 id="tone-title" ref={heading} tabIndex={-1}>Luyện nghe thanh điệu</h2>
@@ -101,6 +115,15 @@ export default function TonePractice() {
           onClick={() => { if (mode !== m) start(m); }}>{m.label}</button>)}
       </div>
     </header>
+    <div className="sound-launch">
+      <button type="button" data-testid="sound-pairs" onClick={() => { stop(); setPractice([]); }}>
+        <Headphones size={18}/> Phân biệt cặp âm <ArrowRight size={16}/>
+      </button>
+      {due.length > 0 ? <button type="button" data-testid="sound-due" onClick={() => { stop(); setPractice(due); }}>
+        Ôn {due.length} âm dễ nhầm
+      </button> : <span>zh / z · ch / c · sh / s · n / l · an / ang</span>}
+    </div>
+    {saveFailed && <p role="alert">Chưa lưu được kết quả luyện âm.</p>}
     <div className="tone-layout">
       <div className="tone-session">
         <div className="tone-progress" aria-live="polite">
@@ -113,6 +136,7 @@ export default function TonePractice() {
           <img alt="" src="/illustrations/words/cheer.webp" width="220" height="132"/>
           <h3>Bạn nghe đúng {correct}/{round.length} câu</h3>
           {!!missed.length && <p>Cần luyện thêm {missed.map(w => w.hanzi + ' (' + w.reading + ')').join(', ')}.</p>}
+          {!!missed.length && !saveFailed && <p>Ngày mai, DonDon sẽ gợi ý ôn lại các âm này.</p>}
           <div className="tone-controls">
             {!!missed.length && <button type="button" className="tone-main" onClick={() => start(mode, missed)}>
               <Headphones size={18}/> Ôn {missed.length} câu sai

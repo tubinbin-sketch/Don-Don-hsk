@@ -1,12 +1,25 @@
+import { contextReading } from './readingContexts';
 import type { HskLevel, HskSkill } from './hskExam';
 
 export type DrillMode = 'meaning' | 'character' | 'listen';
-export type Recall = { word: string; mode: DrillMode; missed: boolean; at: number };
+export type Recall = { word: string; reading?: string; mode: DrillMode; missed: boolean; at: number };
+export type SoundAttempt = { kind: 'tone' | 'pair'; word: string; missed: boolean; at: number };
+export type ExamGoal = { level: number; date: string; at: number };
 export type ExamSummary = {
   id: string; level: HskLevel; score: number; max: number; pass: number;
   skills: { skill: HskSkill; correct: number; total: number }[]; at: number;
 };
-export type TutorProgress = { answers: Recall[]; exams: ExamSummary[]; clearedAt?: number; selected?: { level: number; at: number } };
+export type TutorProgress = {
+  answers: Recall[]; exams: ExamSummary[]; clearedAt?: number; selected?: { level: number; at: number };
+  sounds?: SoundAttempt[];
+  examGoal?: ExamGoal;
+};
+
+export function validExamDate(text: unknown): text is string {
+  if (typeof text !== 'string' || !/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(text)) return false;
+  const date = new Date(text + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
 const numberIn = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
 
@@ -19,7 +32,10 @@ export function parseTutorProgress(raw: string | null, now = Date.now()): TutorP
     const answers = Array.isArray(value.answers) ? value.answers.filter((a: Recall) =>
       a && typeof a.word === 'string' && /^\p{Script=Han}{1,16}$/u.test(a.word) &&
       ['meaning', 'character', 'listen'].includes(a.mode) && typeof a.missed === 'boolean' && time(a.at)
-    ).slice(-100).map(({word, mode, missed, at}: Recall) => ({word, mode, missed, at})) : [];
+    ).slice(-100).map(({word, reading, mode, missed, at}: Recall) => {
+      const key = contextReading(word, reading);
+      return { word, ...(key ? { reading: key } : {}), mode, missed, at };
+    }) : [];
     const exams = Array.isArray(value.exams) ? value.exams.filter((x: ExamSummary) =>
       x && typeof x.id === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(x.id) &&
       numberIn(x.level, 1, 6) && numberIn(x.max, 1, 1000) && numberIn(x.score, 0, x.max) &&
@@ -31,6 +47,19 @@ export function parseTutorProgress(raw: string | null, now = Date.now()): TutorP
       skills: skills.map(({skill, correct, total}) => ({skill, correct, total})),
     })) : [];
     const result: TutorProgress = { answers, exams };
+    // Store only the target and the result. Never retain recordings, model
+    // prompts, free text, or the contents of a learner's sentence.
+    if (Array.isArray(value.sounds)) {
+      const sounds = value.sounds.filter((s: SoundAttempt) => s && (s.kind === 'tone' || s.kind === 'pair') &&
+        typeof s.word === 'string' && /^\p{Script=Han}{1,2}$/u.test(s.word) && typeof s.missed === 'boolean' && time(s.at)
+      ).slice(-96).map(({ kind, word, missed, at }: SoundAttempt) => ({ kind, word, missed, at }));
+      if (sounds.length) result.sounds = sounds;
+    }
+    const goal = value.examGoal;
+    // An empty date is an explicit deletion that wins over a stale device.
+    if (time(goal?.at) && numberIn(goal.level, 1, 6) && (goal.date === '' || validExamDate(goal.date))) {
+      result.examGoal = { level: goal.level, date: goal.date, at: goal.at };
+    }
     if (time(value.clearedAt)) result.clearedAt = value.clearedAt;
     if (time(value.selected?.at) && numberIn(value.selected?.level, 1, 6)) {
       result.selected = { level: value.selected.level, at: value.selected.at };
@@ -53,7 +82,11 @@ export function mergeTutorProgress(left: unknown, right: unknown, now = Date.now
   const b = parseTutorProgress(JSON.stringify(right ?? {}), now);
   const clearedAt = Math.max(a.clearedAt ?? 0, b.clearedAt ?? 0);
   const selected = newest([a.selected, b.selected].filter((v): v is NonNullable<TutorProgress['selected']> => !!v), clearedAt, 1)[0];
+  const examGoal = newest([a.examGoal, b.examGoal].filter((v): v is ExamGoal => !!v), clearedAt, 1)[0];
+  const sounds = newest([...(a.sounds ?? []), ...(b.sounds ?? [])], clearedAt, 96);
   return {
+    ...(sounds.length ? { sounds } : {}),
+    ...(examGoal ? { examGoal } : {}),
     answers: newest([...a.answers, ...b.answers], clearedAt, 100),
     exams: newest([...a.exams, ...b.exams], clearedAt, 18),
     ...(clearedAt ? { clearedAt } : {}),

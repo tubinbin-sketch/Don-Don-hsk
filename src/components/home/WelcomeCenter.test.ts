@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { STARTER_DECK } from '../../utils/starterDeck';
-import { WelcomeCenter, type WelcomeCenterProps } from './WelcomeCenter';
+import { studyWeek, WelcomeCenter, type WelcomeCenterProps } from './WelcomeCenter';
 
 const lesson = { slide: STARTER_DECK[0], position: 1, total: STARTER_DECK.length };
 
@@ -49,4 +49,13 @@ test('Mục tiêu từ và thời gian có tiến độ riêng, giữ số thự
   assert.match(html, /7\/20 phút/);
   assert.match(html, /3 ngày liên tiếp/);
   assert.equal(render({}).match(/role="progressbar"/g)?.length, 1);
+});
+
+test('Tuần bắt đầu vào thứ hai, giữ đúng thứ tự khi qua năm và chỉ đánh dấu ngày đã học', () => {
+  const week = studyWeek('2026-12-30', ['2026-12-28', '2027-01-01']);
+  assert.equal(week[0].key, '2026-12-28');
+  assert.equal(week[6].key, '2027-01-03');
+  assert.deepEqual(week.filter(d => d.current).map(d => d.label), ['T4']);
+  assert.deepEqual(week.filter(d => d.active).map(d => d.date), [28]);
+  assert.equal(studyWeek('2027-01-03')[0].key, '2026-12-28');
 });

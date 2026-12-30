@@ -9,6 +9,7 @@ export const progressKeys = {
   reminder: 'dondon_streak_reminder_sent',
   profile: 'dondon_learning_profile_v1',
   tutor: 'dondon_tutor_progress_v1',
+  session: 'dondon_daily_session_v1',
 } as const;
 export const dailyKeys = Object.values(progressKeys);
 

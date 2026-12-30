@@ -1,6 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import './quickLookup.css';
+import { pinyinReadingKey } from '../../utils/pinyinSyllables';
 import { pictureByWord } from '../../data/pictureWords';
 import {
   ArrowLeft,
@@ -57,7 +58,6 @@ import type { WordExample } from './WordDetailCard';
 import { getTatoebaExamplesClient } from '../../utils/tatoebaExamplesClient';
 import { loadStoredSrsRecords, type SrsWordRecord } from '../../utils/hskStudyHelpers';
 import {
-  getCanonicalHanzi,
   getWordLearningStatus,
   quickAddWordToPersonalFlashcards,
 } from '../../utils/unifiedVocab';
@@ -108,7 +108,7 @@ const INSTANT_SUGGESTIONS: { hanzi: string; pinyin: string; meaning: string }[] 
 ];
 
 function entryToSlide(entry: DictEntry, index: number): VocabSlide | null {
-  return createCustomVocabSlide(
+  const slide = createCustomVocabSlide(
     {
       hanzi: entry.hanzi,
       pinyin: entry.pinyin,
@@ -119,6 +119,8 @@ function entryToSlide(entry: DictEntry, index: number): VocabSlide | null {
     },
     index
   );
+  if (slide && entry.wordId) slide.id = entry.wordId;
+  return slide;
 }
 
 export function DictionaryStudio({
@@ -134,7 +136,7 @@ export function DictionaryStudio({
   slides: VocabSlide[];
   onAddSlides: (slides: VocabSlide[]) => void;
   onOpenWritingModal: (slide: VocabSlide, initialIndex?: number) => void;
-  onGoFlashcards: (word?: string) => void;
+  onGoFlashcards: (word?: string, pinyin?: string) => void;
   onGoShadowing?: (hanzi?: string) => void;
   initialQuery?: string;
   initialTranslation?: string | null;
@@ -413,18 +415,18 @@ export function DictionaryStudio({
   }, [selected, slides, tatoebaExamples]);
 
   const selectedWordStatus = useMemo(
-    () => (selected ? getWordLearningStatus(selected.hanzi, slides, srsRecords) : null),
+    () => (selected ? getWordLearningStatus(selected.hanzi, slides, srsRecords, undefined, selected.pinyin) : null),
     [selected, slides, srsRecords]
   );
 
-  const deckSlide = selected && slides.find(slide =>
-    getCanonicalHanzi(slide.hanzi) === getCanonicalHanzi(selected.hanzi)
-  );
+  const deckSlide = selectedWordStatus?.deckSlide;
   const alreadyInDeck = Boolean(deckSlide);
 
   const handleQuickAddToFlashcards = useCallback(
     (entry: DictEntry) => {
-      const example = pictureByWord.get(entry.hanzi)?.example;
+      const picture = pictureByWord.get(entry.hanzi);
+      const example = picture && pinyinReadingKey(picture.pinyin) === pinyinReadingKey(entry.pinyin)
+        ? picture.example : undefined;
       const result = quickAddWordToPersonalFlashcards(
         {
           hanzi: entry.hanzi,
@@ -466,7 +468,7 @@ export function DictionaryStudio({
 
   const handleReviewDeckInFlashcards = (deckName: string, words: PersonalNotebook['words']) => {
     const converted = convertNotebookWordsToSlides(words, slides);
-    const newOnes = converted.filter((c) => !slides.some((s) => s.hanzi === c.hanzi));
+    const newOnes = converted.filter((c) => !slides.some((s) => s.id === c.id));
     if (newOnes.length > 0) {
       onAddSlides(newOnes);
     }
@@ -729,7 +731,7 @@ export function DictionaryStudio({
             hits.length > 0 ? (
               <ul ref={resultsRef} className="dictionary-hit-list space-y-2" data-testid="dictionary-results">
                 {hits.map((hit, i) => {
-                  const hitStatus = getWordLearningStatus(hit.entry.hanzi, slides, srsRecords);
+                  const hitStatus = getWordLearningStatus(hit.entry.hanzi, slides, srsRecords, undefined, hit.entry.pinyin);
                   const isQuickSaved = hitStatus.inFlashcards;
                   return (
                     <li key={`${hit.entry.hanzi}-${i}`}>
@@ -1044,7 +1046,7 @@ export function DictionaryStudio({
                   onAddToDeck={() => addToDeck()}
                   onAddToFlashcards={() => {
                     handleQuickAddToFlashcards(selected);
-                    onGoFlashcards(selected.hanzi);
+                    onGoFlashcards(selected.hanzi, selected.pinyin);
                   }}
                   onPracticeWriting={(initialIndex) => {
                     if (!alreadyInDeck) onAddSlides([slideForEntry]);

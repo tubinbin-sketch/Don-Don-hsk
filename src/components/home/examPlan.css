@@ -1,0 +1,46 @@
+.exam-plan {
+  min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+  display: grid; gap: 1rem; padding: 1.25rem; color: var(--token-ink); overflow-wrap: anywhere;
+}
+.exam-plan > header, .exam-plan > form, .exam-action {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .9rem; justify-content: space-between;
+}
+.exam-plan h2, .exam-plan summary, .exam-action a {
+  display: flex; align-items: center; gap: .45rem; min-height: 44px;
+}
+.exam-plan h2 { font: 750 1.42rem/1.25 var(--font-dondon); }
+.exam-plan h2 svg, .exam-action a { color: var(--leaf); }
+.exam-plan h3 { font-weight: 650; }
+.exam-plan p { font-size: .93rem; color: var(--quiet); line-height: 1.6; }
+.exam-plan p[role=alert] { color: var(--token-danger); }
+.exam-plan :is(button,select,input) {
+  min-width: 0; min-height: 44px; padding: .5rem .85rem; border: 1px solid var(--token-border-strong);
+  border-radius: .85rem; background: var(--paper); color: var(--token-ink); font-size: 1rem;
+}
+.exam-plan button, .exam-plan summary, .exam-action a { font-weight: 620; font-size: .9rem; }
+.exam-plan button { background: var(--token-primary-soft); color: var(--leaf); border: none; }
+.exam-plan button[type=submit] { background: var(--token-primary); color: var(--token-on-primary); }
+.exam-plan button:hover { box-shadow: inset 0 0 0 1px var(--leaf); }
+.exam-plan > form { justify-content: flex-start; align-items: flex-end; padding: 1rem; background: var(--token-surface-2); border-radius: 1rem; }
+.exam-plan label { min-width: 0; display: grid; gap: .35rem; font-weight: 580; font-size: .9rem; }
+.exam-evidence { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; align-items: center; }
+.exam-evidence > div:only-child { grid-column: 1/-1; }
+.exam-evidence p { margin-top: .4rem; }
+.exam-skills a {
+  display: grid; grid-template-columns: 4rem minmax(0,1fr) 4.5rem; gap: .5rem; align-items: center;
+  font-size: .9rem; color: var(--tint-teal-fg); min-height: 44px;
+}
+.exam-skills a:hover span, .exam-action a:hover { text-decoration: underline; }
+.exam-skills a span::first-letter { text-transform: uppercase; }
+.exam-skills progress { width: 100%; accent-color: var(--tint-teal-fg); height: .8rem; }
+.exam-skills b { text-align: right; }
+.exam-action { justify-content: flex-start; }
+.exam-plan details { border-top: 1px solid var(--line); }
+.exam-plan summary { cursor: pointer; color: var(--quiet); list-style: none; }
+.exam-plan details[open] summary svg { transform: rotate(180deg); }
+@container (width < 38rem) {
+  .exam-plan { padding: 1rem; gap: .65rem; }
+  .exam-plan form { padding: .7rem; }
+  .exam-plan label { width: 100%; }
+  .exam-evidence { grid-template-columns: minmax(0,1fr); gap: .5rem; }
+}

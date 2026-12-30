@@ -52,7 +52,7 @@ export function PicturePreview() {
         <div aria-live="polite" aria-atomic="true">
           <div className="overview-reading">
             <span lang="zh-Hans" className="font-hanzi" data-testid="home-picture-word">{card.word}</span>
-            <button type="button" onClick={() => speakChinese(card.word)} aria-label={'Nghe phát âm ' + card.word}>
+            <button type="button" onClick={() => speakChinese(card.word, undefined, card.pinyin)} aria-label={'Nghe phát âm ' + card.word}>
               <Volume2 size={18}/>
             </button>
           </div>

@@ -36,14 +36,16 @@ export function HomeSkeleton({ label = 'Đang tải trang chủ…' }: { label?:
       aria-live="polite"
       aria-busy="true"
       data-testid="home-skeleton"
-      className="flex flex-col gap-6 animate-fade-in"
+      className="mx-auto w-full max-w-[73rem] flex flex-col gap-4 sm:gap-6 animate-fade-in"
     >
       <span className="sr-only">{label}</span>
-      <div className="skeleton skeleton-shimmer h-14 w-56" />
-      <div className="skeleton skeleton-shimmer h-72 rounded-2xl sm:h-80" />
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="skeleton skeleton-shimmer h-64 rounded-2xl" />
-        <div className="skeleton skeleton-shimmer h-64 rounded-2xl" />
+      <div className="skeleton skeleton-shimmer h-12 rounded-2xl md:hidden" />
+      <div className="skeleton skeleton-shimmer h-64 rounded-3xl sm:h-80" />
+      <div className="grid gap-5 md:grid-cols-[1.85fr_1fr]">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          {[1, 2, 3].map(i => <div key={i} className="skeleton skeleton-shimmer h-40 sm:h-60 rounded-3xl"/>)}
+        </div>
+        <div className="skeleton skeleton-shimmer h-52 sm:h-60 rounded-3xl" />
       </div>
     </div>
   );

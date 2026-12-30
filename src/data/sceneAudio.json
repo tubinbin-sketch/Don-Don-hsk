@@ -145,5 +145,21 @@
   "跑得很快": "tip-de",
   "你忙吗？": "tip-question",
   "我在家看书。": "tip-location",
-  "我明天去北京。": "tip-time"
+  "我明天去北京。": "tip-time",
+  "早上好": "hello-morning",
+  "中午好": "hello-noon",
+  "下午好": "hello-afternoon",
+  "晚上好": "hello-night",
+  "我想吃面条。": "dine-noodles",
+  "这是我的护照。": "fly-here",
+  "有行李要托运吗？": "fly-luggage",
+  "有，一个箱子。": "fly-case",
+  "你想买什么？": "shop-want",
+  "我想买苹果。": "shop-apple",
+  "你要几个？": "shop-howmany",
+  "我要三个。": "shop-three",
+  "你在哪个班？": "school-class",
+  "我在三班。": "school-three",
+  "谁是你的老师？": "school-who",
+  "王老师。": "school-wang"
 }

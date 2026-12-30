@@ -1,3 +1,4 @@
+import { pinyinReadingKey } from './pinyinSyllables';
 import { progressKeys, learnerKey } from './learnerStorage';
 import { VocabSlide } from '../data/chineseData';
 import {
@@ -108,18 +109,22 @@ export function mergeRemoteFirestoreSrsIntoLocal(
   const current = loadStoredSrsRecords(slides, studentId);
   const next: Record<string, SrsWordRecord> = { ...current };
   const slideById = new Map<string, VocabSlide>();
-  const slideByHanzi = new Map<string, VocabSlide>();
+  const slideByHanzi = new Map<string, VocabSlide[]>();
 
   for (const s of slides) {
     slideById.set(s.id, s);
-    slideByHanzi.set(s.hanzi, s);
+    const group = slideByHanzi.get(s.hanzi) ?? [];
+    group.push(s);
+    slideByHanzi.set(s.hanzi, group);
   }
 
   for (const [docId, remote] of Object.entries(remoteSrsMap)) {
-    const matchedSlide =
-      slideById.get(remote.wordId) ||
-      slideById.get(docId) ||
-      slideByHanzi.get(remote.hanzi);
+    // Never apply a review (or an undo) to the last homograph in the deck.
+    const candidates = slideByHanzi.get(remote.hanzi) ?? [];
+    const numeric = (remote.wordId || docId).split('|')[1];
+    const matchedSlide = slideById.get(remote.wordId) || slideById.get(docId) ||
+      (numeric ? candidates.find(s => pinyinReadingKey(s.pinyin) === pinyinReadingKey(numeric))
+        : candidates.length === 1 ? candidates[0] : undefined);
     const targetSlideId = matchedSlide?.id || remote.wordId || docId;
     // A first review undone on another device has no due date and no repetitions.
     if (remote.repetitions === 0 && remote.dueAt === 0) {

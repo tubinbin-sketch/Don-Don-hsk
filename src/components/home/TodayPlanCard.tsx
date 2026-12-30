@@ -1,19 +1,19 @@
 import { PersonalPlan } from './PersonalPlan';
-import React from 'react';
+import { ClosetButton } from './WelcomeCenter';
+import { cities } from '../toys/collection';
 import { Link } from 'react-router-dom';
-import { AudioLines, Check, ChevronRight, Headphones, Layers, PenLine, Sparkles } from 'lucide-react';
+import { ArrowRight, AudioLines, Check, ChevronRight, GraduationCap, Sparkles } from 'lucide-react';
 import type { DailyQuestId, DailyQuestItem } from '../../utils/storageService';
 import { lastSevenDays } from '../../utils/dashboardSummary';
 import { loadStudyTimeLog, studyMinutesOn } from '../../utils/studyTime';
 
 const PRACTICE = {
-  flashcard_10: { title: 'Ôn Flashcard', short: 'Ôn thẻ', unit: 'thẻ', icon: Layers },
-  writing_3: { title: 'Luyện viết chữ Hán', short: 'Viết chữ', unit: 'chữ', icon: PenLine },
-  shadowing_2: { title: 'Nghe và nhắc lại', short: 'Nghe nói', unit: 'câu', icon: Headphones },
+  flashcard_10: { title: 'Ôn Flashcard', short: 'Ôn thẻ', unit: 'thẻ' },
+  writing_3: { title: 'Luyện viết chữ Hán', short: 'Viết chữ', unit: 'chữ' },
+  shadowing_2: { title: 'Nghe và nhắc lại', short: 'Nghe nói', unit: 'câu' },
 };
 
-export function TodayPlanCard({ quests, dueCount, hasMistakes, xp, onOpen }: {
-  hasMistakes: boolean;
+export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
   quests: DailyQuestItem[];
   dueCount: number;
   xp: number;
@@ -30,44 +30,67 @@ export function TodayPlanCard({ quests, dueCount, hasMistakes, xp, onOpen }: {
       </header>
       <ul>
         {quests.map(quest => {
-          const { icon: Icon, title, short, unit } = PRACTICE[quest.id];
+          const { title, short, unit } = PRACTICE[quest.id];
           return (
-            <li key={quest.id}>
+            <li key={quest.id} data-activity={quest.id}>
               <button type="button" data-testid={`daily-quest-${quest.id}`} onClick={() => onOpen(quest.id)}
                 title={`${quest.subtitle} · +${quest.xpReward} XP`}>
-                <span className="overview-symbol" data-activity={quest.id}><Icon size={20} aria-hidden="true"/></span>
+                <span className="overview-symbol" aria-hidden="true"/>
                 <span className="overview-action">
                   <span className="sr-only">{title}</span>
                   <span aria-hidden="true">{short}</span>
-                  {quest.id === 'flashcard_10' && dueCount > 0 && <small data-testid="smart-review-due">{dueCount} từ đến hạn ôn</small>}
                 </span>
                 {quest.completed
                   ? <span className="overview-complete" data-testid={`daily-quest-check-${quest.id}`}><Check size={16}/> Đã xong</span>
-                  : <span className="overview-quest-count">{quest.current}/{quest.target} {unit}
-                      <span aria-hidden="true" style={{ width: `${quest.current * 100 / quest.target}%` }}/>
-                    </span>}
+                  : <span className="overview-quest-count">{quest.current}/{quest.target} {unit}</span>}
+                <span className="overview-quest-meter" aria-hidden="true">
+                  <span style={{ width: Math.min(100, quest.current * 100 / quest.target) + '%' }}/>
+                </span>
+                {quest.id === 'flashcard_10' && dueCount > 0 && <small data-testid="smart-review-due">{dueCount} từ đến hạn ôn</small>}
               </button>
             </li>
           );
         })}
       </ul>
-      <Link to="/?muc=gia-su" className="overview-tutor" data-testid="home-tutor-link">
-        <Sparkles size={20} aria-hidden="true" />
-        <span>
-          <strong>Gia sư cá nhân</strong>
-          <small>{hasMistakes ? 'Ôn từ hay nhầm' : 'Ôn từ'} · AI chữa câu</small>
-        </span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </Link>
-      <div className="overview-tools">
-        <PersonalPlan due={dueCount} compact/>
-        <Link to="/luyen-tap/phan-xa-thanh" data-testid="home-tone-practice">
-          <AudioLines size={18} aria-hidden="true"/>
-          Luyện thanh điệu
-        </Link>
-      </div>
     </section>
   );
+}
+
+export function StudyShortcuts({ dueCount, hasMistakes }: { dueCount: number; hasMistakes: boolean }) {
+  return <nav className="study-shortcuts" aria-label="Công cụ học tập">
+    <Link to="/?muc=gia-su" className="overview-tutor" data-testid="home-tutor-link">
+      <Sparkles size={21} aria-hidden="true" />
+      <span>
+        <strong>Gia sư cá nhân</strong>
+        <small>{hasMistakes ? 'Ôn từ hay nhầm' : 'Ôn từ'} · AI chữa câu</small>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </Link>
+    <Link to="/luyen-tap/phan-xa-thanh" data-testid="home-tone-practice">
+      <AudioLines size={19} aria-hidden="true"/> Luyện thanh điệu
+      <ChevronRight size={16} aria-hidden="true"/>
+    </Link>
+    <div className="study-placement">
+      <GraduationCap size={19} aria-hidden="true"/>
+      <PersonalPlan due={dueCount} compact/>
+    </div>
+    <ClosetButton/>
+  </nav>;
+}
+
+export function CityPreview({ level }: { level: number }) {
+  const city = cities[level - 1] || cities[0];
+  return <section className="study-city">
+    <Link className="city-tour" to={'/shadowing?city=' + city.model} data-testid="home-city">
+    <img loading="lazy" src={'/models/' + city.model + '.webp'} alt="" width="220" height="148"/>
+    <span>Hội thoại 3D</span>
+    <strong>Đến {city.name}</strong>
+    <span className="city-action">Nhập vai <ArrowRight size={17} aria-hidden="true"/></span>
+    </Link>
+    <Link className="city-scenes" to="/?muc=hoi-thoai" data-testid="home-dialogue">
+      4 tình huống hằng ngày <ChevronRight size={17} aria-hidden="true"/>
+    </Link>
+  </section>;
 }
 
 export function StudyWeek({ activeDates, weeklyGoal }: { activeDates?: string[]; weeklyGoal: number }) {

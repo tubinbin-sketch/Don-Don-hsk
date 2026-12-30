@@ -258,13 +258,16 @@ function learnerHit(hit: DictSearchHit): DictSearchHit {
   return entry === hit.entry ? hit : { ...hit, entry };
 }
 
-export async function lookupEntry(hanzi: string, onHsk?: (entry: DictEntry) => void): Promise<DictEntry | null> {
+export async function lookupEntry(hanzi: string, onHsk?: (entry: DictEntry) => void, pinyin?: string): Promise<DictEntry | null> {
   const hskPromise = askWorker<DictEntry | null>({ kind: 'entry', hanzi })
     .catch(async () => (await getLocalIndex()).byHanzi.get(hanzi) || null);
-  const v2Promise = getDictionaryV2Client().lookupExactByHanzi(hanzi).catch(() => null);
+  const v2Promise = getDictionaryV2Client().lookupExactByHanzi(hanzi, pinyin).catch(() => null);
   const hskEntry = await hskPromise.catch(() => null);
-  if (hskEntry && onHsk) onHsk(withLearnerSenses({ ...hskEntry, source: 'hsk' }));
+  const reading = pinyinReadingKey(pinyin || '');
+  const matchesHsk = hskEntry && (!reading || pinyinReadingKey(hskEntry.pinyin) === reading);
+  if (hskEntry && matchesHsk && onHsk) onHsk(withLearnerSenses({ ...hskEntry, source: 'hsk' }));
   const v2Entry = await v2Promise;
+  if (!matchesHsk && v2Entry && pinyinReadingKey(v2Entry.pinyin) === reading) return withLearnerSenses(v2Entry);
   const entry = hskEntry ? enrichEntryWithV2({ ...hskEntry, source: 'hsk' }, v2Entry) : v2Entry;
   return entry ? withLearnerSenses(entry) : null;
 }

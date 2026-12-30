@@ -56,5 +56,5 @@ export function recentExams(exams: ExamSummary[], level: number, now = Date.now(
     return total ? [{ skill, total, correct, accuracy: correct / total }] : [];
   });
   const weakest = totals.filter(s => s.correct < s.total).sort((a,b) => a.accuracy - b.accuracy)[0];
-  return { recent, weakest, passes: recent.filter(e => e.score >= e.pass).length };
+  return { recent, weakest, totals, passes: recent.filter(e => e.score >= e.pass).length };
 }
