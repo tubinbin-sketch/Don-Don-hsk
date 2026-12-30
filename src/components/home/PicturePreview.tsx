@@ -43,10 +43,10 @@ export function PicturePreview() {
             <ChevronDown size={18} aria-hidden="true" />
           </button>
         </h2>
-        <Link id="overview-picture-all" to={path} data-testid="home-picture-link">Xem bộ tranh <ArrowRight size={16}/></Link>
+        <Link id="overview-picture-all" to="/?tranh=thu-vien" data-testid="home-picture-library">Xem {total} tranh <ArrowRight size={16}/></Link>
       </header>
       <div id="overview-picture-body" className="overview-postcard" {...swipe}>
-        <Link to={path} aria-label={'Mở thẻ tranh ' + card.word}>
+        <Link to={path} data-testid="home-picture-link" aria-label={'Mở thẻ tranh ' + card.word}>
           <ProgressiveImage src={card.image} alt={card.alt} width="800" height="500" />
         </Link>
         <div aria-live="polite" aria-atomic="true">

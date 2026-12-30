@@ -125,6 +125,7 @@ export function HskExamRunner({
     topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const PartHeading = mode === 'exam' ? 'h3' : 'h2';
   const reveal = (q: HskQuestion) => submitted || (instant && locked[q.id]);
 
   return (
@@ -140,9 +141,9 @@ export function HskExamRunner({
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="min-w-32 flex-1">
-            <h2 className="truncate text-base font-bold text-ink">
+            <h1 className="truncate text-base font-bold text-ink">
               {exam.title.includes('HSK ' + exam.level) ? exam.title : 'HSK ' + exam.level + ' · ' + exam.title}
-            </h2>
+            </h1>
             <p className="text-xs text-ink-muted">
               {submitted ? 'Đã chấm' : `Đã làm ${answeredCount}/${questions.length} câu`}
             </p>
@@ -202,9 +203,9 @@ export function HskExamRunner({
       {exam.sections.map((section) => (
         <section key={section.skill + section.parts[0]?.id} className="space-y-4" aria-label={SKILL_LABELS[section.skill]}>
           {mode === 'exam' && (
-            <h3 className="px-1 text-lg font-bold text-ink">
+            <h2 className="px-1 text-lg font-bold text-ink">
               {SKILL_LABELS[section.skill]} <span lang="zh-CN" className="font-hanzi text-ink-muted">· {section.skill === 'listening' ? '听力' : section.skill === 'reading' ? '阅读' : '书写'}</span>
-            </h3>
+            </h2>
           )}
           {section.parts.map((part) => {
             const visible = part.questions.filter(
@@ -214,7 +215,7 @@ export function HskExamRunner({
             return (
               <div key={part.id} className="lg-solid rounded-2xl border border-border bg-surface p-4 sm:p-5 space-y-4">
                 <div>
-                  <h4 className="text-sm font-bold text-ink">{part.title}</h4>
+                  <PartHeading className="text-sm font-bold text-ink">{part.title}</PartHeading>
                   <p className="text-sm text-ink-muted">{part.instructionVi}</p>
                 </div>
                 {visible.map((q) => (

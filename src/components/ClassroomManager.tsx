@@ -922,6 +922,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       {activeTab === 'giao-bai' && (
         <div role="tabpanel" aria-label="Giao bài tập" className="space-y-4">
           <RoomHeader
+            as="h2"
             skill="write"
             icon={ClipboardList}
             title="Giao bài tập"
@@ -959,6 +960,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       {activeTab === 'cham-bai' && (
         <div className="space-y-4" role="tabpanel" aria-label="Chấm bài">
           <RoomHeader
+            as="h2"
             skill="write"
             icon={ClipboardCheck}
             title="Chấm bài"
@@ -1015,6 +1017,7 @@ export const ClassroomManager: React.FC<ClassroomManagerProps> = ({
       {activeTab === 'bao-cao' && (
         <div role="tabpanel" aria-label="Báo cáo" className="space-y-4">
           <RoomHeader
+            as="h2"
             skill="class"
             icon={BarChart3}
             title="Báo cáo lớp"

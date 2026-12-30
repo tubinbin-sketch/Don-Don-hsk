@@ -4,7 +4,9 @@
  * account's data on a shared browser.
  */
 import { ownsDailyRecord } from './learnerStorage';
-import { STORAGE_KEYS } from './storageService';
+import { DEFAULT_SELF_STUDY_NAME, loadActiveClassroomSession, STORAGE_KEYS } from './storageService';
+import { currentFirebaseUid } from '../firebaseClient';
+import type { UserProfile } from '../components/AuthModal';
 import { STORAGE_KEY_SRS_MISTAKE_BOOK } from './hskStudyHelpers';
 
 /** Prefixes whose suffix is a learner id: `<prefix>_<id>` or `<prefix><id>`. */
@@ -12,12 +14,6 @@ export const PER_LEARNER_PREFIXES = [
   `${STORAGE_KEY_SRS_MISTAKE_BOOK}_`,
   STORAGE_KEYS.STUDENT_LEARNED_PREFIX,
 ] as const;
-
-/** Keys holding other people's data (class rosters) — never exported or wiped from a learner's settings. */
-export const OTHER_PEOPLE_KEYS: readonly string[] = [STORAGE_KEYS.STUDENTS_ROSTER];
-
-/** Device-wide progress keys (not namespaced yet) that a progress reset may clear. */
-const DEVICE_PROGRESS_PREFIXES = ['hanu_daily', 'hanu_learned', 'dondon_learning_profile'];
 
 function learnerSuffix(key: string): string | null {
   for (const p of PER_LEARNER_PREFIXES) if (key.startsWith(p)) return key.slice(p.length);
@@ -28,31 +24,59 @@ export function normalizeOwnerId(id: string | undefined | null): string {
   return String(id ?? '').trim().replace(/\s+/g, '_');
 }
 
-function isAppKey(key: string): boolean {
-  return key.startsWith('hanu_') || key.startsWith('dondon_');
-}
-
-/** Keys safe to include in the current learner's export. */
+// Only known progress keys. App prefixes also cover rosters, submitted work,
+// session state, video drafts and shared settings with no verifiable owner.
 export function selectExportKeys(keys: string[], ownerId: string, uid: string | null = null): string[] {
   const owner = normalizeOwnerId(ownerId);
-  return keys.filter((k) => {
-    const daily = ownsDailyRecord(k, uid);
+  return keys.filter(key => {
+    const daily = ownsDailyRecord(key, uid);
     if (daily !== undefined) return daily;
-    if (!isAppKey(k) || OTHER_PEOPLE_KEYS.includes(k)) return false;
-    const suffix = learnerSuffix(k);
-    return suffix === null || (owner !== '' && suffix === owner);
+    return !!owner && learnerSuffix(key) === owner;
   });
 }
 
-/** Keys a "reset my progress" may remove: own namespaced keys + device-wide progress keys. */
-export function selectResetKeys(keys: string[], ownerId: string, uid: string | null = null): string[] {
-  const owner = normalizeOwnerId(ownerId);
-  return keys.filter((k) => {
-    const daily = ownsDailyRecord(k, uid);
-    if (daily !== undefined) return daily;
-    if (OTHER_PEOPLE_KEYS.includes(k)) return false;
-    const suffix = learnerSuffix(k);
-    if (suffix !== null) return owner !== '' && suffix === owner;
-    return DEVICE_PROGRESS_PREFIXES.some((p) => k.startsWith(p));
-  });
+export const selectResetKeys = selectExportKeys;
+
+/** Recheck the live identity at click time. Names are editable, not account IDs. */
+export function progressOwner(profile: UserProfile, uid: string | null, classroom: ReturnType<typeof loadActiveClassroomSession>) {
+  if ((profile.uid || null) !== uid || (classroom && !classroom.isDemo && classroom.uid !== uid)) return null;
+  if (profile.studentCode && (!uid || !classroom || classroom.uid !== uid ||
+      classroom.classId !== profile.classId || classroom.studentCode !== profile.studentCode)) return null;
+  const guest = profile.name === DEFAULT_SELF_STUDY_NAME ? DEFAULT_SELF_STUDY_NAME : '';
+  return { uid, ownerId: uid ? profile.studentCode || uid : guest };
+}
+
+function progressKeysFor(profile: UserProfile) {
+  const owner = progressOwner(profile, currentFirebaseUid(), loadActiveClassroomSession());
+  if (!owner) throw new Error('Learner changed');
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key) keys.push(key);
+  }
+  return selectExportKeys(keys, owner.ownerId, owner.uid);
+}
+
+// The raw keys can include a Firebase UID or the learner's private class code.
+// Store just the kind of record in a download for one learner.
+export function progressRecordName(key: string) {
+  if (key.startsWith('dondon.progress.')) return JSON.parse(key.slice('dondon.progress.'.length))[1] as string;
+  return PER_LEARNER_PREFIXES.find(prefix => key.startsWith(prefix))?.slice(0, -1) ?? key;
+}
+
+export function readPersonalRecords(profile: UserProfile) {
+  const records: Record<string, unknown> = {};
+  for (const key of progressKeysFor(profile)) {
+    const raw = localStorage.getItem(key);
+    const name = progressRecordName(key);
+    try { records[name] = raw ? JSON.parse(raw) : raw; }
+    catch { records[name] = raw; }
+  }
+  return records;
+}
+
+export function resetPersonalRecords(profile: UserProfile) {
+  const keys = progressKeysFor(profile);
+  for (const key of keys) localStorage.removeItem(key);
+  return keys.length;
 }

@@ -48,10 +48,14 @@ export function toneLabel(pattern: string) {
   return 'Thanh ' + pattern.split('-').map(t => t === '5' ? 'nhẹ' : t).join(' + ');
 }
 
+export function modelForSound(key: SoundKey): ModelSound | undefined {
+  return key.kind === 'pair' ? pairsByWord.get(key.word)?.models.find(model => model.hanzi === key.word) : tonesByWord.get(key.word);
+}
+
 export function soundPrompt(key: SoundKey): SoundPrompt | null {
   if (key.kind === 'pair') {
     const pair = pairsByWord.get(key.word);
-    const target = pair?.models.find(model => model.hanzi === key.word);
+    const target = modelForSound(key);
     if (!pair || !target) return null;
     return { key, label: pair.contrast, target, tip: pair.tip, options: pair.models.map(m => m.reading),
       answer: target.reading, models: pair.models };

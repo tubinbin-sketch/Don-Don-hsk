@@ -634,6 +634,8 @@ async function runE2EFlows() {
     const cueWord = page.getByTestId('openquiz-cue-word-0-0');
     assert.equal(await cueWord.evaluate(el => !!el.parentElement.closest('button, [role="button"]')), false);
     assert.equal(await page.getByTestId('openquiz-cue-play-0').evaluate(el => el.tagName), 'BUTTON');
+    const hitArea = await cueWord.boundingBox();
+    assert.ok(hitArea && hitArea.width >= 24 && hitArea.height >= 24);
     await cueWord.press('Enter');
     await page.getByTestId('dictionary-word-detail').waitFor({ state: 'visible', timeout: 5_000 });
     await page.getByTestId('dictionary-word-example').waitFor({ state: 'visible', timeout: 5_000 });
@@ -733,7 +735,8 @@ async function runE2EFlows() {
     await page.getByTestId('writing-mode-memory').click();
     assert.equal(await page.getByTestId('inline-mizige-canvas').getAttribute('data-mode'), 'memory');
     const lessonWord = ((await page.getByTestId('active-slide-hanzi').first().textContent()) || '').trim();
-    await page.locator('h1').first().click();
+    // Exercise the keyboard shortcut outside the writing widget.
+    await page.locator('main#studio').focus();
     const dotSelector = `[data-testid="learned-green-dot-${lessonWord}"]`;
     const wasLearned = (await page.locator(dotSelector).count()) > 0;
     await page.keyboard.press('m');
@@ -877,6 +880,22 @@ async function runE2EFlows() {
     assert.equal(await picture.innerText(), today);
     await page.getByRole('button', { name: 'Xem tranh tiếp theo' }).click();
     await page.getByTestId('home-picture-link').click();
+    assert.equal(await page.locator('.picture-word-hanzi').innerText(), second);
+    // A topic and search survive opening a card. Typed terms stay off the URL.
+    await page.getByTestId('picture-library-open').click();
+    const gallery = page.getByTestId('picture-library');
+    const findPicture = gallery.getByRole('searchbox');
+    await findPicture.fill('ping2guo3');
+    await gallery.locator('select').selectOption('Đi lại');
+    await gallery.getByRole('button', { name: 'Tìm trong tất cả chủ đề' }).click();
+    assert.equal(page.url().includes('ping2guo3'), false);
+    await gallery.locator('a[data-picture="苹果"]').press('Enter');
+    assert.equal(await page.locator('.picture-word-hanzi').innerText(), '苹果');
+    await page.getByTestId('picture-library-open').click();
+    assert.equal(await findPicture.inputValue(), 'ping2guo3');
+    await findPicture.press('Escape');
+    assert.equal(await findPicture.inputValue(), '');
+    await findPicture.press('Escape');
     assert.equal(await page.locator('.picture-word-hanzi').innerText(), second);
     await page.getByRole('button', { name: 'Xem tranh tiếp theo' }).click();
     await page.getByRole('button', { name: 'Xem nghĩa', exact: true }).click();
@@ -1134,8 +1153,11 @@ async function runE2EFlows() {
         assert.equal(await daily.locator('.sound-answers button:enabled').count(), 0);
         await daily.getByRole('button', { name: 'Bỏ qua câu nghe' }).click();
       }
-      const pick = id('daily-choices').locator('button').first();
-      await pick.click();
+      const wordChoices = id('daily-choices').locator('button');
+      const pick = wordChoices.first();
+      // Deliberately miss the first beginner word in both directions.
+      assert.equal(await daily.locator('.daily-prompt strong').innerText(), '水');
+      await wordChoices.filter({ hasNotText: 'nước' }).first().click();
       await id('word-next').waitFor();
       await daily.reload({ waitUntil: 'domcontentloaded' });
       await daily.locator('.daily-counter').filter({ hasText: 'Câu 2/4' }).waitFor();
@@ -1152,15 +1174,48 @@ async function runE2EFlows() {
       await daily.locator('.dialogue-visual [role=status]').filter({ hasText: 'píngguǒ' }).waitFor();
       for (let i = 0; i < 2; i++) {
         await id('dialogue-choices').locator('button').first().click();
+        if (i === 1) {
+          await id('home-back').click();
+          const stage = daily.getByRole('progressbar', { name: 'Tiến độ buổi học' });
+          assert.match(await stage.getAttribute('aria-valuetext'), /Phần 4.*Hội thoại/);
+          await id('home-banner-cta-btn').click();
+        }
         await id('dialogue-next').click();
+        if (!i) {
+          await daily.reload({ waitUntil: 'domcontentloaded' });
+          await daily.locator('.dialogue-chat h3').filter({ hasText: 'Lượt 2/2' }).waitFor();
+          assert.equal(await daily.locator('.dialogue-lesson select').inputValue(), '2');
+        }
       }
-      for (let i = 0; i < 3; i++) {
+      assert.equal(await daily.locator('.daily-prompt b').innerText(), 'nước');
+      await wordChoices.filter({ hasNotText: '水' }).first().click();
+      await id('word-next').click();
+      for (let i = 0; i < 2; i++) {
         await pick.click();
         await id('word-next').click();
       }
       await id('daily-finish').getByText(/bỏ qua 3 lượt/i).waitFor();
+      const score = daily.locator('.recap-art strong');
+      const originalScore = await score.textContent();
+      assert.match(originalScore, /\/7$/);
+      await id('repair-start').click();
+      await wordChoices.filter({ hasText: '水' }).click();
+      await id('word-next').waitFor();
+      await daily.reload({ waitUntil: 'domcontentloaded' });
+      await id('daily-finish').getByText(/Đã sửa đúng/).waitFor();
+      assert.equal(await score.textContent(), originalScore);
+      assert.equal(await daily.locator('.recap-resolved').getByText('水', { exact: true }).count(), 1);
       await id('home-back').click();
       await id('home-banner-cta-btn').filter({ hasText: 'Xem kết quả' }).waitFor();
+      // The word exercise and the daily session have separate places to resume.
+      await id('home-practice-word').click();
+      const dailyWord = id('guided-study');
+      await dailyWord.getByRole('button', { name: 'Luyện nghe' }).click();
+      await dailyWord.getByRole('button', { name: 'Nghe từ', exact: true }).waitFor();
+      await daily.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+      await id('home-banner-cta-btn').filter({ hasText: 'Xem kết quả' }).waitFor();
+      await id('home-practice-word').click();
+      await dailyWord.getByRole('button', { name: 'Nghe từ', exact: true }).waitFor();
       await daily.goto(BASE_URL + '/?muc=gia-su', { waitUntil: 'domcontentloaded' });
       assert.equal(await id('personal-tutor').locator('header select').inputValue(), '1');
       await id('home-back').click();
@@ -1178,6 +1233,33 @@ async function runE2EFlows() {
       assert.deepEqual(aiRequests, []);
       assert.equal(await daily.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       console.log('   ✓ Trang chủ, buổi học năm phần, khôi phục khi tải lại, hội thoại mẫu và lịch thi.');
+
+      // On a shared browser, the download and reset must see only this guest.
+      await daily.goto(BASE_URL + '/chinh-sach-rieng-tu', { waitUntil: 'domcontentloaded' });
+      await id('privacy-export-json-btn').waitFor();
+      const foreignKeys = [
+        'dondon.progress.' + JSON.stringify(['qa-other', 'dondon_daily_session_v1']),
+        'hanu_student_srs_mistake_book_v2_qa-other', 'hanu_classroom_submissions_v1',
+      ];
+      await daily.evaluate(keys => {
+        for (const key of keys) localStorage.setItem(key, '"qa-foreign-data"');
+        sessionStorage.setItem('qa-unrelated-session', 'keep');
+      }, foreignKeys);
+      const [download] = await Promise.all([
+        daily.waitForEvent('download'), id('privacy-export-json-btn').click(),
+      ]);
+      const { readFile } = await import('node:fs/promises');
+      const report = await readFile(await download.path(), 'utf8');
+      assert.ok(JSON.parse(report).localStorageItems.dondon_daily_session_v1);
+      assert.ok(!report.includes('qa-foreign-data'));
+      await id('privacy-clear-local-btn').click();
+      await id('privacy-confirm-clear-local-btn').click();
+      await id('privacy-action-feedback').filter({ hasText: 'Đã xóa' }).waitFor();
+      assert.equal(await daily.evaluate(keys =>
+        localStorage.getItem('dondon_daily_session_v1') === null &&
+        keys.every(key => localStorage.getItem(key) === '"qa-foreign-data"') &&
+        sessionStorage.getItem('qa-unrelated-session') === 'keep', foreignKeys), true);
+      console.log('   ✓ Xuất và xóa tiến độ của khách giữ nguyên dữ liệu tài khoản khác và lớp học.');
     } finally {
       await daily.close();
     }

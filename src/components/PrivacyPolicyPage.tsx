@@ -13,36 +13,25 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import type { UserProfile } from './AuthModal';
+import { readPersonalRecords, resetPersonalRecords } from '../utils/personalDataScope';
 
-export const PrivacyPolicyPage: React.FC = () => {
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+export function PrivacyPolicyPage({ userProfile }: { userProfile: UserProfile }) {
+  const [feedback, setFeedback] = useState<{ message: string; success: boolean } | null>(null);
   const [confirmClearLocal, setConfirmClearLocal] = useState(false);
 
   const handleExportPersonalData = () => {
     try {
       const exportedData: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        platform: '汉萌羊 HSK',
+        platform: 'Don Don HSK',
         legalFramework: [
           'Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15',
           'Nghị định 356/2025/NĐ-CP',
           'Nghị định 13/2023/NĐ-CP',
         ],
-        localStorageItems: {} as Record<string, unknown>,
+        localStorageItems: readPersonalRecords(userProfile),
       };
-
-      const itemsMap = exportedData.localStorageItems as Record<string, unknown>;
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('hanu_')) {
-          const rawVal = localStorage.getItem(key);
-          try {
-            itemsMap[key] = rawVal ? JSON.parse(rawVal) : rawVal;
-          } catch {
-            itemsMap[key] = rawVal;
-          }
-        }
-      }
 
       const blob = new Blob([JSON.stringify(exportedData, null, 2)], {
         type: 'application/json;charset=utf-8',
@@ -57,31 +46,20 @@ export const PrivacyPolicyPage: React.FC = () => {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      setActionMessage(
-        'Đã xuất thành công toàn bộ dữ liệu học tập cá nhân (.json) trên thiết bị này.'
-      );
+      setFeedback({ success: true, message: 'Đã xuất bản sao tiến độ học tập của bạn trên trình duyệt này.' });
     } catch {
-      setActionMessage('Không thể xuất dữ liệu lúc này. Vui lòng thử lại.');
+      setFeedback({ success: false, message: 'Chưa thể xuất dữ liệu. Hãy kiểm tra tài khoản và quyền lưu dữ liệu.' });
     }
   };
 
   const handleClearLocalData = () => {
     try {
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('hanu_')) {
-          keysToRemove.push(key);
-        }
-      }
-      keysToRemove.forEach((k) => localStorage.removeItem(k));
-      sessionStorage.clear();
+      const count = resetPersonalRecords(userProfile);
       setConfirmClearLocal(false);
-      setActionMessage(
-        `Đã xóa sạch ${keysToRemove.length} mục dữ liệu học tập cục bộ trên trình duyệt này (An toàn cho máy tính dùng chung).`
-      );
+      setFeedback({ success: true, message: `Đã xóa ${count} mục tiến độ của bạn trên trình duyệt này.` });
     } catch {
-      setActionMessage('Không thể xóa dữ liệu cục bộ lúc này.');
+      setConfirmClearLocal(false);
+      setFeedback({ success: false, message: 'Chưa thể xóa. Hãy kiểm tra tài khoản và quyền lưu dữ liệu.' });
     }
   };
 
@@ -127,11 +105,11 @@ export const PrivacyPolicyPage: React.FC = () => {
           <div>
             <h2 className="text-sm sm:text-base font-bold text-ink flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-primary shrink-0" />
-              Trung tâm Tự quản lý Dữ liệu Cá nhân (Quyền của Chủ thể dữ liệu)
+              Quản lý tiến độ trên máy này
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
-              Bạn có toàn quyền truy cập, tải xuống bản sao dữ liệu học tập hoặc xóa sạch dữ liệu
-              cục bộ khi sử dụng máy tính công cộng / phòng máy nhà trường.
+              Bạn có thể tải xuống hoặc xóa tiến độ học của mình trên trình duyệt này.
+              Bản đã đồng bộ có thể trở lại khi kết nối mạng. Nếu dùng chung máy, hãy đăng xuất sau khi học.
             </p>
           </div>
         </div>
@@ -144,23 +122,23 @@ export const PrivacyPolicyPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-sm font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            Xuất dữ liệu cá nhân (.json)
+            Xuất tiến độ (.json)
           </button>
 
           {!confirmClearLocal ? (
             <button
               type="button"
               data-testid="privacy-clear-local-btn"
-              onClick={() => setConfirmClearLocal(true)}
+              onClick={() => { setFeedback(null); setConfirmClearLocal(true); }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-2 border border-border text-ink text-xs font-semibold hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Xóa dữ liệu cục bộ trên thiết bị này
+              Xóa tiến độ trên máy này
             </button>
           ) : (
-            <div className="inline-flex items-center gap-2 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
+            <div className="inline-flex flex-wrap items-center gap-2 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
               <span className="text-xs font-semibold text-rose-800">
-                Xác nhận xóa dữ liệu cục bộ?
+                Xóa tiến độ của bạn trên máy này?
               </span>
               <button
                 type="button"
@@ -181,13 +159,13 @@ export const PrivacyPolicyPage: React.FC = () => {
           )}
         </div>
 
-        {actionMessage && (
+        {feedback && (
           <div
-            data-testid="privacy-action-feedback"
-            className="flex items-center gap-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2"
+            role={feedback.success ? 'status' : 'alert'} data-testid="privacy-action-feedback"
+            className="flex items-center gap-2 text-sm text-ink bg-surface-2 border border-border rounded-xl px-3 py-2"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{actionMessage}</span>
+            {feedback.success && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+            <span>{feedback.message}</span>
           </div>
         )}
       </section>
@@ -205,10 +183,15 @@ export const PrivacyPolicyPage: React.FC = () => {
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-ink-muted">
             <li>
-              <strong>Khi bạn tự học (không đăng nhập lớp)</strong>: Tiến độ từ vựng, lịch ôn tập
-              ngắt quãng (SRS), chuỗi ngày học (Daily Streak) và mục tiêu ngày chỉ lưu cục bộ ngay
-              trên trình duyệt của bạn (<code>localStorage</code>). Không có bất kỳ dữ liệu nào gửi
-              về máy chủ.
+              <strong>Khi học với tư cách khách</strong>, tiến độ buổi học, lịch ôn và mục tiêu ngày
+              được lưu trên trình duyệt đang dùng. Dữ liệu khách không tự chuyển sang tài khoản khi đăng nhập.
+            </li>
+            <li>
+              <strong>Khi đăng nhập</strong>, ứng dụng đồng bộ lối tắt, hành trình học và lịch sử gia sư
+              theo tài khoản. Để học tiếp trong ngày, bản lưu buổi học gồm mã và dấu nhận diện thẻ,
+              cấp HSK, âm đang luyện, tình huống, vị trí, kết quả và thời điểm lưu. Bản lưu này không
+              chứa đoạn trò chuyện, câu tự viết hay tệp ghi âm. Bạn có thể đặt lại lịch sử trong mục{' '}
+              <Link className="font-semibold text-primary-text underline" to="/?muc=gia-su">Gia sư cá nhân</Link>.
             </li>
             <li>
               <strong>Khi bạn tham gia Lớp học trực tuyến</strong>: Hệ thống lưu Tên hiển thị do bạn
@@ -320,6 +303,6 @@ export const PrivacyPolicyPage: React.FC = () => {
       </section>
     </div>
   );
-};
+}
 
 export default PrivacyPolicyPage;

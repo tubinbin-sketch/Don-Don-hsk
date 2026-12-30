@@ -555,11 +555,11 @@ export function DictionaryStudio({
 
   return (
     <section className="space-y-3 sm:space-y-5 pb-6" aria-labelledby="dictionary-heading" data-testid="dictionary-studio">
-      <header data-testid="dictionary-room-header" className={`dictionary-masthead ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
+      <header data-testid="dictionary-room-header" className={`dictionary-masthead ${selected && activeMode === 'search' ? 'max-lg:sr-only' : ''}`}>
         <h1 id="dictionary-heading" className="text-xl font-bold text-ink sm:text-3xl">
           Từ điển Trung – Việt <span lang="zh-CN" className="hidden sm:inline font-hanzi text-sm font-normal text-ink-muted">中越词典</span>
         </h1>
-        <div className="flex items-center gap-3 text-sm font-semibold text-primary-text">
+        <div className={`flex items-center gap-3 text-sm font-semibold text-primary-text ${selected && activeMode === 'search' ? 'max-lg:hidden!' : ''}`}>
           <button type="button" className="dictionary-action max-sm:w-10 justify-center" title="Sổ tay" data-testid="dict-header-notebook-btn"
             onClick={() => {
               setActiveMode('search');
@@ -848,10 +848,10 @@ export function DictionaryStudio({
               {recent.length > 0 && (
                 <section className="rounded-2xl border border-border bg-surface p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                       <History className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                       Vừa tra
-                    </h3>
+                    </h2>
                     <button
                       type="button"
                       onClick={() => setRecent(clearRecentLookups())}
@@ -879,10 +879,10 @@ export function DictionaryStudio({
               )}
 
               <section className="@container rounded-2xl border border-border bg-surface p-3 sm:p-4 shadow-(--ds-shadow-card)">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Sparkles className="h-4 w-4 text-primary-text" aria-hidden="true" />
                   Từ thông dụng
-                </h3>
+                </h2>
                 <ul className="mt-2.5 grid grid-cols-2 @min-[14rem]:grid-cols-4 @min-[38rem]:grid-cols-8 gap-1.5" data-testid="dictionary-suggested">
                   {INSTANT_SUGGESTIONS.map((item) => (
                     <li key={item.hanzi}>
@@ -908,10 +908,10 @@ export function DictionaryStudio({
                 className="rounded-2xl border border-border bg-surface p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                     <Bookmark className="h-4 w-4 text-primary" aria-hidden="true" />
                     Sổ tay cá nhân ({notebooks.length})
-                  </h3>
+                  </h2>
                   <button
                     type="button"
                     data-testid="dict-create-notebook-toggle"
@@ -1071,9 +1071,9 @@ export function DictionaryStudio({
               <section data-testid="dictionary-topic-decks" className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
                   <div>
-                    <h3 className="text-[15px] font-semibold text-ink">
+                    <h2 className="text-[15px] font-semibold text-ink">
                       Bộ từ vựng theo chủ đề <span className="font-normal text-ink-muted">· HSK 1–6</span>
-                    </h3>
+                    </h2>
                     <p className="text-xs text-ink-muted mt-0.5">
                       Chọn từng từ để tra nghĩa chi tiết hoặc mở toàn bộ chủ đề trong Flashcard SRS
                     </p>

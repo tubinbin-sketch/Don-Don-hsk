@@ -62,3 +62,28 @@ test('Restoring a valid sound does not reshuffle questions and rejects the wrong
   run.sounds[0].kind = 'pair';
   assert.equal(restoreRun(JSON.stringify(run), deck, run.day), null);
 });
+
+test('Hai tab khách không ghi đè lượt mới hơn hay chấm lại từ đã bị thay thế', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const items = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, value: string) => items.set(k, value),
+  } });
+  try {
+    const key = dailyRunKey();
+    const initial = beginDailyRun(deck, {}, 1);
+    const active: DailyRun = { ...initial, results: ['miss', 'hit'] };
+    assert.ok(saveRun(key, active, deck));
+    assert.equal(saveRun(key, { ...initial, results: ['hit'] }, deck), false);
+    assert.deepEqual(restoreRun(items.get(key)!, deck, active.day)?.results, active.results);
+    const other = deck.map(row => row.id === active.ids[0] ? { ...row, meaning: 'đã thay từ' } : row);
+    assert.equal(saveRun(key, { ...active, results: ['miss','hit','hit'] }, other), false);
+    assert.ok(saveRun(key, { ...initial, round: 2 }, deck));
+    assert.equal(saveRun(key, active, deck), false);
+    assert.equal(restoreRun(items.get(key)!, deck, active.day)?.round, 2);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});

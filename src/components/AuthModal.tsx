@@ -358,6 +358,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     { value: 'teacher', label: 'Giáo viên', icon: ShieldCheck, testId: 'auth-entry-teacher' },
   ];
 
+  const Title = standalonePage ? 'h1' : 'h2';
+  const Subtitle = standalonePage ? 'h2' : 'h3';
   const cardContent = (
     <div
       role={standalonePage ? 'region' : undefined}
@@ -371,7 +373,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="text-xs text-ink-muted">
               Don Don HSK · <span lang="zh-CN">咚咚汉语</span>
             </div>
-            <h2 id="auth-modal-title" className="text-lg font-semibold text-ink">
+            <Title id="auth-modal-title" className="text-lg font-semibold text-ink">
               {signedInUser
                 ? 'Tài khoản của bạn'
                 : effectiveEntry === 'class'
@@ -381,7 +383,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     : tab === 'login'
                       ? 'Chào mừng bạn quay lại'
                       : 'Bắt đầu học tiếng Trung'}
-            </h2>
+            </Title>
           </div>
         </div>
         {!standalonePage && (
@@ -610,7 +612,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {effectiveEntry === 'class' && (
           <section id="vao-lop" aria-labelledby="auth-class-entry-title" className="rounded-2xl border border-border bg-surface-2/60 p-4">
-          <h3 id="auth-class-entry-title" className="text-sm font-semibold text-ink mb-1">Dùng mã giáo viên đã gửi</h3>
+          <Subtitle id="auth-class-entry-title" className="text-sm font-semibold text-ink mb-1">Dùng mã giáo viên đã gửi</Subtitle>
 
           <p id="auth-class-hint" className="text-sm text-ink-muted mb-3 leading-relaxed">
             Lần đầu vào lớp, hãy nhập cả hai mã. Chỉ bạn được dùng mã học sinh của mình.
@@ -745,12 +747,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {effectiveEntry === 'teacher' && (
           <section aria-labelledby="auth-teacher-entry-title" className="rounded-2xl border border-border bg-surface-2/60 p-4">
-          <h3 id="auth-teacher-entry-title" className="text-sm font-semibold text-ink mb-1">
+          <Subtitle id="auth-teacher-entry-title" className="text-sm font-semibold text-ink mb-1">
             Bạn là giáo viên?
             {teacherUnlocked && (
               <span className="ml-2 text-xs font-semibold text-success">Đã mở khóa</span>
             )}
-          </h3>
+          </Subtitle>
 
           <p className="text-sm text-ink-muted mb-3 leading-relaxed">
             Đăng nhập Google bằng email giáo viên đã đăng ký để tạo lớp, cấp mã cho học viên và giao bài.

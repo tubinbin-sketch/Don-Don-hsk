@@ -59,3 +59,11 @@ test('Tuần bắt đầu vào thứ hai, giữ đúng thứ tự khi qua năm v
   assert.deepEqual(week.filter(d => d.active).map(d => d.date), [28]);
   assert.equal(studyWeek('2027-01-03')[0].key, '2026-12-28');
 });
+
+test('Ngày đã học và vị trí buổi học có nội dung đọc được khi chỉ hiện dấu tích', () => {
+  const html = render({ today: '2026-12-30', activeDates: ['2026-12-30'],
+    primaryAction: { label: 'Học tiếp hôm nay', description: 'Hội thoại · Lượt 2/2', progress: 3.5, onClick() {} } });
+  assert.match(html, /<time datetime="2026-12-30">.*30, đã học/i);
+  assert.doesNotMatch(html, /<time [^>]*aria-label/);
+  assert.match(html, /aria-valuenow="3.5" aria-valuetext="Phần 4\/5 · Hội thoại · Lượt 2\/2"/);
+});

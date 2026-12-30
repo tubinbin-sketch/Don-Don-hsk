@@ -913,6 +913,7 @@ export const SlideDeckStudio: React.FC<SlideDeckStudioProps> = ({
 
   return (
         <div className={lesson ? 'lesson-room' : 'w-full max-w-full min-w-0 space-y-3'}>
+          {lesson && <h1 className="sr-only">{guided ? 'Bài luyện 5 bước' : 'Học từ'} · <span lang="zh-Hans">{currentSlide.hanzi}</span></h1>}
           {!guided && !isPhoneFlashcardSession && (
             roleMode === 'teacher' ? (
               <RoomHeader

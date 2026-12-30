@@ -6,6 +6,7 @@ export { parseTutorProgress } from './tutorHistory';
 export type { DrillMode, ExamSummary, Recall, TutorProgress } from './tutorHistory';
 export const tutorKey = () => learnerKey(progressKeys.tutor);
 export const tutorUpdated = 'dondon-tutor-updated';
+export const tutorReceived = 'dondon-tutor-received';
 export const tutorPending = 'dondon-tutor-pending';
 
 export function readTutorProgress(key = tutorKey()): TutorProgress {
@@ -24,7 +25,7 @@ export function applyTutorProgress(key: string, update: unknown, remote = false)
     localStorage.setItem(key, next);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event(tutorUpdated));
-      if (!remote) window.dispatchEvent(new Event(tutorPending));
+      window.dispatchEvent(new Event(remote ? tutorReceived : tutorPending));
     }
     return true;
   } catch { return false; }

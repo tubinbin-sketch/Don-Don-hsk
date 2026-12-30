@@ -10,7 +10,7 @@ import type { VocabSlide } from '../../data/chineseData';
 import { flashcardPath } from '../../utils/flashcardLink';
 import { findSrsRecordForHanzi, quickAddWordToPersonalFlashcards } from '../../utils/unifiedVocab';
 import { loadStoredSrsRecords } from '../../utils/hskStudyHelpers';
-import { speakChinese } from '../../utils/speech';
+import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
 import { ProgressiveImage } from '../ProgressiveImage';
 
 export interface PictureWordCardProps {
@@ -60,8 +60,9 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
     else next.delete('chu-de');
     if (showMeaning) next.set('nghia', '1');
     else next.delete('nghia');
+    if (source[start] !== card) cancelChineseSpeech();
     setRetained(ready);
-    navigate({ search: next.toString(), hash: location.hash }, { replace: true, preventScrollReset: true });
+    navigate({ search: next.toString(), hash: location.hash }, { replace: true, preventScrollReset: true, state: location.state });
   }
 
   function move(step: number) {
@@ -85,6 +86,14 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
     if (result.slide) setRecords(loadStoredSrsRecords(slides));
   }
 
+  const revealMeaning = (
+    <button type="button" className="picture-reveal" aria-expanded={revealed}
+      aria-controls={`${meaningId} ${meaningId}-example`} onClick={() => showCard(topic, index, !revealed)}>
+      {revealed ? <EyeOff size={17} /> : <Eye size={17} />}
+      {revealed ? 'Ẩn nghĩa' : 'Xem nghĩa'}
+    </button>
+  );
+
   return (
     <section
       className={showcase || wide ? 'picture-reader picture-reader--wide' : 'picture-reader'}
@@ -94,7 +103,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
       onKeyDown={mode === 'read' ? onKeyDown : undefined}
     >
       <div className="picture-reader-head">
-        <h2>{showcase ? 'Học thử qua tranh' : 'Học qua tranh'}</h2>
+        {showcase ? <h2>Học thử qua tranh</h2> : <h1 tabIndex={-1}>Học qua tranh</h1>}
         <select aria-label="Chọn chủ đề tranh" value={topic} onChange={e => showCard(e.target.value, 0)}>
           <option value="">Tất cả · {PICTURE_WORDS.length} từ</option>
           {PICTURE_TOPICS.map(t => <option key={t.name} value={t.name}>{t.name} · {t.cards.length}</option>)}
@@ -105,6 +114,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
           {modes.map(m => <button key={m.id} type="button" aria-pressed={mode === m.id}
             onClick={() => {
               if (mode === m.id) return;
+              cancelChineseSpeech();
               setMode(m.id);
               setRetained(null);
               setReady(null);
@@ -120,7 +130,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
         )}
       </div>
       {mode !== 'read' ? (
-        <PictureQuiz key={topic + mode} cards={cards} listen={mode === 'listen'} onClose={() => setMode('read')} />
+        <PictureQuiz showcase={showcase} key={topic + mode} cards={cards} listen={mode === 'listen'} onClose={() => setMode('read')} />
       ) : (
       <figure className="picture-word-card">
         <div
@@ -152,6 +162,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
               <button type="button" aria-label={`Nghe phát âm ${card.word}`} onClick={() => speakChinese(card.word, undefined, card.pinyin)}>
                 <Volume2 size={21} />
               </button>
+              {!showcase && revealMeaning}
             </div>
             <p className="picture-word-pinyin" lang="zh-Latn-pinyin">{card.pinyin}</p>
             <p key={card.word} id={meaningId} className="picture-word-meaning" aria-hidden={!revealed}>{card.meaning}</p>
@@ -165,10 +176,7 @@ export function PictureWordCard({ showcase = false, wide = false, slides = [], o
             </div>
           </div>
           <div className="picture-actions">
-            <button type="button" aria-expanded={revealed} aria-controls={`${meaningId} ${meaningId}-example`} onClick={() => showCard(topic, index, !revealed)}>
-              {revealed ? <EyeOff size={17} /> : <Eye size={17} />}
-              {revealed ? 'Ẩn nghĩa' : 'Xem nghĩa'}
-            </button>
+            {showcase && revealMeaning}
             {onAddSlides && (saved ? (
               <Link className="picture-review" onClick={rememberCard} to={flashcardPath(card.word, card.pinyin)}>
                 <Check size={16}/> Đã lưu · Ôn ngay

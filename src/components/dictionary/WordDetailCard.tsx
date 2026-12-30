@@ -305,6 +305,7 @@ export function WordDetailCard({
 
   return (
     <article className="space-y-4" data-testid="dictionary-word-detail" data-layout="three-blocks">
+      <h2 className="sr-only">Tra từ <span lang="zh-Hans">{entry.hanzi}</span> · {entry.pinyin}</h2>
       {/* 3. Word Result: Chữ Hán lớn, Pinyin, Hán Việt, nghĩa tiếng Việt, cấp HSK, từ loại */}
       <section
         aria-label="Thông tin từ"

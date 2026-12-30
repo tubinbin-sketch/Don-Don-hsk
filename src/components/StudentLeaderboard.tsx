@@ -216,12 +216,15 @@ export const StudentLeaderboard: React.FC<StudentLeaderboardProps> = ({
 
   if (allEntries.length === 0) {
     return (
-      <EmptyState
-        testId="leaderboard-empty"
-        icon={<Trophy aria-hidden="true" />}
-        title="Chưa có ai trên bảng xếp hạng"
-        description="Bảng xếp hạng hiện khi học viên trong lớp nộp bài tập giáo viên giao."
-      />
+      <>
+        <h1 className="sr-only">Bảng xếp hạng bài tập</h1>
+        <EmptyState
+          testId="leaderboard-empty"
+          icon={<Trophy aria-hidden="true" />}
+          title="Chưa có ai trên bảng xếp hạng"
+          description="Bảng xếp hạng hiện khi học viên trong lớp nộp bài tập giáo viên giao."
+        />
+      </>
     );
   }
 

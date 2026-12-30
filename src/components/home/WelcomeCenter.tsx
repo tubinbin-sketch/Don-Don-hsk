@@ -24,7 +24,7 @@ export interface WelcomeCenterProps {
   goalMinutes?: number;
   openPlan?: () => void;
   stepIndex?: number;
-  primaryAction?: { label: string; onClick: () => void; description: string; minutes?: number };
+  primaryAction?: { label: string; onClick: () => void; description: string; minutes?: number; progress?: number };
   practiceWord?: () => void;
   mood?: PandaMood;
   lesson?: { slide: VocabSlide; position: number; total: number };
@@ -99,6 +99,17 @@ function StudyGreeting({ greeting, name, onRename, primaryAction, mood, lesson, 
       )}
       {primaryAction && <>
         <p>{primaryAction.description}</p>
+        {primaryAction.progress !== undefined && (
+          <div className="canal-progress" role="progressbar" aria-label="Tiến độ buổi học"
+            aria-valuemin={0} aria-valuemax={5} aria-valuenow={Number(primaryAction.progress.toFixed(2))}
+            aria-valuetext={primaryAction.progress === 5 ? 'Đã qua cả 5 phần' :
+              'Phần ' + (Math.floor(primaryAction.progress) + 1) + '/5 · ' + primaryAction.description}>
+            {[0,1,2,3,4].map(n => <span key={n}>
+              <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, primaryAction.progress! - n)) + ')' }}/>
+            </span>)}
+            <b aria-hidden="true">{Math.min(5, Math.floor(primaryAction.progress) + 1)}/5</b>
+          </div>
+        )}
         <div className="canal-start">
           <button type="button" data-testid="home-banner-cta-btn" onClick={primaryAction.onClick}>
             {primaryAction.label} <ArrowRight size={20} aria-hidden="true"/>
@@ -147,8 +158,8 @@ function WeeklyGoals({ freezeCards, streakDays, reviewedToday, dailyGoal, onSele
         {studyWeek(today, activeDates).map(day => (
           <li key={day.key} data-active={day.active} aria-current={day.current ? 'date' : undefined}>
             <span>{day.label}</span>
-            <time dateTime={day.key} aria-label={day.date + (day.active ? ', đã học' : '')}>
-              {day.active ? <Check size={17} aria-hidden="true"/> : day.date}
+            <time dateTime={day.key}>
+              {day.active ? <><Check size={17} aria-hidden="true"/><span className="sr-only">{day.date}, đã học</span></> : day.date}
             </time>
           </li>
         ))}

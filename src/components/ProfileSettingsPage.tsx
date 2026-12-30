@@ -1,4 +1,3 @@
-import { currentFirebaseUid } from '../firebaseClient';
 import { readJourney } from '../utils/journeyStore';
 import { OfflinePack } from './OfflinePack';
 import { useSectionAnchor } from '../hooks/useSectionAnchor';
@@ -7,7 +6,7 @@ import {
   cancelChineseSpeech, getPreferredSpeechRate, getSpeechGeneration,
   setPreferredSpeechRate, speakChineseAsync, subscribeSlideSettings,
 } from '../utils/speech';
-import { selectExportKeys, selectResetKeys } from '../utils/personalDataScope';
+import { readPersonalRecords, resetPersonalRecords } from '../utils/personalDataScope';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -208,17 +207,6 @@ export function ProfileSettingsPage({
     setToastMsg('Đã cập nhật tên hiển thị.');
   };
 
-  // Only this learner's namespaced data; shared-browser safe.
-  const ownerId = userProfile.studentCode || currentFirebaseUid() || userProfile.name;
-  const allLocalKeys = () => {
-    const out: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const k = window.localStorage.key(i);
-      if (k) out.push(k);
-    }
-    return out;
-  };
-
   const handleExportLocalData = () => {
     try {
       const payload: Record<string, unknown> = {
@@ -227,22 +215,11 @@ export function ProfileSettingsPage({
         userProfile: {
           name: userProfile.name,
           role: userProfile.role,
-          classCode: userProfile.classCode || null,
         },
         learningProfile,
         journey: readJourney(),
-        localKeys: {} as Record<string, unknown>,
+        localKeys: readPersonalRecords(userProfile),
       };
-      const localKeys: Record<string, unknown> = {};
-      for (const key of selectExportKeys(allLocalKeys(), ownerId, currentFirebaseUid())) {
-        const val = window.localStorage.getItem(key);
-        try {
-          localKeys[key] = val ? JSON.parse(val) : val;
-        } catch {
-          localKeys[key] = val;
-        }
-      }
-      payload.localKeys = localKeys;
 
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/json;charset=utf-8',
@@ -263,13 +240,13 @@ export function ProfileSettingsPage({
 
   const handleResetLocalProgress = () => {
     try {
-      const keysToRemove = selectResetKeys(allLocalKeys(), ownerId, currentFirebaseUid());
-      keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+      resetPersonalRecords(userProfile);
       setLearningProfile(loadUserLearningProfile());
       setConfirmResetOpen(false);
       setToastMsg('Đã đặt lại tiến độ học tập lưu cục bộ trên trình duyệt.');
     } catch {
       setConfirmResetOpen(false);
+      setToastMsg('Chưa thể đặt lại. Hãy kiểm tra tài khoản và quyền lưu dữ liệu.');
     }
   };
 
@@ -575,7 +552,7 @@ export function ProfileSettingsPage({
             <CardHeader
               icon={Shield}
               title="Dữ liệu cá nhân & Quyền riêng tư"
-              description="Bạn hoàn toàn làm chủ dữ liệu học tập của mình theo chính sách minh bạch."
+              description="Chỉ áp dụng cho tiến độ của bạn trên trình duyệt này. Dữ liệu đã đồng bộ có thể trở lại khi kết nối mạng."
             />
             <div className="mt-4 space-y-3">
               <Button
@@ -584,7 +561,7 @@ export function ProfileSettingsPage({
                 className="w-full"
                 onClick={handleExportLocalData}
               >
-                Xuất toàn bộ dữ liệu học tập (.json)
+                Xuất tiến độ học tập (.json)
               </Button>
 
               <Button

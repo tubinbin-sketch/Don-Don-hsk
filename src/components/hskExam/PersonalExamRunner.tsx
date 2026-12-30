@@ -164,11 +164,11 @@ export function PersonalExamRunner({
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-bold text-ink">
+            <h1 className="truncate text-base font-bold text-ink">
               {exam.version ? `HSK ${exam.version} · ` : ''}
               {exam.level ? `Cấp ${exam.level} · ` : ''}
               {exam.name}
-            </h2>
+            </h1>
             <p className="text-xs text-ink-muted">
               {exam.collectionName} · {result ? 'Đã chấm' : `Đã làm ${answeredCount}/${questions.length} câu`}
             </p>
@@ -278,7 +278,7 @@ export function PersonalExamRunner({
           )}
 
           <div className="lg-solid rounded-2xl border border-border bg-surface p-4">
-            <h3 className="text-sm font-bold text-ink">Phiếu trả lời</h3>
+            <h2 className="text-sm font-bold text-ink">Phiếu trả lời</h2>
             <ol className="mt-3 space-y-2">
               {questions.map((q) => {
                 const key = keyOf(q.n);

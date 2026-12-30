@@ -131,7 +131,7 @@ export function ReadingPassageView({ passage, next, onOpen, slides, onAddSlides 
       </div>
       <header className="reader-title">
         <p className="text-sm text-primary-text font-medium">HSK {passage.levels.join('–')} · {passage.lines.length} câu</p>
-        <h2 lang="zh-Hans" className="font-hanzi text-3xl font-semibold my-2">{passage.title}</h2>
+        <h1 lang="zh-Hans" className="font-hanzi text-3xl font-semibold my-2">{passage.title}</h1>
         <p>{passage.titleVi}{passage.author ? ' · ' + passage.author : ''}</p>
         <p className="mt-3 text-sm text-ink-muted">Chạm vào chữ để tra từ. Cuối bài có một câu hỏi đọc hiểu.</p>
       </header>

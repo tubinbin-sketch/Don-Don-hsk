@@ -3297,7 +3297,7 @@ body::before, body::after { content: none; }
   }
 }
 .study-page-heading { border-bottom: 1px solid var(--token-border); padding-bottom: 1rem; }
-.study-page-heading h1, .study-room-heading h2 { text-wrap: balance; overflow-wrap: anywhere; }
+.study-page-heading h1, .study-room-heading :is(h1, h2) { text-wrap: balance; overflow-wrap: anywhere; }
 @media (width < 40rem) {
   .study-room-heading .skill-chip:first-child { width: 2.35rem; height: 2.35rem; }
 }
@@ -4168,9 +4168,9 @@ body::before, body::after { content: none; }
   display: flex; align-items: center; gap: .5rem;
 }
 .picture-reader-head { justify-content: space-between; margin-bottom: .75rem; }
-.picture-reader-head h2 { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -.025em; }
+.picture-reader-head :is(h1, h2) { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -.025em; }
 .picture-reader--wide .picture-reader-head { margin-bottom: clamp(1rem, 2vw, 1.6rem); }
-.picture-reader--wide h2 { font-size: clamp(1.25rem, 3.5cqi, 2rem); }
+.picture-reader--wide .picture-reader-head :is(h1, h2) { font-size: clamp(1.25rem, 3.5cqi, 2rem); }
 .picture-card-count { margin-right: .5rem; color: var(--token-ink-muted); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .picture-reader :is(button, a), .dictionary-picture button {
   display: inline-flex; justify-content: center; align-items: center; gap: .45rem;
@@ -4205,7 +4205,7 @@ body::before, body::after { content: none; }
 .picture-dictionary { white-space: nowrap; }
 .picture-dictionary:hover { text-decoration: underline; text-underline-offset: 3px; }
 @container (width < 22rem) {
-  .picture-reader-head h2 { font-size: 1rem; }
+  .picture-reader-head :is(h1, h2) { font-size: 1rem; }
   .picture-card-count { font-size: .78rem; margin-right: .15rem; }
   .picture-navigation { gap: .2rem; }
   .picture-actions { gap: .8rem; }
@@ -4278,7 +4278,7 @@ html[data-theme="classic"] :is(.scene-photo, .picture-stage-image, .dictionary-p
 .picture-reader { scroll-margin-block-start: 4.75rem; }
 .picture-actions button:disabled { cursor: default; }
 .picture-quiz { --quiz-width: 42rem; max-width: 54rem; margin-inline: auto; }
-.picture-quiz h3 { margin: 1.4rem 0 1rem; font-size: 1.05rem; font-weight: 600; outline: none; }
+.picture-quiz :is(h2, h3) { margin: 1.4rem 0 1rem; font-size: 1.05rem; font-weight: 600; outline: none; }
 .quiz-visual, .quiz-summary { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2rem; align-items: center; }
 .quiz-main, .quiz-summary > img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; border-radius: 1rem; }
 .quiz-summary a { display: flex; justify-content: start; }

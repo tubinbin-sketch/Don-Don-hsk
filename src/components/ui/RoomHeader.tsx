@@ -11,6 +11,7 @@ interface RoomHeaderProps {
   testId?: string;
   /** id cho thẻ tiêu đề, dùng với aria-labelledby của khối cha. */
   headingId?: string;
+  as?: 'h1' | 'h2';
   /** Nhãn nhỏ cạnh tiêu đề (số mục, số học viên…). */
   badge?: React.ReactNode;
   /** Nút/bộ lọc bên phải; xuống dòng dưới tiêu đề trên màn hẹp. */
@@ -27,6 +28,7 @@ export function RoomHeader({
   description,
   testId,
   headingId,
+  as: Heading = 'h1',
   badge,
   actions,
   className = '',
@@ -43,7 +45,7 @@ export function RoomHeader({
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={headingId} className="font-dondon text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
+            <Heading id={headingId} className="font-dondon text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
               {title}
               {hanzi && (
                 <>
@@ -51,7 +53,7 @@ export function RoomHeader({
                   <span lang="zh-CN" className="skill-text font-hanzi text-sm font-medium">{hanzi}</span>
                 </>
               )}
-            </h2>
+            </Heading>
             {badge && (
               <span className="skill-chip rounded-full px-2.5 py-0.5 text-xs font-semibold">{badge}</span>
             )}

@@ -13,7 +13,8 @@ const PRACTICE = {
   shadowing_2: { title: 'Nghe và nhắc lại', short: 'Nghe nói', unit: 'câu' },
 };
 
-export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
+export function TodayPlanCard({ quests, dueCount, xp, onOpen, extra }: {
+  extra?: boolean;
   quests: DailyQuestItem[];
   dueCount: number;
   xp: number;
@@ -23,7 +24,7 @@ export function TodayPlanCard({ quests, dueCount, xp, onOpen }: {
   return (
     <section className="overview-practice" data-testid="home-daily-quests-card" aria-labelledby="practice-heading">
       <header>
-        <h2 id="practice-heading">Luyện tập hôm nay</h2>
+        <h2 id="practice-heading">{extra ? 'Luyện tập thêm' : 'Luyện tập hôm nay'}</h2>
         <span data-testid="home-daily-quests-xp">
           {completed}/{quests.length} bài{xp > 0 && ` · +${xp} XP`}
         </span>
@@ -111,12 +112,13 @@ export function StudyWeek({ activeDates, weeklyGoal }: { activeDates?: string[];
       <h2 className="text-sm font-semibold">7 ngày qua · {minutes} phút · {week.filter(d => d.active).length} ngày có học</h2>
       <ol className="mt-2 grid grid-cols-7 gap-1.5" aria-label="Hoạt động 7 ngày qua" data-testid="today-plan-week">
         {week.map(d => (
-          <li key={d.key} className="flex flex-col items-center gap-1">
-            <span className="text-xs text-ink-muted tabular-nums">{d.minutes || '–'}</span>
-            <span className="week-track" aria-label={`${d.key}, ${d.minutes} phút, ${d.active ? 'có học' : 'chưa học'}`}>
+          <li key={d.key} className="flex flex-col items-center gap-1" aria-current={d.isToday ? 'date' : undefined}>
+            <span aria-hidden="true" className="text-xs text-ink-muted tabular-nums">{d.minutes || '–'}</span>
+            <span className="week-track" aria-hidden="true">
               <span style={{ height: d.active ? `max(4px, ${100 * d.minutes / maxMinutes}%)` : 0 }} />
             </span>
             <span className={d.isToday ? 'text-xs font-bold text-ink' : 'text-xs text-ink-muted'}>{d.label}</span>
+            <time dateTime={d.key} className="sr-only">{d.key.split('-').reverse().join('/')}, {d.active ? 'đã học' : 'chưa học'}, {d.minutes} phút</time>
           </li>
         ))}
       </ol>

@@ -1,4 +1,5 @@
 import { contextReading } from './readingContexts';
+import { currentSession, mergeRun, type DailyRun } from './dailySessionState';
 import type { HskLevel, HskSkill } from './hskExam';
 
 export type DrillMode = 'meaning' | 'character' | 'listen';
@@ -13,6 +14,7 @@ export type TutorProgress = {
   answers: Recall[]; exams: ExamSummary[]; clearedAt?: number; selected?: { level: number; at: number };
   sounds?: SoundAttempt[];
   examGoal?: ExamGoal;
+  session?: DailyRun;
 };
 
 export function validExamDate(text: unknown): text is string {
@@ -61,6 +63,8 @@ export function parseTutorProgress(raw: string | null, now = Date.now()): TutorP
       result.examGoal = { level: goal.level, date: goal.date, at: goal.at };
     }
     if (time(value.clearedAt)) result.clearedAt = value.clearedAt;
+    const session = currentSession(value.session, now);
+    if (session?.updatedAt && session.updatedAt > (result.clearedAt ?? 0)) result.session = session;
     if (time(value.selected?.at) && numberIn(value.selected?.level, 1, 6)) {
       result.selected = { level: value.selected.level, at: value.selected.at };
     }
@@ -84,7 +88,10 @@ export function mergeTutorProgress(left: unknown, right: unknown, now = Date.now
   const selected = newest([a.selected, b.selected].filter((v): v is NonNullable<TutorProgress['selected']> => !!v), clearedAt, 1)[0];
   const examGoal = newest([a.examGoal, b.examGoal].filter((v): v is ExamGoal => !!v), clearedAt, 1)[0];
   const sounds = newest([...(a.sounds ?? []), ...(b.sounds ?? [])], clearedAt, 96);
+  const active = (s?: DailyRun) => s?.updatedAt && s.updatedAt > clearedAt ? s : undefined;
+  const session = mergeRun(active(a.session), active(b.session));
   return {
+    ...(session ? { session } : {}),
     ...(sounds.length ? { sounds } : {}),
     ...(examGoal ? { examGoal } : {}),
     answers: newest([...a.answers, ...b.answers], clearedAt, 100),

@@ -98,7 +98,7 @@ export function useJourneySync(uid: string | null) {
       try {
         const { auth, getFirebaseAuthHeaders } = await loadFirebase();
         const user = auth.currentUser;
-        if (!user || user.uid !== uid) return;
+        if (!user || user.uid !== uid) throw new Error('Waiting for the active session');
         const headers = await getFirebaseAuthHeaders();
         if (!valid() || auth.currentUser !== user) return;
         const response = await fetch('/api/learning/sync', {
@@ -113,7 +113,7 @@ export function useJourneySync(uid: string | null) {
         if (JSON.stringify(local) !== JSON.stringify(merged)) persist(merged);
         if (!remote.tutor || !applyTutorProgress(owner, remote.tutor, true)) throw new Error('Tutor sync unavailable');
         failures = 0;
-        announce('saved');
+        if (!queued) announce('saved');
       } catch {
         if (valid()) {
           announce('retry');

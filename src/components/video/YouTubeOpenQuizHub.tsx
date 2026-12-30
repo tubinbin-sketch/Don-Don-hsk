@@ -1699,7 +1699,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                           });
                         }}
                         title="Bấm để tra từ điển & phát âm"
-                        className={`rounded px-0.5 transition cursor-pointer hover:bg-primary/20 hover:text-primary ${
+                        className={`min-w-6 min-h-7 rounded px-0.5 transition cursor-pointer hover:bg-primary/20 hover:text-primary ${
                           isKaraokeWord
                             ? 'bg-primary/25 text-primary font-bold underline decoration-primary decoration-2'
                             : ''
@@ -1761,7 +1761,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         {!embeddedLookup && <>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold">Học qua video</h3>
+            <h2 className="font-semibold">Học qua video</h2>
           </div>
           <div role="tablist" aria-label="Video và Shorts" className="inline-flex items-center rounded-lg bg-surface-2 p-0.5">
             {(
@@ -1882,14 +1882,14 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-[15px] font-semibold text-ink">
+              <h3 className="text-[15px] font-semibold text-ink">
                 {scriptMode === 'traditional'
                   ? toTraditionalHanzi(activeShortLesson.title)
                   : activeShortLesson.title}{' '}
                 <span className="text-xs font-normal text-ink-muted">
                   ({activeShortLesson.titleVi || activeShortLesson.channelName})
                 </span>
-              </h4>
+              </h3>
             </div>
 
             <div className="flex items-center gap-2">
@@ -2170,7 +2170,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
           className="rounded-2xl liquid-glass-card border border-border p-4 space-y-3"
         >
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-ink">Video đã lưu</h4>
+            <h3 className="text-sm font-semibold text-ink">Video đã lưu</h3>
           </div>
 
           {savedVideosList.length === 0 ? (
@@ -2389,7 +2389,7 @@ export const YouTubeOpenQuizHub: React.FC<YouTubeOpenQuizHubProps> = ({
                   {social ? (
                     <div data-testid="openquiz-social-player-card" className="social-player">
                       <strong>{activeLesson.platform === 'douyin' ? 'Douyin · 抖音' : 'Xiaohongshu · 小红书'}</strong>
-                      <h4 className={currentCue.text ? 'font-hanzi' : undefined} lang={currentCue.text ? 'zh-Hans' : 'vi'}>{currentCue.text || 'Chưa có lời thoại'}</h4>
+                      <h3 className={currentCue.text ? 'font-hanzi' : undefined} lang={currentCue.text ? 'zh-Hans' : 'vi'}>{currentCue.text || 'Chưa có lời thoại'}</h3>
                       <p>{activeLesson.cues.length ? 'Luyện từ văn bản bằng giọng đọc tiếng Trung. Mở bài gốc để nghe tác giả.' :
                         'Dán lời thoại để luyện từng câu.'}</p>
                       <div className="flex flex-wrap justify-center gap-2">

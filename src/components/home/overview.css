@@ -294,6 +294,11 @@ html[data-theme="classic"] .canal-view { filter: brightness(.82) saturate(.85); 
 .canal-copy p { font-size: clamp(.91rem, 1.53cqi, 1.07rem); color: var(--quiet); line-height: 1.5; max-width: 26em; text-wrap: pretty; }
 .canal-start, .canal-start span, .canal-start button { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .canal-start { margin-top: 1.65rem; }
+.canal-progress { display: flex; align-items: center; width: min(86%, 16rem); gap: .32rem; margin-top: .48rem; }
+.canal-progress b { font-size: .8rem; margin-left: .2rem; color: var(--quiet); font-weight: 660; }
+.canal-progress span { height: .35rem; flex: 1; background: var(--line); border-radius: 1rem; overflow: hidden; }
+.canal-progress i { display: block; height: 100%; background: var(--tint-teal-fg); transform-origin: left; }
+.canal-progress + .canal-start { margin-top: 1.15rem; }
 .canal-start button {
   padding: .84rem 1.55rem; min-height: 3.35rem; justify-content: center;
   background: var(--token-primary); color: var(--token-on-primary); border-radius: 1rem;

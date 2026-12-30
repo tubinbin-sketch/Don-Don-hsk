@@ -69,7 +69,7 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
 
 describe('Screen titles and safe sharing metadata', () => {
   it('distinguishes open study screens while keeping query parameters out of canonical URLs', () => {
-    const screens = ['', '?muc=ke-hoach', '?muc=tien-do', '?muc=gia-su', '?muc=gia-su&on=nghe', '?tranh'];
+    const screens = ['', '?muc=ke-hoach', '?muc=tien-do', '?muc=gia-su', '?muc=gia-su&on=nghe', '?muc=buoi-hoc', '?muc=hoi-thoai', '?tranh', '?tranh=thu-vien'];
     const results = screens.map(search => getRouteSeoMeta('/', search));
     assert.equal(new Set(results.map(meta => meta.title)).size, screens.length);
     assert.ok(results.every(meta => meta.canonicalPath === '/'));

@@ -1,9 +1,12 @@
 import type { VocabSlide } from '../data/chineseData';
+import { parseRun, mergeRun, type DailyRun } from './dailySessionState';
+export { runActivities, sessionReview } from './dailySessionState';
+export type { Activity, DailyResult, DailyRun } from './dailySessionState';
 import type { SoundKey } from './soundReview';
 import type { SrsWordRecord } from './hskStudyHelpers';
 import { learnerKey, progressKeys } from './learnerStorage';
 import { getLocalDayKey } from './storageService';
-import { readTutorProgress } from './tutorProgress';
+import { applyTutorProgress, readTutorProgress, tutorKey } from './tutorProgress';
 import { makeSession } from './tutorSession';
 import { soundId, soundReview } from './soundReview';
 import { isKnownSound, soundPairs, toneModels } from '../components/arena/soundPairs';
@@ -16,21 +19,6 @@ export const dailyStages = [
   { title: 'Hội thoại', minutes: 3 },
   { title: 'Kiểm tra lại', minutes: 2 },
 ] as const;
-
-export type DailyResult = 'hit' | 'miss' | 'practice' | 'skip';
-export type DailyRun = {
-  day: string;
-  level: number;
-  sounds: SoundKey[];
-  ids: string[];
-  scene: number;
-  results: DailyResult[];
-};
-export type Activity =
-  | { type: 'sound'; sound: SoundKey }
-  | { type: 'word'; id: string }
-  | { type: 'write'; id: string }
-  | { type: 'speak' };
 
 export function beginDailyRun(slides: VocabSlide[], records: Record<string, SrsWordRecord>, level: number, now = Date.now()): DailyRun {
   const history = readTutorProgress();
@@ -52,63 +40,80 @@ export function beginDailyRun(slides: VocabSlide[], records: Record<string, SrsW
   const ids = session.flatMap(row => row.word.id ? [row.word.id] : []).slice(0, 4);
   // A one-word deck still supports recall, handwriting and a self-check.
   if (!ids.length && slides[0]) ids.push(slides[0].id);
-  return { day, level, sounds, ids, scene: Math.floor(Date.parse(day) / 86400000) % 4, results: [] };
+  const previous = history.session;
+  const round = previous?.day === day ? Math.min(99999, (previous.round ?? 1) + 1) : 1;
+  return { day, level, sounds, ids, round, cards: cardStamps(ids, slides), scene: Math.floor(Date.parse(day) / 86400000) % 4, results: [] };
 }
 
-export function runActivities(run: DailyRun) {
-  const sounds: Activity[] = run.sounds.map(sound => ({ type: 'sound', sound }));
-  const words: Activity[] = run.ids.map(id => ({ type: 'word', id }));
-  const practice = [...sounds, ...words];
-  const missed = practice.filter((_, i) => run.results[i] === 'miss');
-  const writingId = run.ids.find((_, i) => run.results[sounds.length + i] === 'miss') ?? run.ids[0];
-  const attempted = practice.filter((_, i) => run.results[i] === 'hit');
-  // Ask missed items first. Fill from the end of the word round, then one
-  // listening item. Never ask a skipped prompt again in this session.
-  const retest = [...new Set([...missed, ...attempted.filter(x => x.type === 'word').reverse().slice(0, 1),
-    ...attempted.filter(x => x.type === 'sound'), ...attempted])].slice(0, 3);
-  const stages: Activity[][] = [sounds, words, [{ type: 'write', id: writingId }], [{ type: 'speak' }], retest];
-  let offset = 0;
-  for (const [index, tasks] of stages.entries()) {
-    const cursor = run.results.length - offset;
-    if (cursor < tasks.length) return { index, cursor, count: tasks.length, task: tasks[cursor] };
-    offset += tasks.length;
-  }
-  return { index: stages.length, cursor: 0, count: 0, task: null };
+// Teachers may reuse a slide id for a different term. Compare the card locally
+// without putting its definition, examples or notes in the sync payload.
+function cardStamp(word: VocabSlide) {
+  let value = 0;
+  const text = [word.hanzi, word.pinyin, word.meaning].join('\n').normalize('NFC');
+  for (let i = 0; i < text.length; i++) value = (Math.imul(value, 31) + text.charCodeAt(i)) >>> 0;
+  return value.toString(36);
+}
+
+function cardStamps(ids: string[], slides: VocabSlide[]) {
+  return ids.map(id => {
+    const word = slides.find(x => x.id === id);
+    return word ? cardStamp(word) : '';
+  });
+}
+
+export function matchesDeck(run: DailyRun, slides: VocabSlide[], day = run.day) {
+  if (run.day !== day || !run.ids.length) return false;
+  const cards = cardStamps(run.ids, slides);
+  return cards.every((card, index) => !!card && (!run.cards || run.cards[index] === card));
 }
 
 export function restoreRun(raw: string | null, slides: VocabSlide[], day: string): DailyRun | null {
   if (!raw || raw.length > 8192) return null;
   try {
-    const value = JSON.parse(raw) as DailyRun;
-    if (value.day !== day || !Number.isInteger(value.level) || value.level < 1 || value.level > 6 ||
-        !Number.isInteger(value.scene) || value.scene < 0 || value.scene > 3 ||
-        !Array.isArray(value.ids) || !value.ids.length || value.ids.length > 4 ||
-        new Set(value.ids).size !== value.ids.length || !value.ids.every(id => slides.some(s => s.id === id)) ||
-        !Array.isArray(value.sounds) || value.sounds.length !== 3 ||
-        !value.sounds.every(s => s && isKnownSound(s)) ||
-        new Set(value.sounds.map(soundId)).size !== value.sounds.length ||
-        !Array.isArray(value.results) || value.results.length > 12 ||
-        !value.results.every(r => ['skip','hit','miss','practice'].includes(r))) return null;
-    const validated: DailyRun = { day, level: value.level, scene: value.scene, ids: value.ids,
-      sounds: value.sounds.map(({ word, kind }) => ({ word, kind })), results: [] };
-    for (const answer of value.results) {
-      const { task } = runActivities(validated);
-      if (!task) return null;
-      const graded = task.type === 'word' || task.type === 'sound';
-      if (answer !== 'skip' && (answer === 'practice') === graded) return null;
-      validated.results.push(answer);
-    }
-    return validated;
+    const value = parseRun(JSON.parse(raw));
+    return value && matchesDeck(value, slides, day) ? value : null;
   } catch { return null; }
 }
 
 export const dailyRunKey = () => learnerKey(progressKeys.session);
 export function readRun(slides: VocabSlide[], day = getLocalDayKey()) {
-  try { return restoreRun(localStorage.getItem(dailyRunKey()), slides, day); }
-  catch { return null; }
+  try {
+    const key = dailyRunKey();
+    if (key !== progressKeys.session) {
+      const { session, clearedAt } = readTutorProgress();
+      if (session) return matchesDeck(session, slides, day) ? session : null;
+      if (clearedAt) return null;
+    }
+    // Guests and older versions store only a device checkpoint.
+    return restoreRun(localStorage.getItem(key), slides, day);
+  } catch { return null; }
 }
-export function saveRun(key: string, run: DailyRun) {
-  if (key !== dailyRunKey() || run.day !== getLocalDayKey()) return false;
-  try { localStorage.setItem(key, JSON.stringify(run)); return true; }
-  catch { return false; }
+
+export function saveRun(key: string, run: DailyRun, slides?: VocabSlide[]) {
+  const now = Date.now();
+  if (key !== dailyRunKey() || run.day !== getLocalDayKey(now) || (slides && !matchesDeck(run, slides))) return false;
+  try {
+    const guest = key === progressKeys.session;
+    const fromDevice = localStorage.getItem(key);
+    const until = new Date(now);
+    until.setHours(24, 0, 0, 0);
+    const next = parseRun({ ...run, round: run.round ?? 1,
+      cards: run.cards ?? (slides && cardStamps(run.ids, slides)),
+      updatedAt: now, expiresAt: until.getTime(),
+    });
+    if (!next) return false;
+    if (guest) {
+      const current = slides && restoreRun(fromDevice, slides, run.day);
+      const chosen = mergeRun(current ?? undefined, next);
+      if (chosen !== current) localStorage.setItem(key, JSON.stringify(chosen));
+      return JSON.stringify(chosen) === JSON.stringify(next);
+    }
+    if (!next.cards || (!next.results.length && next.round === 1)) return false;
+    // Merge independently corrected items even when another tab just saved one.
+    if (!applyTutorProgress(tutorKey(), { session: next })) return false;
+    const stored = readTutorProgress().session;
+    if (!stored || JSON.stringify(stored) !== JSON.stringify(next)) return false;
+    if (fromDevice) localStorage.removeItem(key);
+    return true;
+  } catch { return false; }
 }

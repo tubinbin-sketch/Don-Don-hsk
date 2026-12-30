@@ -7,7 +7,8 @@ import { recordStudyActivity } from '../../utils/hskStudyHelpers';
 import { speakChinese } from '../../utils/speech';
 import { ProgressiveImage } from '../ProgressiveImage';
 
-export function PictureQuiz({ cards, listen, onClose }: {
+export function PictureQuiz({ cards, listen, onClose, showcase }: {
+  showcase?: boolean;
   cards: PictureWord[];
   listen: boolean;
   onClose: () => void;
@@ -41,13 +42,14 @@ export function PictureQuiz({ cards, listen, onClose }: {
     title.current?.focus();
   }
 
+  const Heading = showcase ? 'h3' : 'h2';
   const current = questions[step];
   return (
     <div className="picture-quiz">
-      <h3 tabIndex={-1} ref={title} aria-live="polite">
+      <Heading tabIndex={-1} ref={title} aria-live="polite">
         {finished ? `Bạn trả lời đúng ${total - missed.length}/${total} câu` :
           `Câu ${step + 1}/${total} · ${listen ? 'Nghe và chọn tranh' : 'Chọn từ đúng với tranh'}`}
-      </h3>
+      </Heading>
       {finished ? (
         <div className="quiz-summary">
           <ProgressiveImage src={`/illustrations/words/${missed.length ? 'study' : 'cheer'}.webp`} alt="" />

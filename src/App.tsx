@@ -1545,9 +1545,9 @@ export default function App() {
               <span className="min-w-0 shrink-0 text-base font-bold text-ink truncate">Góc học tập</span>
             )}
             {location.pathname !== '/' && (
-              <h1 className="min-w-0 shrink-0 text-base lg:text-lg font-bold text-ink truncate max-w-[30%]">
+              <span className="min-w-0 shrink-0 text-base lg:text-lg font-bold text-ink truncate max-w-[30%]">
                 {pageTitle}
-              </h1>
+              </span>
             )}
 
             {desktop && !location.pathname.startsWith('/tu-dien') && (
@@ -2106,7 +2106,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Chính sách quyền riêng tư.">
                 <Suspense fallback={<PageSkeleton />}>
-                  <PrivacyPolicyPage />
+                  <PrivacyPolicyPage key={JSON.stringify([firebaseUid, userProfile.classId, userProfile.studentCode])} userProfile={userProfile} />
                 </Suspense>
               </LazyErrorBoundary>
             }
@@ -2162,7 +2162,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Hồ sơ.">
                 <Suspense fallback={<PageSkeleton label="Đang tải hồ sơ…" />}>
-                  <ProfileSettingsPage key={firebaseUid || 'local'}
+                  <ProfileSettingsPage key={JSON.stringify([firebaseUid, userProfile.classId, userProfile.studentCode])}
                     mode="profile"
                     userProfile={userProfile}
                     themes={UI_MODE_THEMES}
@@ -2180,7 +2180,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được trang Cài đặt.">
                 <Suspense fallback={<PageSkeleton label="Đang tải cài đặt…" />}>
-                  <ProfileSettingsPage key={firebaseUid || 'local'}
+                  <ProfileSettingsPage key={JSON.stringify([firebaseUid, userProfile.classId, userProfile.studentCode])}
                     mode="settings"
                     onSwitchRole={() => handleQuickSwitchRole(isTeacherRole ? 'student' : 'teacher')}
                     userProfile={userProfile}
@@ -2201,6 +2201,7 @@ export default function App() {
             element={
               <LazyErrorBoundary fallbackLabel="Không tải được Bảng điều khiển Quản trị.">
                 <Suspense fallback={<PageSkeleton label="Đang xác thực quyền quản trị…" />}>
+                  <h1 className="sr-only">Quản trị hệ thống</h1>
                   <SuperAdminConsole onOpenLogin={() => openAuth('self')} />
                 </Suspense>
               </LazyErrorBoundary>
@@ -2218,7 +2219,7 @@ export default function App() {
                 <div className="w-12 h-12 mx-auto rounded-2xl bg-accent-soft text-accent grid place-items-center">
                   <AlertTriangle className="w-6 h-6" />
                 </div>
-                <h2 className="mt-5 text-xl font-semibold text-ink">Không tìm thấy trang này</h2>
+                <h1 className="mt-5 text-xl font-semibold text-ink">Không tìm thấy trang này</h1>
                 <p className="mt-2 text-sm text-ink-muted">
                   Đường dẫn <code className="px-1.5 py-0.5 rounded bg-surface-2 text-ink">{location.pathname}</code> không tồn tại hoặc đã được đổi.
                 </p>

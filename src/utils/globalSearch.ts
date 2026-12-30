@@ -41,6 +41,20 @@ export const SITE_PAGES: SitePage[] = [
     keywords: ['tu vung qua tranh', 'the tranh', 'hoc qua hinh anh', 'bo tranh'],
   },
   {
+    id: 'picture-library',
+    title: 'Thư viện tranh',
+    subtitle: 'Tìm tranh theo chủ đề, chữ Hán, pinyin hoặc nghĩa tiếng Việt',
+    path: '/?tranh=thu-vien',
+    keywords: ['tim tranh', 'thu vien anh', 'tra tranh', 'tu vung hinh anh'],
+  },
+  {
+    id: 'daily-session',
+    title: 'Buổi học hôm nay',
+    subtitle: 'Luyện âm, ôn từ, viết chữ, hội thoại và kiểm tra',
+    path: '/?muc=buoi-hoc',
+    keywords: ['buoi hoc', '15 phut', 'hoc hang ngay', 'on lai loi sai', 'ket qua buoi hoc'],
+  },
+  {
     id: 'lesson',
     title: 'Bài học · Học từ',
     subtitle: 'Thẻ từ vựng, nghĩa, ví dụ, chiết tự, ngữ pháp',
@@ -207,6 +221,13 @@ export const SITE_PAGES: SitePage[] = [
     subtitle: 'Ôn tối đa 3 từ theo cấp HSK',
     path: '/?muc=gia-su&on=nghe',
     keywords: ['nghe nhanh', 'on nghe', 'nghe 1 phut', 'nghe tu hay sai'],
+  },
+  {
+    id: 'dialogue',
+    title: 'Hội thoại theo tình huống',
+    subtitle: 'Nghe câu mẫu và tập trả lời trong cuộc trò chuyện',
+    path: '/?muc=hoi-thoai',
+    keywords: ['luyen hoi thoai', 'hoi thoai tinh huong', 'tinh huong', 'tap tra loi'],
   },
   {
     id: 'tutor',

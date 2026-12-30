@@ -238,3 +238,30 @@ test('Hai máy hợp nhất lịch sử theo thời gian, gửi lại không ghi
   assert.deepEqual(fresh.data.tutor.exams, []);
   assert.equal(fresh.data.tutor.clearedAt, clearedAt);
 });
+
+test('Đồng bộ buổi học theo tài khoản, giữ bản mới, không chuyển nội dung riêng hoặc nối lại lượt đã xóa', async t => {
+  const { store, post } = await learningApi(t, 'sync');
+  const now = Date.now();
+  // A UTC day makes this independent of the developer machine's time zone.
+  const day = new Date(now).toISOString().slice(0,10);
+  const session = {
+    day, scene: 2, level: 1, ids: ['intro-水'], cards: ['omghce'], round: 1,
+    sounds: [{kind:'tone',word:'水'},{kind:'pair',word:'山'},{kind:'tone',word:'书'}],
+    results: ['hit', 'miss', 'skip', 'hit', 'practice'], turns: ['miss'],
+    updatedAt: now - 1000, expiresAt: Date.parse(day) + 86400000,
+  };
+  const payload = { tutor: { session: { ...session, uid: 'second', sentence: 'private', transcript: 'private' } } };
+  const first = await post(payload);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.data.tutor.session, session);
+  const writes = store.writes;
+  assert.deepEqual((await post({ tutor: { answers: [], exams: [] } })).data.tutor.session, session);
+  assert.equal((await post({ tutor: {} }, 'second')).data.tutor.session, undefined);
+  assert.equal((await post({ stamps: [] })).data.tutor, undefined);
+  const stale = { ...session, results: ['hit'], turns: undefined };
+  assert.deepEqual((await post({ tutor: { session: stale } })).data.tutor.session, session);
+  assert.equal(store.writes, writes + 1);
+  assert.equal((await post({ tutor: { clearedAt: now } })).data.tutor.session, undefined);
+  assert.equal((await post(payload)).data.tutor.session, undefined);
+  assert.equal(JSON.stringify([...store.docs.values()]).includes('private'), false);
+});

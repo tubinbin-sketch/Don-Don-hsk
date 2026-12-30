@@ -66,8 +66,10 @@ export function getScreenTitle(pathname: string, search = ''): string | undefine
   const path = pathname.replace(/\/+$/, '') || '/';
   const q = new URLSearchParams(search);
   if (path === '/') {
-    if (q.has('tranh')) return 'Học qua tranh';
+    if (q.has('tranh')) return q.get('tranh') === 'thu-vien' ? 'Thư viện tranh' : 'Học qua tranh';
     switch (q.get('muc')) {
+      case 'buoi-hoc': return 'Buổi học hôm nay';
+      case 'hoi-thoai': return 'Hội thoại theo tình huống';
       case 'gia-su': return q.get('on') === 'nghe' ? 'Nghe nhanh' : 'Gia sư cá nhân';
       case 'tien-do': return 'Tiến độ học tập';
       case 'ke-hoach': return 'Kế hoạch hôm nay';

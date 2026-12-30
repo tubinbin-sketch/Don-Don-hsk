@@ -652,10 +652,11 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
           if (event.key === 'Escape' && showModes) closePicker();
         }}
       >
+        {exercise && <h1 className="sr-only">{exercise.label}</h1>}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           {!exercise && (
             <div className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-              <h1 className="lg:hidden">Bài luyện nhanh</h1>
+              <h1 className="lg:sr-only">Bài luyện nhanh</h1>
               <p className="hidden lg:block">Chọn bài theo kỹ năng</p>
             </div>
           )}
@@ -780,9 +781,9 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-lg font-semibold text-ink">
+              <h2 className="text-lg font-semibold text-ink">
                 Điền từ vào chỗ trống (Cloze Deletion · HSK 3.0)
-              </h3>
+              </h2>
               <p className="text-xs text-ink-muted">
                 Ẩn từ mục tiêu trong câu ngữ cảnh thực tế để rèn phản xạ ngữ pháp & lượng từ.
               </p>
@@ -891,9 +892,9 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-lg font-semibold text-ink">
+              <h2 className="text-lg font-semibold text-ink">
                 Kiểm tra Viết Chữ Mù (Blind Stroke Recall Quiz) & Phản xạ 2 chiều
-              </h3>
+              </h2>
               <p className="text-xs text-ink-muted">
                 Ẩn bóng mờ trên ô Mễ Tự Cách (<code className="font-mono">showOutline: false</code>, gợi ý sau 3 lần sai) & tự động chấm điểm vào SRS: 0 lỗi → Thuộc lòng, 1–2 lỗi → Nhớ, ≥ 3 lỗi → Quên.
               </p>
@@ -1070,9 +1071,9 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
           className="rounded-3xl bg-surface border border-border p-5 sm:p-6 space-y-4"
         >
           <div>
-            <h3 className="text-lg font-semibold text-ink">
+            <h2 className="text-lg font-semibold text-ink">
               Chấm bài viết HSK theo tiêu chí chấm thi
-            </h3>
+            </h2>
             <p className="text-xs text-ink-muted">
               Đặt câu hoặc viết đoạn văn ngắn có sử dụng các từ khóa mục tiêu:{' '}
               {targetKeywords.map((kw) => (
@@ -1158,7 +1159,7 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
             <div>
-              <h3 className="text-lg font-bold text-ink">Luyện nói HSKK</h3>
+              <h2 className="text-lg font-bold text-ink">Luyện nói HSKK</h2>
               <p className="text-sm text-ink-muted mt-1">Chọn một phần để luyện nói hoặc nhập câu trả lời.</p>
             </div>
 
@@ -1472,10 +1473,10 @@ export const PracticeStudio: React.FC<{ slides: VocabSlide[]; studentName: strin
             <div data-testid="hskk-scorecard" aria-live="polite"
               className="rounded-2xl bg-surface-2 border border-border p-4 space-y-3 text-sm text-ink">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-base font-bold">
+                <h3 className="text-base font-bold">
                   {hskkPart === 'part1-repeat' ? 'Độ khớp với câu mẫu · ' + hskkEvalResult.totalScore + '%'
                     : 'Đã dùng ' + hskkEvalResult.targetHits.length + '/' + hskkEvalResult.targetCount + ' từ gợi ý'}
-                </h4>
+                </h3>
                 <span data-testid="hskk-metric-fluency" className="text-ink-muted">{hskkEvalResult.hanziCount} chữ Hán</span>
               </div>
               <p>{hskkEvalResult.feedbackVi}</p>

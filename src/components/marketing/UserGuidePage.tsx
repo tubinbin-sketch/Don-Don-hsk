@@ -29,7 +29,9 @@ const guides: Record<Audience, Guide> = {
     illustration: 'words/study', word: '学习', pinyin: 'xuéxí', meaning: 'học tập',
     steps: [
       ['Đặt mục tiêu mỗi ngày', 'Chọn cấp HSK, số từ và thời gian học trong Hồ sơ.', '/ho-so'],
+      ['Học 15 phút mỗi ngày', 'Luyện âm, ôn từ, tập viết và hội thoại. Sau khi làm bài kiểm tra, chọn ôn lại những mục còn nhầm.', '/?muc=buoi-hoc'],
       ['Học từ mới', 'Nghe cách đọc, nhắc lại và xem từ trong câu ví dụ.', '/hoc'],
+      ['Tìm từ bằng tranh', 'Chọn một chủ đề, rồi tìm bằng chữ Hán, pinyin hoặc nghĩa tiếng Việt. Bấm loa để nghe, bấm tranh để học.', '/?tranh=thu-vien'],
       ['Viết chữ Hán', 'Xem nét mẫu, tập tô rồi thử viết khi đã ẩn gợi ý.', '/viet-chu'],
       ['Ôn bằng thẻ nhớ', 'Đoán nghĩa trước khi lật thẻ. Từ khó sẽ được ôn lại sớm hơn.', '/flashcard'],
     ],

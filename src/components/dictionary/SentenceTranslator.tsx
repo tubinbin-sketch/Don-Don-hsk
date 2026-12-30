@@ -108,7 +108,7 @@ export function SentenceTranslator({ text, direction, auto, onAuto, submission, 
         </label>
       </header>
       <div className="translation-pane translation-output" aria-live="polite" aria-busy={busy}>
-        <h3 className="sr-only">Bản dịch {targetLabel}</h3>
+        <h2 className="sr-only">Bản dịch {targetLabel}</h2>
         {result ? <div data-testid="dict-translator-result" className="space-y-2">
           <p className="select-text whitespace-pre-line text-xl font-semibold leading-relaxed" lang={fromChinese ? 'vi' : 'zh-CN'}>{fromChinese ? result.vietnamese : result.chinese}</p>
           {result.pinyin && <p className="whitespace-pre-line text-sm text-ink-muted" lang="zh-Latn">{result.pinyin}</p>}

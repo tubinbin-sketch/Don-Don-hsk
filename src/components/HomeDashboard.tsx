@@ -16,7 +16,6 @@ import { StudyCalendar } from './home/StudyCalendar';
 import { WelcomeCenter } from './home/WelcomeCenter';
 import { LearningPathCard } from './home/LearningPathCard';
 import { SmartReviewCard } from './home/SmartReviewCard';
-import { PictureWordCard } from './home/PictureWordCard';
 import { StudyWeek, TodayPlanCard, StudyShortcuts, CityPreview } from './home/TodayPlanCard';
 import { DailyTipCard } from './home/DailyTipCard';
 import { StreakMilestoneCard } from './home/StreakMilestoneCard';
@@ -57,10 +56,11 @@ import { DailyHanziCard } from './home/DailyHanziCard';
 import { resumeStep, steps } from '../utils/guidedStudy';
 
 import { dueCardsByLevel } from '../utils/examPreparation';
-import { dailyRunKey, dailyStages, readRun, runActivities } from '../utils/dailyRun';
+import { dailyRunKey, dailyStages, readRun, runActivities, sessionReview } from '../utils/dailyRun';
 import { readTutorProgress, tutorKey, tutorUpdated } from '../utils/tutorProgress';
 import { soundReview } from '../utils/soundReview';
 
+const PictureStudy = React.lazy(() => import('./home/PictureStudy'));
 const ExamPlan = React.lazy(() => import('./home/ExamPlan'));
 const DailySession = React.lazy(() => import('./home/DailySession'));
 const DialogueStudio = React.lazy(() => import('./home/DialogueLesson'));
@@ -343,7 +343,7 @@ export function HomeDashboard({
       {back}
       <React.Suspense fallback={<p role="status">Đang chuẩn bị buổi học…</p>}>
         {view === 'daily'
-          ? <DailySession key={dailyRunKey() + dailyProgress.todayDate} level={level} slides={slides} records={srsRecords}/>
+          ? <DailySession key={dailyRunKey() + dailyProgress.todayDate + (tutorHistory.clearedAt ?? '')} level={level} slides={slides} records={srsRecords}/>
           : <DialogueStudio key={tutorKey()} level={level}/>}
       </React.Suspense>
     </div>;
@@ -365,10 +365,9 @@ export function HomeDashboard({
   if (view === 'pictures') {
     return (
       <div className="overview overview-secondary" data-testid="home-dashboard">
-        {back}
-        <div id="home-pictures">
-          <PictureWordCard wide slides={slides} onAddSlides={onAddSlides} />
-        </div>
+        <React.Suspense fallback={<p role="status">Đang mở tranh…</p>}>
+          <PictureStudy back={back} slides={slides} onAddSlides={onAddSlides} />
+        </React.Suspense>
         <details className="overview-more" id="meo-hoc">
           <summary>Chữ Hán và mẹo học hôm nay <ChevronDown size={18} aria-hidden="true" /></summary>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -429,21 +428,29 @@ export function HomeDashboard({
   const lesson = pending ? { slide: slides[pending.index], index: pending.index } : resume || (current ? { slide: current, index: currentIndex } : null);
   const run = readRun(slides, dailyProgress.todayDate);
   const stage = run ? runActivities(run) : null;
+  const recap = run && !stage?.task ? sessionReview(run) : null;
+  const paused = !!(stage?.task && run?.results.length);
   const dueSounds = soundReview(tutorHistory.sounds, dailyProgress.todayDate).due.length;
   const openDaily = () => setParams({ muc: 'buoi-hoc' });
   // A paused 15-minute session has a single resume button. A separate word
   // exercise remains accessible on the "Từ đang học" card below.
-  const primaryAction = stage?.task && run?.results.length
+  const primaryAction = paused && stage && run
     ? { label: 'Học tiếp hôm nay', onClick: openDaily,
-        description: 'Phần ' + (stage.index + 1) + '/5 · ' + dailyStages[stage.index].title
-          + (stage.count > 1 ? ' · Câu ' + (stage.cursor + 1) + '/' + stage.count : '') }
-    : pending && lesson
+        // Both the second question and its feedback still belong to stage four.
+        progress: stage.index + (stage.task?.type === 'speak' && run.turns?.length ? .5 : stage.cursor / stage.count),
+        description: dailyStages[stage.index].title
+          + (stage.count > 1 ? ' · Câu ' + (stage.cursor + 1) + '/' + stage.count
+            : stage.task?.type === 'speak' && run.turns?.length ? ' · Lượt 2/2' : '') }
+    : !recap && pending && lesson
     ? { label: 'Học tiếp hôm nay', onClick: () => onPickSlide(lesson.index, true),
         description: 'Tiếp tục bước ' + (pending.step + 1) + '/5 · ' + steps[pending.step] + ' với từ ' + lesson.slide.hanzi + '.' }
     : !lesson
     ? { label: 'Thêm từ mới', onClick: onOpenDictionary, description: 'Chọn từ đầu tiên để bắt đầu buổi học.' }
-    : stage && !stage.task
-    ? { label: 'Xem kết quả', description: 'Bạn đã kết thúc buổi học hôm nay.', onClick: openDaily }
+    : recap
+    ? { label: 'Xem kết quả', progress: 5, onClick: openDaily,
+        description: (recap.total ? 'Đúng ' + recap.correct + '/' + recap.total + ' câu. ' : '') +
+          (recap.pending.length ? 'Còn ' + recap.pending.length + ' mục cần ôn.'
+            : recap.items.length ? 'Bạn đã sửa hết lỗi!' : 'Đã hoàn thành buổi học.') }
     : { label: firstLesson ? 'Bắt đầu học' : 'Học tiếp hôm nay', minutes: 15,
         description: dueSounds ? 'Ôn lại ' + Math.min(dueSounds, 3) + ' âm bạn từng nhầm, rồi học từ mới.'
           : effectiveDueReviewCount ? 'Có ' + effectiveDueReviewCount + ' từ đến hạn ôn. Cùng ôn lại nhé!'
@@ -498,7 +505,7 @@ export function HomeDashboard({
           </section>
         )}
 
-        <TodayPlanCard quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
+        <TodayPlanCard extra={paused || !!recap} quests={questItems} xp={dailyQuests.xpEarnedToday} dueCount={effectiveDueReviewCount}
           onOpen={id => {
             if (id === 'flashcard_10') onOpenFlashcard();
             else if (id === 'writing_3') lesson ? onPracticeWriting(lesson.slide) : onContinueLesson();

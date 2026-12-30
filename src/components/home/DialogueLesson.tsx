@@ -20,6 +20,8 @@ type Props = {
   onScene: (index: number) => void;
   onFinish: (result: DailyResult) => void;
   independent?: boolean;
+  turns?: ('hit' | 'miss')[];
+  onTurns?: (turns: ('hit' | 'miss')[]) => void;
 };
 
 function Sample({ phrase: [cn, py, vi] }: { phrase: Phrase }) {
@@ -29,14 +31,13 @@ function Sample({ phrase: [cn, py, vi] }: { phrase: Phrase }) {
   </button>;
 }
 
-function Scene({ scene, scope, level, onFinish, independent }: Props) {
+function Scene({ scene, scope, level, onFinish, independent, turns = [], onTurns }: Props) {
   const row = dialogueScenes[scene];
   const [focusWord, focus] = useState<SceneWord>();
   const [wave, signal] = useState(0);
   const [ai, setAI] = useState(false);
   const [answered, setAnswered] = useState(false);
-  const [turn, setTurn] = useState(0);
-  const [choice, choose] = useState<Phrase>();
+  const [turn, setTurn] = useState(() => Math.min(turns.length, row.turns.length - 1));
   const [ready, setReady] = useState(false);
   const next = useRef<HTMLButtonElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
@@ -47,6 +48,8 @@ function Scene({ scene, scope, level, onFinish, independent }: Props) {
     return shuffle([response, other.turns[i].response]);
   }));
   const line = row.turns[turn];
+  const [choice, choose] = useState<Phrase | undefined>(() => turns[turn] === 'hit' ? line.response :
+    turns[turn] === 'miss' ? options[turn].find(p => p !== line.response) : undefined);
   const picked = focusWord && sceneWord(focusWord);
   const right = choice === line.response;
   const last = turn === row.turns.length - 1;
@@ -63,8 +66,9 @@ function Scene({ scene, scope, level, onFinish, independent }: Props) {
   }
 
   function respond(option: Phrase) {
-    if (choice) return;
+    if (choice || scope !== tutorKey()) return;
     choose(option);
+    onTurns?.([...turns.slice(0, turn), line.response === option ? 'hit' : 'miss']);
     if (line.response === option) speakChinese(option[0]);
     focusNext(next);
   }
@@ -76,7 +80,12 @@ function Scene({ scene, scope, level, onFinish, independent }: Props) {
     else if (choice && !ai) {
       choose(undefined);
       setTurn(turn + 1);
-      question.current?.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        const title = question.current;
+        if (!title) return;
+        title.focus({ preventScroll: true });
+        if (title.getBoundingClientRect().top < 80) title.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
     }
   }
 

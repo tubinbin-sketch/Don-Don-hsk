@@ -242,7 +242,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
           />
         </div>
 
-        <aside ref={library} id="writing-library" className="writing-library study-panel" aria-label="Danh sách từ luyện viết">
+        <section ref={library} id="writing-library" className="writing-library study-panel" aria-label="Danh sách từ luyện viết">
           <div className="flex items-center justify-between gap-2">
             <h2>Chọn từ để viết</h2>
             <button type="button" className="study-icon lg:hidden!" aria-label="Về bảng tập viết" onClick={returnToWord}>
@@ -370,7 +370,7 @@ export const WritingStudioPage: React.FC<WritingStudioPageProps> = ({
               );
             })}
           </ul>
-        </aside>
+        </section>
       </div>
 
       <LazyErrorBoundary fallbackLabel="Không thể tải trình In phiếu tập viết A4.">

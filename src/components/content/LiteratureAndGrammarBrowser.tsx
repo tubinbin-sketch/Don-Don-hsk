@@ -327,12 +327,12 @@ export function LiteratureAndGrammarBrowser({ onLookupWord }: LiteratureAndGramm
                 const done = group.items.filter((it) => learned.has(it.id)).length;
                 return (
                   <section key={group.level} className="mb-2 last:mb-0">
-                    <h3 className="flex items-center justify-between px-3 pb-1 pt-2 text-xs font-bold text-ink-muted">
+                    <h2 className="flex items-center justify-between px-3 pb-1 pt-2 text-xs font-bold text-ink-muted">
                       <span>HSK {group.level}</span>
                       <span className="font-medium tabular-nums">
                         {done}/{group.items.length}
                       </span>
-                    </h3>
+                    </h2>
                     <ul className="space-y-0.5">
                       {group.items.map((item) => {
                         const isActive = item.id === currentId;
