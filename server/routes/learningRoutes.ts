@@ -1,6 +1,12 @@
 import type { Express } from 'express';
 import { randomUUID } from 'node:crypto';
-import { authenticateBearerRequest } from '../middleware/authAndRateLimitMiddleware';
+import {
+  authenticateBearerRequest,
+  checkJoinClassRateLimit,
+  checkSharedRateLimit,
+  RATE_LIMIT_SCOPES,
+  resolveClientIp,
+} from '../middleware/authAndRateLimitMiddleware';
 import { adminDb } from '../services/storeAndGradingService';
 import { mergeTutorProgress } from '../../src/utils/tutorHistory';
 import { mergeJourney } from '../../src/utils/journey';
@@ -136,7 +142,7 @@ export function registerLearningRoutes(app: Express, store = adminDb) {
     const user = await authenticateBearerRequest(req, res);
     if (!user) return;
     const id = req.params.id;
-    if (!/^[A-Z0-9]{6}$/.test(id)) { res.sendStatus(400); return; }
+    if (!/^[A-Z0-9]{6,32}$/.test(id)) { res.sendStatus(400); return; }
     const room = store.collection('studyRooms').doc(id);
     const source = room.collection('private').doc('arena');
     try {
@@ -154,5 +160,142 @@ export function registerLearningRoutes(app: Express, store = adminDb) {
       });
       res.sendStatus(204);
     } catch (err) { res.sendStatus(err === conflict ? 409 : 503); }
+  });
+
+  app.post('/api/learning/rooms/:id/checkin', async (req, res) => {
+    const user = await authenticateBearerRequest(req, res);
+    if (!user) return;
+    const id = req.params.id;
+    if (!/^[A-Z0-9]{6,32}$/.test(id)) {
+      res.status(400).json({ error: 'Mã phòng không hợp lệ.' });
+      return;
+    }
+    const now = Date.now();
+    const today = studyDay(now);
+    const yesterday = studyDay(now - 86400000);
+    const roomRef = store.collection('studyRooms').doc(id);
+    const notFoundErr = new Error('Room not found');
+    const forbiddenErr = new Error('Not a member');
+    try {
+      await store.runTransaction(async tx => {
+        const snapshot = await tx.get(roomRef);
+        if (!snapshot.exists) throw notFoundErr;
+        const data = snapshot.data() || {};
+        const members = Array.isArray(data.members)
+          ? data.members.filter((m: unknown): m is string => typeof m === 'string')
+          : [];
+        if (!members.includes(user.uid)) throw forbiddenErr;
+        const prev =
+          data.streak && typeof data.streak === 'object' && !Array.isArray(data.streak)
+            ? (data.streak as { count?: number; lastDate?: string; checkins?: Record<string, string> })
+            : undefined;
+        const prevLast = typeof prev?.lastDate === 'string' ? prev.lastDate : '';
+        const prevCount = typeof prev?.count === 'number' && Number.isInteger(prev.count) && prev.count >= 0 ? prev.count : 0;
+        const nextCount =
+          prevLast === today ? Math.max(1, prevCount) : prevLast === yesterday ? prevCount + 1 : 1;
+        const activeMembers = new Set(members);
+        const nextCheckins: Record<string, string> = {};
+        if (prev?.checkins && typeof prev.checkins === 'object' && !Array.isArray(prev.checkins)) {
+          for (const [uid, date] of Object.entries(prev.checkins)) {
+            if (activeMembers.has(uid) && typeof date === 'string') nextCheckins[uid] = date;
+          }
+        }
+        nextCheckins[user.uid] = today;
+        tx.update(roomRef, {
+          streak: { count: Math.min(100000, nextCount), lastDate: today, checkins: nextCheckins },
+        });
+      });
+      res.status(200).json({ ok: true, today });
+    } catch (err) {
+      if (err === notFoundErr) {
+        res.status(404).json({ error: 'Chưa tìm thấy phòng.' });
+        return;
+      }
+      if (err === forbiddenErr) {
+        res.status(403).json({ error: 'Bạn chưa là thành viên của phòng.' });
+        return;
+      }
+      res.status(503).json({ error: 'Chưa điểm danh được lúc này.' });
+    }
+  });
+
+  app.post('/api/learning/rooms/:id/join', async (req, res) => {
+    const user = await authenticateBearerRequest(req, res);
+    if (!user) return;
+    const id = req.params.id;
+    if (!/^[A-Z0-9]{6,32}$/.test(id)) {
+      res.status(400).json({ error: 'Mã phòng không hợp lệ.' });
+      return;
+    }
+    const rateKey = `${user.uid}:${resolveClientIp(req)}`;
+    const rate = await checkSharedRateLimit({
+      scope: 'join_class',
+      key: `room:${rateKey}`,
+      maxRequests: RATE_LIMIT_SCOPES.join_class.maxRequests,
+      windowMs: RATE_LIMIT_SCOPES.join_class.windowMs,
+      memoryCheck: () => checkJoinClassRateLimit(`room:${rateKey}`),
+    });
+    if (!rate.allowed) {
+      res.status(rate.httpStatus || 429).json({
+        error: rate.error || 'Bạn đã thử vào phòng quá nhiều lần. Vui lòng thử lại sau.',
+      });
+      return;
+    }
+    const rawName = typeof req.body?.displayName === 'string' ? req.body.displayName : '';
+    const displayName = (rawName.trim() || user.name || 'Bạn học').slice(0, 80);
+    const roomRef = store.collection('studyRooms').doc(id);
+    const notFoundErr = new Error('Room not found');
+    const fullErr = new Error('Room full');
+    try {
+      await store.runTransaction(async tx => {
+        const snapshot = await tx.get(roomRef);
+        if (!snapshot.exists) throw notFoundErr;
+        const data = snapshot.data() || {};
+        const currentMembers = Array.isArray(data.members)
+          ? [...new Set(data.members.filter((m: unknown): m is string => typeof m === 'string'))]
+          : [];
+        if (currentMembers.includes(user.uid)) {
+          return;
+        }
+        if (currentMembers.length >= 50) throw fullErr;
+        const nextMembers = [...currentMembers, user.uid];
+        const memberSet = new Set(nextMembers);
+        const currentNames =
+          data.memberNames && typeof data.memberNames === 'object' && !Array.isArray(data.memberNames)
+            ? (data.memberNames as Record<string, string>)
+            : {};
+        const prunedNames: Record<string, string> = {};
+        for (const [uid, val] of Object.entries(currentNames)) {
+          if (memberSet.has(uid) && typeof val === 'string') prunedNames[uid] = val.slice(0, 80);
+        }
+        prunedNames[user.uid] = displayName;
+        const patch: Record<string, unknown> = {
+          members: nextMembers,
+          memberNames: prunedNames,
+        };
+        if (data.streak && typeof data.streak === 'object' && !Array.isArray(data.streak)) {
+          const streakObj = data.streak as { count?: unknown; lastDate?: unknown; checkins?: unknown };
+          if (streakObj.checkins && typeof streakObj.checkins === 'object' && !Array.isArray(streakObj.checkins)) {
+            const prunedCheckins: Record<string, string> = {};
+            for (const [uid, val] of Object.entries(streakObj.checkins as Record<string, unknown>)) {
+              if (memberSet.has(uid) && typeof val === 'string') prunedCheckins[uid] = val;
+            }
+            patch.streak = { ...streakObj, checkins: prunedCheckins };
+          }
+        }
+        tx.update(roomRef, patch);
+      });
+      res.status(200).json({ ok: true, id });
+    } catch (err) {
+      if (err === notFoundErr) {
+        res.status(404).json({ error: 'Chưa tìm thấy phòng.' });
+        return;
+      }
+      if (err === fullErr) {
+        res.status(409).json({ error: 'Phòng đã đầy.' });
+        return;
+      }
+      res.status(503).json({ error: 'Không thể tham gia phòng lúc này.' });
+    }
   });
 }

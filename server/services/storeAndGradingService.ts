@@ -2598,7 +2598,6 @@ export function createInMemoryServerStoreAdapter(): ServerStoreAdapter & {
         docs.set(submissionKey, structuredClone(submissionDoc));
         docs.set(normalize(`classes/${classId}/leaderboard/${uid}`), {
           studentUid: uid,
-          studentCode,
           name: studentName,
           hskLevel,
           score: graded.score,

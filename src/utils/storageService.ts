@@ -389,7 +389,7 @@ export function buildFullSystemBackup(
   return {
     version: '4.0.0',
     exportedAt: new Date().toISOString(),
-    platform: '汉萌羊 HSK — Học tiếng Trung vui mỗi ngày, chuẩn HSK 3.0',
+    platform: 'Don Don HSK — Học tiếng Trung vui mỗi ngày, chuẩn HSK 3.0',
     slides,
     roster,
     srsRecords,

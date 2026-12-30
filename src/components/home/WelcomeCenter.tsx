@@ -63,7 +63,8 @@ function StudyGreeting({ greeting, name, onRename, primaryAction, mood, lesson, 
 
   return <header className="canal-hero" data-dressed={!!dressed}>
     {dressed ? <>
-      <img className="canal-view" src="/illustrations/study-landscape.webp" alt="" />
+      <img className="canal-view" src="/illustrations/study-landscape.webp" width={1000} height={625}
+        fetchPriority="high" alt="" />
       <img className="canal-coat" src={'/models/' + dressed.model + '.webp'} alt="" />
     </> : (
       <picture>

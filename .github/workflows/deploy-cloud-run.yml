@@ -104,7 +104,7 @@ jobs:
           SUPER_ADMIN_EMAIL_ALLOWLIST: "${SUPER_ADMIN_EMAIL_ALLOWLIST}"
           ALLOWED_ORIGINS: "${ALLOWED_ORIGINS}"
           VITE_SITE_URL: "${VITE_SITE_URL}"
-          AI_DAILY_LIMIT: "60"
+          AI_DAILY_LIMIT: "20"
           MAX_SUBMISSION_ATTEMPTS: "1"
           EOF
           gcloud run deploy "$SERVICE" --project "$PROJECT_ID" \

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  addDoc, arrayUnion, collection, doc, getDoc, limit, onSnapshot, orderBy, query,
-  runTransaction, Timestamp, serverTimestamp, setDoc, updateDoc,
+  addDoc, collection, doc, limit, onSnapshot, orderBy, query,
+  Timestamp, serverTimestamp, setDoc, updateDoc,
 } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { Flame, Send, Users, Video, Plus, ArrowRight, Copy, Trophy, Swords, ExternalLink, LogOut } from 'lucide-react';
@@ -64,14 +64,18 @@ export default function StudyRoom({ onOpenLogin }: { onOpenLogin: () => void }) 
     if (!validCode(id)) return setError('Mã phòng gồm 6 chữ cái hoặc số.');
     setError(''); setBusy(true);
     const ref = doc(db, 'studyRooms', id);
-    const displayName = (user.displayName || user.email?.split('@')[0] || 'Bạn học').slice(0, 80);
+    const displayName = (user.displayName || 'Bạn học').slice(0, 80);
     try {
       if (join) {
-        const snap = await getDoc(ref);
-        if (!snap.exists()) return setError('Chưa tìm thấy phòng. Bạn kiểm tra lại mã nhé.');
-        if (!snap.data().members.includes(user.uid)) {
-          await updateDoc(ref, { members: arrayUnion(user.uid), ['memberNames.' + user.uid]: displayName });
-        }
+        const response = await authenticatedFetchWithTokenRetry('/api/learning/rooms/' + id + '/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ displayName }),
+        });
+        if (response.status === 404) return setError('Chưa tìm thấy phòng. Bạn kiểm tra lại mã nhé.');
+        if (response.status === 409) return setError('Phòng đã đầy (tối đa 50 thành viên).');
+        if (response.status === 429) return setError('Bạn thử quá nhanh. Vui lòng đợi một lát rồi thử lại.');
+        if (!response.ok) return setError('Chưa thể vào phòng. Hãy kiểm tra kết nối và thử lại.');
       } else {
         await setDoc(ref, {
           name: (name.trim() || 'Phòng của ' + displayName).slice(0, 80), ownerUid: user.uid,
@@ -174,7 +178,7 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
   }, [chatMessages.at(-1)?.id, !!room]);
 
   const send = (message: string, signal?: RoomSignal) => addDoc(collection(reference(), 'messages'), {
-    uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Bạn học').slice(0, 80),
+    uid: user.uid, name: (room?.memberNames?.[user.uid] || user.displayName || 'Bạn học').slice(0, 80),
     text: message, ...(signal ? { signal } : {}), createdAt: serverTimestamp(),
   });
 
@@ -200,14 +204,10 @@ function LiveRoom({ user, id, leave }: { user: User; id: string; leave: () => vo
   const checkIn = async () => {
     setError('');
     try {
-      await runTransaction(db, async transaction => {
-        const ref = reference();
-        const docSnap = await transaction.get(ref);
-        const streak = nextStreak(docSnap.data()?.streak, today, studyDay(Date.now() - 86400000));
-        transaction.update(ref, {
-          'streak.count': streak.count, 'streak.lastDate': streak.lastDate, ['streak.checkins.' + user.uid]: today,
-        });
+      const response = await authenticatedFetchWithTokenRetry('/api/learning/rooms/' + id + '/checkin', {
+        method: 'POST',
       });
+      if (!response.ok) setError('Chưa điểm danh được. Hãy kiểm tra kết nối.');
     } catch { setError('Chưa điểm danh được. Hãy kiểm tra kết nối.'); }
   };
 

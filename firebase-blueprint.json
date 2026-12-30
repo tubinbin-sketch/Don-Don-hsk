@@ -30,10 +30,12 @@
       "description": "A Chinese HSK classroom owned by a specific teacher.",
       "type": "object",
       "properties": {
+        "id": { "type": "string" },
         "teacherUid": { "type": "string", "description": "Owner teacher Firebase UID" },
+        "teacherName": { "type": "string", "description": "Owner teacher display name" },
         "name": { "type": "string", "description": "Classroom display name" },
         "hskLevel": { "type": "string", "description": "Target HSK level (e.g. HSK 1-3)" },
-        "joinCode": { "type": "string", "description": "Random 6+ char class join code issued to students" },
+        "joinCode": { "type": "string", "description": "Random 6-32 char class join code issued to students" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -44,6 +46,7 @@
       "description": "Student enrolled in a specific classroom.",
       "type": "object",
       "properties": {
+        "id": { "type": "string" },
         "studentUid": { "type": "string", "description": "Bound Firebase Auth UID of the student" },
         "name": { "type": "string", "description": "Student full name" },
         "studentCode": { "type": "string", "description": "Teacher-issued random student code (e.g. HV-8K4M9P)" },
@@ -54,21 +57,27 @@
         "quizScore": { "type": "string" },
         "status": { "type": "string" },
         "feedback": { "type": "string" },
+        "teacherComment": { "type": "string" },
+        "teacherReviewedAt": { "type": "string", "format": "date-time" },
         "timeSeconds": { "type": "number" },
         "streak": { "type": "number" },
+        "reviewWords": { "type": "array" },
+        "lastSubmittedAt": { "type": "string", "format": "date-time" },
         "joinedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "studentCode", "joinedAt"]
+      "required": ["name", "studentCode"]
     },
     "ClassDeck": {
       "title": "ClassDeck",
       "description": "Vocabulary slide deck curated by the class teacher.",
       "type": "object",
       "properties": {
+        "id": { "type": "string" },
         "teacherUid": { "type": "string" },
         "title": { "type": "string" },
-        "slides": { "type": "array", "description": "Array of VocabSlide items" },
+        "hskLevel": { "type": "string" },
+        "slides": { "type": "array", "description": "Array of VocabSlide items (max 500)" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["teacherUid", "title", "slides", "updatedAt"]
@@ -78,11 +87,20 @@
       "description": "Sanitized homework or quiz package assigned to a classroom (without secret answer keys).",
       "type": "object",
       "properties": {
+        "id": { "type": "string" },
         "teacherUid": { "type": "string" },
+        "teacherName": { "type": "string" },
         "sessionNumber": { "type": "number" },
+        "sessionTitle": { "type": "string" },
         "title": { "type": "string" },
+        "description": { "type": "string" },
+        "hskLevel": { "type": "string" },
         "fileName": { "type": "string" },
+        "fileType": { "type": "string" },
         "dueDate": { "type": "string" },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "rawContent": { "type": "string" },
+        "questions": { "type": "array" },
         "multipleChoiceList": { "type": "array" },
         "sentenceOrderingList": { "type": "array" },
         "essayList": { "type": "array" },
@@ -97,10 +115,11 @@
       "properties": {
         "assignmentId": { "type": "string" },
         "teacherUid": { "type": "string" },
+        "answers": { "type": "object" },
         "multipleChoiceAnswers": { "type": "object" },
         "sentenceOrderingAnswers": { "type": "object" },
         "essayModels": { "type": "object" },
-        "maxAttempts": { "type": "number" },
+        "maxAttempts": { "type": "number", "minimum": 1, "maximum": 100 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["assignmentId", "teacherUid", "updatedAt"]
@@ -157,15 +176,20 @@
         "wordId": { "type": "string" },
         "hanzi": { "type": "string" },
         "pinyin": { "type": "string" },
+        "meaning": { "type": "string" },
         "rating": { "type": "string", "enum": ["forgot", "hard", "good", "mastered"] },
         "intervalDays": { "type": "number" },
         "intervalLabel": { "type": "string" },
+        "easeFactor": { "type": "number" },
+        "repetitions": { "type": "number" },
+        "dueAt": { "type": "number" },
         "nextReviewAt": { "type": "string", "format": "date-time" },
+        "lastReviewedAt": { "type": "string", "format": "date-time" },
         "inMistakeBook": { "type": "boolean" },
         "learned": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["wordId", "hanzi", "learned", "updatedAt"]
+      "required": ["wordId", "hanzi", "learned"]
     },
     "AiDailyUsage": {
       "title": "AiDailyUsage",
@@ -230,6 +254,43 @@
         "updatedAt": { "type": "string", "maxLength": 40 }
       },
       "required": ["dateKey", "studentUid", "streakDays", "totalXp", "xpEarnedToday", "flashcardCount", "writingCount", "shadowingCount", "updatedAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Shared study room; joining is mediated via server Admin SDK (POST /api/learning/rooms/:id/join).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerUid": { "type": "string" },
+        "members": { "type": "array", "maxItems": 50 },
+        "memberNames": { "type": "object" },
+        "videoId": { "type": "string", "maxLength": 500 },
+        "streak": { "type": "object", "description": "Server-managed study room streak" },
+        "arena": { "type": "object", "description": "Server-managed quiz/duel state" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp (request.time)" }
+      },
+      "required": ["name", "ownerUid", "members", "memberNames", "createdAt"]
+    },
+    "StudyRoomMessage": {
+      "title": "StudyRoomMessage",
+      "description": "Immutable chat message or 3D desk signal within a study room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "signal": { "type": "object" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp (request.time)" }
+      },
+      "required": ["uid", "name", "text", "createdAt"]
+    },
+    "ServerOnlyRecord": {
+      "title": "ServerOnlyRecord",
+      "description": "Server-only internal record denied to all client SDK reads and writes.",
+      "type": "object",
+      "properties": {
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     }
   },
   "firestore": {
@@ -239,7 +300,7 @@
     },
     "/joinCodes/{code}": {
       "schema": { "$ref": "#/entities/JoinCodeMapping" },
-      "description": "Unique random class join codes mapping to classId."
+      "description": "Unique random class join codes mapping to classId (get restricted to owning teacher)."
     },
     "/classes/{classId}": {
       "schema": { "$ref": "#/entities/Classroom" },
@@ -248,6 +309,10 @@
     "/classes/{classId}/students/{studentUid}": {
       "schema": { "$ref": "#/entities/ClassStudent" },
       "description": "Enrolled students in a class keyed by studentUid (or teacher-created slot)."
+    },
+    "/classes/{classId}/studentCodeLocks/{code}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only uniqueness locks for student codes inside a class."
     },
     "/classes/{classId}/decks/{deckId}": {
       "schema": { "$ref": "#/entities/ClassDeck" },
@@ -261,6 +326,10 @@
       "schema": { "$ref": "#/entities/AssignmentAnswerKey" },
       "description": "Private teacher-only answer keys for assignments."
     },
+    "/classes/{classId}/assignmentStarts/{startId}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only authoritative assignment start timers."
+    },
     "/classes/{classId}/submissions/{submissionId}": {
       "schema": { "$ref": "#/entities/AssignmentSubmission" },
       "description": "Server-graded student assignment submissions."
@@ -272,6 +341,10 @@
     "/users/{studentUid}": {
       "schema": { "$ref": "#/entities/UserEnrollmentProfile" },
       "description": "Server-managed student class enrollment profile."
+    },
+    "/users/{studentUid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only private learner state (shortcuts, journey, tutor progress)."
     },
     "/users/{studentUid}/srs/{wordId}": {
       "schema": { "$ref": "#/entities/UserSrsRecord" },
@@ -285,6 +358,18 @@
       "schema": { "$ref": "#/entities/UserDailyQuestProgress" },
       "description": "Private student daily streak, XP, and daily quest progress."
     },
+    "/studyRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Member-only shared study rooms; joining and check-ins mediated via Admin SDK."
+    },
+    "/studyRooms/{roomId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only study room arena source state."
+    },
+    "/studyRooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/StudyRoomMessage" },
+      "description": "Immutable chat messages and 3D desk signals for study room members."
+    },
     "/videoLessons/{videoId}": {
       "schema": { "$ref": "#/entities/VideoLessonCache" },
       "description": "Server-cached YouTube bilingual transcripts and HSK word sets."
@@ -292,6 +377,22 @@
     "/aiUsage/{usageId}": {
       "schema": { "$ref": "#/entities/AiDailyUsage" },
       "description": "Server-only daily AI quota counters."
+    },
+    "/rateLimits/{bucketId}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only HMAC-hashed rate-limit buckets."
+    },
+    "/subscriptions/{uid}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only SaaS subscription documents managed by verified webhooks."
+    },
+    "/platformUsers/{uid}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only platform user directory and lock state managed by Super Admin API."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only immutable audit logs managed by Super Admin API."
     }
   }
 }

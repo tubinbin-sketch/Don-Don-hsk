@@ -18,6 +18,7 @@ import {
   collection,
   query,
   where,
+  writeBatch,
   setLogLevel,
 } from 'firebase/firestore';
 
@@ -163,21 +164,32 @@ class FirestoreRulesLocalVerifier {
     if (segments.length === 2 && segments[0] === 'joinCodes') {
       const code = segments[1];
       if (op === 'get') {
-        return { allowed: this.isTeacher(auth) && this.isValidId(code) };
+        return {
+          allowed:
+            this.isTeacher(auth) &&
+            this.isValidId(code) &&
+            existingData.teacherUid === auth?.uid,
+        };
       }
       if (op === 'list' || op === 'update') {
         return { allowed: false };
       }
       if (op === 'create') {
+        const classDoc = this.docs.get(`classes/${requestData.classId}`);
         const allowed =
           this.isTeacher(auth) &&
           this.isValidId(code) &&
           code.length >= 6 &&
+          code.length <= 32 &&
           !this.docs.has(`joinCodes/${code}`) &&
           hasOnlyKeys(requestData, ['classId', 'teacherUid', 'createdAt']) &&
+          requestData.teacherUid === auth?.uid &&
           typeof requestData.classId === 'string' &&
           this.isValidString(requestData.classId, 1, 128) &&
-          this.isClassTeacher(auth, requestData.classId);
+          typeof requestData.createdAt === 'string' &&
+          this.isValidString(requestData.createdAt, 1, 64) &&
+          this.isClassTeacher(auth, requestData.classId) &&
+          classDoc?.joinCode === code;
         if (allowed) {
           this.seed(cleanPath, requestData);
         }
@@ -188,6 +200,7 @@ class FirestoreRulesLocalVerifier {
           allowed:
             this.isTeacher(auth) &&
             this.isValidId(code) &&
+            this.isValidId(String(existingData.classId || '')) &&
             this.isClassTeacher(auth, String(existingData.classId || '')),
         };
       }
@@ -546,12 +559,16 @@ class FirestoreRulesLocalVerifier {
 }
 
 test('firestore.rules structural verification — enforces all security pillars & keys().hasOnly() schema allowlists', () => {
-  assert.ok(rulesSource.includes("request.auth.token.role == 'teacher'"));
+  assert.ok(rulesSource.includes("request.auth.token.get('role', '') == 'teacher'"));
   assert.ok(rulesSource.includes('match /joinCodes/{code}'));
-  assert.ok(rulesSource.includes('allow get: if isTeacher() && isValidId(code);'));
+  assert.ok(rulesSource.includes("resource.data.get('teacherUid', '') == request.auth.uid"));
   assert.ok(rulesSource.includes('!exists(/databases/$(database)/documents/joinCodes/$(code))'));
-  assert.ok(rulesSource.includes('allow list: if isSignedIn() && resource.data.teacherUid == request.auth.uid;'));
+  assert.ok(rulesSource.includes('allow list: if isTeacher() && resource.data.teacherUid == request.auth.uid;'));
   assert.ok(rulesSource.includes("request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])"));
+  assert.ok(rulesSource.includes('match /studyRooms/{roomId}'));
+  assert.ok(rulesSource.includes('allow get: if isValidId(roomId) && isRoomMember();'));
+  assert.ok(rulesSource.includes('exists(/databases/$(database)/documents/studyRooms/$(roomId))'));
+  assert.ok(rulesSource.includes("areImmutableFieldsUnchanged(['ownerUid', 'name', 'createdAt', 'arena', 'streak'])"));
   assert.ok(rulesSource.includes('match /answerKeys/{assignmentId}'));
   assert.ok(rulesSource.includes('match /videoLibrary/{videoId}'));
   assert.ok(rulesSource.includes('match /videoLessons/{videoId}'));
@@ -565,6 +582,10 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
   const teacherA: AuthContext = {
     uid: 'teacher-uid-1',
     token: { role: 'teacher', email: 'teacher.verified@hanu.edu.vn' },
+  };
+  const teacherB: AuthContext = {
+    uid: 'teacher-uid-2',
+    token: { role: 'teacher', email: 'other.teacher@example.com' },
   };
   const studentA: AuthContext = {
     uid: 'student-uid-1',
@@ -762,7 +783,7 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
     assert.equal(teacherListRoster.allowed, true, 'Class teacher CAN list students in their class');
   });
 
-  await t.test('Attack 6: Tạo joinCode trùng với mã đã tồn tại -> BỊ TỪ CHỐI', () => {
+  await t.test('Attack 6: Tạo joinCode trùng hoặc không khớp lớp -> BỊ TỪ CHỐI', () => {
     const duplicateCode = verifier.evaluate({
       op: 'create',
       path: 'joinCodes/HSK-8K4M9P',
@@ -775,7 +796,7 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
     });
     assert.equal(duplicateCode.allowed, false, 'Duplicate joinCode creation must be rejected');
 
-    const freshCode = verifier.evaluate({
+    const mismatchedCode = verifier.evaluate({
       op: 'create',
       path: 'joinCodes/HSK-9W2Q7L',
       auth: teacherA,
@@ -785,10 +806,28 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
         createdAt: new Date().toISOString(),
       },
     });
-    assert.equal(freshCode.allowed, true, 'Unique 6+ char joinCode by class teacher succeeds');
+    assert.equal(mismatchedCode.allowed, false, 'Squatting a joinCode not matching class.joinCode must be rejected');
+
+    verifier.seed('classes/class-hsk3-rotated', {
+      teacherUid: teacherA.uid,
+      name: 'Lớp rotated',
+      hskLevel: 'HSK 3',
+      joinCode: 'HSK-9W2Q7L',
+    });
+    const freshCode = verifier.evaluate({
+      op: 'create',
+      path: 'joinCodes/HSK-9W2Q7L',
+      auth: teacherA,
+      requestData: {
+        classId: 'class-hsk3-rotated',
+        teacherUid: teacherA.uid,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    assert.equal(freshCode.allowed, true, 'Unique 6..32 char joinCode matching class.joinCode succeeds');
   });
 
-  await t.test('Attack 7: Học sinh hoặc người lạ đọc trực tiếp /joinCodes/{code} từ Client SDK -> BỊ TỪ CHỐI (chỉ Giảng viên được get)', () => {
+  await t.test('Attack 7: Học sinh, người lạ hoặc Giảng viên khác đọc trực tiếp /joinCodes/{code} -> BỊ TỪ CHỐI (chỉ Giảng viên sở hữu được get)', () => {
     const studentReadJoinCode = verifier.evaluate({
       op: 'get',
       path: 'joinCodes/HSK-8K4M9P',
@@ -800,12 +839,23 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
       'Student must NOT directly read /joinCodes/{code} from client SDK (must use POST /api/classes/join)'
     );
 
+    const otherTeacherReadJoinCode = verifier.evaluate({
+      op: 'get',
+      path: 'joinCodes/HSK-8K4M9P',
+      auth: teacherB,
+    });
+    assert.equal(
+      otherTeacherReadJoinCode.allowed,
+      false,
+      'Teacher B must NOT read Teacher A joinCode metadata'
+    );
+
     const teacherReadJoinCode = verifier.evaluate({
       op: 'get',
       path: 'joinCodes/HSK-8K4M9P',
       auth: teacherA,
     });
-    assert.equal(teacherReadJoinCode.allowed, true, 'Teacher CAN read /joinCodes/{code} to verify uniqueness');
+    assert.equal(teacherReadJoinCode.allowed, true, 'Owning teacher CAN read their own /joinCodes/{code}');
   });
 
   await t.test('Attack 8: Chèn trường lạ (shadow fields) vào classes, students, decks, assignments, answerKeys hoặc srs -> BỊ TỪ CHỐI bởi keys().hasOnly()', () => {
@@ -988,7 +1038,7 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
           )
         );
 
-        // 6. Creating duplicate joinCode -> REJECTED; creating new unique joinCode -> SUCCEEDS
+        // 6. Creating duplicate or unlinked joinCode -> REJECTED; atomic writeBatch rotation -> SUCCEEDS
         await assertFails(
           setDoc(doc(teacherDb, 'joinCodes', 'HSK-8K4M9P'), {
             classId: 'class-hsk3',
@@ -996,13 +1046,50 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
             createdAt: new Date().toISOString(),
           })
         );
-        await assertSucceeds(
-          setDoc(doc(teacherDb, 'joinCodes', 'HSK-UNIQUE99'), {
+        await assertFails(
+          setDoc(doc(teacherDb, 'joinCodes', 'HSK-UNLINKED'), {
             classId: 'class-hsk3',
             teacherUid: teacherA.uid,
             createdAt: new Date().toISOString(),
           })
         );
+        const rotateBatch = writeBatch(teacherDb);
+        rotateBatch.set(doc(teacherDb, 'joinCodes', 'HSK-UNIQUE99'), {
+          classId: 'class-hsk3',
+          teacherUid: teacherA.uid,
+          createdAt: new Date().toISOString(),
+        });
+        rotateBatch.update(doc(teacherDb, 'classes', 'class-hsk3'), {
+          joinCode: 'HSK-UNIQUE99',
+        });
+        await assertSucceeds(rotateBatch.commit());
+
+        // 7. Cross-teacher joinCode read -> REJECTED; owner read -> SUCCEEDS
+        const otherTeacherDb = testEnv
+          .authenticatedContext('teacher-uid-2', { role: 'teacher' })
+          .firestore();
+        await assertFails(getDoc(doc(otherTeacherDb, 'joinCodes', 'HSK-8K4M9P')));
+        await assertSucceeds(getDoc(doc(teacherDb, 'joinCodes', 'HSK-8K4M9P')));
+
+        // 8. StudyRoom member-only isolation & no client self-join
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+          const adminDb = context.firestore();
+          await setDoc(doc(adminDb, 'studyRooms', 'ROOM99'), {
+            name: 'Phòng riêng',
+            ownerUid: teacherA.uid,
+            members: [teacherA.uid],
+            memberNames: { [teacherA.uid]: 'Giáo viên A' },
+            createdAt: new Date(),
+          });
+        });
+        await assertFails(getDoc(doc(studentDb, 'studyRooms', 'ROOM99')));
+        await assertFails(
+          updateDoc(doc(studentDb, 'studyRooms', 'ROOM99'), {
+            members: [teacherA.uid, studentA.uid],
+            [`memberNames.${studentA.uid}`]: 'Attacker',
+          })
+        );
+        await assertSucceeds(getDoc(doc(teacherDb, 'studyRooms', 'ROOM99')));
       } finally {
         await testEnv.cleanup();
       }

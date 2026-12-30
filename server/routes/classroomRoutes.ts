@@ -85,14 +85,14 @@ export function registerClassroomRoutes(app: Express): void {
       console.error('[server] /api/teachers/bootstrap: TEACHER_EMAIL_ALLOWLIST is not set');
       res.status(503).json({
         error:
-          'Máy chủ chưa cấu hình danh sách Giảng viên (biến môi trường TEACHER_EMAIL_ALLOWLIST). ' +
-          'Quản trị viên cần thêm email giáo viên trong Vercel → Settings → Environment Variables rồi Redeploy.',
+          'Máy chủ chưa cấu hình danh sách Giảng viên. ' +
+          'Quản trị viên cần thêm email giáo viên vào cấu hình môi trường máy chủ rồi khởi động lại/Redeploy.',
       });
       return;
     }
     if (!isEmailInTeacherAllowlist(email)) {
       res.status(403).json({
-        error: `Email "${email || '(ẩn danh)'}" không nằm trong danh sách Giảng viên được cấp phép (TEACHER_EMAIL_ALLOWLIST).`,
+        error: 'Tài khoản này chưa nằm trong danh sách Giảng viên được cấp phép.',
       });
       return;
     }

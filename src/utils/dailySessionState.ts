@@ -1,4 +1,5 @@
 import { isKnownSound } from '../components/arena/soundPairs';
+import { dialogueScenes } from '../components/home/dialogueScenes';
 import type { SoundKey } from './soundReview';
 
 export type DailyResult = 'hit' | 'miss' | 'practice' | 'skip';
@@ -89,7 +90,7 @@ export function parseRun(raw: unknown): DailyRun | null {
   const v = raw as DailyRun;
   if (typeof v.day !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(v.day) ||
     !Number.isFinite(Date.parse(v.day)) || new Date(v.day).toISOString().slice(0, 10) !== v.day ||
-    !bounded(v.level, 1, 6) || !bounded(v.scene, 0, 3) ||
+    !bounded(v.level, 1, 6) || !bounded(v.scene, 0, dialogueScenes.length - 1) ||
     !Array.isArray(v.ids) || !bounded(v.ids.length, 1, 4) || new Set(v.ids).size !== v.ids.length ||
     !v.ids.every(id => typeof id === 'string' && !!id.trim() && id.length <= 160 && !/[\u0000-\u001f]/.test(id)) ||
     !Array.isArray(v.sounds) || v.sounds.length !== 3 || !v.sounds.every(s => s && isKnownSound(s)) ||

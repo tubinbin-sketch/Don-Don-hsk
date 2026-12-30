@@ -1,7 +1,7 @@
 import express, { Express } from 'express';
 import { authenticateBearerRequest } from '../middleware/authAndRateLimitMiddleware';
 import { isSuperAdminAuthorized } from '../services/adminAndAuditService';
-import { getAiGatewayMetrics } from '../services/aiGatewayService';
+import { getAiGatewayMetricsAsync } from '../services/aiGatewayService';
 import {
   computeRealSaasMetrics,
   getServerPlanCatalog,
@@ -146,7 +146,7 @@ export function registerSaasRoutes(app: Express): void {
     try {
       const store = getActiveServerStore();
       const users = await store.listCollection('platformUsers');
-      const aiMetrics = getAiGatewayMetrics();
+      const aiMetrics = await getAiGatewayMetricsAsync();
       const metrics = await computeRealSaasMetrics({
         totalUsers: users.length,
         totalAiCostUsd: aiMetrics.totals.totalEstimatedCostUsd,

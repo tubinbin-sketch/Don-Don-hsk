@@ -506,54 +506,19 @@ async function signInWithGooglePopupResilient(): Promise<User> {
   }
 }
 
-/**
- * Generates a unique random joinCode (at least 6 random characters, never derived from uid)
- * and verifies that `/joinCodes/{code}` does not already exist.
- */
-async function reserveUniqueRandomJoinCode(
-  classId: string,
-  teacherUid: string,
-  preferredCode?: string
-): Promise<string> {
-  const nowIso = new Date().toISOString();
-  const cleanPreferred = (preferredCode || '')
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9_-]/g, '');
+const ALLOWED_STUDENT_STATUSES = new Set([
+  'Đã chấm tự động',
+  'Đã chấm AI',
+  'Đã duyệt',
+  'Đang nộp bài',
+  'Cần kèm thêm',
+  'Chưa nộp',
+]);
 
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const candidate =
-      attempt === 0 && cleanPreferred.length >= 6
-        ? cleanPreferred.slice(0, 32)
-        : generateRandomJoinCode('HSK');
-
-    try {
-      const existingSnap = await getDoc(doc(db, 'joinCodes', candidate));
-      if (existingSnap.exists()) {
-        if (existingSnap.data()?.classId === classId) {
-          return candidate;
-        }
-        continue;
-      }
-
-      await setDoc(doc(db, 'joinCodes', candidate), {
-        classId,
-        teacherUid,
-        createdAt: nowIso,
-      });
-      return candidate;
-    } catch {
-      // If reservation failed due to collision, retry with a fresh random code
-    }
-  }
-
-  const fallbackCode = generateRandomJoinCode('HSK');
-  await setDoc(doc(db, 'joinCodes', fallbackCode), {
-    classId,
-    teacherUid,
-    createdAt: nowIso,
-  });
-  return fallbackCode;
+function normalizeStudentStatus(rawStatus: unknown, points: number): string {
+  const s = String(rawStatus || '').trim();
+  if (ALLOWED_STUDENT_STATUSES.has(s)) return s;
+  return points > 0 ? 'Đã chấm tự động' : 'Chưa nộp';
 }
 
 /**
@@ -571,7 +536,7 @@ export async function signInTeacherWithGoogle(): Promise<{
   const displayName = (
     user.displayName ||
     user.email?.split('@')[0] ||
-    'Giáo viên 汉萌羊'
+    'Giáo viên Don Don'
   ).slice(0, 120);
 
   // Always force-refresh the token right after Google sign-in and auto-retry on 401
@@ -610,7 +575,7 @@ export async function signInTeacherWithGoogle(): Promise<{
       id: `lop-hsk3-${user.uid.slice(0, 8).toLowerCase()}`,
       teacherUid: user.uid,
       teacherName: displayName,
-      name: 'Lớp 汉萌羊 HSK',
+      name: 'Lớp Don Don HSK',
       hskLevel: 'HSK 3',
       joinCode: generateRandomJoinCode('DD'),
       createdAt: nowIso,
@@ -628,7 +593,7 @@ export async function signInTeacherWithGoogle(): Promise<{
 
 export async function fetchTeacherClasses(
   teacherUid: string,
-  teacherDisplayName = 'Giáo viên 汉萌羊'
+  teacherDisplayName = 'Giáo viên Don Don'
 ): Promise<ClassroomMetadata[]> {
   const classesPath = 'classes';
   try {
@@ -655,14 +620,15 @@ export async function fetchTeacherClasses(
       id: classId,
       teacherUid,
       teacherName: teacherDisplayName.slice(0, 120),
-      name: 'Lớp 汉萌羊 HSK',
+      name: 'Lớp Don Don HSK',
       hskLevel: 'HSK 3',
       joinCode: randomJoinCode,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
 
-    await setDoc(doc(db, 'classes', classId), {
+    const initBatch = writeBatch(db);
+    initBatch.set(doc(db, 'classes', classId), {
       teacherUid: newClass.teacherUid,
       teacherName: newClass.teacherName,
       name: newClass.name,
@@ -671,16 +637,12 @@ export async function fetchTeacherClasses(
       createdAt: newClass.createdAt,
       updatedAt: newClass.updatedAt,
     });
-
-    const verifiedJoinCode = await reserveUniqueRandomJoinCode(
+    initBatch.set(doc(db, 'joinCodes', randomJoinCode), {
       classId,
       teacherUid,
-      randomJoinCode
-    );
-    if (verifiedJoinCode !== randomJoinCode) {
-      newClass.joinCode = verifiedJoinCode;
-      await updateDoc(doc(db, 'classes', classId), { joinCode: verifiedJoinCode });
-    }
+      createdAt: nowIso,
+    });
+    await initBatch.commit();
 
     // Seed default vocabulary deck ONLY (do NOT auto-create Buổi 14 assignment; teacher chooses via "Thêm bài mẫu")
     await setDoc(doc(db, 'classes', classId, 'decks', 'main'), {
@@ -756,7 +718,8 @@ export async function createNewTeacherClass(
   };
 
   try {
-    await setDoc(doc(db, 'classes', classId), {
+    const classBatch = writeBatch(db);
+    classBatch.set(doc(db, 'classes', classId), {
       teacherUid: metadata.teacherUid,
       teacherName: metadata.teacherName,
       name: metadata.name,
@@ -765,16 +728,12 @@ export async function createNewTeacherClass(
       createdAt: metadata.createdAt,
       updatedAt: metadata.updatedAt,
     });
-
-    const reservedCode = await reserveUniqueRandomJoinCode(
+    classBatch.set(doc(db, 'joinCodes', safeJoinCode), {
       classId,
-      metadata.teacherUid,
-      metadata.joinCode
-    );
-    if (reservedCode !== metadata.joinCode) {
-      metadata.joinCode = reservedCode;
-      await updateDoc(doc(db, 'classes', classId), { joinCode: reservedCode });
-    }
+      teacherUid: metadata.teacherUid,
+      createdAt: nowIso,
+    });
+    await classBatch.commit();
 
     await setDoc(doc(db, 'classes', classId, 'decks', 'main'), {
       id: 'main',
@@ -910,7 +869,7 @@ export async function linkAnonymousStudentWithGoogle(): Promise<User> {
 export async function resetTeacherStudentSlotInFirestore(
   classId: string,
   studentCode: string,
-  regenerateCode = false
+  regenerateCode = true
 ): Promise<{ studentCode: string; slotId: string }> {
   const response = await authenticatedFetchWithTokenRetry(
     `/api/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(
@@ -1035,8 +994,20 @@ export async function saveTeacherAssignmentToFirestore(
   const answerKey = extractAssignmentAnswerKey(assignment, teacherUid, 1);
 
   try {
-    await setDoc(doc(db, 'classes', classId, 'assignments', assignmentId), {
-      ...sanitizedAssignment,
+    const assignRef = doc(db, 'classes', classId, 'assignments', assignmentId);
+    const existingAssign = await getDoc(assignRef);
+    const existingUploadedAt = existingAssign.exists()
+      ? existingAssign.data()?.uploadedAt
+      : undefined;
+    const { uploadedAt: _ignoredUploadedAt, ...assignmentWithoutUploadedAt } =
+      sanitizedAssignment;
+    await setDoc(assignRef, {
+      ...assignmentWithoutUploadedAt,
+      ...(typeof existingUploadedAt === 'string'
+        ? { uploadedAt: existingUploadedAt }
+        : typeof _ignoredUploadedAt === 'string' && !existingAssign.exists()
+          ? { uploadedAt: _ignoredUploadedAt }
+          : {}),
       id: assignmentId,
       title: (assignment.sessionTitle || assignment.fileName || 'Bài tập HSK 3.0').slice(
         0,
@@ -1068,9 +1039,14 @@ export async function saveTeacherStudentSlotToFirestore(
     student.id || `slot-${cleanStudentCode.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
   const path = `classes/${classId}/students/${docId}`;
   const points = Number(student.totalPoints || 0);
+  const studentRef = doc(db, 'classes', classId, 'students', docId);
   try {
+    const existingSnap = await getDoc(studentRef);
+    const existingJoinedAt = existingSnap.exists()
+      ? existingSnap.data()?.joinedAt
+      : undefined;
     await setDoc(
-      doc(db, 'classes', classId, 'students', docId),
+      studentRef,
       {
         studentUid:
           student.id.startsWith('slot-') || student.id.startsWith('st-')
@@ -1078,16 +1054,20 @@ export async function saveTeacherStudentSlotToFirestore(
             : student.id,
         studentCode: cleanStudentCode,
         name: student.name.trim().slice(0, 120),
-        hskLevel: student.hskLevel || 'HSK 3',
-        joinedAt: new Date().toISOString().slice(0, 10),
-        vocabScore: points > 0 ? student.vocabScore || '' : '',
-        writingScore: points > 0 ? student.writingScore || '' : '',
-        quizScore: points > 0 ? student.quizScore || '' : '',
-        totalPoints: points,
-        status: points > 0 ? student.status || 'Đã chấm tự động' : 'Chưa nộp',
-        feedback: points > 0 ? student.feedback || '' : '',
-        timeSeconds: points > 0 ? Number(student.timeSeconds || 0) : 0,
-        streak: points > 0 ? Number(student.streak || 0) : 0,
+        hskLevel: (student.hskLevel || 'HSK 3').trim().slice(0, 40) || 'HSK 3',
+        ...(typeof existingJoinedAt === 'string' && existingJoinedAt.trim()
+          ? { joinedAt: existingJoinedAt }
+          : !existingSnap.exists()
+            ? { joinedAt: new Date().toISOString().slice(0, 10) }
+            : {}),
+        vocabScore: points > 0 ? (student.vocabScore || '').slice(0, 40) : '',
+        writingScore: points > 0 ? (student.writingScore || '').slice(0, 40) : '',
+        quizScore: points > 0 ? (student.quizScore || '').slice(0, 40) : '',
+        totalPoints: Math.max(0, Math.min(100, points)),
+        status: normalizeStudentStatus(points > 0 ? student.status : 'Chưa nộp', points),
+        feedback: points > 0 ? (student.feedback || '').slice(0, 2000) : '',
+        timeSeconds: points > 0 ? Math.max(0, Math.min(604800, Number(student.timeSeconds || 0))) : 0,
+        streak: points > 0 ? Math.max(0, Math.min(3650, Number(student.streak || 0))) : 0,
       },
       { merge: true }
     );
@@ -1780,37 +1760,48 @@ export async function importLegacyBackupToFirestore(
 
   const batch = writeBatch(db);
 
+  const classRef = doc(db, 'classes', classId);
+  const existingClassSnap = await getDoc(classRef).catch(() => null);
+  const existingClassData = existingClassSnap?.exists() ? existingClassSnap.data() : null;
+  const effectiveJoinCode =
+    typeof existingClassData?.joinCode === 'string' && existingClassData.joinCode.length >= 6
+      ? existingClassData.joinCode
+      : joinCode;
+
   const classDoc: ClassroomMetadata = {
     id: classId,
     teacherUid,
     teacherName: teacherName.slice(0, 120),
     name: className,
     hskLevel: 'HSK 3',
-    joinCode,
-    createdAt: nowIso,
+    joinCode: effectiveJoinCode,
+    createdAt:
+      typeof existingClassData?.createdAt === 'string' ? existingClassData.createdAt : nowIso,
     updatedAt: nowIso,
   };
 
   // 1. Ensure class document and joinCodes mapping exist
   batch.set(
-    doc(db, 'classes', classId),
+    classRef,
     {
       teacherUid,
       teacherName: teacherName.slice(0, 120),
       name: className,
       hskLevel: 'HSK 3',
-      joinCode,
-      createdAt: nowIso,
+      joinCode: effectiveJoinCode,
+      ...(existingClassData ? {} : { createdAt: nowIso }),
       updatedAt: nowIso,
     },
     { merge: true }
   );
 
-  batch.set(doc(db, 'joinCodes', joinCode), {
-    classId,
-    teacherUid,
-    createdAt: nowIso,
-  });
+  if (!existingClassData) {
+    batch.set(doc(db, 'joinCodes', effectiveJoinCode), {
+      classId,
+      teacherUid,
+      createdAt: nowIso,
+    });
+  }
 
   // 2. Write vocabulary slide deck
   batch.set(doc(db, 'classes', classId, 'decks', 'main'), {
@@ -1825,11 +1816,24 @@ export async function importLegacyBackupToFirestore(
   // 3. Write custom assignment (sanitized) + answerKey if present
   if (customAssignment && (customAssignment.sessionTitle || customAssignment.fileName)) {
     const assignId = customAssignment.id || 'default-assignment';
+    const assignRef = doc(db, 'classes', classId, 'assignments', assignId);
+    const existingAssignSnap = existingClassData
+      ? await getDoc(assignRef).catch(() => null)
+      : null;
+    const existingUploadedAt = existingAssignSnap?.exists()
+      ? existingAssignSnap.data()?.uploadedAt
+      : undefined;
     const sanitized = sanitizeAssignmentForPublic(customAssignment);
+    const { uploadedAt: rawUploadedAt, ...sanitizedWithoutUploadedAt } = sanitized;
     const answerKey = extractAssignmentAnswerKey(customAssignment, teacherUid, 1);
 
-    batch.set(doc(db, 'classes', classId, 'assignments', assignId), {
-      ...sanitized,
+    batch.set(assignRef, {
+      ...sanitizedWithoutUploadedAt,
+      ...(typeof existingUploadedAt === 'string'
+        ? { uploadedAt: existingUploadedAt }
+        : typeof rawUploadedAt === 'string' && !existingAssignSnap?.exists()
+          ? { uploadedAt: rawUploadedAt }
+          : {}),
       id: assignId,
       title: (
         customAssignment.sessionTitle ||
@@ -1866,16 +1870,16 @@ export async function importLegacyBackupToFirestore(
       studentUid: '',
       studentCode: cleanCode,
       name: String(st.name).trim().slice(0, 120),
-      hskLevel: String(st.hskLevel || 'HSK 3').slice(0, 40),
+      hskLevel: String(st.hskLevel || 'HSK 3').trim().slice(0, 40) || 'HSK 3',
       joinedAt: nowIso.slice(0, 10),
-      vocabScore: String(st.vocabScore ?? ''),
-      writingScore: String(st.writingScore ?? ''),
-      quizScore: String(st.quizScore ?? ''),
+      vocabScore: String(st.vocabScore ?? '').slice(0, 40),
+      writingScore: String(st.writingScore ?? '').slice(0, 40),
+      quizScore: String(st.quizScore ?? '').slice(0, 40),
       totalPoints: score,
-      status: String(st.status || (score > 0 ? 'Đã chấm tự động' : 'Chưa nộp')),
-      feedback: String(st.feedback ?? ''),
-      timeSeconds: Number(st.timeSeconds || 0),
-      streak: Number(st.streak || 0),
+      status: normalizeStudentStatus(st.status, score),
+      feedback: String(st.feedback ?? '').slice(0, 2000),
+      timeSeconds: Math.max(0, Math.min(604800, Number(st.timeSeconds || 0))),
+      streak: Math.max(0, Math.min(3650, Number(st.streak || 0))),
     });
 
     studentsCount++;
@@ -1885,7 +1889,7 @@ export async function importLegacyBackupToFirestore(
     await batch.commit();
     return {
       classId,
-      joinCode,
+      joinCode: effectiveJoinCode,
       studentsCount,
       slidesCount: slides.length,
       importedStudents: studentsCount,

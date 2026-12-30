@@ -42,10 +42,9 @@ function Scene({ scene, scope, level, onFinish, independent, turns = [], onTurns
   const next = useRef<HTMLButtonElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
   const [options] = useState(() => row.turns.map(({ response }, i) => {
-    // The distractor answers a different question. In particular, don't offer
-    // two equally sensible purchases in the supermarket.
-    const other = dialogueScenes[(scene + 1) % dialogueScenes.length];
-    return shuffle([response, other.turns[i].response]);
+    // Distractors answer different questions so the learner cannot rely on a 50/50 guess.
+    const others = dialogueScenes.filter((_, idx) => idx !== scene).map(s => s.turns[i].response);
+    return shuffle([response, ...shuffle(others).slice(0, 2)]);
   }));
   const line = row.turns[turn];
   const [choice, choose] = useState<Phrase | undefined>(() => turns[turn] === 'hit' ? line.response :

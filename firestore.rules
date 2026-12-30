@@ -1,5 +1,137 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /teachers/{uid}
+// Document ID: Firebase Auth UID (^[a-zA-Z0-9_\-]+$, 1..128)
+// Fields:
+//   - uid: string (required, immutable, == uid) - Teacher Firebase Auth UID
+//   - email: string (optional, 3..254, valid email, requires email_verified == true and matches auth token email)
+//   - displayName: string (required, 1..120)
+//   - role: string (required, immutable, == 'teacher') - Prevents self-reactivation from 'revoked'
+//   - createdAt: string (optional, immutable, 1..64)
+//   - updatedAt: string (required, 1..64)
+//
+// Collection: /joinCodes/{code}
+// Document ID: join code (^[a-zA-Z0-9_\-]+$, 6..32)
+// Fields:
+//   - classId: string (required, valid ID, teacher owns class post-batch, post-batch classes/{classId}.joinCode == code)
+//   - teacherUid: string (required, == request.auth.uid)
+//   - createdAt: string (required, 1..64)
+//
+// Collection: /classes/{classId}
+// Document ID: classId (^[a-zA-Z0-9_\-]+$, 1..128)
+// Fields:
+//   - id: string (optional, immutable, == classId)
+//   - teacherUid: string (required, immutable, == request.auth.uid)
+//   - teacherName: string (optional, 1..120)
+//   - name: string (required, 1..160)
+//   - hskLevel: string (required, 1..40)
+//   - joinCode: string (required, valid ID 6..32; create/changes require matching post-batch joinCodes/{joinCode})
+//   - createdAt: string (optional, immutable, 1..64)
+//   - updatedAt: string (optional, 1..64)
+//
+// Subcollection: /classes/{classId}/students/{studentUid}
+// Fields:
+//   - id: string (optional, immutable, == studentUid)
+//   - studentUid: string (optional, immutable, '' for unclaimed slot or == studentUid)
+//   - studentCode: string (required, immutable, 6..40)
+//   - name: string (required, 1..120; sole field editable by owning student)
+//   - hskLevel: string (optional, 1..40)
+//   - joinedAt: string (optional, immutable, 1..64)
+//   - vocabScore, writingScore, quizScore: string (optional, 0..40)
+//   - totalPoints: number (optional, 0..100)
+//   - status: string (optional, enum)
+//   - feedback: string (optional, 0..2000)
+//   - teacherComment: string (optional, 0..1200)
+//   - teacherReviewedAt: string (optional, 0..64)
+//   - reviewWords: list (optional, size <= 100)
+//   - timeSeconds: number (optional, 0..604800)
+//   - streak: number (optional, 0..3650)
+//   - lastSubmittedAt, updatedAt: string (optional, 0..64)
+//
+// Subcollection: /classes/{classId}/studentCodeLocks/{studentCode} - Server-only (deny all)
+//
+// Subcollection: /classes/{classId}/decks/{deckId}
+// Fields:
+//   - id: string (optional, immutable, == deckId)
+//   - title: string (required, 1..200)
+//   - hskLevel: string (optional, 1..40)
+//   - teacherUid: string (required, immutable, == request.auth.uid)
+//   - slides: list (required, size <= 500)
+//   - updatedAt: string (optional, 1..64)
+//
+// Subcollection: /classes/{classId}/assignments/{assignmentId}
+// Fields (answerKey explicitly forbidden):
+//   - id: string (optional, immutable, == assignmentId)
+//   - title: string (required, 1..240)
+//   - fileName, sessionTitle: string (optional, 0..240)
+//   - fileType: string (optional, enum: docx|pdf|txt|csv|pasted|'')
+//   - sessionNumber: number (optional, 0..1000)
+//   - uploadedAt: string (optional, immutable, 0..64)
+//   - dueDate: string (optional, 0..64)
+//   - teacherName: string (optional, 0..120)
+//   - teacherUid: string (required, immutable, == request.auth.uid)
+//   - rawContent: string (optional, 0..20000)
+//   - multipleChoiceList, sentenceOrderingList, questions: list (optional, size <= 200)
+//   - essayList: list (optional, size <= 100)
+//   - hskLevel: string (optional, 0..40)
+//   - description: string (optional, 0..4000)
+//   - updatedAt: string (optional, 1..64)
+//
+// Subcollection: /classes/{classId}/answerKeys/{assignmentId} (teacher-only)
+// Fields:
+//   - assignmentId: string (required, immutable, == assignmentId)
+//   - teacherUid: string (required, immutable, == request.auth.uid)
+//   - multipleChoiceAnswers: map (optional, size <= 200)
+//   - sentenceOrderingAnswers: map (optional, size <= 200)
+//   - essayModels: map (optional, size <= 100)
+//   - answers: map (optional, size <= 300)
+//   - maxAttempts: int (optional, 1..100)
+//   - updatedAt: string (optional, 1..64)
+//
+// Subcollection: /classes/{classId}/assignmentStarts/{startId} - Server-only (deny all)
+// Subcollection: /classes/{classId}/submissions/{submissionId} - Read: teacher or owning student; Write: server-only
+// Subcollection: /classes/{classId}/leaderboard/{studentUid} - Read: class member; Write: server-only
+//
+// Collection: /users/{studentUid} - Get: owner only; List/Write: server-only
+// Subcollection: /users/{studentUid}/srs/{wordId} - Owner only
+// Subcollection: /users/{studentUid}/videoLibrary/{videoId} - Owner only
+// Subcollection: /users/{studentUid}/dailyQuests/{dateKey} - Owner only
+// Subcollection: /users/{studentUid}/private/{docId} - Server-only (deny all)
+//
+// Collection: /videoLessons/{videoId} - Get: signed-in; List/Write: server-only
+// Collection: /aiUsage/{usageId} - Server-only (deny all)
+// Collection: /rateLimits/{bucketId} - Server-only (deny all)
+// Collection: /subscriptions/{uid} - Server-only (deny all)
+// Collection: /platformUsers/{uid} - Server-only (deny all)
+// Collection: /auditLogs/{logId} - Server-only (deny all)
+//
+// Collection: /studyRooms/{roomId}
+// Document ID: ^[A-Z0-9]{6,32}$
+// Fields:
+//   - name: string (required, immutable, 1..80)
+//   - ownerUid: string (required, immutable, == request.auth.uid on create)
+//   - members: list (required, max 50; [owner] on create; join is server-only via Admin SDK)
+//   - memberNames: map (required on create, max 50 entries; caller edits only own key; departing key removed on leave/kick)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - videoId: string (optional, 1..500, 11-char YouTube ID or allowlisted https:// host)
+//   - streak: map (server-only via Admin SDK POST /api/learning/rooms/:id/checkin)
+//   - arena: map (server-only via Admin SDK POST /api/learning/rooms/:id/play)
+//
+// Subcollection: /studyRooms/{roomId}/messages/{messageId} - Read/Create: room member; Update/Delete: deny
+//   - uid: string (required, == request.auth.uid)
+//   - name: string (required, 1..80, must match room.memberNames[uid])
+//   - text: string (required, 1..500)
+//   - signal: map (optional, size <= 10, desk signal only: required kind=='desk', avatar 0..2, decor 0..2; optional souvenir -1..5)
+//   - createdAt: timestamp (required, == request.time)
+//
+// Subcollection: /studyRooms/{roomId}/private/{docId} - Server-only (deny all)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
     // ===============================================================
@@ -14,7 +146,7 @@ service cloud.firestore {
     }
 
     function isTeacher() {
-      return isSignedIn() && request.auth.token.role == 'teacher';
+      return isSignedIn() && request.auth.token.get('role', '') == 'teacher';
     }
 
     function isValidId(id) {
@@ -25,23 +157,481 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    function isOptionalMap(data, field, maxSize) {
+      return !(field in data) || (data[field] is map && data[field].size() <= maxSize);
+    }
+
+    function isValidEmail(email) {
+      return isValidString(email, 3, 254) &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
     function classDoc(classId) {
       return get(/databases/$(database)/documents/classes/$(classId));
     }
 
     function isClassTeacher(classId) {
       return isTeacher() &&
+        isValidId(classId) &&
         exists(/databases/$(database)/documents/classes/$(classId)) &&
         classDoc(classId).data.teacherUid == request.auth.uid;
     }
 
+    function isClassTeacherAfter(classId) {
+      return isTeacher() &&
+        isValidId(classId) &&
+        existsAfter(/databases/$(database)/documents/classes/$(classId)) &&
+        getAfter(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid;
+    }
+
     function isEnrolledStudent(classId) {
       return isSignedIn() &&
+        isValidId(classId) &&
         exists(/databases/$(database)/documents/classes/$(classId)/students/$(request.auth.uid));
     }
 
     function isClassMember(classId) {
       return isClassTeacher(classId) || isEnrolledStudent(classId);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidTeacher(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'updatedAt', 'createdAt']) &&
+        data.uid == uid &&
+        data.role == 'teacher' &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidString(data.updatedAt, 1, 64) &&
+        isOptionalString(data, 'createdAt', 1, 64) &&
+        (!('email' in data) ||
+          (request.auth.token.get('email_verified', false) == true &&
+            request.auth.token.get('email', '') != '' &&
+            isValidEmail(data.email) &&
+            data.email.lower() == request.auth.token.get('email', '').lower()));
+    }
+
+    function isValidJoinCode(data, code) {
+      return data.keys().hasAll(['classId', 'teacherUid', 'createdAt']) &&
+        data.keys().hasOnly(['classId', 'teacherUid', 'createdAt']) &&
+        data.teacherUid == request.auth.uid &&
+        isValidId(data.classId) &&
+        isValidString(data.createdAt, 1, 64) &&
+        isClassTeacherAfter(data.classId) &&
+        existsAfter(/databases/$(database)/documents/classes/$(data.classId)) &&
+        getAfter(/databases/$(database)/documents/classes/$(data.classId)).data.joinCode == code;
+    }
+
+    function isValidClass(data, classId) {
+      return data.keys().hasAll(['teacherUid', 'name', 'hskLevel', 'joinCode']) &&
+        data.keys().hasOnly([
+          'id',
+          'teacherUid',
+          'teacherName',
+          'name',
+          'hskLevel',
+          'joinCode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        (!('id' in data) || data.id == classId) &&
+        data.teacherUid == request.auth.uid &&
+        isOptionalString(data, 'teacherName', 1, 120) &&
+        isValidString(data.name, 1, 160) &&
+        isValidString(data.hskLevel, 1, 40) &&
+        isValidId(data.joinCode) &&
+        data.joinCode.size() >= 6 &&
+        data.joinCode.size() <= 32 &&
+        isOptionalString(data, 'createdAt', 1, 64) &&
+        isOptionalString(data, 'updatedAt', 1, 64);
+    }
+
+    function isValidStudent(data, studentUid) {
+      return data.keys().hasAll(['name', 'studentCode']) &&
+        data.keys().hasOnly([
+          'id',
+          'studentUid',
+          'studentCode',
+          'name',
+          'hskLevel',
+          'joinedAt',
+          'vocabScore',
+          'writingScore',
+          'quizScore',
+          'totalPoints',
+          'status',
+          'feedback',
+          'teacherComment',
+          'teacherReviewedAt',
+          'reviewWords',
+          'timeSeconds',
+          'streak',
+          'lastSubmittedAt',
+          'updatedAt'
+        ]) &&
+        (!('id' in data) || data.id == studentUid) &&
+        (!('studentUid' in data) ||
+          (isValidString(data.studentUid, 0, 128) &&
+            (data.studentUid == '' || data.studentUid == studentUid))) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.studentCode, 6, 40) &&
+        isOptionalString(data, 'hskLevel', 1, 40) &&
+        isOptionalString(data, 'joinedAt', 1, 64) &&
+        isOptionalString(data, 'vocabScore', 0, 40) &&
+        isOptionalString(data, 'writingScore', 0, 40) &&
+        isOptionalString(data, 'quizScore', 0, 40) &&
+        isOptionalNumber(data, 'totalPoints', 0, 100) &&
+        (!('status' in data) ||
+          data.status in [
+            'Đã chấm tự động',
+            'Đã chấm AI',
+            'Đã duyệt',
+            'Đang nộp bài',
+            'Cần kèm thêm',
+            'Chưa nộp'
+          ]) &&
+        isOptionalString(data, 'feedback', 0, 2000) &&
+        isOptionalString(data, 'teacherComment', 0, 1200) &&
+        isOptionalString(data, 'teacherReviewedAt', 0, 64) &&
+        isOptionalList(data, 'reviewWords', 100) &&
+        isOptionalNumber(data, 'timeSeconds', 0, 604800) &&
+        isOptionalNumber(data, 'streak', 0, 3650) &&
+        isOptionalString(data, 'lastSubmittedAt', 0, 64) &&
+        isOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidDeck(data, deckId) {
+      return data.keys().hasAll(['teacherUid', 'title', 'slides']) &&
+        data.keys().hasOnly([
+          'id',
+          'title',
+          'hskLevel',
+          'teacherUid',
+          'slides',
+          'updatedAt'
+        ]) &&
+        (!('id' in data) || data.id == deckId) &&
+        data.teacherUid == request.auth.uid &&
+        isValidString(data.title, 1, 200) &&
+        isOptionalString(data, 'hskLevel', 1, 40) &&
+        data.slides is list &&
+        data.slides.size() <= 500 &&
+        isOptionalString(data, 'updatedAt', 1, 64);
+    }
+
+    function isValidAssignment(data, assignmentId) {
+      return data.keys().hasAll(['teacherUid', 'title']) &&
+        data.keys().hasOnly([
+          'id',
+          'title',
+          'fileName',
+          'fileType',
+          'sessionTitle',
+          'sessionNumber',
+          'uploadedAt',
+          'dueDate',
+          'teacherName',
+          'teacherUid',
+          'rawContent',
+          'multipleChoiceList',
+          'sentenceOrderingList',
+          'essayList',
+          'questions',
+          'hskLevel',
+          'description',
+          'updatedAt'
+        ]) &&
+        (!('id' in data) || data.id == assignmentId) &&
+        data.teacherUid == request.auth.uid &&
+        isValidString(data.title, 1, 240) &&
+        !('answerKey' in data) &&
+        isOptionalString(data, 'fileName', 0, 240) &&
+        (!('fileType' in data) ||
+          data.fileType in ['docx', 'pdf', 'txt', 'csv', 'pasted', '']) &&
+        isOptionalString(data, 'sessionTitle', 0, 240) &&
+        isOptionalNumber(data, 'sessionNumber', 0, 1000) &&
+        isOptionalString(data, 'uploadedAt', 0, 64) &&
+        isOptionalString(data, 'dueDate', 0, 64) &&
+        isOptionalString(data, 'teacherName', 0, 120) &&
+        isOptionalString(data, 'rawContent', 0, 20000) &&
+        isOptionalList(data, 'multipleChoiceList', 200) &&
+        isOptionalList(data, 'sentenceOrderingList', 200) &&
+        isOptionalList(data, 'essayList', 100) &&
+        isOptionalList(data, 'questions', 200) &&
+        isOptionalString(data, 'hskLevel', 0, 40) &&
+        isOptionalString(data, 'description', 0, 4000) &&
+        isOptionalString(data, 'updatedAt', 1, 64);
+    }
+
+    function isValidAnswerKey(data, assignmentId) {
+      return data.keys().hasAll(['assignmentId', 'teacherUid']) &&
+        data.keys().hasOnly([
+          'assignmentId',
+          'teacherUid',
+          'multipleChoiceAnswers',
+          'sentenceOrderingAnswers',
+          'essayModels',
+          'maxAttempts',
+          'updatedAt',
+          'answers'
+        ]) &&
+        data.assignmentId == assignmentId &&
+        data.teacherUid == request.auth.uid &&
+        isOptionalMap(data, 'multipleChoiceAnswers', 200) &&
+        isOptionalMap(data, 'sentenceOrderingAnswers', 200) &&
+        isOptionalMap(data, 'essayModels', 100) &&
+        isOptionalMap(data, 'answers', 300) &&
+        isOptionalInt(data, 'maxAttempts', 1, 100) &&
+        isOptionalString(data, 'updatedAt', 1, 64);
+    }
+
+    function isValidSrsRecord(data, wordId) {
+      return data.keys().hasAll(['wordId', 'hanzi', 'learned']) &&
+        data.keys().hasOnly([
+          'wordId',
+          'hanzi',
+          'pinyin',
+          'meaning',
+          'rating',
+          'intervalLabel',
+          'inMistakeBook',
+          'learned',
+          'intervalDays',
+          'easeFactor',
+          'repetitions',
+          'dueAt',
+          'nextReviewAt',
+          'lastReviewedAt',
+          'updatedAt'
+        ]) &&
+        data.wordId == wordId &&
+        isValidString(data.wordId, 1, 120) &&
+        isValidString(data.hanzi, 1, 40) &&
+        isOptionalString(data, 'pinyin', 0, 120) &&
+        isOptionalString(data, 'meaning', 0, 300) &&
+        (!('rating' in data) || data.rating in ['forgot', 'hard', 'good', 'mastered']) &&
+        isOptionalString(data, 'intervalLabel', 1, 64) &&
+        isOptionalBool(data, 'inMistakeBook') &&
+        data.learned is bool &&
+        isOptionalNumber(data, 'intervalDays', 0, 36500) &&
+        isOptionalNumber(data, 'easeFactor', 1.0, 5.0) &&
+        isOptionalNumber(data, 'repetitions', 0, 100000) &&
+        isOptionalNumber(data, 'dueAt', 0, 9999999999999) &&
+        isOptionalString(data, 'nextReviewAt', 1, 64) &&
+        isOptionalString(data, 'lastReviewedAt', 1, 64) &&
+        isOptionalString(data, 'updatedAt', 1, 64);
+    }
+
+    function isValidVideoLibraryItem(data, studentUid, videoId) {
+      return data.keys().hasAll(['videoId', 'studentUid', 'title', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'videoId',
+          'studentUid',
+          'title',
+          'titleVi',
+          'channelName',
+          'topic',
+          'hskLevel',
+          'isShort',
+          'status',
+          'lastCueIndex',
+          'dictationScore',
+          'shadowingBestScore',
+          'savedWordsCount',
+          'updatedAt'
+        ]) &&
+        data.studentUid == studentUid &&
+        data.videoId == videoId &&
+        isValidString(data.videoId, 1, 24) &&
+        isValidString(data.title, 1, 200) &&
+        isOptionalString(data, 'titleVi', 0, 200) &&
+        isOptionalString(data, 'channelName', 0, 120) &&
+        isOptionalString(data, 'topic', 0, 40) &&
+        isOptionalNumber(data, 'hskLevel', 1, 9) &&
+        isOptionalBool(data, 'isShort') &&
+        data.status in ['my-videos', 'practicing', 'completed'] &&
+        isOptionalNumber(data, 'lastCueIndex', 0, 10000) &&
+        isOptionalNumber(data, 'dictationScore', 0, 100) &&
+        isOptionalNumber(data, 'shadowingBestScore', 0, 100) &&
+        isOptionalNumber(data, 'savedWordsCount', 0, 5000) &&
+        isValidString(data.updatedAt, 1, 40);
+    }
+
+    function isValidDailyQuestProgress(data, studentUid, dateKey) {
+      return data.keys().hasAll([
+          'dateKey',
+          'studentUid',
+          'streakDays',
+          'totalXp',
+          'xpEarnedToday',
+          'flashcardCount',
+          'writingCount',
+          'shadowingCount',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dateKey',
+          'studentUid',
+          'streakDays',
+          'lastActiveDateKey',
+          'totalXp',
+          'xpEarnedToday',
+          'flashcardCount',
+          'writingCount',
+          'shadowingCount',
+          'completedQuestIds',
+          'updatedAt'
+        ]) &&
+        data.studentUid == studentUid &&
+        data.dateKey == dateKey &&
+        isValidString(data.dateKey, 1, 16) &&
+        isOptionalString(data, 'lastActiveDateKey', 1, 16) &&
+        data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.totalXp is number && data.totalXp >= 0 && data.totalXp <= 1000000 &&
+        data.xpEarnedToday is number && data.xpEarnedToday >= 0 && data.xpEarnedToday <= 50000 &&
+        data.flashcardCount is number && data.flashcardCount >= 0 && data.flashcardCount <= 5000 &&
+        data.writingCount is number && data.writingCount >= 0 && data.writingCount <= 5000 &&
+        data.shadowingCount is number && data.shadowingCount >= 0 && data.shadowingCount <= 5000 &&
+        isOptionalList(data, 'completedQuestIds', 10) &&
+        isValidString(data.updatedAt, 1, 40);
+    }
+
+    function isValidStudyRoomVideoId(val) {
+      return isValidString(val, 1, 500) &&
+        (val.matches('^[a-zA-Z0-9_\\-]{11}$') ||
+          val.matches('^https://((www|m|v)\\.)?(youtube\\.com|youtu\\.be|douyin\\.com|iesdouyin\\.com|xiaohongshu\\.com|xhslink\\.com)/[^\\s]+$'));
+    }
+
+    function isValidStudyRoomCreate(data, roomId) {
+      return isValidId(roomId) &&
+        roomId.matches('^[A-Z0-9]{6,32}$') &&
+        data.keys().hasAll(['name', 'ownerUid', 'members', 'memberNames', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'ownerUid', 'members', 'memberNames', 'createdAt', 'videoId']) &&
+        data.ownerUid == request.auth.uid &&
+        data.members == [request.auth.uid] &&
+        isValidString(data.name, 1, 80) &&
+        data.memberNames is map &&
+        data.memberNames.keys().hasAll([request.auth.uid]) &&
+        data.memberNames.keys().hasOnly([request.auth.uid]) &&
+        isValidString(data.memberNames[request.auth.uid], 1, 80) &&
+        data.createdAt == request.time &&
+        (!('videoId' in data) || isValidStudyRoomVideoId(data.videoId));
+    }
+
+    function isValidStudyRoomMemberUpdate() {
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let oldNames = resource.data.get('memberNames', {});
+      return request.resource.data.members == resource.data.members &&
+        changedTopKeys.hasOnly(['videoId', 'memberNames']) &&
+        (!changedTopKeys.hasAny(['videoId']) ||
+          ('videoId' in request.resource.data &&
+            isValidStudyRoomVideoId(request.resource.data.videoId))) &&
+        (!changedTopKeys.hasAny(['memberNames']) ||
+          ('memberNames' in request.resource.data &&
+            request.resource.data.memberNames is map &&
+            request.resource.data.memberNames.size() <= 50 &&
+            request.resource.data.memberNames.diff(oldNames).affectedKeys().hasOnly([request.auth.uid]) &&
+            request.auth.uid in request.resource.data.memberNames &&
+            isValidString(request.resource.data.memberNames[request.auth.uid], 1, 80)));
+    }
+
+    function isValidSelfLeave() {
+      let oldMembers = resource.data.members;
+      let newMembers = request.resource.data.members;
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let oldNames = resource.data.get('memberNames', {});
+      let newNames = request.resource.data.get('memberNames', {});
+      return request.auth.uid != resource.data.ownerUid &&
+        oldMembers is list &&
+        newMembers is list &&
+        !(request.auth.uid in newMembers) &&
+        newMembers.size() == oldMembers.size() - 1 &&
+        newMembers.toSet() == oldMembers.toSet().difference([request.auth.uid].toSet()) &&
+        changedTopKeys.hasOnly(['members', 'memberNames']) &&
+        (!(request.auth.uid in oldNames)
+          ? !changedTopKeys.hasAny(['memberNames'])
+          : ('memberNames' in request.resource.data &&
+              request.resource.data.memberNames is map &&
+              newNames.diff(oldNames).affectedKeys().hasOnly([request.auth.uid]) &&
+              !(request.auth.uid in newNames)));
+    }
+
+    function isValidOwnerKick() {
+      let oldMembers = resource.data.members;
+      let newMembers = request.resource.data.members;
+      let oldSet = oldMembers.toSet();
+      let newSet = newMembers.toSet();
+      let removed = oldSet.difference(newSet);
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let oldNames = resource.data.get('memberNames', {});
+      let newNames = request.resource.data.get('memberNames', {});
+      return request.auth.uid == resource.data.ownerUid &&
+        oldMembers is list &&
+        newMembers is list &&
+        newMembers.size() == oldMembers.size() - 1 &&
+        oldSet.hasAll(newSet) &&
+        removed.size() == 1 &&
+        !(resource.data.ownerUid in removed) &&
+        changedTopKeys.hasOnly(['members', 'memberNames']) &&
+        (oldNames.keys().toSet().intersection(removed).size() == 0
+          ? !changedTopKeys.hasAny(['memberNames'])
+          : ('memberNames' in request.resource.data &&
+              request.resource.data.memberNames is map &&
+              newNames.diff(oldNames).affectedKeys().hasOnly(removed) &&
+              newNames.keys().toSet().intersection(removed).size() == 0));
+    }
+
+    function isValidDeskSignal(signal) {
+      return signal is map &&
+        signal.size() <= 10 &&
+        signal.keys().hasAll(['kind', 'avatar', 'decor']) &&
+        signal.keys().hasOnly(['kind', 'avatar', 'decor', 'souvenir']) &&
+        signal.get('kind', '') == 'desk' &&
+        signal.avatar is int && signal.avatar >= 0 && signal.avatar < 3 &&
+        signal.decor is int && signal.decor >= 0 && signal.decor < 3 &&
+        (!('souvenir' in signal) ||
+          (signal.souvenir is int && signal.souvenir >= -1 && signal.souvenir < 6));
+    }
+
+    function isValidStudyRoomMessage(data, roomId) {
+      let roomData = get(/databases/$(database)/documents/studyRooms/$(roomId)).data;
+      let memberNames = roomData.get('memberNames', {});
+      return data.keys().hasAll(['uid', 'name', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'text', 'signal', 'createdAt']) &&
+        data.uid == request.auth.uid &&
+        isValidString(data.text, 1, 500) &&
+        isValidString(data.name, 1, 80) &&
+        request.auth.uid in memberNames &&
+        data.name == memberNames[request.auth.uid] &&
+        data.createdAt == request.time &&
+        (!('signal' in data) || isValidDeskSignal(data.signal));
     }
 
     // ===============================================================
@@ -53,17 +643,13 @@ service cloud.firestore {
       allow create: if isValidId(uid) &&
         isOwner(uid) &&
         isTeacher() &&
-        request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'updatedAt', 'createdAt']) &&
-        request.resource.data.uid == uid &&
-        request.resource.data.role == 'teacher' &&
-        isValidString(request.resource.data.displayName, 1, 120);
+        isValidTeacher(request.resource.data, uid);
       allow update: if isValidId(uid) &&
         isOwner(uid) &&
         isTeacher() &&
-        request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'updatedAt', 'createdAt']) &&
-        request.resource.data.uid == resource.data.uid &&
-        request.resource.data.role == 'teacher' &&
-        isValidString(request.resource.data.displayName, 1, 120);
+        resource.data.get('role', '') == 'teacher' &&
+        isValidTeacher(request.resource.data, resource.data.uid) &&
+        areImmutableFieldsUnchanged(['uid', 'role', 'createdAt']);
       allow delete: if false;
     }
 
@@ -72,21 +658,24 @@ service cloud.firestore {
     // ===============================================================
     match /joinCodes/{code} {
       // Student class joining is mediated 100% by the server (`POST /api/classes/join`) using Admin SDK.
-      // Direct client `get` is restricted to verified teachers checking code uniqueness.
-      allow get: if isTeacher() && isValidId(code);
+      // Direct client `get` is restricted to the owning teacher (no cross-teacher reads or enumeration).
+      allow get: if isTeacher() &&
+        isValidId(code) &&
+        resource.data.get('teacherUid', '') == request.auth.uid;
       allow list: if false;
       allow create: if isTeacher() &&
         isValidId(code) &&
         code.size() >= 6 &&
+        code.size() <= 32 &&
         !exists(/databases/$(database)/documents/joinCodes/$(code)) &&
-        request.resource.data.keys().hasOnly(['classId', 'teacherUid', 'createdAt']) &&
-        request.resource.data.keys().hasAll(['classId']) &&
-        isValidString(request.resource.data.classId, 1, 128) &&
-        isClassTeacher(request.resource.data.classId);
+        isValidJoinCode(request.resource.data, code);
       allow update: if false;
       allow delete: if isTeacher() &&
         isValidId(code) &&
-        isClassTeacher(resource.data.classId);
+        isValidId(resource.data.get('classId', '')) &&
+        (isClassTeacher(resource.data.classId) ||
+          (!exists(/databases/$(database)/documents/classes/$(resource.data.classId)) &&
+            resource.data.get('teacherUid', '') == request.auth.uid));
     }
 
     // ===============================================================
@@ -95,43 +684,25 @@ service cloud.firestore {
     match /classes/{classId} {
       // Only members of the class (owning teacher or enrolled student) can get a class document.
       allow get: if isValidId(classId) && isClassMember(classId);
-      // Only the owning teacher can list their own classes.
-      allow list: if isSignedIn() && resource.data.teacherUid == request.auth.uid;
+      // Only verified teachers can list their own classes.
+      allow list: if isTeacher() && resource.data.teacherUid == request.auth.uid;
 
       allow create: if isTeacher() &&
         isValidId(classId) &&
-        request.resource.data.keys().hasOnly([
-          'id',
-          'teacherUid',
-          'teacherName',
-          'name',
-          'hskLevel',
-          'joinCode',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        request.resource.data.teacherUid == request.auth.uid &&
-        isValidString(request.resource.data.name, 1, 160) &&
-        isValidString(request.resource.data.hskLevel, 1, 40) &&
-        isValidString(request.resource.data.joinCode, 6, 32);
+        isValidClass(request.resource.data, classId) &&
+        existsAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)) &&
+        getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.classId == classId &&
+        getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.teacherUid == request.auth.uid;
 
       allow update: if isTeacher() &&
         isValidId(classId) &&
-        request.resource.data.keys().hasOnly([
-          'id',
-          'teacherUid',
-          'teacherName',
-          'name',
-          'hskLevel',
-          'joinCode',
-          'createdAt',
-          'updatedAt'
-        ]) &&
         resource.data.teacherUid == request.auth.uid &&
-        request.resource.data.teacherUid == resource.data.teacherUid &&
-        isValidString(request.resource.data.name, 1, 160) &&
-        isValidString(request.resource.data.hskLevel, 1, 40) &&
-        isValidString(request.resource.data.joinCode, 6, 32);
+        isValidClass(request.resource.data, classId) &&
+        areImmutableFieldsUnchanged(['id', 'teacherUid', 'createdAt']) &&
+        (request.resource.data.joinCode == resource.data.joinCode ||
+          (existsAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)) &&
+            getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.classId == classId &&
+            getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.teacherUid == request.auth.uid));
 
       allow delete: if isTeacher() &&
         isValidId(classId) &&
@@ -150,55 +721,16 @@ service cloud.firestore {
         // Students CANNOT create their own student record (server POST /api/classes/join or teacher slot creation only).
         allow create: if isValidId(classId) &&
           isValidId(studentUid) &&
-          isClassTeacher(classId) &&
-          request.resource.data.keys().hasOnly([
-            'id',
-            'studentUid',
-            'studentCode',
-            'name',
-            'hskLevel',
-            'joinedAt',
-            'vocabScore',
-            'writingScore',
-            'quizScore',
-            'totalPoints',
-            'status',
-            'feedback',
-            'reviewWords',
-            'timeSeconds',
-            'streak',
-            'lastSubmittedAt',
-            'updatedAt'
-          ]) &&
-          isValidString(request.resource.data.name, 1, 120) &&
-          isValidString(request.resource.data.studentCode, 6, 40);
+          isClassTeacherAfter(classId) &&
+          isValidStudent(request.resource.data, studentUid);
 
         // Students can ONLY update their own 'name' field; teachers can update student records in their class.
         allow update: if isValidId(classId) &&
           isValidId(studentUid) &&
           (
             (isClassTeacher(classId) &&
-              request.resource.data.keys().hasOnly([
-                'id',
-                'studentUid',
-                'studentCode',
-                'name',
-                'hskLevel',
-                'joinedAt',
-                'vocabScore',
-                'writingScore',
-                'quizScore',
-                'totalPoints',
-                'status',
-                'feedback',
-                'reviewWords',
-                'timeSeconds',
-                'streak',
-                'lastSubmittedAt',
-                'updatedAt'
-              ]) &&
-              isValidString(request.resource.data.name, 1, 120) &&
-              isValidString(request.resource.data.studentCode, 6, 40)) ||
+              isValidStudent(request.resource.data, studentUid) &&
+              areImmutableFieldsUnchanged(['id', 'studentUid', 'studentCode', 'joinedAt'])) ||
             (isOwner(studentUid) &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) &&
               isValidString(request.resource.data.name, 1, 120))
@@ -222,19 +754,15 @@ service cloud.firestore {
       match /decks/{deckId} {
         allow get: if isValidId(classId) && isValidId(deckId) && isClassMember(classId);
         allow list: if isValidId(classId) && isClassMember(classId);
-        allow create, update: if isValidId(classId) &&
+        allow create: if isValidId(classId) &&
+          isValidId(deckId) &&
+          isClassTeacherAfter(classId) &&
+          isValidDeck(request.resource.data, deckId);
+        allow update: if isValidId(classId) &&
           isValidId(deckId) &&
           isClassTeacher(classId) &&
-          request.resource.data.keys().hasOnly([
-            'id',
-            'title',
-            'hskLevel',
-            'teacherUid',
-            'slides',
-            'updatedAt'
-          ]) &&
-          request.resource.data.teacherUid == request.auth.uid &&
-          request.resource.data.slides is list;
+          isValidDeck(request.resource.data, deckId) &&
+          areImmutableFieldsUnchanged(['id', 'teacherUid']);
         allow delete: if isValidId(classId) && isValidId(deckId) && isClassTeacher(classId);
       }
 
@@ -244,32 +772,15 @@ service cloud.firestore {
       match /assignments/{assignmentId} {
         allow get: if isValidId(classId) && isValidId(assignmentId) && isClassMember(classId);
         allow list: if isValidId(classId) && isClassMember(classId);
-        allow create, update: if isValidId(classId) &&
+        allow create: if isValidId(classId) &&
+          isValidId(assignmentId) &&
+          isClassTeacherAfter(classId) &&
+          isValidAssignment(request.resource.data, assignmentId);
+        allow update: if isValidId(classId) &&
           isValidId(assignmentId) &&
           isClassTeacher(classId) &&
-          request.resource.data.keys().hasOnly([
-            'id',
-            'title',
-            'fileName',
-            'fileType',
-            'sessionTitle',
-            'sessionNumber',
-            'uploadedAt',
-            'dueDate',
-            'teacherName',
-            'teacherUid',
-            'rawContent',
-            'multipleChoiceList',
-            'sentenceOrderingList',
-            'essayList',
-            'questions',
-            'hskLevel',
-            'description',
-            'updatedAt'
-          ]) &&
-          request.resource.data.teacherUid == request.auth.uid &&
-          isValidString(request.resource.data.title, 1, 240) &&
-          !('answerKey' in request.resource.data);
+          isValidAssignment(request.resource.data, assignmentId) &&
+          areImmutableFieldsUnchanged(['id', 'teacherUid', 'uploadedAt']);
         allow delete: if isValidId(classId) && isValidId(assignmentId) && isClassTeacher(classId);
       }
 
@@ -280,20 +791,15 @@ service cloud.firestore {
         // Strictly teacher-only! Students can never read or write answer keys.
         allow get: if isValidId(classId) && isValidId(assignmentId) && isClassTeacher(classId);
         allow list: if isValidId(classId) && isClassTeacher(classId);
-        allow create, update: if isValidId(classId) &&
+        allow create: if isValidId(classId) &&
+          isValidId(assignmentId) &&
+          isClassTeacherAfter(classId) &&
+          isValidAnswerKey(request.resource.data, assignmentId);
+        allow update: if isValidId(classId) &&
           isValidId(assignmentId) &&
           isClassTeacher(classId) &&
-          request.resource.data.keys().hasOnly([
-            'assignmentId',
-            'teacherUid',
-            'multipleChoiceAnswers',
-            'sentenceOrderingAnswers',
-            'essayModels',
-            'maxAttempts',
-            'updatedAt',
-            'answers'
-          ]) &&
-          request.resource.data.teacherUid == request.auth.uid;
+          isValidAnswerKey(request.resource.data, assignmentId) &&
+          areImmutableFieldsUnchanged(['assignmentId', 'teacherUid']);
         allow delete: if isValidId(classId) && isValidId(assignmentId) && isClassTeacher(classId);
       }
 
@@ -311,9 +817,9 @@ service cloud.firestore {
         // Students can ONLY read their own submissions; Teacher can read all submissions in their class.
         allow get: if isValidId(classId) &&
           isValidId(submissionId) &&
-          (isClassTeacher(classId) || (isSignedIn() && resource.data.studentUid == request.auth.uid));
+          (isClassTeacher(classId) || (isSignedIn() && resource.data.get('studentUid', '') == request.auth.uid));
         allow list: if isValidId(classId) &&
-          (isClassTeacher(classId) || (isSignedIn() && resource.data.studentUid == request.auth.uid));
+          (isClassTeacher(classId) || (isSignedIn() && resource.data.get('studentUid', '') == request.auth.uid));
 
         // Clients CANNOT create, update, or delete submissions directly (server POST /api/submissions only).
         allow create, update, delete: if false;
@@ -343,23 +849,7 @@ service cloud.firestore {
         allow create, update: if isValidId(studentUid) &&
           isValidId(wordId) &&
           isOwner(studentUid) &&
-          request.resource.data.keys().hasOnly([
-            'wordId',
-            'hanzi',
-            'pinyin',
-            'meaning',
-            'learned',
-            'intervalDays',
-            'easeFactor',
-            'repetitions',
-            'dueAt',
-            'nextReviewAt',
-            'lastReviewedAt',
-            'updatedAt'
-          ]) &&
-          isValidString(request.resource.data.wordId, 1, 120) &&
-          isValidString(request.resource.data.hanzi, 1, 40) &&
-          request.resource.data.learned is bool;
+          isValidSrsRecord(request.resource.data, wordId);
         allow delete: if isValidId(studentUid) && isValidId(wordId) && isOwner(studentUid);
       }
 
@@ -369,33 +859,7 @@ service cloud.firestore {
         allow create, update: if isValidId(studentUid) &&
           isValidId(videoId) &&
           isOwner(studentUid) &&
-          request.resource.data.keys().hasOnly([
-            'videoId',
-            'studentUid',
-            'title',
-            'titleVi',
-            'channelName',
-            'topic',
-            'hskLevel',
-            'isShort',
-            'status',
-            'lastCueIndex',
-            'dictationScore',
-            'shadowingBestScore',
-            'savedWordsCount',
-            'updatedAt'
-          ]) &&
-          request.resource.data.studentUid == studentUid &&
-          isValidString(request.resource.data.videoId, 1, 24) &&
-          isValidString(request.resource.data.title, 1, 200) &&
-          request.resource.data.status in ['my-videos', 'practicing', 'completed'] &&
-          request.resource.data.isShort is bool &&
-          request.resource.data.hskLevel is number &&
-          request.resource.data.lastCueIndex is number &&
-          request.resource.data.dictationScore is number &&
-          request.resource.data.shadowingBestScore is number &&
-          request.resource.data.savedWordsCount is number &&
-          isValidString(request.resource.data.updatedAt, 1, 40);
+          isValidVideoLibraryItem(request.resource.data, studentUid, videoId);
         allow delete: if isValidId(studentUid) && isValidId(videoId) && isOwner(studentUid);
       }
 
@@ -405,40 +869,12 @@ service cloud.firestore {
         allow create, update: if isValidId(studentUid) &&
           isValidId(dateKey) &&
           isOwner(studentUid) &&
-          request.resource.data.keys().hasOnly([
-            'dateKey',
-            'studentUid',
-            'streakDays',
-            'lastActiveDateKey',
-            'totalXp',
-            'xpEarnedToday',
-            'flashcardCount',
-            'writingCount',
-            'shadowingCount',
-            'completedQuestIds',
-            'updatedAt'
-          ]) &&
-          request.resource.data.studentUid == studentUid &&
-          request.resource.data.dateKey == dateKey &&
-          isValidString(request.resource.data.dateKey, 1, 16) &&
-          isValidString(request.resource.data.lastActiveDateKey, 0, 16) &&
-          request.resource.data.streakDays is number &&
-          request.resource.data.streakDays >= 0 &&
-          request.resource.data.streakDays <= 3650 &&
-          request.resource.data.totalXp is number &&
-          request.resource.data.totalXp >= 0 &&
-          request.resource.data.xpEarnedToday is number &&
-          request.resource.data.xpEarnedToday >= 0 &&
-          request.resource.data.flashcardCount is number &&
-          request.resource.data.flashcardCount >= 0 &&
-          request.resource.data.writingCount is number &&
-          request.resource.data.writingCount >= 0 &&
-          request.resource.data.shadowingCount is number &&
-          request.resource.data.shadowingCount >= 0 &&
-          request.resource.data.completedQuestIds is list &&
-          request.resource.data.completedQuestIds.size() <= 10 &&
-          isValidString(request.resource.data.updatedAt, 1, 40);
+          isValidDailyQuestProgress(request.resource.data, studentUid, dateKey);
         allow delete: if isValidId(studentUid) && isValidId(dateKey) && isOwner(studentUid);
+      }
+
+      match /private/{docId} {
+        allow read, write: if false;
       }
     }
 
@@ -451,7 +887,7 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // 6. Server-Only AI Usage Quota & Shared Rate Limits: /aiUsage/{usageId}, /rateLimits/{bucketId}
+    // 6. Server-Only Quota, Rate Limits, Billing & Audit Collections
     // ===============================================================
     match /aiUsage/{usageId} {
       allow read, write: if false;
@@ -461,45 +897,59 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /subscriptions/{uid} {
+      allow read, write: if false;
+    }
+
+    match /platformUsers/{uid} {
+      allow read, write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read, write: if false;
+    }
+
     // ===============================================================
     // 6b. Study rooms (học cùng bạn bè): video chung, chat, chuỗi học
     // ===============================================================
     match /studyRooms/{roomId} {
       function isRoomMember() {
-        return isSignedIn() && request.auth.uid in resource.data.members;
+        return isSignedIn() && request.auth.uid in resource.data.get('members', []);
       }
-      // Ai có mã phòng (đã đăng nhập) mới đọc được; không cho liệt kê.
-      allow get: if isSignedIn();
+
+      // Member-only reads; joining and streak check-ins are exclusively server-side (`POST /api/learning/rooms/:id/join`, `/checkin`).
+      allow get: if isValidId(roomId) && isRoomMember();
       allow list: if false;
-      allow create: if isSignedIn()
-        && isValidId(roomId)
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.members == [request.auth.uid]
-        && isValidString(request.resource.data.name, 1, 80);
-      // Thành viên đổi video / chuỗi / tên; người mới chỉ được tự thêm mình vào.
-      allow update: if isSignedIn()
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.name == resource.data.name
-        && request.resource.data.members.size() <= 50
-        && (
-          (isRoomMember()
-            && request.resource.data.members == resource.data.members
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['videoId', 'streak', 'memberNames']))
-          || (request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames']))
-        );
-      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidStudyRoomCreate(request.resource.data, roomId);
+      allow update: if isValidId(roomId) &&
+        isRoomMember() &&
+        request.resource.data.members is list &&
+        request.resource.data.members.size() <= 50 &&
+        areImmutableFieldsUnchanged(['ownerUid', 'name', 'createdAt', 'arena', 'streak']) &&
+        (isValidStudyRoomMemberUpdate() || isValidSelfLeave() || isValidOwnerKick());
+      allow delete: if isSignedIn() &&
+        isValidId(roomId) &&
+        resource.data.get('ownerUid', '') == request.auth.uid;
 
       match /messages/{messageId} {
         function isMemberOfRoom() {
-          return isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.members;
+          return isSignedIn() &&
+            isValidId(roomId) &&
+            exists(/databases/$(database)/documents/studyRooms/$(roomId)) &&
+            request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.get('members', []);
         }
-        allow read: if isMemberOfRoom();
-        allow create: if isMemberOfRoom()
-          && request.resource.data.uid == request.auth.uid
-          && isValidString(request.resource.data.text, 1, 500)
-          && isValidString(request.resource.data.name, 1, 80);
+
+        allow get: if isValidId(roomId) && isValidId(messageId) && isMemberOfRoom();
+        allow list: if isValidId(roomId) && isMemberOfRoom();
+        allow create: if isValidId(roomId) &&
+          isValidId(messageId) &&
+          isMemberOfRoom() &&
+          isValidStudyRoomMessage(request.resource.data, roomId);
         allow update, delete: if false;
+      }
+
+      match /private/{docId} {
+        allow read, write: if false;
       }
     }
 
@@ -511,4 +961,3 @@ service cloud.firestore {
     }
   }
 }
-

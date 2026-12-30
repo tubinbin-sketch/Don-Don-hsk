@@ -23,6 +23,7 @@ test('CSP: có đủ nguồn mà ứng dụng đang dùng', () => {
     'https://zh.wikipedia.org', // ảnh minh họa
     'https://upload.wikimedia.org',
     'https://fonts.gstatic.com',
+    'https://*.sentry.io',
   ]) {
     assert.ok(CONTENT_SECURITY_POLICY.includes(origin), `thiếu ${origin}`);
   }

@@ -118,7 +118,7 @@ registerSaasRoutes(app);
 /**
  * Last-resort error handler: malformed JSON or an unexpected throw returns a
  * short JSON error instead of an HTML stack trace. Registered after every
- * route, both by startServer() and by the Vercel function (api/index.js).
+ * route, both by startServer() and by the Vercel function (api/[...path].js).
  */
 export function registerFinalErrorHandler(target: express.Express): void {
   target.use((err: unknown, req: Request, res: Response, next: NextFunction) => {

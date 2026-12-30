@@ -11,6 +11,7 @@ import { makeSession } from './tutorSession';
 import { soundId, soundReview } from './soundReview';
 import { isKnownSound, soundPairs, toneModels } from '../components/arena/soundPairs';
 import { shuffle } from './pictureQuiz';
+import { dialogueScenes } from '../components/home/dialogueScenes';
 
 export const dailyStages = [
   { title: 'Luyện âm', minutes: 3 },
@@ -42,7 +43,7 @@ export function beginDailyRun(slides: VocabSlide[], records: Record<string, SrsW
   if (!ids.length && slides[0]) ids.push(slides[0].id);
   const previous = history.session;
   const round = previous?.day === day ? Math.min(99999, (previous.round ?? 1) + 1) : 1;
-  return { day, level, sounds, ids, round, cards: cardStamps(ids, slides), scene: Math.floor(Date.parse(day) / 86400000) % 4, results: [] };
+  return { day, level, sounds, ids, round, cards: cardStamps(ids, slides), scene: Math.floor(Date.parse(day) / 86400000) % dialogueScenes.length, results: [] };
 }
 
 // Teachers may reuse a slide id for a different term. Compare the card locally

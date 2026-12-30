@@ -58,7 +58,7 @@ export function findExamplesForWord(
       hanzi: entry.exampleHanzi,
       pinyin: entry.examplePinyin || '',
       meaning: entry.exampleMeaning || '',
-      source: 'Từ điển 汉萌羊',
+      source: 'Từ điển Don Don',
     });
   }
   Object.entries(smartDict).forEach(([key, item]) => {
@@ -67,7 +67,7 @@ export function findExamplesForWord(
       hanzi: item.exampleHanzi,
       pinyin: item.examplePinyin || '',
       meaning: item.exampleMeaning || '',
-      source: `Từ điển 汉萌羊 · ${key}`,
+      source: `Từ điển Don Don · ${key}`,
     });
   });
 

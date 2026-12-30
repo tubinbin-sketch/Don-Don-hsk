@@ -66,7 +66,6 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
           // Cache large optional resources on demand, including only pictures the learner visits.
           globIgnores: [
-            'voices/doi-chieu.html',
             '**/hanzi-lookup-*.woff2',
             '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
@@ -74,6 +73,7 @@ export default defineConfig(() => {
             // Ship small character posters for the six offline city dialogues.
             'models/!(waiter|police|student|teacher|journalist).webp', '**/stage-*.js', '**/vendor-three-*.js',
             '**/ClassroomManager-*.js', '**/LiveTeachingToolkit-*.js', '**/YouTubeOpenQuizHub-*.js',
+            '**/HskPracticeHub-*.js', '**/SlideDeckStudio-*.js', '**/StudentAssignmentArena-*.js',
             '**/vendor-exam-pdf-*.js',
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
@@ -82,9 +82,9 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === self.location.origin &&
-                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub|vendor-exam-pdf)-[\w-]+\.js$/.test(url.pathname),
+                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub|HskPracticeHub|SlideDeckStudio|StudentAssignmentArena|vendor-exam-pdf)-[\w-]+\.js$/.test(url.pathname),
               handler: 'CacheFirst',
-              options: { cacheName: 'dondon-optional-tools', expiration: { maxEntries: 12 } },
+              options: { cacheName: 'dondon-optional-tools', expiration: { maxEntries: 16 } },
             },
             {
               // OfflinePack stores whole MP3s. Browsers can request a byte range for playback.

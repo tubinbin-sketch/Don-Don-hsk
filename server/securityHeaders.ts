@@ -50,6 +50,7 @@ const DIRECTIVES: Array<[string, string[]]> = [
       'https://cdn.jsdelivr.net',
       'https://zh.wikipedia.org',
       'https://commons.wikimedia.org',
+      'https://*.sentry.io',
     ],
   ],
   // Cửa sổ đăng nhập Google của Firebase, khung reCAPTCHA, trình phát YouTube
