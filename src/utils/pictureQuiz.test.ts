@@ -55,3 +55,17 @@ test('Gợi ý mẫu câu phân biệt vị trí với hành động đang diễ
   assert.match(sentenceNotes('我们一起去旅行吧！')[0].pattern, /一起/);
   assert.deepEqual(sentenceNotes('但是他现在很忙。'), []);
 });
+
+test('Mỗi thẻ tranh có cả từ và câu ví dụ trong gói nghe ngoại tuyến', async () => {
+  const { recordingFor, offlineRecordings } = await import('./recordingCatalog');
+  const pack = new Set(offlineRecordings);
+  for (const card of PICTURE_WORDS) {
+    for (const voice of ['xiaoxiao', 'yunxi'] as const) {
+      const word = recordingFor(card.word, voice, card.pinyin);
+      const example = recordingFor(card.example.hanzi, voice);
+      assert.ok(word && pack.has(word), card.word);
+      assert.ok(example && pack.has(example), card.example.hanzi);
+      assert.notEqual(word, example);
+    }
+  }
+});

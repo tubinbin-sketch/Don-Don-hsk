@@ -106,8 +106,8 @@ function DownloadPack({ audio }: { audio: boolean }) {
   return <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5" aria-label={audio ? 'Phát âm ngoại tuyến' : 'Tranh ngoại tuyến'}>
     <h2 className="font-bold text-ink">{audio ? 'Nghe tiếng Trung khi mất mạng' : 'Học bằng tranh khi mất mạng'}</h2>
     <p className="my-2 text-sm text-ink-muted">{audio
-      ? <>Khoảng 6,8 MB cho từ vựng, hội thoại <span className="whitespace-nowrap">HSK 1–6</span>, cảnh 3D, <Link className="font-semibold text-primary-text underline underline-offset-2" to="/?tranh#meo-hoc">thành ngữ và mẹo học</Link>.</>
-      : 'Lưu tranh từ vựng trên máy này, khoảng 6 MB. Video và hội thoại AI vẫn cần mạng.'}</p>
+      ? <>Khoảng 9,5 MB cho từ và câu ví dụ của <Link className="font-semibold text-primary-text underline underline-offset-2" to="/?tranh=thu-vien">110 thẻ tranh</Link>, từ vựng, hội thoại <span className="whitespace-nowrap">HSK 1–6</span>, cảnh 3D, <Link className="font-semibold text-primary-text underline underline-offset-2" to="/?tranh#meo-hoc">thành ngữ và mẹo học</Link>.</>
+      : 'Lưu tranh từ vựng trên máy này, khoảng 6,6 MB. Video và hội thoại AI vẫn cần mạng.'}</p>
     <progress className="study-progress" max={files.length} value={count} aria-label={'Đã lưu ' + label}/>
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <span className="text-sm tabular-nums">Đã lưu {count}/{files.length} {label}</span>

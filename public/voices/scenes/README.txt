@@ -37,3 +37,8 @@ The tone-* tracks are isolated Mandarin syllables for dictionary lookups
 and side-by-side tone listening. They were rendered locally with the same
 MeloTTS model and pitch-adjusted in Praat. See src/data/readingAudio.json
 for the readings. They are never concatenated to synthesize sentences.
+
+The 67 card-* and 107 usage-* tracks complete the picture library.
+They use the same local Mandarin model for both voice settings. Each
+example was synthesized as a complete sentence. Several single-word
+tracks use Praat pitch adjustment to clarify the lexical tone.
