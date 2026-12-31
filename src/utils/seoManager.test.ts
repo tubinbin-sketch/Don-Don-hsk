@@ -56,6 +56,9 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
 
     assert.match(indexHtml, /<title>Don Don HSK/);
     assert.match(indexHtml, /property="og:site_name" content="Don Don HSK"/);
+    const schema = indexHtml.match(/<script id="dondon-route-jsonld"[^>]*>([^<]+)<\/script>/);
+    assert.ok(schema);
+    assert.deepEqual(getRouteSeoMeta('/').jsonLd, JSON.parse(schema[1]));
     assert.match(indexHtml, /id="dondon-route-jsonld" type="application\/ld\+json"/);
     assert.match(indexHtml, /<noscript>/);
     assert.doesNotMatch(indexHtml, /rel="canonical"[^>]*dondonhsk\.vn/i);

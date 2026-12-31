@@ -110,7 +110,9 @@ export default defineConfig(() => {
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/voices\//, /^\/api\//, /^\/hanzi-data\//, /^\/dict\//, /^\/healthz(?:\/|$)/],
+          navigateFallbackDenylist: [/^\/voices\//, /^\/api\//, /^\/hanzi-data\//, /^\/dict\//, /^\/healthz(?:\/|$)/,
+            /^\/(?:sitemap\.xml|robots\.txt|manifest\.webmanifest)(?:\?|$)/,
+          ],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === self.location.origin &&

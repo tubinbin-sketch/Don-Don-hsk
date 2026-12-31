@@ -102,6 +102,7 @@ export function getScreenTitle(pathname: string, search = ''): string | undefine
 export function getRouteSeoMeta(pathname: string, search = ''): RouteSeoMeta {
   const path = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   const meta = baseRouteMeta(path);
+  if (path === '/') meta.jsonLd = { ...webAppSchema };
   const title = getScreenTitle(path, search);
   if (title) meta.title = title + ' — ' + SITE_NAME;
   if (path === '/luyen-viet') meta.canonicalPath = '/viet-chu';
@@ -118,6 +119,19 @@ export function getRouteSeoMeta(pathname: string, search = ''): RouteSeoMeta {
   return meta;
 }
 
+const webAppSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: SITE_NAME,
+  url: DEFAULT_ORIGIN + '/',
+  alternateName: '咚咚汉语',
+  applicationCategory: 'EducationalApplication',
+  operatingSystem: 'Web, PWA',
+  inLanguage: ['vi', 'zh-CN'],
+  description:
+    'Nền tảng học tiếng Trung HSK 1–6 tích hợp Flashcard SRS, luyện viết nét chữ Hán, Shadowing, từ điển HSK và quản lý lớp học.',
+};
+
 function baseRouteMeta(pathname: string): RouteSeoMeta {
   if (pathname === '/gioi-thieu') {
     return {
@@ -128,17 +142,7 @@ function baseRouteMeta(pathname: string): RouteSeoMeta {
       robots: 'index, follow',
       ogType: 'website',
       jsonLd: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'WebApplication',
-          name: SITE_NAME,
-          alternateName: '咚咚汉语',
-          applicationCategory: 'EducationalApplication',
-          operatingSystem: 'Web, PWA',
-          inLanguage: ['vi', 'zh-CN'],
-          description:
-            'Nền tảng học tiếng Trung HSK 1–6 tích hợp Flashcard SRS, luyện viết nét chữ Hán, Shadowing, từ điển HSK và quản lý lớp học.',
-        },
+        { ...webAppSchema },
         {
           '@context': 'https://schema.org',
           '@type': 'Course',

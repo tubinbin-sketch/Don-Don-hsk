@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { auth, onAuthStateChanged, type User } from '../../firebase';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Headphones, Trash2, Upload } from 'lucide-react';
 import { deleteSharedExam, fetchSharedExamFile, listSharedExams, type SharedExamList } from '../../services/sharedExamApi';
@@ -6,40 +7,42 @@ import { sharedExamAsPersonal, type SharedExam } from '../../utils/sharedExam';
 import { PersonalExamRunner } from './PersonalExamRunner';
 
 const EMPTY: SharedExamList = { exams: [], canUpload: false, uid: '', isAdmin: false };
-let cache: SharedExamList | null = null;
-let pending: Promise<SharedExamList> | null = null;
+// Keep both permissions and in-flight requests scoped to the Firebase session.
+const lists = new WeakMap<User, Promise<SharedExamList>>();
 
-function loadShared(force = false): Promise<SharedExamList> {
-  if (cache && !force) return Promise.resolve(cache);
-  if (!pending || force) {
-    pending = listSharedExams()
-      .then((data) => (cache = data))
-      .catch(() => EMPTY)
-      .finally(() => {
-        pending = null;
-      });
-  }
-  return pending;
+async function loadShared(force = false): Promise<SharedExamList> {
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user || user.isAnonymous) return EMPTY;
+  const cached = lists.get(user);
+  if (cached && !force) return cached;
+  const request = listSharedExams().then(data =>
+    auth.currentUser === user && data.uid === user.uid ? data : EMPTY
+  ).catch(() => EMPTY);
+  lists.set(user, request);
+  const result = await request;
+  if (result === EMPTY && lists.get(user) === request) lists.delete(user);
+  return result;
 }
 
-/** Gọi sau khi đăng đề mới để lần mở sau tải lại danh sách. */
 export function invalidateSharedExams() {
-  cache = null;
+  if (auth.currentUser) lists.delete(auth.currentUser);
 }
 
-/** Danh sách đề HSK chung, tải một lần và dùng chung cho kệ sách và trang sách. */
 export function useSharedExams() {
-  const [data, setData] = useState<SharedExamList>(cache || EMPTY);
-  const [loaded, setLoaded] = useState(Boolean(cache));
+  const [data, setData] = useState<SharedExamList | null>(null);
   const reload = useCallback(async (force = true) => {
+    const user = auth.currentUser;
     const next = await loadShared(force);
-    setData(next);
-    setLoaded(true);
+    if (auth.currentUser === user) setData(next);
   }, []);
-  useEffect(() => {
-    void reload(false);
-  }, [reload]);
-  return { ...data, loaded, reload };
+  useEffect(() => onAuthStateChanged(auth, user => {
+    setData(null);
+    if (!user || user.isAnonymous) setData(EMPTY);
+    else void reload(false);
+  }), [reload]);
+  const current = data?.uid === auth.currentUser?.uid ? data : EMPTY;
+  return { ...(current ?? EMPTY), loaded: data !== null, reload };
 }
 
 /** Nút "Tải đề HSK lên": chỉ hiện với giáo viên và admin. */
