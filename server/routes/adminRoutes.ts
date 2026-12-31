@@ -3,7 +3,7 @@ import {
   authenticateBearerRequest,
   type VerifiedFirebaseUser,
 } from '../middleware/authAndRateLimitMiddleware';
-import { getActiveServerStore } from '../services/storeAndGradingService';
+import { getActiveServerStore, sanitizeForLog } from '../services/storeAndGradingService';
 import {
   getAiGatewayMetricsAsync,
   setAiProviderPausedByAdmin,
@@ -74,7 +74,7 @@ export function registerAdminRoutes(app: Express): void {
         recentAuditLogs: auditLogs,
       });
     } catch (error) {
-      console.error('[admin] overview error', error);
+      console.error('[admin] overview error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tải số liệu tổng quan quản trị.' });
     }
   });
@@ -128,7 +128,7 @@ export function registerAdminRoutes(app: Express): void {
 
       res.status(200).json({ ok: true, users: list });
     } catch (error) {
-      console.error('[admin] list users error', error);
+      console.error('[admin] list users error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tải danh sách người dùng.' });
     }
   });
@@ -177,7 +177,7 @@ export function registerAdminRoutes(app: Express): void {
 
       res.status(200).json({ ok: true, uid: targetUid, locked, auditId: audit.id });
     } catch (error) {
-      console.error('[admin] user status error', error);
+      console.error('[admin] user status error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể cập nhật trạng thái tài khoản.' });
     }
   });
@@ -253,7 +253,7 @@ export function registerAdminRoutes(app: Express): void {
 
       res.status(200).json({ ok: true, uid: targetUid, role: nextRole, auditId: audit.id });
     } catch (error) {
-      console.error('[admin] role update error', error);
+      console.error('[admin] role update error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể cập nhật vai trò người dùng.' });
     }
   });
@@ -307,7 +307,7 @@ export function registerAdminRoutes(app: Express): void {
       });
       res.status(200).json({ ok: true, uid, role: 'teacher', auditId: audit.id });
     } catch (error) {
-      console.error('[admin] approve teacher error', error);
+      console.error('[admin] approve teacher error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể duyệt quyền giáo viên.' });
     }
   });
@@ -352,7 +352,7 @@ export function registerAdminRoutes(app: Express): void {
       });
       res.status(200).json({ ok: true, uid, role: 'student', auditId: audit.id });
     } catch (error) {
-      console.error('[admin] revoke teacher error', error);
+      console.error('[admin] revoke teacher error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể thu hồi quyền giáo viên.' });
     }
   });
@@ -404,7 +404,7 @@ export function registerAdminRoutes(app: Express): void {
       const logs = await listImmutableAuditLogs(limit);
       res.status(200).json({ ok: true, logs });
     } catch (error) {
-      console.error('[admin] audit logs error', error);
+      console.error('[admin] audit logs error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tải nhật ký kiểm toán.' });
     }
   });

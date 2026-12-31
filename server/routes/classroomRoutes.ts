@@ -18,6 +18,7 @@ import {
   defaultFirebaseProjectId,
   firebaseAdminApp,
   getActiveServerStore,
+  sanitizeForLog,
 } from '../services/storeAndGradingService';
 import { verifyAiAssignmentGradingToken } from '../services/aiGradingToken';
 
@@ -127,7 +128,7 @@ export function registerClassroomRoutes(app: Express): void {
         teacher: teacherDoc,
       });
     } catch (err) {
-      console.error('[server] /api/teachers/bootstrap error', err);
+      console.error('[server] /api/teachers/bootstrap error', sanitizeForLog(err));
       if (!(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim()) {
         // Không có khóa Firebase Admin thì máy chủ không gán được quyền giáo viên (custom claim).
         res.status(503).json({
@@ -244,7 +245,7 @@ export function registerClassroomRoutes(app: Express): void {
         error: 'Cơ chế giao dịch nhận lớp chưa sẵn sàng.',
       });
     } catch (err) {
-      console.error('[server] /api/classes/join error', err);
+      console.error('[server] /api/classes/join error', sanitizeForLog(err));
       res.status(500).json({
         error: 'Không thể tham gia lớp học lúc này. Vui lòng thử lại sau.',
       });
@@ -344,7 +345,7 @@ export function registerClassroomRoutes(app: Express): void {
         error: 'Cơ chế giao dịch cấp lại mã học viên chưa sẵn sàng.',
       });
     } catch (err) {
-      console.error('[server] reset-slot error', err);
+      console.error('[server] reset-slot error', sanitizeForLog(err));
       res.status(500).json({
         error: 'Không thể cấp lại mã học viên lúc này. Vui lòng thử lại sau.',
       });
@@ -431,7 +432,7 @@ export function registerClassroomRoutes(app: Express): void {
         error: 'Cơ chế khởi tạo phiên làm bài chưa sẵn sàng.',
       });
     } catch (err) {
-      console.error('[server] /api/assignments/start error', err);
+      console.error('[server] /api/assignments/start error', sanitizeForLog(err));
       res.status(500).json({
         error: 'Không thể khởi tạo phiên làm bài lúc này.',
       });
@@ -558,7 +559,7 @@ export function registerClassroomRoutes(app: Express): void {
         error: 'Cơ chế giao dịch chấm bài chưa sẵn sàng.',
       });
     } catch (err) {
-      console.error('[server] /api/submissions error', err);
+      console.error('[server] /api/submissions error', sanitizeForLog(err));
       res.status(500).json({
         error: 'Không thể chấm bài trên server lúc này. Vui lòng thử lại sau.',
       });

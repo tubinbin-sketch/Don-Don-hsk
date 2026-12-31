@@ -13,7 +13,7 @@ import {
   verifyRawPaymentWebhookHmac,
   type PaymentWebhookPayload,
 } from '../services/saasBillingService';
-import { getActiveServerStore } from '../services/storeAndGradingService';
+import { getActiveServerStore, sanitizeForLog } from '../services/storeAndGradingService';
 
 export const PAYMENT_WEBHOOK_PATH = '/api/payments/webhook';
 export const paymentWebhookRawBodyParser = express.raw({
@@ -49,7 +49,7 @@ export function registerSaasRoutes(app: Express): void {
         },
       });
     } catch (error) {
-      console.error('[saas] subscription lookup error', error);
+      console.error('[saas] subscription lookup error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tải thông tin gói đăng ký.' });
     }
   });
@@ -154,7 +154,7 @@ export function registerSaasRoutes(app: Express): void {
       });
       res.status(200).json({ ok: true, metrics });
     } catch (error) {
-      console.error('[saas] metrics error', error);
+      console.error('[saas] metrics error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tổng hợp chỉ số SaaS.' });
     }
   });

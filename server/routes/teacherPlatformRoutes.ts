@@ -4,7 +4,7 @@ import {
   authenticateBearerRequest,
   isTeacherUserAuthorized,
 } from '../middleware/authAndRateLimitMiddleware';
-import { getActiveServerStore } from '../services/storeAndGradingService';
+import { getActiveServerStore, sanitizeForLog } from '../services/storeAndGradingService';
 
 export interface FileUploadValidationInput {
   fileName: string;
@@ -208,7 +208,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         recentActivity: recentActivity.slice(0, 10),
       });
     } catch (error) {
-      console.error('[teacher] workspace-summary error', error);
+      console.error('[teacher] workspace-summary error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tổng hợp số liệu bảng điều khiển giáo viên.' });
     }
   });
@@ -261,7 +261,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         status: archived ? 'archived' : 'active',
       });
     } catch (error) {
-      console.error('[teacher] archive class error', error);
+      console.error('[teacher] archive class error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể cập nhật trạng thái lưu trữ lớp học.' });
     }
   });
@@ -392,7 +392,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         gradingHistoryCount: nextHistory.length,
       });
     } catch (error) {
-      console.error('[teacher] submission review error', error);
+      console.error('[teacher] submission review error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể lưu kết quả duyệt bài.' });
     }
   });
@@ -443,7 +443,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
 
       res.status(200).json({ ok: true, notifications: visible });
     } catch (error) {
-      console.error('[teacher] list notifications error', error);
+      console.error('[teacher] list notifications error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể tải danh sách thông báo lớp.' });
     }
   });
@@ -496,7 +496,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
       await store.setDoc(`classes/${classId}/notifications/${id}`, record);
       res.status(201).json({ ok: true, notification: record });
     } catch (error) {
-      console.error('[teacher] create notification error', error);
+      console.error('[teacher] create notification error', sanitizeForLog(error));
       res.status(500).json({ error: 'Không thể gửi thông báo lớp học.' });
     }
   });

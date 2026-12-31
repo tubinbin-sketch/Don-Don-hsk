@@ -246,7 +246,7 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
                 if (e.key === 'Enter') first?.click(); else first?.focus();
               }
             }}/>
-          {query && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => { setQuery(''); search.current?.focus(); }}><X size={17}/></button>}
+          {query && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => { setQuery(''); search.current?.focus(); }}><X size={17} aria-hidden="true"/></button>}
         </div>}
         <div className="nav-sheet-content" ref={content}>
           {!editing && !!keywords.length && <p role="status" className="tool-count">
