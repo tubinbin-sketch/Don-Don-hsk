@@ -18,14 +18,34 @@ function createRoomStore() {
     return {
       doc(id: string) {
         const key = `${path}/${id}`;
-        return {
+        const docRef = {
           path: key,
           collection: (name: string) => collection(`${key}/${name}`),
           get: async () => ({
             exists: docs.has(key),
             data: () => docs.get(key),
           }),
+          delete: async () => {
+            docs.delete(key);
+          },
         };
+        return docRef;
+      },
+      get: async () => {
+        const prefix = `${path}/`;
+        const matched = [...docs.entries()]
+          .filter(([k]) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/'))
+          .map(([k, val]) => ({
+            id: k.slice(prefix.length),
+            data: () => val,
+            ref: {
+              path: k,
+              delete: async () => {
+                docs.delete(k);
+              },
+            },
+          }));
+        return { docs: matched };
       },
     };
   }
@@ -84,6 +104,7 @@ test('POST /api/learning/rooms/:id/join enforces validation, atomic membership, 
   });
   setFirebaseTokenVerifierForTest(async (token) => {
     if (token === 'joiner-tok') return { uid: 'joiner-1', name: 'Lan' };
+    if (token === 'owner-tok') return { uid: 'owner-1', name: 'Minh' };
     throw new Error('Invalid token');
   });
 
@@ -164,4 +185,26 @@ test('POST /api/learning/rooms/:id/join enforces validation, atomic membership, 
   };
   assert.equal('departed-99' in pruned.memberNames, false);
   assert.equal('departed-99' in pruned.streak.checkins, false);
+
+  // DELETE /api/learning/rooms/:id enforces owner-only deletion and removes subcollections.
+  store.docs.set('studyRooms/DEL999', {
+    ownerUid: 'owner-1',
+    name: 'Phòng tạm',
+    members: ['owner-1', 'joiner-1'],
+    memberNames: { 'owner-1': 'Minh', 'joiner-1': 'Lan' },
+  });
+  store.docs.set('studyRooms/DEL999/messages/m1', { text: 'xin chào' });
+  store.docs.set('studyRooms/DEL999/private/p1', { note: 'riêng tư' });
+  const del = (id: string, tok: string) =>
+    fetch(`${baseUrl}/api/learning/rooms/${id}`, {
+      method: 'DELETE',
+      headers: { 'X-Firebase-AppCheck': 'valid-app', Authorization: `Bearer ${tok}` },
+    });
+  assert.equal((await del('bad', 'owner-tok')).status, 400);
+  assert.equal((await del('NOPE99', 'owner-tok')).status, 404);
+  assert.equal((await del('DEL999', 'joiner-tok')).status, 403);
+  assert.equal((await del('DEL999', 'owner-tok')).status, 200);
+  assert.equal(store.docs.has('studyRooms/DEL999'), false);
+  assert.equal(store.docs.has('studyRooms/DEL999/messages/m1'), false);
+  assert.equal(store.docs.has('studyRooms/DEL999/private/p1'), false);
 });

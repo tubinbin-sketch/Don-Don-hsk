@@ -32,6 +32,9 @@ async function requireSuperAdmin(req: Request, res: Response): Promise<VerifiedF
   return user;
 }
 
+const SAFE_DOC_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const SAFE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function registerAdminRoutes(app: Express): void {
   app.get('/api/admin/overview', async (req, res) => {
     const admin = await requireSuperAdmin(req, res);
@@ -138,8 +141,8 @@ export function registerAdminRoutes(app: Express): void {
     const locked = Boolean(req.body?.locked);
     const reason = String(req.body?.reason || '').trim().slice(0, 200);
 
-    if (!targetUid) {
-      res.status(400).json({ error: 'Thiếu mã người dùng.' });
+    if (!SAFE_DOC_ID.test(targetUid)) {
+      res.status(400).json({ error: 'Mã người dùng không hợp lệ.' });
       return;
     }
     if (targetUid === admin.uid && locked) {
@@ -186,7 +189,7 @@ export function registerAdminRoutes(app: Express): void {
     const targetUid = String(req.params.uid || '').trim();
     const nextRole = String(req.body?.role || '').trim() as PlatformRole;
 
-    if (!targetUid || !ADMIN_ASSIGNABLE_ROLES.has(nextRole)) {
+    if (!SAFE_DOC_ID.test(targetUid) || !ADMIN_ASSIGNABLE_ROLES.has(nextRole)) {
       res.status(400).json({
         error: 'Vai trò yêu cầu không hợp lệ. Chỉ cho phép chuyển đổi giữa "student" và "teacher".',
       });
@@ -262,8 +265,12 @@ export function registerAdminRoutes(app: Express): void {
     const uid = String(req.body?.uid || '').trim();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const displayName = String(req.body?.displayName || 'Giáo viên DonDon').trim().slice(0, 120);
-    if (!uid) {
-      res.status(400).json({ error: 'Thiếu UID giáo viên cần duyệt.' });
+    if (!SAFE_DOC_ID.test(uid)) {
+      res.status(400).json({ error: 'UID giáo viên cần duyệt không hợp lệ.' });
+      return;
+    }
+    if (email && !SAFE_EMAIL.test(email)) {
+      res.status(400).json({ error: 'Email giáo viên không hợp lệ.' });
       return;
     }
 
@@ -310,8 +317,8 @@ export function registerAdminRoutes(app: Express): void {
     if (!admin) return;
 
     const uid = String(req.body?.uid || '').trim();
-    if (!uid) {
-      res.status(400).json({ error: 'Thiếu UID giáo viên cần thu hồi.' });
+    if (!SAFE_DOC_ID.test(uid)) {
+      res.status(400).json({ error: 'UID giáo viên cần thu hồi không hợp lệ.' });
       return;
     }
 

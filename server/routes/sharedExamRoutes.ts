@@ -215,10 +215,19 @@ export function registerSharedExamRoutes(app: Express): void {
       // File nghe có thể dùng chung cho nhiều đề trong bộ: chỉ xóa khi không đề nào khác dùng.
       const others = (await store.listCollection(COLLECTION)).filter((d) => d.id !== examId);
       const stillUsed = new Set(others.flatMap((d) => [d.data?.fileId, d.data?.audioFileId]));
-      const files = [exam.fileId, exam.audioFileId]
-        .filter((p) => isSharedFileId(p) && !stillUsed.has(p))
-        .flatMap((p) => sharedFileBlobPaths(p));
+      const removableIds = [exam.fileId, exam.audioFileId].filter(
+        (p) => isSharedFileId(p) && !stillUsed.has(p)
+      ) as string[];
+      const files = removableIds.flatMap((p) => sharedFileBlobPaths(p));
       if (files.length) await del(files);
+      await Promise.all(
+        removableIds.map((fileId) => {
+          const base = fileId.split('~')[0];
+          return isSharedFileBase(base)
+            ? store.deleteDoc(`sharedExamUploads/${base.slice(BLOB_PREFIX.length)}`)
+            : Promise.resolve();
+        })
+      );
       await store.deleteDoc(`${COLLECTION}/${examId}`);
       res.json({ ok: true });
     } catch (error) {

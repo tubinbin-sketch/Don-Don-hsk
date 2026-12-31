@@ -114,6 +114,8 @@ export interface ClassNotificationRecord {
   createdAt: string;
 }
 
+const SAFE_DOC_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
 export function registerTeacherPlatformRoutes(app: Express): void {
   app.get('/api/teacher/workspace-summary', async (req, res) => {
     const verifiedUser = await authenticateBearerRequest(req, res);
@@ -128,6 +130,42 @@ export function registerTeacherPlatformRoutes(app: Express): void {
       const allClasses = await store.listCollection('classes');
       const ownedClasses = allClasses.filter((c) => c.data?.teacherUid === verifiedUser.uid);
 
+      const perClassStats = await Promise.all(
+        ownedClasses.map(async (cls) => {
+          const [students, assignments, submissions] = await Promise.all([
+            store.listCollection(`classes/${cls.id}/students`),
+            store.listCollection(`classes/${cls.id}/assignments`),
+            store.listCollection(`classes/${cls.id}/submissions`),
+          ]);
+          let pending = 0;
+          const activity: Array<{
+            type: 'submission' | 'class';
+            title: string;
+            classId: string;
+            timestamp: string;
+          }> = [];
+          for (const sub of submissions) {
+            const reviewed = Boolean(sub.data?.teacherReviewedAt);
+            if (!reviewed && sub.data?.status !== 'reviewed') {
+              pending += 1;
+            }
+            activity.push({
+              type: 'submission',
+              title: `${String(sub.data?.studentName || 'Học viên')} đã nộp bài (${sub.data?.totalPoints ?? 0} điểm)`,
+              classId: cls.id,
+              timestamp: String(sub.data?.submittedAt || sub.data?.updatedAt || ''),
+            });
+          }
+          return {
+            students: students.length,
+            activeAssignments: assignments.filter((a) => a.data?.status !== 'archived').length,
+            submissions: submissions.length,
+            pending,
+            activity,
+          };
+        })
+      );
+
       let totalStudents = 0;
       let activeAssignments = 0;
       let totalSubmissions = 0;
@@ -138,28 +176,12 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         classId: string;
         timestamp: string;
       }> = [];
-
-      for (const cls of ownedClasses) {
-        const students = await store.listCollection(`classes/${cls.id}/students`);
-        const assignments = await store.listCollection(`classes/${cls.id}/assignments`);
-        const submissions = await store.listCollection(`classes/${cls.id}/submissions`);
-
-        totalStudents += students.length;
-        activeAssignments += assignments.filter((a) => a.data?.status !== 'archived').length;
-        totalSubmissions += submissions.length;
-
-        for (const sub of submissions) {
-          const reviewed = Boolean(sub.data?.teacherReviewedAt);
-          if (!reviewed && sub.data?.status !== 'reviewed') {
-            pendingGradingCount += 1;
-          }
-          recentActivity.push({
-            type: 'submission',
-            title: `${String(sub.data?.studentName || 'Học viên')} đã nộp bài (${sub.data?.totalPoints ?? 0} điểm)`,
-            classId: cls.id,
-            timestamp: String(sub.data?.submittedAt || sub.data?.updatedAt || new Date().toISOString()),
-          });
-        }
+      for (const row of perClassStats) {
+        totalStudents += row.students;
+        activeAssignments += row.activeAssignments;
+        totalSubmissions += row.submissions;
+        pendingGradingCount += row.pending;
+        recentActivity.push(...row.activity);
       }
 
       const expectedSubmissions = totalStudents * Math.max(1, activeAssignments);
@@ -168,7 +190,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
           ? Math.min(100, Math.round((totalSubmissions / expectedSubmissions) * 100))
           : 0;
 
-      recentActivity.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+      recentActivity.sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
 
       res.status(200).json({
         ok: true,
@@ -200,8 +222,8 @@ export function registerTeacherPlatformRoutes(app: Express): void {
 
     const classId = String(req.params.classId || '').trim();
     const archived = Boolean(req.body?.archived);
-    if (!classId) {
-      res.status(400).json({ error: 'Thiếu mã lớp học.' });
+    if (!SAFE_DOC_ID.test(classId)) {
+      res.status(400).json({ error: 'Mã lớp học không hợp lệ.' });
       return;
     }
 
@@ -251,12 +273,12 @@ export function registerTeacherPlatformRoutes(app: Express): void {
     const submissionId = String(req.params.submissionId || '').trim();
     const overridePoints =
       typeof req.body?.finalPoints === 'number' && Number.isFinite(req.body.finalPoints)
-        ? Math.max(0, Math.min(1000, Math.round(req.body.finalPoints)))
+        ? Math.max(0, Math.min(100, Math.round(req.body.finalPoints)))
         : undefined;
     const teacherComment = String(req.body?.teacherComment || '').trim().slice(0, 1200);
 
-    if (!classId || !submissionId) {
-      res.status(400).json({ error: 'Thiếu thông tin lớp học hoặc mã bài nộp.' });
+    if (!SAFE_DOC_ID.test(classId) || !SAFE_DOC_ID.test(submissionId)) {
+      res.status(400).json({ error: 'Thông tin lớp học hoặc mã bài nộp không hợp lệ.' });
       return;
     }
 

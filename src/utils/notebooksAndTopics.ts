@@ -91,6 +91,7 @@ export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
     words: [
       { hanzi: '长城', pinyin: 'Chángchéng', hanViet: 'Trường Thành', meaning: 'Vạn Lý Trường Thành', hskLevel: 'HSK 3', partOfSpeech: 'Danh từ', exampleHanzi: '不到长城非好汉。', examplePinyin: 'Bú dào Chángchéng fēi hǎohàn.', exampleMeaning: 'Bất đáo Trường Thành phi hảo hán.', addedAt: '2026-04-01' },
       { hanzi: '花园', pinyin: 'huāyuán', hanViet: 'hoa viên', meaning: 'vườn hoa, công viên', hskLevel: 'HSK 2', partOfSpeech: 'Danh từ', exampleHanzi: '花园里的花开得非常漂亮。', examplePinyin: 'Huāyuán lǐ de huā kāi de fēicháng piàoliang.', exampleMeaning: 'Hoa trong vườn nở vô cùng đẹp.', addedAt: '2026-04-01' },
+      { hanzi: '城市', pinyin: 'chéngshì', hanViet: 'thành thị', meaning: 'thành phố, đô thị', hskLevel: 'HSK 3', partOfSpeech: 'Danh từ', exampleHanzi: '北京是一座历史悠久的城市。', examplePinyin: 'Běijīng shì yí zuò lìshǐ yōujiǔ de chéngshì.', exampleMeaning: 'Bắc Kinh là một thành phố có lịch sử lâu đời.', addedAt: '2026-04-01' },
     ],
   },
   {
@@ -101,6 +102,8 @@ export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
     badge: 'HSK 2–4',
     words: [
       { hanzi: '音乐', pinyin: 'yīnyuè', hanViet: 'âm nhạc', meaning: 'âm nhạc', hskLevel: 'HSK 2', partOfSpeech: 'Danh từ', exampleHanzi: '我喜欢一边喝咖啡一边听古典音乐。', examplePinyin: 'Wǒ xǐhuan yìbiān hē kāfēi yìbiān tīng gǔdiǎn yīnyuè.', exampleMeaning: 'Tôi thích vừa uống cà phê vừa nghe nhạc cổ điển.', addedAt: '2026-04-01' },
+      { hanzi: '艺术', pinyin: 'yìshù', hanViet: 'nghệ thuật', meaning: 'nghệ thuật', hskLevel: 'HSK 4', partOfSpeech: 'Danh từ', exampleHanzi: '中国书法是一门古老的艺术。', examplePinyin: 'Zhōngguó shūfǎ shì yì mén gǔlǎo de yìshù.', exampleMeaning: 'Thư pháp Trung Quốc là một môn nghệ thuật cổ xưa.', addedAt: '2026-04-01' },
+      { hanzi: '唱歌', pinyin: 'chànggē', hanViet: 'xướng ca', meaning: 'ca hát, hát', hskLevel: 'HSK 2', partOfSpeech: 'Động từ', exampleHanzi: '她很喜欢和朋友一起去唱歌。', examplePinyin: 'Tā hěn xǐhuan hé péngyou yìqǐ qù chànggē.', exampleMeaning: 'Cô ấy rất thích đi hát cùng bạn bè.', addedAt: '2026-04-01' },
     ],
   },
   {
@@ -112,6 +115,7 @@ export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
     words: [
       { hanzi: '词典', pinyin: 'cídiǎn', hanViet: 'từ điển', meaning: 'từ điển', hskLevel: 'HSK 2', partOfSpeech: 'Danh từ', exampleHanzi: '这是一本很好的汉越词典。', examplePinyin: 'Zhè shì yì běn hěn hǎo de Hànyuè cídiǎn.', exampleMeaning: 'Đây là một cuốn từ điển Hán - Việt rất hay.', addedAt: '2026-04-01' },
       { hanzi: '融会贯通', pinyin: 'rónghuì-guàntōng', hanViet: 'dung hội quán thông', meaning: 'hiểu thấu đáo và vận dụng linh hoạt', hskLevel: 'HSK 6', partOfSpeech: 'Thành ngữ', exampleHanzi: '学习语言要把词汇和语法融会贯通。', examplePinyin: 'Xuéxí yǔyán yào bǎ cíhuì hé yǔfǎ rónghuì-guàntōng.', exampleMeaning: 'Học ngôn ngữ cần dung hợp thấu suốt từ vựng và ngữ pháp.', addedAt: '2026-04-01' },
+      { hanzi: '大学', pinyin: 'dàxué', hanViet: 'đại học', meaning: 'trường đại học', hskLevel: 'HSK 1', partOfSpeech: 'Danh từ', exampleHanzi: '他在河内大学学习中文。', examplePinyin: 'Tā zài Hénèi Dàxué xuéxí Zhōngwén.', exampleMeaning: 'Cậu ấy học tiếng Trung tại Đại học Hà Nội.', addedAt: '2026-04-01' },
     ],
   },
   {
@@ -122,6 +126,8 @@ export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
     badge: 'HSK 1–4',
     words: [
       { hanzi: '坚持', pinyin: 'jiānchí', hanViet: 'kiên trì', meaning: 'kiên trì, bền bỉ', hskLevel: 'HSK 4', partOfSpeech: 'Động từ', exampleHanzi: '我每天都坚持跑步锻炼身体。', examplePinyin: 'Wǒ měitiān dōu jiānchí pǎobù duànliàn shēntǐ.', exampleMeaning: 'Mỗi ngày tôi đều kiên trì chạy bộ rèn luyện sức khỏe.', addedAt: '2026-04-01' },
+      { hanzi: '运动', pinyin: 'yùndòng', hanViet: 'vận động', meaning: 'thể thao, vận động', hskLevel: 'HSK 2', partOfSpeech: 'Danh từ', exampleHanzi: '每天运动半小时对身体很好。', examplePinyin: 'Měitiān yùndòng bàn xiǎoshí duì shēntǐ hěn hǎo.', exampleMeaning: 'Mỗi ngày vận động nửa tiếng rất tốt cho sức khỏe.', addedAt: '2026-04-01' },
+      { hanzi: '跑步', pinyin: 'pǎobù', hanViet: 'bào bộ', meaning: 'chạy bộ', hskLevel: 'HSK 2', partOfSpeech: 'Động từ', exampleHanzi: '早上我常去公园跑步。', examplePinyin: 'Zǎoshang wǒ cháng qù gōngyuán pǎobù.', exampleMeaning: 'Buổi sáng tôi thường ra công viên chạy bộ.', addedAt: '2026-04-01' },
     ],
   },
   {
@@ -132,6 +138,8 @@ export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
     badge: 'HSK 2–4',
     words: [
       { hanzi: '旅行', pinyin: 'lǚxíng', hanViet: 'lữ hành', meaning: 'du lịch', hskLevel: 'HSK 2', partOfSpeech: 'Động từ', exampleHanzi: '今年暑假我们打算去中国旅行。', examplePinyin: 'Jīnnián shǔjià wǒmen dǎsuàn qù Zhōngguó lǚxíng.', exampleMeaning: 'Kỳ nghỉ hè năm nay chúng tôi dự định đi du lịch Trung Quốc.', addedAt: '2026-04-01' },
+      { hanzi: '飞机', pinyin: 'fēijī', hanViet: 'phi cơ', meaning: 'máy bay', hskLevel: 'HSK 1', partOfSpeech: 'Danh từ', exampleHanzi: '我是坐飞机来北京的。', examplePinyin: 'Wǒ shì zuò fēijī lái Běijīng de.', exampleMeaning: 'Tôi đi máy bay tới Bắc Kinh.', addedAt: '2026-04-01' },
+      { hanzi: '护照', pinyin: 'hùzhào', hanViet: 'hộ chiếu', meaning: 'hộ chiếu', hskLevel: 'HSK 3', partOfSpeech: 'Danh từ', exampleHanzi: '出国旅行别忘了带护照。', examplePinyin: 'Chūguó lǚxíng bié wàng le dài hùzhào.', exampleMeaning: 'Đi du lịch nước ngoài đừng quên mang hộ chiếu.', addedAt: '2026-04-01' },
     ],
   },
   {
@@ -142,6 +150,8 @@ export const PREBUILT_TOPIC_DECKS: TopicDeck[] = [
     badge: 'HSK 2–4',
     words: [
       { hanzi: '考试', pinyin: 'kǎoshì', hanViet: 'khảo thí', meaning: 'kỳ thi, thi cử', hskLevel: 'HSK 2', partOfSpeech: 'Danh từ', exampleHanzi: '祝你明天的汉语考试取得好成绩！', examplePinyin: 'Zhù nǐ míngtiān de Hànyǔ kǎoshì qǔdé hǎo chéngjì!', exampleMeaning: 'Chúc bạn kỳ thi tiếng Trung ngày mai đạt kết quả tốt!', addedAt: '2026-04-01' },
+      { hanzi: '数学', pinyin: 'shùxué', hanViet: 'số học', meaning: 'môn toán, toán học', hskLevel: 'HSK 3', partOfSpeech: 'Danh từ', exampleHanzi: '他对数学和逻辑很感兴趣。', examplePinyin: 'Tā duì shùxué hé luójí hěn gǎn xìngqù.', exampleMeaning: 'Cậu ấy rất hứng thú với toán học và tư duy logic.', addedAt: '2026-04-01' },
+      { hanzi: '学习', pinyin: 'xuéxí', hanViet: 'học tập', meaning: 'học tập, học', hskLevel: 'HSK 1', partOfSpeech: 'Động từ', exampleHanzi: '每天坚持学习十五分钟。', examplePinyin: 'Měitiān jiānchí xuéxí shíwǔ fēnzhōng.', exampleMeaning: 'Mỗi ngày kiên trì học mười lăm phút.', addedAt: '2026-04-01' },
     ],
   },
 ];

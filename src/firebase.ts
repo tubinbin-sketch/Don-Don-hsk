@@ -1045,13 +1045,20 @@ export async function saveTeacherStudentSlotToFirestore(
     const existingJoinedAt = existingSnap.exists()
       ? existingSnap.data()?.joinedAt
       : undefined;
+    const existingData = existingSnap.exists() ? existingSnap.data() : null;
     await setDoc(
       studentRef,
       {
-        studentUid:
-          student.id.startsWith('slot-') || student.id.startsWith('st-')
-            ? ''
-            : student.id,
+        ...(existingData
+          ? typeof existingData.studentUid === 'string'
+            ? { studentUid: existingData.studentUid }
+            : {}
+          : {
+              studentUid:
+                student.id.startsWith('slot-') || student.id.startsWith('st-')
+                  ? ''
+                  : student.id,
+            }),
         studentCode: cleanStudentCode,
         name: student.name.trim().slice(0, 120),
         hskLevel: (student.hskLevel || 'HSK 3').trim().slice(0, 40) || 'HSK 3',

@@ -298,4 +298,36 @@ export function registerLearningRoutes(app: Express, store = adminDb) {
       res.status(503).json({ error: 'Không thể tham gia phòng lúc này.' });
     }
   });
+
+  app.delete('/api/learning/rooms/:id', async (req, res) => {
+    const user = await authenticateBearerRequest(req, res);
+    if (!user) return;
+    const id = req.params.id;
+    if (!/^[A-Z0-9]{6,32}$/.test(id)) {
+      res.status(400).json({ error: 'Mã phòng không hợp lệ.' });
+      return;
+    }
+    const roomRef = store.collection('studyRooms').doc(id);
+    try {
+      const snap = await roomRef.get();
+      if (!snap.exists) {
+        res.status(404).json({ error: 'Chưa tìm thấy phòng.' });
+        return;
+      }
+      if (snap.data()?.ownerUid !== user.uid) {
+        res.status(403).json({ error: 'Chỉ chủ phòng mới xóa được phòng học.' });
+        return;
+      }
+      for (const sub of ['messages', 'private']) {
+        const subSnap = await roomRef.collection(sub).get();
+        if (subSnap?.docs?.length) {
+          await Promise.all(subSnap.docs.map((d) => d.ref.delete()));
+        }
+      }
+      await roomRef.delete();
+      res.status(200).json({ ok: true, id });
+    } catch {
+      res.status(503).json({ error: 'Chưa xóa được phòng học lúc này.' });
+    }
+  });
 }
