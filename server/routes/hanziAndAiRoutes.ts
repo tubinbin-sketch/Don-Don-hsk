@@ -683,7 +683,7 @@ export function registerAiRoutes(app: Express): void {
       if (!hasAnyConfiguredAiProvider()) {
         res
           .status(401)
-          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY) is not configured.' });
+          .json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }
 
@@ -788,7 +788,7 @@ Trả về JSON chính xác gồm:
       if (!hasAnyConfiguredAiProvider()) {
         res
           .status(401)
-          .json({ fallback: true, error: 'AI API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY) is not configured.' });
+          .json({ fallback: true, error: 'AI API key is not configured.' });
         return;
       }
 

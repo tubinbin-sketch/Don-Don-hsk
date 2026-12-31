@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Express } from 'express';
 import {
   authenticateBearerRequest,
@@ -221,11 +222,15 @@ export function registerTeacherPlatformRoutes(app: Express): void {
     }
 
     const classId = String(req.params.classId || '').trim();
-    const archived = Boolean(req.body?.archived);
     if (!SAFE_DOC_ID.test(classId)) {
       res.status(400).json({ error: 'Mã lớp học không hợp lệ.' });
       return;
     }
+    if (typeof req.body?.archived !== 'boolean') {
+      res.status(400).json({ error: 'Trạng thái lưu trữ phải là true hoặc false.' });
+      return;
+    }
+    const archived = req.body.archived;
 
     try {
       const store = getActiveServerStore();
@@ -359,7 +364,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         );
       }
 
-      const notifId = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const notifId = `notif_${Date.now()}_${randomBytes(4).toString('hex')}`;
       await store.setDoc(`classes/${classId}/notifications/${notifId}`, {
         id: notifId,
         classId,
@@ -390,8 +395,8 @@ export function registerTeacherPlatformRoutes(app: Express): void {
     if (!verifiedUser) return;
 
     const classId = String(req.params.classId || '').trim();
-    if (!classId) {
-      res.status(400).json({ error: 'Thiếu mã lớp học.' });
+    if (!SAFE_DOC_ID.test(classId)) {
+      res.status(400).json({ error: 'Mã lớp học không hợp lệ.' });
       return;
     }
 
@@ -419,7 +424,11 @@ export function registerTeacherPlatformRoutes(app: Express): void {
           if (isOwnerTeacher) return true;
           return !item.targetStudentUid || item.targetStudentUid === verifiedUser.uid;
         })
-        .sort((a: any, b: any) => Date.parse(String(b.createdAt || '')) - Date.parse(String(a.createdAt || '')))
+        .sort(
+          (a: any, b: any) =>
+            (Date.parse(String(b.createdAt || '')) || 0) -
+            (Date.parse(String(a.createdAt || '')) || 0)
+        )
         .slice(0, 30);
 
       res.status(200).json({ ok: true, notifications: visible });
@@ -446,8 +455,8 @@ export function registerTeacherPlatformRoutes(app: Express): void {
       ? String(req.body.type)
       : 'announcement';
 
-    if (!classId || !title || !message) {
-      res.status(400).json({ error: 'Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo.' });
+    if (!SAFE_DOC_ID.test(classId) || !title || !message) {
+      res.status(400).json({ error: 'Vui lòng nhập đầy đủ mã lớp hợp lệ, tiêu đề và nội dung thông báo.' });
       return;
     }
 
@@ -463,7 +472,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         return;
       }
 
-      const id = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const id = `notif_${Date.now()}_${randomBytes(4).toString('hex')}`;
       const nowIso = new Date().toISOString();
       const record: ClassNotificationRecord = {
         id,

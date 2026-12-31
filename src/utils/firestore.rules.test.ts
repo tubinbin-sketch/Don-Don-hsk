@@ -233,9 +233,20 @@ class FirestoreRulesLocalVerifier {
         'name',
         'hskLevel',
         'joinCode',
+        'status',
+        'archivedAt',
         'createdAt',
         'updatedAt',
       ];
+      const hasValidArchiveFields = (data: Record<string, any>) =>
+        (!('status' in data) ||
+          (typeof data.status === 'string' && ['active', 'archived'].includes(data.status))) &&
+        (!('archivedAt' in data) ||
+          data.archivedAt === null ||
+          this.isValidString(data.archivedAt, 1, 64)) &&
+        (!('archivedAt' in data) ||
+          data.archivedAt === null ||
+          (data.status ?? 'active') === 'archived');
       if (op === 'get') {
         return { allowed: this.isClassMember(auth, classId) };
       }
@@ -252,7 +263,8 @@ class FirestoreRulesLocalVerifier {
           requestData.teacherUid === auth!.uid &&
           this.isValidString(requestData.name, 1, 160) &&
           this.isValidString(requestData.hskLevel, 1, 40) &&
-          this.isValidString(requestData.joinCode, 6, 32);
+          this.isValidString(requestData.joinCode, 6, 32) &&
+          hasValidArchiveFields(requestData);
         if (allowed) this.seed(cleanPath, requestData);
         return { allowed };
       }
@@ -264,7 +276,8 @@ class FirestoreRulesLocalVerifier {
           requestData.teacherUid === existingData.teacherUid &&
           this.isValidString(requestData.name, 1, 160) &&
           this.isValidString(requestData.hskLevel, 1, 40) &&
-          this.isValidString(requestData.joinCode, 6, 32);
+          this.isValidString(requestData.joinCode, 6, 32) &&
+          hasValidArchiveFields(requestData);
         if (allowed) this.seed(cleanPath, requestData);
         return { allowed };
       }
@@ -911,6 +924,54 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
       },
     });
     assert.equal(validSrs.allowed, true, 'srs allows valid allowlisted schema');
+
+    const archivedUpdate = verifier.evaluate({
+      op: 'update',
+      path: 'classes/class-hsk3',
+      auth: teacherA,
+      requestData: {
+        teacherUid: teacherA.uid,
+        name: 'Lớp HSK 3 (Đã lưu trữ)',
+        hskLevel: 'HSK 3',
+        joinCode: 'HSK-8K4M9P',
+        status: 'archived',
+        archivedAt: '2026-12-30T00:00:00.000Z',
+      },
+    });
+    assert.equal(archivedUpdate.allowed, true, 'owning teacher can update an archived class');
+
+    const badStatus = verifier.evaluate({
+      op: 'update',
+      path: 'classes/class-hsk3',
+      auth: teacherA,
+      requestData: {
+        teacherUid: teacherA.uid,
+        name: 'Lớp HSK 3',
+        hskLevel: 'HSK 3',
+        joinCode: 'HSK-8K4M9P',
+        status: 'deleted',
+      },
+    });
+    assert.equal(badStatus.allowed, false, 'classes must reject invalid status enum');
+
+    const inconsistentArchive = verifier.evaluate({
+      op: 'update',
+      path: 'classes/class-hsk3',
+      auth: teacherA,
+      requestData: {
+        teacherUid: teacherA.uid,
+        name: 'Lớp HSK 3',
+        hskLevel: 'HSK 3',
+        joinCode: 'HSK-8K4M9P',
+        status: 'active',
+        archivedAt: '2026-12-30T00:00:00.000Z',
+      },
+    });
+    assert.equal(
+      inconsistentArchive.allowed,
+      false,
+      'classes must reject non-null archivedAt when status is active'
+    );
   });
 
   // If FIRESTORE_EMULATOR_HOST is active (e.g. inside `firebase emulators:exec` in CI),
@@ -1090,6 +1151,31 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
           })
         );
         await assertSucceeds(getDoc(doc(teacherDb, 'studyRooms', 'ROOM99')));
+
+        // 9. Server-archived class remains editable by owner; invalid status/archivedAt rejected
+        await assertSucceeds(
+          updateDoc(doc(teacherDb, 'classes', 'class-hsk3'), {
+            status: 'archived',
+            archivedAt: '2026-12-30T00:00:00.000Z',
+          })
+        );
+        await assertFails(
+          updateDoc(doc(teacherDb, 'classes', 'class-hsk3'), {
+            status: 'deleted',
+          })
+        );
+        await assertFails(
+          updateDoc(doc(teacherDb, 'classes', 'class-hsk3'), {
+            status: 'active',
+            archivedAt: '2026-12-30T00:00:00.000Z',
+          })
+        );
+        await assertSucceeds(
+          updateDoc(doc(teacherDb, 'classes', 'class-hsk3'), {
+            status: 'active',
+            archivedAt: null,
+          })
+        );
       } finally {
         await testEnv.cleanup();
       }

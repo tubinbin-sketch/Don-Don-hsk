@@ -219,7 +219,16 @@ describe('Đôn Đôn Teacher & Classroom Full Flow (Prompt 07)', () => {
       assert.equal(notifsB.body.notifications.length, 1);
       assert.equal(notifsB.body.notifications[0].type, 'announcement');
 
-      // 8. Owner teacher archives class
+      // 8. Owner teacher archives class (rejecting non-boolean strings like "false")
+      const badArchiveRes = await requestJson(
+        server,
+        'POST',
+        '/api/classes/cls_hsk2/archive',
+        'teacher-token',
+        { archived: 'false' }
+      );
+      assert.equal(badArchiveRes.status, 400);
+
       const archiveRes = await requestJson(
         server,
         'POST',
@@ -229,6 +238,16 @@ describe('Đôn Đôn Teacher & Classroom Full Flow (Prompt 07)', () => {
       );
       assert.equal(archiveRes.status, 200);
       assert.equal(archiveRes.body.status, 'archived');
+
+      const unarchiveRes = await requestJson(
+        server,
+        'POST',
+        '/api/classes/cls_hsk2/archive',
+        'teacher-token',
+        { archived: false }
+      );
+      assert.equal(unarchiveRes.status, 200);
+      assert.equal(unarchiveRes.body.status, 'active');
     } finally {
       server.close();
       setFirebaseTokenVerifierForTest(null);

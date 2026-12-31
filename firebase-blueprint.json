@@ -36,6 +36,8 @@
         "name": { "type": "string", "description": "Classroom display name" },
         "hskLevel": { "type": "string", "description": "Target HSK level (e.g. HSK 1-3)" },
         "joinCode": { "type": "string", "description": "Random 6-32 char class join code issued to students" },
+        "status": { "type": "string", "enum": ["active", "archived"], "description": "Optional classroom archive state" },
+        "archivedAt": { "type": ["string", "null"], "description": "Optional ISO timestamp when archived, or null when active" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

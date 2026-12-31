@@ -30,6 +30,8 @@ rules_version = '2';
 //   - name: string (required, 1..160)
 //   - hskLevel: string (required, 1..40)
 //   - joinCode: string (required, valid ID 6..32; create/changes require matching post-batch joinCodes/{joinCode})
+//   - status: string (optional, enum: 'active'|'archived')
+//   - archivedAt: string | null (optional, 1..64 ISO timestamp when status == 'archived', or null)
 //   - createdAt: string (optional, immutable, 1..64)
 //   - updatedAt: string (optional, 1..64)
 //
@@ -258,6 +260,8 @@ service cloud.firestore {
           'name',
           'hskLevel',
           'joinCode',
+          'status',
+          'archivedAt',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -269,6 +273,11 @@ service cloud.firestore {
         isValidId(data.joinCode) &&
         data.joinCode.size() >= 6 &&
         data.joinCode.size() <= 32 &&
+        (!('status' in data) || (data.status is string && data.status in ['active', 'archived'])) &&
+        (!('archivedAt' in data) || data.archivedAt == null || isValidString(data.archivedAt, 1, 64)) &&
+        (!('archivedAt' in data) ||
+          data.archivedAt == null ||
+          data.get('status', 'active') == 'archived') &&
         isOptionalString(data, 'createdAt', 1, 64) &&
         isOptionalString(data, 'updatedAt', 1, 64);
     }

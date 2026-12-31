@@ -279,8 +279,7 @@ export function registerClassroomRoutes(app: Express): void {
 
     if (!(await isTeacherUserAuthorized(verifiedUser))) {
       res.status(403).json({
-        error:
-          'Forbidden: Tài khoản Giảng viên chưa được cấp quyền hoặc đã bị thu hồi khỏi TEACHER_EMAIL_ALLOWLIST.',
+        error: 'Forbidden: Tài khoản Giảng viên chưa được cấp quyền hoặc đã bị thu hồi.',
       });
       return;
     }
