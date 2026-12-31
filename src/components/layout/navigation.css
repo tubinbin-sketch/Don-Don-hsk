@@ -157,3 +157,40 @@ html:has(.nav-sheet[open]) { overflow: hidden; }
   .nav-sheet footer { padding-inline: .5rem; }
   .nav-save { padding-inline: .45rem; }
 }
+
+.tool-search {
+  display:flex; align-items:center; flex:none; gap:.55rem;
+  margin:.85rem 1rem 0; padding-inline:.8rem .2rem;
+  border:1px solid var(--token-border); border-radius:.9rem;
+  background:var(--token-surface-2); color:var(--token-ink-muted);
+}
+.tool-search:focus-within { outline:2px solid var(--token-focus); outline-offset:2px; }
+.tool-search input { flex:1; min-width:0; font-size:1rem; background:none; color:var(--token-ink); min-height:44px; }
+.tool-search input::-webkit-search-cancel-button { display:none; }
+.tool-search button { display:grid; place-items:center; width:44px; height:44px; }
+.tool-count { margin-top:1rem; color:var(--token-ink-muted); font-size:.9rem; }
+.tool-hint { display:block; font-size:.8rem; font-weight:400; color:var(--token-ink-muted); margin-top:.2rem; }
+.nav-sheet .tool-quick ul { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.nav-sheet .tool-quick li:last-child { grid-column:auto; }
+.nav-sheet .tool-quick li button {
+  flex-direction:column; justify-content:center; text-align:center; gap:.4rem;
+  padding:.8rem .25rem; background:var(--token-surface-2); font-weight:650;
+}
+.nav-sheet .tool-quick li button span { flex:none; }
+.nav-sheet .tool-quick li:first-child button { background:var(--token-primary-soft); color:var(--token-primary-text); }
+.nav-sheet .tool-quick li button:hover { border-color:var(--token-primary-text); }
+.nav-sheet .tool-quick li svg:first-child { width:1.4rem; height:1.4rem; color:var(--token-primary-text); }
+@media (min-width:40rem) {
+  .nav-sheet:has(.tool-search) { width:min(41rem,96vw); }
+  .nav-sheet .tool-quick li button { flex-direction:row; gap:.65rem; }
+}
+@media (max-width:23rem) {
+  .tool-search { margin-inline:.65rem; }
+  .nav-sheet section:not(.tool-quick) .tool-hint { display:none; }
+}
+.nav-sheet-inner[data-tools="study"] { height:min(46rem,92dvh); }
+.sidebar-quick { display:none; }
+@media (min-width:64rem) {
+  .sidebar-quick { display:block; margin-top:.8rem; padding-top:.35rem; border-top:1px solid var(--token-border); }
+  .sidebar-quick svg { color:var(--token-primary-text); }
+}

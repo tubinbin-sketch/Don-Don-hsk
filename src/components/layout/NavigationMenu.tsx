@@ -1,5 +1,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Pencil, PinOff, RotateCcw, User, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { normalizeFoldedSearchText } from '../../utils/hskStudyHelpers';
+import { Search, Images, PenTool, PlayCircle, ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Pencil, PinOff, RotateCcw, User, X } from 'lucide-react';
 import type { NavItem, NavSection } from './AppShell';
 import { SKILL_BY_SECTION_ID, skillOfNav } from '../brand/skillAccent';
 import { MAX_SHORTCUTS, studentMenus, type StudentMenu, type Navigation } from './navigation';
@@ -33,6 +35,24 @@ interface DialogProps extends MenuProps {
   group?: { label: string; sections: NavSection[] };
 }
 
+const toolHints: Record<string, string> = {
+  flashcard: 'Ôn từ theo lịch SRS', lesson: 'Từ vựng, ví dụ', tones: 'Phân biệt bốn thanh',
+  shadowing: 'Shadowing, hội thoại', dictation: 'Nghe và gõ chữ', hskk: 'Thi nói',
+  drills: 'Trò chơi, trắc nghiệm', reading: 'Bài đọc HSK', literature: 'Mẫu câu, thơ',
+  profile: 'Tài khoản, tiến độ', settings: 'Giao diện, giọng đọc, ngoại tuyến',
+  studyroom: 'Phòng học nhóm', homework: 'Xem và nộp bài', leaderboard: 'Điểm của lớp',
+  dictionary: 'Tra từ, dịch câu', practice: 'Đề thi thử', pictures: 'Học qua tranh', handwriting: 'Tập viết chữ Hán',
+};
+
+function useQuickTools(): NavSection {
+  const navigate = useNavigate();
+  return { id: 'quick', label: 'Bắt đầu nhanh', icon: PlayCircle, items: [
+    { id: 'today', label: 'Buổi học', icon: PlayCircle, onSelect: () => navigate('/?muc=buoi-hoc') },
+    { id: 'handwriting', label: 'Viết chữ', icon: PenTool, onSelect: () => navigate('/viet-chu') },
+    { id: 'pictures', label: 'Thư viện tranh', icon: Images, onSelect: () => navigate('/?tranh=thu-vien') },
+  ] };
+}
+
 export function NavigationDialog({ navigation, activeId, onClose, customize = false, reviewDraft = false, group }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -55,7 +75,21 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
   }[status];
   const focusAfterMove = useRef<HTMLButtonElement | null>(null);
   const full = draft.length >= MAX_SHORTCUTS;
-  const sections = editing ? navigation.sections : group?.sections ?? navigation.remaining;
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const keywords = normalizeFoldedSearchText(query).trim().split(/\s+/).filter(Boolean);
+  const quick = useQuickTools();
+  const browsing = group?.sections ?? navigation.remaining;
+  const showQuick = navigation.role === 'student' && (!group || group.sections.some(s => s.id === 'skill-exam'));
+  const sections = editing ? navigation.sections : keywords.length
+    ? (navigation.role === 'student' ? [quick, ...navigation.sections] : navigation.sections)
+      .map(section => ({ ...section, items: section.items.filter(item => {
+        const text = normalizeFoldedSearchText([section.label, item.label, item.shortLabel, toolHints[item.id]].join(' '));
+        return keywords.every(word => text.includes(word));
+      }) })).filter(s => s.items.length)
+    : showQuick ? [quick, ...browsing] : browsing;
+  const resultCount = sections.reduce((n, s) => n + s.items.length, 0);
+  useLayoutEffect(() => { content.current?.scrollTo(0, 0); }, [query]);
   const options = navigation.sections.flatMap(section => section.items);
   const picked = draft.flatMap(id => options.find(item => item.id === id) ?? []);
   const selectedPin = picked.find(item => item.id === selectedId) ?? picked[0];
@@ -128,7 +162,7 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
       onKeyDown={event => event.stopPropagation()}
       onCancel={event => { event.preventDefault(); onClose(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="nav-sheet-inner">
+      <div className="nav-sheet-inner" data-tools={!editing && showQuick ? 'study' : undefined}>
         <header>
           {editing && !customize && (
             <button type="button" className="nav-sheet-back" aria-label="Quay lại công cụ và bỏ thay đổi"
@@ -200,9 +234,26 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
             )}
           </div>
         )}
+        {!editing && <div className="tool-search">
+          <Search size={19} aria-hidden="true"/>
+          <input ref={search} type="search" aria-label="Tìm trong tất cả công cụ" placeholder="Tìm công cụ, bài học…" maxLength={70}
+            value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); }
+              if (e.key === 'ArrowDown' || (e.key === 'Enter' && keywords.length && resultCount === 1)) {
+                e.preventDefault();
+                const first = content.current?.querySelector<HTMLButtonElement>('li button');
+                if (e.key === 'Enter') first?.click(); else first?.focus();
+              }
+            }}/>
+          {query && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => { setQuery(''); search.current?.focus(); }}><X size={17}/></button>}
+        </div>}
         <div className="nav-sheet-content" ref={content}>
+          {!editing && !!keywords.length && <p role="status" className="tool-count">
+            {resultCount ? resultCount + ' công cụ phù hợp' : 'Không tìm thấy công cụ. Thử “nghe” hoặc “đọc”.'}
+          </p>}
           {sections.map(section => (
-            <section key={section.id} aria-label={section.label}>
+            <section key={section.id} aria-label={section.label} className={section === quick ? 'tool-quick' : undefined}>
               <h3>{section.label}</h3>
               <ul>
                 {section.items.map(item => {
@@ -222,7 +273,8 @@ export function NavigationDialog({ navigation, activeId, onClose, customize = fa
                           item.onSelect();
                         }}>
                         <Icon size={18} aria-hidden="true"/>
-                        <span>{item.label}</span>
+                        <span>{item.label}{!editing && section !== quick && toolHints[item.id] &&
+                          <small className="tool-hint" aria-hidden="true">{toolHints[item.id]}</small>}</span>
                         {editing ? (selected && <Check size={16} aria-hidden="true"/>) : <Badge value={item.badge}/>}
                       </button>
                     </li>
@@ -335,6 +387,7 @@ function DailyIdiom() {
 export function SidebarNavigation({ navigation, activeId, afterPick }: MenuProps & { afterPick: () => void }) {
   const [editing, setEditing] = useState(false);
   const menu = useStudentMenu(navigation, activeId);
+  const quick = useQuickTools();
   return (
     <div className="sidebar-body">
       <nav className="nav-compact" aria-label="Mục chính">
@@ -345,6 +398,10 @@ export function SidebarNavigation({ navigation, activeId, afterPick }: MenuProps
         </div>
         <SidebarLinks items={menu?.items ?? navigation.items} activeId={menu?.activeId ?? activeId} afterPick={afterPick}/>
         {menu?.dialog}
+        {navigation.role === 'student' && <div className="sidebar-quick">
+          <div className="nav-zone"><h2>{quick.label}</h2></div>
+          <SidebarLinks items={quick.items} activeId={activeId} afterPick={afterPick}/>
+        </div>}
         {!menu && <div className="nav-zone"><h2>Công cụ</h2></div>}
         {!menu && navigation.remaining.map(section => (
           <SidebarSection key={section.id} section={section} activeId={activeId} afterPick={afterPick}/>

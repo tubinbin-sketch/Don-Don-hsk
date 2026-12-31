@@ -185,7 +185,10 @@ async function ensureAppCheckInitialized(): Promise<AppCheck | null> {
         // Ignore network errors during runtime config check
       }
       return null;
-    })();
+    })().finally(() => {
+      // A failed offline request must not disable App Check after reconnecting.
+      runtimeAppCheckInitPromise = null;
+    });
   }
   return runtimeAppCheckInitPromise;
 }

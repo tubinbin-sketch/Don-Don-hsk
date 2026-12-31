@@ -1341,6 +1341,12 @@ async function runE2EFlows() {
         ['Trang chủ', 'Học tập', 'Từ điển', 'Luyện thi', 'Cá nhân']);
       await study.click();
       await nav('student-tab-lesson-tab').waitFor();
+      const toolbox = nav('app-tabbar-more-sheet');
+      const toolSearch = toolbox.getByRole('searchbox');
+      await toolSearch.fill('cai dat');
+      await toolbox.getByRole('button', { name: 'Cài đặt', exact: true }).waitFor();
+      await toolSearch.press('Escape');
+      await toolbox.getByText('Thư viện tranh', { exact: true }).waitFor();
       await guest.keyboard.press('Escape');
       await personal.click();
       assert.equal(await nav('nav-teacher-exams-tab').count(), 0);
