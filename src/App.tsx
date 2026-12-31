@@ -1552,7 +1552,20 @@ export default function App() {
 
             {desktop && !location.pathname.startsWith('/tu-dien') && (
               <LazyErrorBoundary compact>
-                <Suspense fallback={<div aria-hidden="true" className="skeleton h-10 flex-1 max-w-[34rem]" />}>
+                <Suspense
+                  fallback={
+                    <div
+                      aria-hidden="true"
+                      className="relative flex min-w-0 flex-1 max-w-[34rem] h-10 items-center rounded-xl border border-border/90 bg-surface-2/55 pl-10 pr-12 text-[13.5px] text-ink-subtle"
+                    >
+                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
+                      <span className="truncate">Tìm từ, câu, tính năng…</span>
+                      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border-strong/70 bg-surface px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-subtle">
+                        /
+                      </kbd>
+                    </div>
+                  }
+                >
                   <HeaderQuickSearch slides={slides} includeTeacher={isTeacherRole} onSelect={openSearchTarget} />
                 </Suspense>
               </LazyErrorBoundary>

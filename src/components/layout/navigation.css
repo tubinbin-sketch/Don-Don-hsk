@@ -3,7 +3,7 @@
 .nav-compact { padding: 0 .85rem .85rem; }
 .nav-compact > ul { display: grid; gap: .25rem; }
 .sidebar-idiom { display: none; }
-@media (width >= 64rem) and (height >= 41rem) {
+@media (width >= 64rem) and (height >= 53rem) {
   .sidebar-idiom {
     position: relative; isolation: isolate; overflow: hidden; flex: none;
     display: grid; justify-items: start; margin: auto .9rem 1rem; padding: .95rem 1rem 4.5rem;

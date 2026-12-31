@@ -1087,18 +1087,23 @@ export function DictionaryStudio({
                       className="rounded-2xl bg-surface border border-border p-4 shadow-(--ds-shadow-card) hover:border-border-strong transition-colors flex flex-col justify-between gap-3"
                     >
                       <div>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-[13.5px] font-semibold text-ink leading-snug">
-                            {deck.name}{' '}
-                            <span lang="zh-CN" className="font-hanzi font-medium text-primary-text/90 whitespace-nowrap inline-block">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-[13.5px] font-semibold text-ink leading-snug">
+                              {deck.name}
+                            </div>
+                            <span
+                              lang="zh-CN"
+                              className="block mt-0.5 text-xs font-hanzi font-medium text-primary-text/90 whitespace-nowrap"
+                            >
                               {deck.chineseTitle}
                             </span>
-                          </span>
-                          <span className="shrink-0 text-[11px] font-semibold text-ink-subtle tabular-nums">
+                          </div>
+                          <span className="shrink-0 text-[11px] font-semibold text-ink-subtle tabular-nums pt-0.5">
                             {deck.badge}
                           </span>
                         </div>
-                        <p className="text-xs text-ink-muted mt-1 leading-relaxed">{deck.description}</p>
+                        <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">{deck.description}</p>
                       </div>
                       <div className="flex items-end justify-between gap-2 pt-2 border-t border-border/60">
                         <div className="flex flex-wrap gap-1">
