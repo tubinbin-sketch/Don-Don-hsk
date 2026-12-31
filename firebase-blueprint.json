@@ -146,7 +146,6 @@
       "type": "object",
       "properties": {
         "studentUid": { "type": "string" },
-        "studentCode": { "type": "string" },
         "name": { "type": "string" },
         "hskLevel": { "type": "string" },
         "score": { "type": "number" },

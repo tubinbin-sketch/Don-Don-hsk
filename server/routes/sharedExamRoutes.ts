@@ -119,7 +119,22 @@ export function registerSharedExamRoutes(app: Express): void {
       res.status(400).json({ error: 'Mã file không hợp lệ.' });
       return;
     }
+    const uploadKey = base.slice(BLOB_PREFIX.length);
+    const store = getActiveServerStore();
     try {
+      if (part === 0 && !req.query.base) {
+        await store.setDoc(`sharedExamUploads/${uploadKey}`, {
+          ownerUid: user.uid,
+          base,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        const meta = await store.getDoc(`sharedExamUploads/${uploadKey}`);
+        if (!meta || (meta.ownerUid !== user.uid && !isSuperAdminAuthorized(user))) {
+          res.status(403).json({ error: 'Bạn không có quyền ghi vào tệp tải lên này.' });
+          return;
+        }
+      }
       await put(`${base}/p${part}`, body, { access: 'private', contentType, addRandomSuffix: false, allowOverwrite: true });
       res.json({ base, part, size: body.length });
     } catch (error) {
@@ -137,12 +152,22 @@ export function registerSharedExamRoutes(app: Express): void {
     const collectionId = `bo-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
     const nowIso = new Date().toISOString();
     const saved: string[] = [];
+    const canUseFile = async (store: ReturnType<typeof getActiveServerStore>, fileId: string) => {
+      if (isSuperAdminAuthorized(user)) return true;
+      const base = fileId.split('~')[0];
+      if (!isSharedFileBase(base)) return false;
+      const meta = await store.getDoc(`sharedExamUploads/${base.slice(BLOB_PREFIX.length)}`);
+      return Boolean(meta && meta.ownerUid === user.uid);
+    };
     try {
       const store = getActiveServerStore();
       for (const [index, raw] of tests.entries()) {
         const exam = sanitizeSharedExamInput(raw);
         if (!exam || !isSharedFileId(exam.fileId)) continue;
-        if (exam.audioFileId && !isSharedFileId(exam.audioFileId)) exam.audioFileId = '';
+        if (!(await canUseFile(store, exam.fileId))) continue;
+        if (exam.audioFileId && (!isSharedFileId(exam.audioFileId) || !(await canUseFile(store, exam.audioFileId)))) {
+          exam.audioFileId = '';
+        }
         const id = `${collectionId}-${String(index + 1).padStart(2, '0')}`;
         await store.setDoc(`${COLLECTION}/${id}`, {
           ...exam,
@@ -151,7 +176,7 @@ export function registerSharedExamRoutes(app: Express): void {
           collectionName,
           order: index,
           createdBy: user.uid,
-          createdByName: String(user.name || user.email || '').slice(0, 120),
+          createdByName: String(user.name || 'Giáo viên').slice(0, 120),
           createdAt: nowIso,
         });
         saved.push(id);

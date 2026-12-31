@@ -1090,7 +1090,7 @@ export function DictionaryStudio({
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="text-[13.5px] font-semibold text-ink leading-snug">
                             {deck.name}{' '}
-                            <span lang="zh-CN" className="font-hanzi font-medium text-primary-text/90">
+                            <span lang="zh-CN" className="font-hanzi font-medium text-primary-text/90 whitespace-nowrap inline-block">
                               {deck.chineseTitle}
                             </span>
                           </span>

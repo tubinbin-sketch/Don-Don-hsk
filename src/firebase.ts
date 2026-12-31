@@ -1795,7 +1795,7 @@ export async function importLegacyBackupToFirestore(
     { merge: true }
   );
 
-  if (!existingClassData) {
+  if (!existingClassData || effectiveJoinCode !== existingClassData.joinCode) {
     batch.set(doc(db, 'joinCodes', effectiveJoinCode), {
       classId,
       teacherUid,
@@ -1861,26 +1861,44 @@ export async function importLegacyBackupToFirestore(
       rawCode.length >= 6 ? rawCode : generateRandomStudentCode('HV')
     ).slice(0, 40);
     const slotId = `slot-${cleanCode.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
+    const slotRef = doc(db, 'classes', classId, 'students', slotId);
+    const existingSlotSnap = existingClassData
+      ? await getDoc(slotRef).catch(() => null)
+      : null;
+    const existingSlot = existingSlotSnap?.exists() ? existingSlotSnap.data() : null;
     const score = Math.max(
       0,
       Math.min(100, Number(st.totalPoints ?? (st as any).totalScore ?? 0))
     );
 
-    batch.set(doc(db, 'classes', classId, 'students', slotId), {
-      studentUid: '',
-      studentCode: cleanCode,
-      name: String(st.name).trim().slice(0, 120),
-      hskLevel: String(st.hskLevel || 'HSK 3').trim().slice(0, 40) || 'HSK 3',
-      joinedAt: nowIso.slice(0, 10),
-      vocabScore: String(st.vocabScore ?? '').slice(0, 40),
-      writingScore: String(st.writingScore ?? '').slice(0, 40),
-      quizScore: String(st.quizScore ?? '').slice(0, 40),
-      totalPoints: score,
-      status: normalizeStudentStatus(st.status, score),
-      feedback: String(st.feedback ?? '').slice(0, 2000),
-      timeSeconds: Math.max(0, Math.min(604800, Number(st.timeSeconds || 0))),
-      streak: Math.max(0, Math.min(3650, Number(st.streak || 0))),
-    });
+    batch.set(
+      slotRef,
+      {
+        ...(existingSlot?.id !== undefined ? { id: existingSlot.id } : {}),
+        ...(existingSlot
+          ? typeof existingSlot.studentUid === 'string'
+            ? { studentUid: existingSlot.studentUid }
+            : {}
+          : { studentUid: '' }),
+        studentCode: cleanCode,
+        name: String(st.name).trim().slice(0, 120),
+        hskLevel: String(st.hskLevel || 'HSK 3').trim().slice(0, 40) || 'HSK 3',
+        ...(typeof existingSlot?.joinedAt === 'string'
+          ? { joinedAt: existingSlot.joinedAt }
+          : !existingSlot
+            ? { joinedAt: nowIso.slice(0, 10) }
+            : {}),
+        vocabScore: String(st.vocabScore ?? '').slice(0, 40),
+        writingScore: String(st.writingScore ?? '').slice(0, 40),
+        quizScore: String(st.quizScore ?? '').slice(0, 40),
+        totalPoints: score,
+        status: normalizeStudentStatus(st.status, score),
+        feedback: String(st.feedback ?? '').slice(0, 2000),
+        timeSeconds: Math.max(0, Math.min(604800, Number(st.timeSeconds || 0))),
+        streak: Math.max(0, Math.min(3650, Number(st.streak || 0))),
+      },
+      { merge: Boolean(existingSlot) }
+    );
 
     studentsCount++;
   }

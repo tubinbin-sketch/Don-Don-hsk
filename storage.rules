@@ -18,7 +18,8 @@ service firebase.storage {
 
     function isValidMediaMime() {
       return request.resource != null
-        && (request.resource.contentType.matches('image/(png|jpeg|jpg|webp)')
+        && request.resource.contentType is string
+        && (request.resource.contentType.matches('image/(png|jpeg|webp)')
             || request.resource.contentType.matches('audio/(webm|mp4|mpeg|ogg|wav)'));
     }
 
