@@ -82,7 +82,7 @@
         "slides": { "type": "array", "description": "Array of VocabSlide items (max 500)" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["teacherUid", "title", "slides", "updatedAt"]
+      "required": ["teacherUid", "title", "slides"]
     },
     "ClassAssignment": {
       "title": "ClassAssignment",
@@ -97,6 +97,7 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "hskLevel": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
         "fileName": { "type": "string" },
         "fileType": { "type": "string" },
         "dueDate": { "type": "string" },
@@ -108,7 +109,7 @@
         "essayList": { "type": "array" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["teacherUid", "title", "updatedAt"]
+      "required": ["teacherUid", "title"]
     },
     "AssignmentAnswerKey": {
       "title": "AssignmentAnswerKey",
@@ -124,7 +125,7 @@
         "maxAttempts": { "type": "number", "minimum": 1, "maximum": 100 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["assignmentId", "teacherUid", "updatedAt"]
+      "required": ["assignmentId", "teacherUid"]
     },
     "AssignmentSubmission": {
       "title": "AssignmentSubmission",
@@ -136,9 +137,16 @@
         "studentName": { "type": "string" },
         "assignmentId": { "type": "string" },
         "score": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "status": { "type": "string" },
         "attemptCount": { "type": "number" },
         "answers": { "type": "object" },
-        "submittedAt": { "type": "string", "format": "date-time" }
+        "teacherReviewedAt": { "type": "string", "format": "date-time" },
+        "teacherReviewedBy": { "type": "string" },
+        "teacherComment": { "type": "string" },
+        "gradingHistory": { "type": "array", "description": "Non-PII review history (reviewerUid, timestamps, scores, comment)" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["studentUid", "assignmentId", "score", "answers", "submittedAt"]
     },
@@ -338,6 +346,10 @@
     "/classes/{classId}/leaderboard/{studentUid}": {
       "schema": { "$ref": "#/entities/LeaderboardEntrySummary" },
       "description": "Server-written class leaderboard summary readable by class members."
+    },
+    "/classes/{classId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/ServerOnlyRecord" },
+      "description": "Server-only classroom and student grade notifications managed via Admin SDK routes."
     },
     "/users/{studentUid}": {
       "schema": { "$ref": "#/entities/UserEnrollmentProfile" },

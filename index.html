@@ -25,8 +25,27 @@
     <meta name="twitter:description" content="Tra từ Trung Việt, luyện viết chữ Hán, nghe và đọc theo hội thoại, ôn thẻ từ HSK 1–6 cùng Don Don." />
     <meta name="twitter:image" content="https://don-don-hsk.vercel.app/og-image.png" />
     <link rel="preload" href="/fonts/be-vietnam-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <script id="dondon-route-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Don Don HSK",
+        "alternateName": "咚咚汉语",
+        "url": "https://don-don-hsk.vercel.app/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web, PWA",
+        "inLanguage": ["vi", "zh-CN"],
+        "description": "Nền tảng học tiếng Trung HSK 1–6 tích hợp Flashcard SRS, luyện viết nét chữ Hán, Shadowing, từ điển HSK và quản lý lớp học."
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      <div style="font-family: system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 24px; line-height: 1.6; color: #2b211a; background: #faf7f2; border: 1px solid #e4d8ca; border-radius: 16px;">
+        <h1 style="margin: 0 0 8px; font-size: 20px;">Don Don HSK — Học tiếng Trung từ HSK 1 đến HSK 6</h1>
+        <p style="margin: 0;">Vui lòng bật JavaScript trên trình duyệt để tra từ Trung – Việt, nghe phát âm, luyện viết chữ Hán và ôn tập Flashcard SRS cùng Don Don.</p>
+      </div>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

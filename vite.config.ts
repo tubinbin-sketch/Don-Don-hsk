@@ -59,6 +59,37 @@ export default defineConfig(() => {
               purpose: 'any',
             },
           ],
+          categories: ['education', 'books'],
+          shortcuts: [
+            {
+              name: 'Tra từ điển',
+              short_name: 'Từ điển',
+              description: 'Tra từ Trung – Việt, pinyin, Hán Việt và thứ tự nét',
+              url: '/tu-dien',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Luyện thi HSK',
+              short_name: 'Luyện đề',
+              description: 'Làm đề mô phỏng và bài luyện kỹ năng HSK 1–6',
+              url: '/luyen-tap',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Ôn Flashcard SRS',
+              short_name: 'Flashcard',
+              description: 'Ôn tập từ vựng ngắt quãng theo lịch SM-2',
+              url: '/flashcard',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Luyện nghe nói Shadowing',
+              short_name: 'Shadowing',
+              description: 'Luyện đọc theo câu và hội thoại tiếng Trung',
+              url: '/shadowing',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
           // Bấm thông báo nhắc giữ chuỗi thì mở lại ứng dụng (src/utils/streakReminder.ts).

@@ -15,5 +15,6 @@ Disallow: /bai-tap/
 Disallow: /ho-so
 Disallow: /cai-dat
 Disallow: /api/
+Disallow: /healthz
 
 Sitemap: https://don-don-hsk.vercel.app/sitemap.xml

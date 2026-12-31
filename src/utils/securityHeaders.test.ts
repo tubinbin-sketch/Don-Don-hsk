@@ -54,7 +54,9 @@ test('CSP trong vercel.json khớp với máy chủ', () => {
 
 test('index.html không có script nội tuyến (sẽ bị CSP chặn)', () => {
   const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-  const inline = html.match(/<script(?![^>]*\bsrc=)[^>]*>/g) || [];
+  const inline = (html.match(/<script(?![^>]*\bsrc=)[^>]*>/g) || []).filter(
+    (tag) => !/\btype=["']application\/ld\+json["']/i.test(tag)
+  );
   assert.deepEqual(inline, []);
 });
 

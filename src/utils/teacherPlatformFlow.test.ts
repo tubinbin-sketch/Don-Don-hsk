@@ -183,6 +183,9 @@ describe('Đôn Đôn Teacher & Classroom Full Flow (Prompt 07)', () => {
       assert.equal(reviewRes.status, 200);
       assert.equal(reviewRes.body.finalPoints, 88);
       assert.equal(reviewRes.body.gradingHistoryCount, 1);
+      const reviewedSub = await store.getDoc('classes/cls_hsk2/submissions/sub_a');
+      assert.ok(Array.isArray(reviewedSub?.gradingHistory));
+      assert.equal('reviewerEmail' in (reviewedSub!.gradingHistory[0] as Record<string, unknown>), false);
 
       // 5. Teacher posts a class-wide announcement
       const announceRes = await requestJson(
@@ -218,6 +221,79 @@ describe('Đôn Đôn Teacher & Classroom Full Flow (Prompt 07)', () => {
       assert.equal(notifsB.status, 200);
       assert.equal(notifsB.body.notifications.length, 1);
       assert.equal(notifsB.body.notifications[0].type, 'announcement');
+
+      // 7b. Reviewing a submission without studentUid must not broadcast a grade to the whole class
+      await store.setDoc('classes/cls_hsk2/submissions/sub_anon', {
+        id: 'sub_anon',
+        studentName: 'Ẩn danh',
+        totalPoints: 40,
+        status: 'submitted',
+        submittedAt: new Date().toISOString(),
+      });
+      const anonReview = await requestJson(
+        server,
+        'POST',
+        '/api/classes/cls_hsk2/submissions/sub_anon/review',
+        'teacher-token',
+        { finalPoints: 55, teacherComment: 'Riêng tư' }
+      );
+      assert.equal(anonReview.status, 200);
+      const notifsBAfter = await requestJson(
+        server,
+        'GET',
+        '/api/classes/cls_hsk2/notifications',
+        'student-b-token'
+      );
+      assert.equal(notifsBAfter.body.notifications.length, 1);
+
+      // 7c. Re-reviewing a submission with legacy reviewerEmail strips it from gradingHistory
+      await store.setDoc('classes/cls_hsk2/submissions/sub_legacy', {
+        id: 'sub_legacy',
+        studentUid: 'student_a',
+        studentName: 'Nguyễn An',
+        totalPoints: 60,
+        status: 'reviewed',
+        gradingHistory: [
+          {
+            reviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerUid: 'teacher_1',
+            reviewerEmail: 'legacy-leak@dondonhsk.vn',
+            previousPoints: 50,
+            finalPoints: 60,
+            comment: 'Cũ',
+          },
+        ],
+      });
+      const legacyReview = await requestJson(
+        server,
+        'POST',
+        '/api/classes/cls_hsk2/submissions/sub_legacy/review',
+        'teacher-token',
+        { finalPoints: 72, teacherComment: 'Đã rà soát lại' }
+      );
+      assert.equal(legacyReview.status, 200);
+      const legacyDoc = await store.getDoc('classes/cls_hsk2/submissions/sub_legacy');
+      const legacyHistory = legacyDoc?.gradingHistory as Array<Record<string, unknown>>;
+      assert.equal(legacyHistory.length, 2);
+      assert.equal(legacyHistory.every((entry) => !('reviewerEmail' in entry)), true);
+
+      // Legacy untargeted graded_result notification must stay hidden from students
+      await store.setDoc('classes/cls_hsk2/notifications/notif_legacy_grade', {
+        id: 'notif_legacy_grade',
+        classId: 'cls_hsk2',
+        type: 'graded_result',
+        title: 'Điểm cũ',
+        message: 'Không được lộ',
+        targetStudentUid: null,
+        createdAt: new Date().toISOString(),
+      });
+      const notifsBFinal = await requestJson(
+        server,
+        'GET',
+        '/api/classes/cls_hsk2/notifications',
+        'student-b-token'
+      );
+      assert.equal(notifsBFinal.body.notifications.length, 1);
 
       // 8. Owner teacher archives class (rejecting non-boolean strings like "false")
       const badArchiveRes = await requestJson(

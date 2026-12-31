@@ -539,7 +539,7 @@ async function fetchRealSongLyricsFromLrclib(params: {
       const res = await fetch(
         `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`,
         {
-          headers: { 'User-Agent': 'DonDonHSK/2.0 (https://dondonhsk.app)' },
+          headers: { 'User-Agent': 'DonDonHSK/2.0 (https://don-don-hsk.vercel.app)' },
           signal: AbortSignal.timeout(2500),
         }
       );

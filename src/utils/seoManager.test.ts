@@ -56,14 +56,22 @@ describe('SEO Manager, Brand Consistency & Static SEO Assets', () => {
 
     assert.match(indexHtml, /<title>Don Don HSK/);
     assert.match(indexHtml, /property="og:site_name" content="Don Don HSK"/);
+    assert.match(indexHtml, /id="dondon-route-jsonld" type="application\/ld\+json"/);
+    assert.match(indexHtml, /<noscript>/);
     assert.doesNotMatch(indexHtml, /rel="canonical"[^>]*dondonhsk\.vn/i);
 
+    assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/<\/loc>/);
     assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/gioi-thieu/);
+    assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/tu-dien/);
+    assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/hoc/);
+    assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/flashcard/);
+    assert.match(sitemapXml, /https:\/\/don-don-hsk\.vercel\.app\/luyen-tap/);
     assert.doesNotMatch(sitemapXml, /https:\/\/dondonhsk\.vn/);
 
     assert.match(robotsTxt, /Sitemap:\s*https:\/\/don-don-hsk\.vercel\.app\/sitemap\.xml/);
     assert.match(robotsTxt, /Disallow:\s*\/admin/);
     assert.match(robotsTxt, /Disallow:\s*\/giao-vien/);
+    assert.match(robotsTxt, /Disallow:\s*\/healthz/);
   });
 });
 

@@ -81,6 +81,7 @@ rules_version = '2';
 //   - essayList: list (optional, size <= 100)
 //   - hskLevel: string (optional, 0..40)
 //   - description: string (optional, 0..4000)
+//   - status: string (optional, enum: 'active'|'archived')
 //   - updatedAt: string (optional, 1..64)
 //
 // Subcollection: /classes/{classId}/answerKeys/{assignmentId} (teacher-only)
@@ -97,6 +98,7 @@ rules_version = '2';
 // Subcollection: /classes/{classId}/assignmentStarts/{startId} - Server-only (deny all)
 // Subcollection: /classes/{classId}/submissions/{submissionId} - Read: teacher or owning student; Write: server-only
 // Subcollection: /classes/{classId}/leaderboard/{studentUid} - Read: class member; Write: server-only
+// Subcollection: /classes/{classId}/notifications/{notificationId} - Server-only (deny all)
 //
 // Collection: /users/{studentUid} - Get: owner only; List/Write: server-only
 // Subcollection: /users/{studentUid}/srs/{wordId} - Owner only
@@ -235,6 +237,7 @@ service cloud.firestore {
         isOptionalString(data, 'createdAt', 1, 64) &&
         (!('email' in data) ||
           (request.auth.token.get('email_verified', false) == true &&
+            request.auth.token.get('email', '') is string &&
             request.auth.token.get('email', '') != '' &&
             isValidEmail(data.email) &&
             data.email.lower() == request.auth.token.get('email', '').lower()));
@@ -375,6 +378,7 @@ service cloud.firestore {
           'questions',
           'hskLevel',
           'description',
+          'status',
           'updatedAt'
         ]) &&
         (!('id' in data) || data.id == assignmentId) &&
@@ -396,6 +400,7 @@ service cloud.firestore {
         isOptionalList(data, 'questions', 200) &&
         isOptionalString(data, 'hskLevel', 0, 40) &&
         isOptionalString(data, 'description', 0, 4000) &&
+        (!('status' in data) || (data.status is string && data.status in ['active', 'archived'])) &&
         isOptionalString(data, 'updatedAt', 1, 64);
     }
 
@@ -657,7 +662,8 @@ service cloud.firestore {
         isOwner(uid) &&
         isTeacher() &&
         resource.data.get('role', '') == 'teacher' &&
-        isValidTeacher(request.resource.data, resource.data.uid) &&
+        resource.data.get('uid', '') == uid &&
+        isValidTeacher(request.resource.data, resource.data.get('uid', '')) &&
         areImmutableFieldsUnchanged(['uid', 'role', 'createdAt']);
       allow delete: if false;
     }
@@ -682,6 +688,8 @@ service cloud.firestore {
       allow delete: if isTeacher() &&
         isValidId(code) &&
         isValidId(resource.data.get('classId', '')) &&
+        (!existsAfter(/databases/$(database)/documents/classes/$(resource.data.classId)) ||
+          getAfter(/databases/$(database)/documents/classes/$(resource.data.classId)).data.get('joinCode', '') != code) &&
         (isClassTeacher(resource.data.classId) ||
           (!exists(/databases/$(database)/documents/classes/$(resource.data.classId)) &&
             resource.data.get('teacherUid', '') == request.auth.uid));
@@ -705,7 +713,7 @@ service cloud.firestore {
 
       allow update: if isTeacher() &&
         isValidId(classId) &&
-        resource.data.teacherUid == request.auth.uid &&
+        resource.data.get('teacherUid', '') == request.auth.uid &&
         isValidClass(request.resource.data, classId) &&
         areImmutableFieldsUnchanged(['id', 'teacherUid', 'createdAt']) &&
         (request.resource.data.joinCode == resource.data.joinCode ||
@@ -713,9 +721,8 @@ service cloud.firestore {
             getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.classId == classId &&
             getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.teacherUid == request.auth.uid));
 
-      allow delete: if isTeacher() &&
-        isValidId(classId) &&
-        resource.data.teacherUid == request.auth.uid;
+      // Classes are archived via server API; prevent client delete from leaving orphaned subcollections.
+      allow delete: if false;
 
       // =============================================================
       // 3a. Students Subcollection: /classes/{classId}/students/{studentUid}
@@ -742,6 +749,7 @@ service cloud.firestore {
               areImmutableFieldsUnchanged(['id', 'studentUid', 'studentCode', 'joinedAt'])) ||
             (isOwner(studentUid) &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) &&
+              'name' in request.resource.data &&
               isValidString(request.resource.data.name, 1, 120))
           );
 
@@ -843,6 +851,14 @@ service cloud.firestore {
         // Clients CANNOT write directly to leaderboard (server POST /api/submissions only).
         allow create, update, delete: if false;
       }
+
+      // =============================================================
+      // 3g. Server-Only Notifications Subcollection: /classes/{classId}/notifications/{notificationId}
+      // =============================================================
+      // Notifications are created and served exclusively via Admin SDK routes.
+      match /notifications/{notificationId} {
+        allow read, write: if false;
+      }
     }
 
     // ===============================================================
@@ -936,9 +952,8 @@ service cloud.firestore {
         request.resource.data.members.size() <= 50 &&
         areImmutableFieldsUnchanged(['ownerUid', 'name', 'createdAt', 'arena', 'streak']) &&
         (isValidStudyRoomMemberUpdate() || isValidSelfLeave() || isValidOwnerKick());
-      allow delete: if isSignedIn() &&
-        isValidId(roomId) &&
-        resource.data.get('ownerUid', '') == request.auth.uid;
+      // Study rooms are deleted exclusively via DELETE /api/learning/rooms/:id (cleans subcollections).
+      allow delete: if false;
 
       match /messages/{messageId} {
         function isMemberOfRoom() {

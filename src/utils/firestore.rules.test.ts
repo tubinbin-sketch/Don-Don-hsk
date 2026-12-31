@@ -282,9 +282,7 @@ class FirestoreRulesLocalVerifier {
         return { allowed };
       }
       if (op === 'delete') {
-        return {
-          allowed: this.isTeacher(auth) && existingData.teacherUid === auth!.uid,
-        };
+        return { allowed: false };
       }
     }
 
@@ -654,7 +652,6 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
     },
     'classes/class-hsk3/leaderboard/student-uid-1': {
       studentUid: studentA.uid,
-      studentCode: 'HV-7X9P2M',
       name: 'Nguyễn Minh Châu',
       hskLevel: 'HSK 3',
       score: 95,
@@ -1174,6 +1171,16 @@ test('8 Mandatory Attack Scenarios + Valid Flows — Rule Verification Suite', a
           updateDoc(doc(teacherDb, 'classes', 'class-hsk3'), {
             status: 'active',
             archivedAt: null,
+          })
+        );
+
+        // 10. Direct client deletes of classes/studyRooms and all client access to notifications are denied
+        await assertFails(deleteDoc(doc(teacherDb, 'classes', 'class-hsk3')));
+        await assertFails(deleteDoc(doc(teacherDb, 'studyRooms', 'ROOM99')));
+        await assertFails(getDoc(doc(teacherDb, 'classes', 'class-hsk3', 'notifications', 'n1')));
+        await assertFails(
+          setDoc(doc(teacherDb, 'classes', 'class-hsk3', 'notifications', 'n1'), {
+            title: 'Test',
           })
         );
       } finally {

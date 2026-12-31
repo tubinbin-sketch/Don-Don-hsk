@@ -310,13 +310,21 @@ export function registerTeacherPlatformRoutes(app: Express): void {
       const previousPoints = Number(existing.totalPoints ?? 0);
       const finalPoints = overridePoints !== undefined ? overridePoints : previousPoints;
       const previousHistory = Array.isArray(existing.gradingHistory) ? existing.gradingHistory : [];
+      const sanitizedPreviousHistory = previousHistory
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+        .map((entry) => ({
+          reviewedAt: String(entry.reviewedAt || ''),
+          reviewerUid: String(entry.reviewerUid || ''),
+          previousPoints: Number(entry.previousPoints ?? 0),
+          finalPoints: Number(entry.finalPoints ?? 0),
+          comment: String(entry.comment || ''),
+        }));
 
       const nextHistory = [
-        ...previousHistory,
+        ...sanitizedPreviousHistory,
         {
           reviewedAt: nowIso,
           reviewerUid: verifiedUser.uid,
-          reviewerEmail: verifiedUser.email || '',
           previousPoints,
           finalPoints,
           comment: teacherComment,
@@ -338,7 +346,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         { merge: true }
       );
 
-      if (typeof existing.studentUid === 'string' && existing.studentUid.trim()) {
+      if (typeof existing.studentUid === 'string' && SAFE_DOC_ID.test(existing.studentUid.trim())) {
         const studentUid = existing.studentUid.trim();
         await store.setDoc(
           `classes/${classId}/students/${studentUid}`,
@@ -362,19 +370,18 @@ export function registerTeacherPlatformRoutes(app: Express): void {
           },
           { merge: true }
         );
+        const notifId = `notif_${Date.now()}_${randomBytes(4).toString('hex')}`;
+        await store.setDoc(`classes/${classId}/notifications/${notifId}`, {
+          id: notifId,
+          classId,
+          type: 'graded_result',
+          title: `Giáo viên đã duyệt bài (${finalPoints} điểm)`,
+          message: teacherComment || 'Bài nộp của bạn đã được giáo viên xác nhận điểm.',
+          targetStudentUid: studentUid,
+          createdByUid: verifiedUser.uid,
+          createdAt: nowIso,
+        });
       }
-
-      const notifId = `notif_${Date.now()}_${randomBytes(4).toString('hex')}`;
-      await store.setDoc(`classes/${classId}/notifications/${notifId}`, {
-        id: notifId,
-        classId,
-        type: 'graded_result',
-        title: `Giáo viên đã duyệt bài (${finalPoints} điểm)`,
-        message: teacherComment || 'Bài nộp của bạn đã được giáo viên xác nhận điểm.',
-        targetStudentUid: existing.studentUid || null,
-        createdByUid: verifiedUser.uid,
-        createdAt: nowIso,
-      });
 
       res.status(200).json({
         ok: true,
@@ -422,6 +429,9 @@ export function registerTeacherPlatformRoutes(app: Express): void {
         .map((d) => ({ id: d.id, ...(d.data || {}) }))
         .filter((item: any) => {
           if (isOwnerTeacher) return true;
+          if (item.type === 'graded_result') {
+            return item.targetStudentUid === verifiedUser.uid;
+          }
           return !item.targetStudentUid || item.targetStudentUid === verifiedUser.uid;
         })
         .sort(
@@ -449,7 +459,7 @@ export function registerTeacherPlatformRoutes(app: Express): void {
     const classId = String(req.params.classId || '').trim();
     const title = String(req.body?.title || '').trim().slice(0, 140);
     const message = String(req.body?.message || '').trim().slice(0, 1000);
-    const type = ['new_assignment', 'deadline_approaching', 'graded_result', 'teacher_feedback', 'announcement'].includes(
+    const type = ['new_assignment', 'deadline_approaching', 'teacher_feedback', 'announcement'].includes(
       String(req.body?.type || '')
     )
       ? String(req.body.type)

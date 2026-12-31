@@ -566,7 +566,7 @@ export function registerHanziStaticAndHealthRoutes(app: Express): void {
       component: 'client-browser',
       eventTime: report.timestamp,
       serviceContext: {
-        service: process.env.K_SERVICE || 'hanu-hsk3-web',
+        service: process.env.K_SERVICE || 'don-don-hsk',
         version: process.env.K_REVISION || '1.0.0',
       },
       message: formattedMessage,
