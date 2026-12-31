@@ -84,3 +84,14 @@ test('Tệp âm thanh tải dở không làm hỏng worker', async () => {
   });
   assert.equal(await cacheCompleteVoice({ response }), null);
 });
+
+test('Lối tắt luyện thi và Flashcard không cần mở trước khi mất mạng', async () => {
+  const { readFileSync } = await import('node:fs');
+  const config = readFileSync('vite.config.ts', 'utf8');
+  const ignores = config.match(/globIgnores:\s*\[([^\]]*)\]/)?.[1];
+  assert.ok(ignores);
+  for (const [route, chunk] of [['/luyen-tap', 'HskPracticeHub'], ['/flashcard', 'SlideDeckStudio']]) {
+    assert.ok(config.includes(`url: '${route}'`));
+    assert.ok(!ignores.includes(`${chunk}-*.js`), chunk);
+  }
+});

@@ -104,7 +104,8 @@ export default defineConfig(() => {
             // Ship small character posters for the six offline city dialogues.
             'models/!(waiter|police|student|teacher|journalist).webp', '**/stage-*.js', '**/vendor-three-*.js',
             '**/ClassroomManager-*.js', '**/LiveTeachingToolkit-*.js', '**/YouTubeOpenQuizHub-*.js',
-            '**/HskPracticeHub-*.js', '**/SlideDeckStudio-*.js', '**/StudentAssignmentArena-*.js',
+            // The exam shelf and flashcards must open from installed shortcuts before their first visit.
+            '**/StudentAssignmentArena-*.js',
             '**/vendor-exam-pdf-*.js',
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
@@ -113,7 +114,7 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === self.location.origin &&
-                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub|HskPracticeHub|SlideDeckStudio|StudentAssignmentArena|vendor-exam-pdf)-[\w-]+\.js$/.test(url.pathname),
+                /^\/assets\/(?:ClassroomManager|LiveTeachingToolkit|YouTubeOpenQuizHub|StudentAssignmentArena|vendor-exam-pdf)-[\w-]+\.js$/.test(url.pathname),
               handler: 'CacheFirst',
               options: { cacheName: 'dondon-optional-tools', expiration: { maxEntries: 16 } },
             },
