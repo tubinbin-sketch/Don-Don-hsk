@@ -226,3 +226,14 @@ test('Tutor accepts only a contextual reading confirmed for this exact character
     assert.equal(invalid.ok, false);
   }
 });
+
+test('tutor accepts a boolean recurrence flag but rejects arbitrary memory content', () => {
+  const validate = (repeated: unknown) => validateAndSanitizeBinBinChatPayload({
+    ...request, prompt: JSON.stringify({ ...exercise, repeated }),
+  });
+  const result = validate(true);
+  assert.ok(result.ok);
+  assert.match(result.data.structuredTurnText, /"repeated":true/);
+  assert.deepEqual(result.data.history, []);
+  for (const value of [null, 1, 'yes', { history: [] }]) assert.equal(validate(value).ok, false);
+});

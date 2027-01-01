@@ -195,16 +195,16 @@ function LocalPractice({ url, count }: { url: string; count: number }) {
   </div>;
 }
 
-export default function PitchComparison({ text }: { text: string }) {
+export default function PitchComparison({ text, reading }: { text: string; reading?: string }) {
   const [open, setOpen] = useState(false);
   const pack = useSyncExternalStore(subscribeSlideSettings, getLessonVoice, getLessonVoice);
-  const url = lessonRecording(text, pack);
+  const url = lessonRecording(text, pack, reading);
   const count = text.match(/\p{Script=Han}/gu)?.length ?? 0;
   if (!url || !count || count > 8 || text.trim() === '吗') return null;
   return <div className="min-w-0 text-center">
     <button type="button" data-testid="pitch-toggle" aria-expanded={open} onClick={() => setOpen(!open)}
       className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-primary-text">
-      <AudioLines size={16}/>So cao độ với mẫu<ChevronDown size={15} className={open ? 'rotate-180' : ''}/>
+      <AudioLines size={16}/>{reading ? "So cao độ âm " + reading : "So cao độ với mẫu"}<ChevronDown size={15} className={open ? 'rotate-180' : ''}/>
     </button>
     {open && <LocalPractice key={url} url={url} count={count}/>}
   </div>;

@@ -9,6 +9,7 @@ import {
 } from '../utils/speech';
 import { recordDailyWordReview } from '../utils/hskStudyHelpers';
 import PitchComparison, { interruptPractice, onPracticeInterrupt } from './PitchComparison';
+const SyllableReview = React.lazy(() => import('./SyllableReview'));
 
 export function usePronunciationPractice(
   targetHanzi: string,
@@ -299,6 +300,11 @@ export function PronunciationResultBanner({
       </div>
 
       <p className="text-xs text-ink-muted leading-relaxed">{result.feedback}</p>
+      {result.targetText.length <= 120 && result.transcript.length <= 300 && (
+        <React.Suspense fallback={<p>Đang đối chiếu từng âm…</p>}>
+          <SyllableReview key={result.targetText + result.transcript} result={result}/>
+        </React.Suspense>
+      )}
     </div>
     {pitch}
     </>

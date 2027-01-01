@@ -97,6 +97,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg,woff2,webmanifest}'],
           // Cache large optional resources on demand, including only pictures the learner visits.
           globIgnores: [
+            '**/vendor-vision-*.js',
             '**/hanzi-lookup-*.woff2',
             '**/hskDictionary-*.json', '**/dictionaryWorker-*.js',
             'og-image.png', 'og-image.svg', 'brand/study-landscape.webp',
@@ -253,6 +254,7 @@ export default defineConfig(() => {
             ? 'assets/ocr-[hash]/[name][extname]'
             : 'assets/[name]-[hash][extname]',
           manualChunks(moduleId) {
+            if (moduleId.includes('/node_modules/@tensorflow/')) return 'vendor-vision';
             if (moduleId.includes('node_modules')) {
               // Only the exam PDF exporter needs this library. Its default
               // "es" filename was ambiguous and forced a download on every PWA install.

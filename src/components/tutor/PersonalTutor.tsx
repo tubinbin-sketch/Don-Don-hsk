@@ -131,8 +131,8 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
   const pending = new Set([...memory].filter(([, value]) => value.last.missed).map(([key]) => key));
   const sounds = soundReview(history.sounds);
   const writingFocus = (word: TutorWord) => {
-    const last = memory.get(practiceKey(word.hanzi, word.pinyin))?.last;
-    return last?.missed ? skills[last.mode] : skill;
+    const row = memory.get(practiceKey(word.hanzi, word.pinyin));
+    return row?.last.missed ? { focus: skills[row.last.mode], repeated: row.errors >= 2 } : { focus: skill };
   };
   const reviewDelay = !question && round.length ? Math.min(...round.map(q =>
     memory.get(practiceKey(q.word.hanzi, q.word.pinyin))?.next ?? Infinity)) - Date.now() : 0;
@@ -286,6 +286,10 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
         'Bài ôn ưu tiên từ vừa nhầm, thẻ khó và thẻ đến hạn, sau đó chọn từ theo cấp HSK trong bộ học.'}</p>
       {pending.size > 0 && <div className="tutor-note" data-testid="tutor-pending-skills">
         <p>Còn {pending.size} từ cần ôn. Gia sư sẽ hỏi lại đúng phần bạn đã nhầm.</p>
+        {[...memory.values()].filter(row => row.last.missed && row.errors >= 2).slice(0, 3).map(row =>
+          <p key={practiceKey(row.last.word, row.last.reading)} data-testid="repeat-weakness">
+            {row.last.word} {row.last.reading} · {labels[skills[row.last.mode]]} · nhầm {row.errors} lần
+          </p>)}
         {round.length > 0 && (!picks.length || !question) && !writing &&
           <button type="button" className="tutor-missed" onClick={() => { lock(); start(false, true); }}>
             Ôn riêng từ đã nhầm <ArrowRight size={16}/>

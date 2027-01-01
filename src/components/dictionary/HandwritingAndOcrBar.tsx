@@ -1,3 +1,4 @@
+import { ObjectPhoto } from './ObjectPhoto';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
@@ -432,6 +433,7 @@ export function HandwritingAndOcrBar({
           data-testid="dict-ocr-panel"
           className="rounded-2xl bg-surface border border-border p-4 space-y-3 animate-rise-in"
         >
+          <ObjectPhoto select={word => { setActiveTool("none"); onSelectWord(word); }}/>
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-ink">

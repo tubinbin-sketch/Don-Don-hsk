@@ -1,7 +1,7 @@
 import { contextReading } from './readingContexts';
 
 export type Feedback = { replyText: string; chinesePhrase: string; pinyinPhrase: string; vietnamesePhrase: string };
-export type WritingRequest = { word: string; reading?: string; level: number; focus: string; sentence: string };
+export type WritingRequest = { repeated?: boolean; word: string; reading?: string; level: number; focus: string; sentence: string };
 
 export function sentenceIssue({word, sentence}: Pick<WritingRequest, 'word'|'sentence'>) {
   const text = sentence.replace(/\s+/g, '');
@@ -21,6 +21,7 @@ export async function getTutorFeedback(input: WritingRequest, headers: Record<st
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, signal, cache: 'no-store',
     body: JSON.stringify({ actionType: 'tutor', prompt: JSON.stringify({
       level: 'HSK ' + input.level, focus: input.focus, target: input.word, sentence: input.sentence.trim(),
+      repeated: input.repeated || undefined,
       reading: contextReading(input.word, input.reading),
     }) }),
   });

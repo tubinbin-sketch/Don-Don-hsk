@@ -20,7 +20,7 @@ export function Phrase({ text, meaning, pinyin }: { text: string; meaning: strin
 }
 
 export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
-  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focusFor: (word: TutorWord) => string; level: number;
+  drafts?: Map<string, string>; words: TutorWord[]; start: TutorWord; scope: string; focusFor: (word: TutorWord) => { focus: string; repeated?: boolean }; level: number;
 }) {
   const [word, select] = useState(start);
   const [sentence, write] = useState(() => drafts?.get(practiceKey(start.hanzi, start.pinyin)) ?? '');
@@ -29,6 +29,8 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const { focus, repeated } = focusFor(word);
+  const [personalize, setPersonalize] = useState(true);
   const signedIn = Boolean(currentFirebaseUid());
   const issue = sentenceIssue({ word: word.hanzi, sentence });
   useEffect(() => () => { pending.current?.abort(); }, []);
@@ -51,7 +53,7 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
     try {
       const headers = await getAuthBearerHeaders();
       if (signal.aborted || scope !== tutorKey()) return;
-      const result = await getTutorFeedback({ word: word.hanzi, sentence, level, reading: word.pinyin, focus: focusFor(word) }, headers, signal);
+      const result = await getTutorFeedback({ word: word.hanzi, sentence, level, reading: word.pinyin, focus, repeated: personalize && repeated ? true : undefined }, headers, signal);
       if (!signal.aborted && scope === tutorKey()) setFeedback(result);
     } catch (e) {
       if (!signal.aborted) setError(e instanceof TypeError ? 'Kiểm tra kết nối mạng rồi thử lại.'
@@ -80,7 +82,11 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
         write(e.target.value); setError(''); setFeedback(undefined);
       }}/>
     <p className="tutor-note" aria-live="polite">{sentence.trim() && (issue || 'Câu đã có từ cần luyện.')}</p>
+    {repeated && <p className="tutor-note">Bạn đã nhầm từ này nhiều lần. {focus === 'listening' ?
+      'Nghe lại trước khi đặt câu.' : focus === 'reading' ? 'Đọc chữ Hán rồi đối chiếu Pinyin.' : 'Thử dùng từ trong một cụm ngắn.'}</p>}
     {signedIn ? <>
+      {repeated && <label><input type="checkbox" checked={personalize} onChange={e => setPersonalize(e.target.checked)}/>
+        Cho AI biết lỗi này từng lặp lại để gợi ý bài luyện thêm</label>}
       <p className="tutor-note">Khi bấm gửi, AI nhận câu này, từ cần luyện, cách đọc nếu là chữ đa âm, cấp HSK và kỹ năng. Hãy bỏ thông tin cá nhân trước khi gửi.</p>
       <button type="button" className="tutor-next" disabled={busy || !!issue} onClick={ask}>
         <Sparkles size={18}/>{busy ? 'Đang xem câu…' : 'Gửi AI chữa câu'}

@@ -489,6 +489,7 @@ export function isSpeechRecognitionSupported(): boolean {
 export type PronunciationFeedbackTier = 'excellent' | 'good' | 'retry';
 
 export interface PronunciationEvaluationResult {
+  targetPinyin?: string;
   transcript: string;
   targetText: string;
   score: number;
@@ -857,7 +858,7 @@ export function practiceChinesePronunciationWithMic(options: {
       bestEval.tier === 'excellent' ? 783.99 : bestEval.tier === 'good' ? 659.25 : 440,
       0.2
     );
-    onResult(bestEval);
+    onResult({ ...bestEval, targetPinyin });
   };
 
   // The recognition service already accumulates earlier segments on restart.
