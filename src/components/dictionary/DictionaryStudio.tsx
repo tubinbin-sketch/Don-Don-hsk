@@ -647,6 +647,11 @@ export function DictionaryStudio({
         <DictionarySearchBar
           value={query} intent={intent} onCompose={setComposing} videoOpen={videoOpen}
           onChange={value => changeLookup({ value })}
+          onStartTool={() => {
+            // An earlier deep link must not replace the tool while its lookup finishes.
+            wordRequest.current++;
+            openFirst.current = false;
+          }}
           onSubmit={submitLookup} onSelectWord={openByHanzi} onTranslate={translate}
           onSwitch={() => isWord ? translate(term) : changeLookup({ value: query, preference: 'word' }, true)}
           onMoveSelection={moveSelection} onFocusInput={prefetchDictionary}

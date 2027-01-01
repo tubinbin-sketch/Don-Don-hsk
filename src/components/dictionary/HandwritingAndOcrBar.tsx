@@ -113,9 +113,10 @@ export function recognizeHandwrittenStrokes(strokes: StrokePoint[][]): Recognize
 export function HandwritingAndOcrBar({
   onSelectWord,
   onTranslate,
-  actions,
+  onStartTool, actions,
 }: {
   actions?: React.ReactNode;
+  onStartTool?: () => void;
   onTranslate: (text: string) => void;
   onSelectWord: (wordOrHanzi: string) => void;
 }) {
@@ -127,6 +128,12 @@ export function HandwritingAndOcrBar({
   const currentStrokeRef = useRef<StrokePoint[] | null>(null);
   const candidates = recognizeHandwrittenStrokes(strokes);
 
+  const [photoMode, setPhotoMode] = useState<'text' | 'object'>('text');
+  const photoToggle = useRef<HTMLButtonElement>(null);
+  function toggleTool(tool: 'handwriting' | 'ocr') {
+    if (activeTool !== tool) onStartTool?.();
+    setActiveTool(activeTool === tool ? 'none' : tool);
+  }
   // OCR state
   const [ocrStatus, setOcrStatus] = useState<string>('');
   const [ocrResult, setOcrResult] = useState<{
@@ -141,7 +148,11 @@ export function HandwritingAndOcrBar({
   useEffect(() => () => {
     ocrRequest.current++;
     scan.current?.abort();
-  }, [activeTool]);
+  }, [activeTool, photoMode]);
+  useEffect(() => {
+    setOcrStatus('');
+    setOcrResult(null);
+  }, [activeTool, photoMode]);
 
   const redrawCanvas = (allStrokes: StrokePoint[][], activeStroke: StrokePoint[] | null) => {
     const canvas = canvasRef.current;
@@ -305,7 +316,7 @@ export function HandwritingAndOcrBar({
           type="button"
           data-testid="dict-tool-handwriting-btn"
           aria-pressed={activeTool === 'handwriting'}
-          onClick={() => setActiveTool((t) => (t === 'handwriting' ? 'none' : 'handwriting'))}
+          onClick={() => toggleTool('handwriting')}
           className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition cursor-pointer ${
             activeTool === 'handwriting'
               ? 'bg-primary text-on-primary shadow-sm'
@@ -318,9 +329,9 @@ export function HandwritingAndOcrBar({
 
         <button
           type="button"
-          data-testid="dict-tool-ocr-btn"
+          ref={photoToggle} data-testid="dict-tool-ocr-btn" aria-expanded={activeTool === 'ocr'}
           aria-pressed={activeTool === 'ocr'}
-          onClick={() => setActiveTool((t) => (t === 'ocr' ? 'none' : 'ocr'))}
+          onClick={() => toggleTool('ocr')}
           className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition cursor-pointer ${
             activeTool === 'ocr'
               ? 'bg-primary text-on-primary shadow-sm'
@@ -433,29 +444,26 @@ export function HandwritingAndOcrBar({
           data-testid="dict-ocr-panel"
           className="rounded-2xl bg-surface border border-border p-4 space-y-3 animate-rise-in"
         >
-          <ObjectPhoto select={word => { setActiveTool("none"); onSelectWord(word); }}/>
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-ink">
-                Quét chữ Hán từ ảnh (OCR) & Tách từ tra nhanh
-              </h3>
-              <p className="text-xs text-ink-muted">
-                Ảnh được xử lý ngay trên thiết bị. Chọn ảnh chữ giản thể rõ nét, tối đa 5 MB. Mỗi lần đọc tối đa 260 ký tự.
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label="Đóng công cụ" onClick={() => setActiveTool('none')}
-              className="w-8 h-8 rounded-lg grid place-items-center text-ink-muted hover:bg-surface-2 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <h3 className="text-base font-bold text-ink">Tra từ bằng ảnh</h3>
+            <button type="button" aria-label="Đóng công cụ" className="grid size-11 place-items-center rounded-xl hover:bg-surface-2"
+              onClick={() => { setActiveTool('none'); photoToggle.current?.focus(); }}><X size={18}/></button>
           </div>
-
+          <div role="group" aria-label="Nội dung ảnh" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1">
+            {(['text','object'] as const).map(mode =>
+              <button key={mode} type="button" aria-pressed={photoMode === mode} onClick={() => setPhotoMode(mode)}
+                className="min-h-11 rounded-xl px-2 text-sm font-semibold text-ink aria-pressed:bg-primary aria-pressed:text-on-primary">
+                {mode === 'text' ? 'Chữ Hán' : 'Đồ vật'}
+              </button>)}
+          </div>
+          <p className="text-xs leading-relaxed text-ink-muted">Ảnh được xử lý trên máy. JPG, PNG hoặc WebP, tối đa 5 MB.</p>
+          {photoMode === 'object' ?
+            <ObjectPhoto select={word => { setActiveTool('none'); onSelectWord(word); }}/> : <>
+          <p className="text-sm text-ink">Chụp sát phần chữ giản thể cần đọc. Mỗi lần tối đa 260 ký tự.</p>
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary cursor-pointer focus-within:ring-2">
               <Camera size={17} /> Chụp ảnh
-              <input type="file" accept="image/*" capture="environment" className="sr-only"
+              <input type="file" accept="image/png,image/jpeg,image/webp" capture="environment" className="sr-only"
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleImageOcrUpload(file); e.target.value = ''; }} />
             </label>
             <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-ink cursor-pointer focus-within:ring-2">
@@ -512,7 +520,7 @@ export function HandwritingAndOcrBar({
                     type="button"
                     data-testid={`ocr-token-${w}`}
                     onClick={() => onSelectWord(w)}
-                    className="h-7 px-2.5 rounded-lg bg-surface hover:bg-primary hover:text-on-primary text-xs font-hanzi font-semibold text-ink border border-border transition cursor-pointer"
+                    className="min-h-11 px-3 rounded-lg bg-surface hover:bg-primary hover:text-on-primary text-xs font-hanzi font-semibold text-ink border border-border transition cursor-pointer"
                   >
                     {w}
                   </button>
@@ -520,6 +528,7 @@ export function HandwritingAndOcrBar({
               </div>
             </div>
           )}
+          </>}
         </div>
       )}
 

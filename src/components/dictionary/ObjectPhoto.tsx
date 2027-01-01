@@ -38,20 +38,21 @@ export function ObjectPhoto({ select }: { select: (word: string) => void }) {
       if (id === request.current) setBusy(false);
     }
   }
-  return <details className="rounded-xl bg-surface-2 px-3 text-sm text-ink">
-    <summary className="cursor-pointer py-3 font-semibold">Nhận diện đồ vật qua ảnh</summary>
-    <div className="grid gap-2 pb-3">
-      <p>Chọn ảnh một vật ở giữa khung. Ảnh ở lại trên máy. Lần đầu cần mạng để tải mô hình và bộ xử lý.</p>
-      <label aria-busy={busy} className={`cursor-pointer rounded-xl bg-primary/10 p-3 text-center font-semibold focus-within:ring-2 ${busy ? 'opacity-70' : ''}`}>
-        {busy ? 'Đang nhận diện…' : 'Chọn ảnh đồ vật'}
-        <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp"
-          onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void scan(file); }}/>
-      </label>
-      <p role="status" aria-busy={busy}>{message}</p>
+  return <div className="grid gap-3 text-sm text-ink" data-testid="object-photo">
+      <p>Đặt một vật ở giữa ảnh. Lần đầu cần mạng để tải mô hình nhận diện.</p>
+      <div className="flex flex-wrap gap-2">
+        {[true, false].map(camera =>
+          <label key={String(camera)} aria-busy={busy} className={'inline-flex min-h-11 cursor-pointer aria-busy:opacity-60 items-center gap-2 rounded-xl px-4 font-semibold focus-within:ring-2 ' +
+            (camera ? 'bg-primary text-on-primary' : 'border border-border')}>
+            {camera ? 'Chụp đồ vật' : 'Chọn ảnh đồ vật'}
+            <input className="sr-only" disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" capture={camera ? 'environment' : undefined}
+              onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void scan(file); }}/>
+          </label>)}
+      </div>
+      <p role="status">{message}</p>
       {words.map(word => <div key={word} className="flex items-center gap-3">
         <button type="button" className="rounded-xl bg-primary/10 px-4 py-2 text-xl" lang="zh-Hans" onClick={() => select(word)}>{word}</button>
         <button type="button" className="p-3" onClick={() => speakChinese(word)}>Nghe <span lang="zh-Hans">{word}</span></button>
       </div>)}
-    </div>
-  </details>;
+  </div>;
 }

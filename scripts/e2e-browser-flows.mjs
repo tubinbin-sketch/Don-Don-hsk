@@ -414,6 +414,19 @@ async function runE2EFlows() {
     // Dictionary: search by pinyin without tone marks, open a word, add it to the deck.
     await page.goto(`${BASE_URL}/tu-dien`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('dictionary-search-input').waitFor({ state: 'visible', timeout: 10_000 });
+    // The camera must have one clear destination, even after switching modes.
+    const scanButton = page.getByTestId('dict-tool-ocr-btn');
+    await scanButton.click();
+    const scanPanel = page.getByTestId('dict-ocr-panel');
+    await scanPanel.getByTestId('dict-ocr-demo-btn').click();
+    await scanPanel.getByTestId('dict-ocr-result').waitFor();
+    await scanPanel.getByRole('button', { name: 'Đồ vật', exact: true }).click();
+    assert.equal(await scanPanel.getByTestId('dict-ocr-file-input').count(), 0);
+    assert.equal(await scanPanel.locator('input[capture="environment"]').count(), 1);
+    await scanPanel.getByRole('button', { name: 'Chữ Hán', exact: true }).click();
+    assert.equal(await scanPanel.getByTestId('dict-ocr-result').count(), 0);
+    await scanPanel.getByRole('button', { name: 'Đóng công cụ' }).click();
+    assert.equal(await scanButton.evaluate(el => el === document.activeElement), true);
     await page.getByTestId('dictionary-search-input').fill('wen nuan');
     await page.getByTestId('dictionary-result-0').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByTestId('dictionary-result-0').click();

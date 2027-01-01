@@ -9,12 +9,13 @@ export const DICT_LEVELS = ACTIVE_HSK_LEVELS;
 
 export function DictionarySearchBar({
   value, intent, onChange, onSubmit, onMoveSelection, onFocusInput, levels, onToggleLevel,
-  busy, resultCount, inputRef, onCompose, onSwitch, onSelectWord, onTranslate, videoOpen,
+  busy, resultCount, onStartTool, inputRef, onCompose, onSwitch, onSelectWord, onTranslate, videoOpen,
 }: {
   value: string;
   intent: LookupIntent;
   onChange: (next: string) => void;
   onSubmit: () => void;
+  onStartTool?: () => void;
   onMoveSelection: (delta: number) => void;
   onFocusInput: () => void;
   levels: number[];
@@ -91,7 +92,7 @@ export function DictionarySearchBar({
         )}
       </div>
       <div className="lookup-tools">
-        <HandwritingAndOcrBar onSelectWord={onSelectWord} onTranslate={onTranslate}
+        <HandwritingAndOcrBar onStartTool={onStartTool} onSelectWord={onSelectWord} onTranslate={onTranslate}
           actions={<button type="button" className="lookup-submit" onClick={onSubmit}
             data-testid={isSentence ? 'dict-translator-submit-btn' : 'lookup-submit'}
             disabled={intent.kind === 'invalid' || videoOpen}>

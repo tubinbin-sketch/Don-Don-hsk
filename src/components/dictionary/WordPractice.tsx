@@ -8,7 +8,12 @@ import { sentenceHint } from './sentenceHint';
 export function WordPractice({ word, reading, examples }: { word: string; reading: string; examples: WordExample[] }) {
   const [sentence, setSentence] = useState('');
   const hint = sentenceHint(word, sentence);
-  return <details className="rounded-xl bg-surface-2 px-4 text-sm text-ink">
+  return <details onToggle={event => {
+    const panel = event.currentTarget;
+    if (panel.open && panel.getBoundingClientRect().bottom > window.innerHeight - 84) {
+      panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }} style={{ scrollMarginTop: '6rem' }} className="rounded-xl bg-surface-2 px-4 text-sm text-ink">
     <summary className="cursor-pointer py-3 font-semibold">Đặt câu với <span lang="zh-Hans">{word}</span> · {reading}</summary>
     <div className="grid gap-2 pb-4">
       <ExamplePuzzle examples={examples} word={word}/>
