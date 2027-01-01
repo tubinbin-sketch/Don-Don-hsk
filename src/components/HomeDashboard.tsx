@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom';
+import { studyChoice } from './home/studyChoice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardList, LogIn, Trophy, Users } from 'lucide-react';
@@ -147,6 +149,7 @@ export function HomeDashboard({
   const assignmentSubmitted = hasRealAssignment && isAssignmentSubmitted(activeAssignment.id);
 
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const section = params.get('muc');
   const view = params.has('tranh') ? 'pictures'
     : section === 'buoi-hoc' ? 'daily' : section === 'hoi-thoai' ? 'dialogue'
@@ -431,6 +434,8 @@ export function HomeDashboard({
   const recap = run && !stage?.task ? sessionReview(run) : null;
   const paused = !!(stage?.task && run?.results.length);
   const dueSounds = soundReview(tutorHistory.sounds, dailyProgress.todayDate).due.length;
+  const minutes = params.get('phut');
+  const choice = lesson && studyChoice(minutes, run?.level ?? level, effectiveDueReviewCount, !!recap);
   const openDaily = () => setParams({ muc: 'buoi-hoc' });
   // A paused 15-minute session has a single resume button. A separate word
   // exercise remains accessible on the "Từ đang học" card below.
@@ -466,7 +471,18 @@ export function HomeDashboard({
         due={effectiveDueReviewCount} close={() => setParams({}, { replace:true })}/>}
       <WelcomeCenter
         openPlan={() => setParams({ muc:'ke-hoach' }, { replace:true })}
-        primaryAction={primaryAction}
+        primaryAction={choice ? { ...choice, onClick: () => navigate(choice.path) } : primaryAction}
+        durationPicker={lesson && <select className="study-duration" aria-label="Thời lượng buổi học"
+          value={choice ? minutes! : '15'} onChange={event => {
+            const next = new URLSearchParams(params);
+            if (event.target.value === '15') next.delete('phut');
+            else next.set('phut', event.target.value);
+            setParams(next, { replace: true, preventScrollReset: true });
+          }}>
+          <option value="5">5 phút</option>
+          <option value="15">{recap ? 'Kết quả' : pending && !paused ? 'Bài dở' : '15 phút'}</option>
+          <option value="30">30 phút</option>
+        </select>}
         activeDates={dailyProgress.activeDates}
         today={dailyProgress.todayDate}
         practiceWord={lesson ? () => onPickSlide(lesson.index, true) : undefined}

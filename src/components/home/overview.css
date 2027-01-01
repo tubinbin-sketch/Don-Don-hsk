@@ -580,3 +580,15 @@ html[data-theme="daylight-pearl"] .canal-start button { background: #cf430f; }
   .lesson-actions button { flex-basis: 100%; }
   .city-tour { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
 }
+
+.canal-start .study-duration {
+  min-height: 44px; padding: .5rem .55rem; font-size: .92rem; font-weight: 650;
+  background-color: var(--token-surface); color: var(--token-ink);
+  border: 1px solid var(--token-border); border-radius: .9rem; cursor: pointer;
+}
+.canal-start:has(.study-duration) { gap: .6rem; }
+.daily-extension {
+  color: var(--token-primary-text); background: var(--token-primary-soft);
+  padding: .85rem 1rem; border-radius: 1rem; font-size: .95rem;
+}
+.daily-extension a { display: block; font-weight: 700; text-decoration: underline; }

@@ -2,7 +2,8 @@ import { FocusSlot } from '../layout/PomodoroTimer';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock3, CloudCheck, CloudOff, Volume2 } from 'lucide-react';
 import { focusNext } from '../ui/focusNext';
-import { Link } from 'react-router-dom';
+import { cities } from '../toys/collection';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { VocabSlide } from '../../data/chineseData';
 import { useSlideCharacters } from '../../hooks/useSlideCharacters';
 import { cancelChineseSpeech, speakChinese } from '../../utils/speech';
@@ -106,6 +107,8 @@ function samePosition(a: DailyRun, b: DailyRun) {
 }
 
 export default function DailySession({ level, slides, records }: Props) {
+  const [params] = useSearchParams();
+  const extended = params.get('phut') === '30';
   const focusSlot = React.useContext(FocusSlot);
   const [key] = useState(dailyRunKey);
   const [scope] = useState(tutorKey);
@@ -214,13 +217,18 @@ export default function DailySession({ level, slides, records }: Props) {
     </div>
   </section>;
   const nextLabel = repair && repair.at + 1 === repair.items.length ? 'Xem kết quả' : 'Tiếp tục';
+  const city = cities[run.level - 1] ?? cities[0];
   return <section className="daily-session" data-testid="daily-session" aria-labelledby="session-heading">
     <header>
       <h1 id="session-heading" tabIndex={-1} ref={heading}>
         {incoming ? 'Buổi học đã thay đổi' : repair ? 'Ôn lại phần còn nhầm' : task ? 'Buổi học hôm nay' : 'Kết quả buổi học'}
       </h1>
-      {task && !incoming && <span><Clock3 size={17}/> Khoảng 15 phút</span>}
+      {task && !incoming && <span><Clock3 size={17}/> {extended ? '30 phút · Học và nhập vai' : 'Khoảng 15 phút'}</span>}
     </header>
+    {extended && !incoming && <div className="daily-extension">
+      {task ? <p>Phần 1 · Học 5 bước trong 15 phút. Sau đó luyện hội thoại ở {city.name}.</p> :
+        <Link to={'/shadowing?city=' + city.model}>Phần 2 · Nhập vai 3D ở {city.name} · 15 phút →</Link>}
+    </div>}
     {task && !incoming && <div ref={focusSlot}/>}
     {task && !incoming && <ol className="daily-stages" aria-label="Năm phần của buổi học">
       {dailyStages.map((step, i) => <li key={step.title} aria-current={i === index ? 'step' : undefined} data-done={i < index}>

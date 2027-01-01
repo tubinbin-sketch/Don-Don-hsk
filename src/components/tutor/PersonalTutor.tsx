@@ -1,6 +1,6 @@
 import { missions } from "../../data/cityMissions";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, Headphones, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
 import type { SrsWordRecord } from '../../utils/hskStudyHelpers';
 import { cancelChineseSpeech, getSlowSpeechRate, speakChineseAsync } from '../../utils/speech';
@@ -24,6 +24,7 @@ type Props = { quick?: boolean; slides: TutorWord[]; records: Record<string, Srs
 
 export default function PersonalTutor(props: Props) {
   const quick = props.quick;
+  const [params] = useSearchParams();
   const [scope] = useState(tutorKey);
   const [history, setHistory] = useState(() => readTutorProgress(scope));
   const [choice, setChoice] = useState<number>();
@@ -71,8 +72,8 @@ export default function PersonalTutor(props: Props) {
   }
   return <section className="tutor" data-testid="personal-tutor">
     <header>
-      <div><h1>{quick ? 'Nghe nhanh' : 'Gia sư cá nhân'}</h1>
-        <p>{quick ? 'Tối đa 3 từ mỗi lượt. Ưu tiên từ bạn nghe nhầm.' : 'Bài ôn ngắn dựa trên những từ bạn đang học.'}</p>
+      <div><h1>{quick ? 'Nghe nhanh' : params.get('phut') === '5' ? 'Ôn nhanh · 5 phút' : 'Gia sư cá nhân'}</h1>
+        <p>{quick ? 'Tối đa 3 từ mỗi lượt. Ưu tiên từ bạn nghe nhầm.' : params.get('phut') === '5' ? 'Ôn tối đa 5 từ rồi xem lại những từ còn nhầm.' : 'Bài ôn ngắn dựa trên những từ bạn đang học.'}</p>
       </div>
       <select aria-label="Chọn cấp HSK để ôn" value={level} onChange={e => choose(Number(e.target.value))}>
         {[1,2,3,4,5,6].map(n => <option key={n} value={n}>HSK {n}</option>)}

@@ -24,6 +24,7 @@ export interface WelcomeCenterProps {
   goalMinutes?: number;
   openPlan?: () => void;
   stepIndex?: number;
+  durationPicker?: React.ReactNode;
   primaryAction?: { label: string; onClick: () => void; description: string; minutes?: number; progress?: number };
   practiceWord?: () => void;
   mood?: PandaMood;
@@ -46,7 +47,7 @@ function DailyProgress({ label, value, goal, unit }: { label: string; value: num
   );
 }
 
-function StudyGreeting({ greeting, name, onRename, primaryAction, mood, lesson, reviewedToday, dailyGoal }: WelcomeCenterProps) {
+function StudyGreeting({ greeting, name, onRename, primaryAction, durationPicker, mood, lesson, reviewedToday, dailyGoal }: WelcomeCenterProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [curious, setCurious] = useState(false);
@@ -99,7 +100,7 @@ function StudyGreeting({ greeting, name, onRename, primaryAction, mood, lesson, 
         </form>
       )}
       {primaryAction && <>
-        <p>{primaryAction.description}</p>
+        <p aria-live="polite">{primaryAction.description}</p>
         {primaryAction.progress !== undefined && (
           <div className="canal-progress" role="progressbar" aria-label="Tiến độ buổi học"
             aria-valuemin={0} aria-valuemax={5} aria-valuenow={Number(primaryAction.progress.toFixed(2))}
@@ -115,7 +116,7 @@ function StudyGreeting({ greeting, name, onRename, primaryAction, mood, lesson, 
           <button type="button" data-testid="home-banner-cta-btn" onClick={primaryAction.onClick}>
             {primaryAction.label} <ArrowRight size={20} aria-hidden="true"/>
           </button>
-          {primaryAction.minutes && <span><Clock3 size={17} aria-hidden="true"/> {primaryAction.minutes} phút</span>}
+          {durationPicker || (primaryAction.minutes && <span><Clock3 size={17} aria-hidden="true"/> {primaryAction.minutes} phút</span>)}
         </div>
       </>}
     </div>
