@@ -304,9 +304,9 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
       <p>1 · {review.length ? 'Luyện lại ' + review.length + ' từ vừa nhầm' : 'Ôn ' + labels[skill]} ngay trong bài này.</p>
       <Link to="/?muc=buoi-hoc">2 · Học theo 5 bước <ArrowRight size={16}/></Link>
       <p>3 · {missions[level - 1].name} ở {city.name}. {missions[level - 1].turns[0].task}</p>
-      <Link to={'/shadowing?city=' + city.model}><Headphones size={18}/> Nhập vai 3D ở {city.name}</Link>
+      <Link to={'/shadowing?city=' + city.model}><Headphones size={18}/> Hội thoại ở {city.name} · 3D</Link>
       <hr/>
-      <Link to="/?muc=hoi-thoai">Các tình huống khác <ArrowRight size={16}/></Link>
+      <Link to="/?muc=hoi-thoai">Luyện hội thoại tình huống <ArrowRight size={16}/></Link>
       <h3>Thi thử HSK {level}</h3>
       <p>{recent.length ? 'Đạt ' + passes + '/' + recent.length + ' đề gần nhất.' : 'Làm một đề có bấm giờ để tìm kỹ năng cần ôn.'}
         {recent.length === 1 && ' Hãy làm thêm một đề khác để đối chiếu.'}</p>
