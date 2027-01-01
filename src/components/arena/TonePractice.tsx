@@ -136,7 +136,7 @@ export default function TonePractice() {
           <img alt="" src="/illustrations/words/cheer.webp" width="220" height="132"/>
           <h3>Bạn nghe đúng {correct}/{round.length} câu</h3>
           {!!missed.length && <p>Cần luyện thêm {missed.map(w => w.hanzi + ' (' + w.reading + ')').join(', ')}.</p>}
-          {!!missed.length && !saveFailed && <p>Ngày mai, DonDon sẽ gợi ý ôn lại các âm này.</p>}
+          {!!missed.length && !saveFailed && <p>Ngày mai, Don Don sẽ gợi ý ôn lại các âm này.</p>}
           <div className="tone-controls">
             {!!missed.length && <button type="button" className="tone-main" onClick={() => start(mode, missed)}>
               <Headphones size={18}/> Ôn {missed.length} câu sai

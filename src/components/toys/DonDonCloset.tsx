@@ -36,7 +36,7 @@ export function DonDonCloset({ close }: {close: () => void}) {
   const ready = p.days.includes(today);
   const item = outfits[selected];
   const price = p.owned.includes(selected) ? 0 : item.price;
-  return <ModelDialog title={'Tủ đồ DonDon · ' + p.coins + ' xu'} close={close}>
+  return <ModelDialog title={'Tủ đồ Don Don · ' + p.coins + ' xu'} close={close}>
     <div className="tone-chips closet-mode">
       <button type="button" aria-pressed={pet === null} onClick={() => { setPet(null); setError(false); }}>Trang phục</button>
       <button type="button" aria-pressed={pet !== null} onClick={() => { setPet(0); setError(false); }}>Thú cưng</button>
@@ -59,7 +59,7 @@ export function DonDonCloset({ close }: {close: () => void}) {
         <SyncNote/>
       </div>
     </> : <>
-    <Toy file="wardrobe" item={item.model} label={'Cừu DonDon · ' + item.name} interactive/>
+    <Toy file="wardrobe" item={item.model} label={'Cừu Don Don · ' + item.name} interactive/>
     <div className="tone-chips">
       {outfits.map((o, i) => <button type="button" key={o.model} aria-pressed={selected === i} onClick={() => setSelected(i)}>
         {o.name}

@@ -459,7 +459,7 @@ export function HomeDashboard({
     : { label: firstLesson ? 'Bắt đầu học' : 'Học tiếp hôm nay', minutes: 15,
         description: dueSounds ? 'Ôn lại ' + Math.min(dueSounds, 3) + ' âm bạn từng nhầm, rồi học từ mới.'
           : effectiveDueReviewCount ? 'Có ' + effectiveDueReviewCount + ' từ đến hạn ôn. Cùng ôn lại nhé!'
-          : 'Cùng DonDon luyện nghe, nói và viết chữ Hán.',
+          : 'Cùng Don Don luyện nghe, nói và viết chữ Hán.',
         onClick: openDaily };
 
   return (

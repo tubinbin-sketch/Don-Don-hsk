@@ -18,9 +18,9 @@ export function ConversationPractice({ stop }: { stop?: () => void }) {
   const [open, set] = useState(false);
   return <>
     <button type="button" className="talk-trigger" onClick={() => { stop?.(); set(true); }} aria-haspopup="dialog">
-      <MessagesSquare size={17}/> Hội thoại cùng DonDon AI
+      <MessagesSquare size={17}/> Hội thoại cùng Don Don AI
     </button>
-    {open && <ModelDialog title="Hội thoại cùng DonDon AI" close={() => set(false)}><Conversation/></ModelDialog>}
+    {open && <ModelDialog title="Hội thoại cùng Don Don AI" close={() => set(false)}><Conversation/></ModelDialog>}
   </>;
 }
 
@@ -85,7 +85,7 @@ export function Conversation({ situation, level: requestedLevel, onReply }: {
     </button>
     <details key={turns.length}><summary>Xem nghĩa</summary>{current?.vietnamesePhrase || translation}</details>
     <form onSubmit={e => { e.preventDefault(); void send(); }}>
-      <textarea aria-label="Trả lời DonDon" value={text} maxLength={350} rows={2} disabled={busy} placeholder="Gõ hoặc đọc câu trả lời…" onChange={e => draft(e.target.value)}/>
+      <textarea aria-label="Trả lời Don Don" value={text} maxLength={350} rows={2} disabled={busy} placeholder="Gõ hoặc đọc câu trả lời…" onChange={e => draft(e.target.value)}/>
       <div className="guided-sound">
         <button type="button" className="study-btn" onClick={record} disabled={pending}><Mic size={16}/>{listening ? 'Dừng thu' : 'Nói'}</button>
         <button className="study-btn primary" disabled={!text.trim() || busy}><Send size={16}/>{pending ? 'Đang chờ…' : 'Gửi câu'}</button>

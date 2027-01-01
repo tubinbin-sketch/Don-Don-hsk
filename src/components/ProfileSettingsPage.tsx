@@ -211,7 +211,7 @@ export function ProfileSettingsPage({
     try {
       const payload: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        platform: 'DonDon HSK',
+        platform: 'Don Don HSK',
         userProfile: {
           name: userProfile.name,
           role: userProfile.role,

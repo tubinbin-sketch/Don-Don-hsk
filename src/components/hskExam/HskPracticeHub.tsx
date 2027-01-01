@@ -232,7 +232,7 @@ function BookPage({ level }: { level: HskLevel }) {
               </>
             ) : (
               <>
-                <p className="mt-4 text-sm text-ink-muted">{level > 2 ? 'Bài luyện 9 câu do DonDon biên soạn. Điểm chỉ dùng để tự đánh giá.' : 'Đề hỗn hợp theo cấu trúc HSK 2.0.'}</p>
+                <p className="mt-4 text-sm text-ink-muted">{level > 2 ? 'Bài luyện 9 câu do Don Don biên soạn. Điểm chỉ dùng để tự đánh giá.' : 'Đề hỗn hợp theo cấu trúc HSK 2.0.'}</p>
                 <ol className="mt-2 divide-y divide-border">
                   {exams.map((exam) => {
                     const score = best[exam.id];

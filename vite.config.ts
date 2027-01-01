@@ -122,6 +122,18 @@ export default defineConfig(() => {
               options: { cacheName: 'dondon-optional-tools', expiration: { maxEntries: 16 } },
             },
             {
+              // On-device object lookup downloads TensorFlow.js and MobileNet once, then reuses them offline.
+              urlPattern: ({ url }) => url.origin === self.location.origin &&
+                (/^\/assets\/vendor-vision-[\w-]+\.js$/.test(url.pathname) ||
+                  /^\/vision\/mobilenet-050\.(?:json|bin)$/.test(url.pathname)),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'dondon-optional-vision',
+                expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
               // OfflinePack stores whole MP3s. Browsers can request a byte range for playback.
               urlPattern: ({ url }) => url.origin === self.location.origin &&
                 /^\/voices\/(?:scenes|xiaoxiao|yunxi)\/[\w-]+\.mp3$/.test(url.pathname),

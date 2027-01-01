@@ -135,7 +135,7 @@ function GuidedWord({ word, words, exit, next, rate, children, focused, focusBut
         <button className="study-btn" onClick={() => finish(' ')}>Chưa nhớ</button>
         <button className="study-btn" onClick={() => finish(word.meaning)}>Đã nhớ</button>
       </div></> : <button className="study-btn" onClick={() => setHint(true)}>Tự nhắc nghĩa rồi xem đáp án</button>)}
-    {bonus && <p className="daily-bonus">+10 xu · Mở tủ đồ DonDon ở Tổng quan</p>}
+    {bonus && <p className="daily-bonus">+10 xu · Mở tủ đồ Don Don ở Tổng quan</p>}
     {finished && <p role="status">{correct ? 'Đã lưu vào lịch ôn Flashcard.' : 'Đã thêm vào nhóm Hay quên để ôn lại.'}</p>}
     <footer>
       {finished ? <>

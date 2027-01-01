@@ -125,7 +125,7 @@ export function SoundPractice({ review, close }: { review?: SoundKey[]; close: (
         nextLabel={index + 1 < items.length ? 'Câu tiếp' : 'Xem kết quả'}/>
     </> : <div className="sound-summary">
       <p role="status">Đúng {picked - misses.length}/{items.length} câu{picked < items.length ? ' · Bỏ qua ' + (items.length - picked) + ' câu' : ''}.</p>
-      {misses.length > 0 && <p>Ngày mai, DonDon sẽ nhắc bạn ôn lại các âm đã nhầm.</p>}
+      {misses.length > 0 && <p>Ngày mai, Don Don sẽ nhắc bạn ôn lại các âm đã nhầm.</p>}
       <button type="button" className="sound-play" onClick={() => start(contrast, misses.length ? misses : items)}>
         {misses.length ? 'Ôn ' + misses.length + ' câu sai' : 'Luyện lại'}
       </button>

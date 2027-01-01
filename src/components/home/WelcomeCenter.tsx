@@ -120,7 +120,7 @@ function StudyGreeting({ greeting, name, onRename, primaryAction, durationPicker
         </div>
       </>}
     </div>
-    <button type="button" className="canal-mascot" aria-label="Gợi ý từ DonDon" aria-expanded={curious}
+    <button type="button" className="canal-mascot" aria-label="Gợi ý từ Don Don" aria-expanded={curious}
       onClick={() => setCurious(!curious)} onKeyDown={e => { if (e.key === 'Escape') setCurious(false); }}>
       {curious && <span role="status">{tip}</span>}
     </button>

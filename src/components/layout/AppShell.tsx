@@ -302,7 +302,7 @@ export function ThemePicker({
         role="radiogroup"
         aria-label="Chủ đề màu sắc giao diện"
         data-testid={testId}
-        className="grid grid-cols-2 gap-1.5"
+        className="grid grid-cols-1 gap-1.5"
       >
         {themes.map((t) => {
           const isSelected = t.id === selectedId;
