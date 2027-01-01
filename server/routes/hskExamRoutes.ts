@@ -21,6 +21,7 @@ import {
   parseModelJson,
 } from '../services/geminiAiService';
 import { sanitizeAnalysis } from '../../src/utils/personalExam';
+import { sanitizeForLog } from '../services/storeAndGradingService';
 
 export const HSK_ANALYZE_PATH = '/api/hsk-exams/analyze';
 export const HSK_UPLOAD_START_PATH = '/api/hsk-exams/upload/start';
@@ -166,7 +167,7 @@ export function registerHskExamRoutes(app: Express): void {
       res.set('X-AI-Model', model).status(200).json({ tests });
     } catch (err) {
       const status = classifyErrorStatus(err);
-      console.warn('[hsk-analyze] failed', String((err as Error)?.message || err).slice(0, 160));
+      console.warn('[hsk-analyze] failed', sanitizeForLog(err).slice(0, 160));
       res.status(status).json({ fallback: true, error: 'AI chưa đọc được file đề lúc này.' });
     } finally {
       if (uploaded) await deleteGeminiFile(uploaded.name);
@@ -192,7 +193,7 @@ export function registerHskExamRoutes(app: Express): void {
       const session: UploadSession = { uploadUrl, size, mimeType, uid };
       res.status(200).json({ session: sealToken({ ...session }), chunkSize: UPLOAD_CHUNK_BYTES });
     } catch (err) {
-      console.warn('[hsk-upload] start failed', String((err as Error)?.message || err).slice(0, 120));
+      console.warn('[hsk-upload] start failed', sanitizeForLog(err).slice(0, 120));
       const missingKey = String((err as Error)?.message) === 'gemini_key_missing';
       res.status(missingKey ? 503 : 502).json({ fallback: true, error: 'Chưa mở được phiên tải file lên AI.' });
     }
@@ -238,7 +239,7 @@ export function registerHskExamRoutes(app: Express): void {
       const uploaded: UploadedFile = { ...file, mimeType: file.mimeType || session.mimeType, uid: session.uid };
       res.status(200).json({ done: true, fileToken: sealToken({ ...uploaded }) });
     } catch (err) {
-      console.warn('[hsk-upload] chunk failed', String((err as Error)?.message || err).slice(0, 120));
+      console.warn('[hsk-upload] chunk failed', sanitizeForLog(err).slice(0, 120));
       res.status(502).json({ error: 'Gửi file lên AI bị gián đoạn. Hãy thử lại.' });
     }
   });

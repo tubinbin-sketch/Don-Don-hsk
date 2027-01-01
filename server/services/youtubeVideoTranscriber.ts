@@ -8,6 +8,7 @@
  * Pinyin không lấy từ mô hình: phía gọi tạo pinyin bằng pinyin-pro (enrichSubtitleCuesLocally).
  */
 import { callGeminiModel, getGeminiClient, getGeminiCallOverrideForTesting, parseModelJson } from './geminiAiService';
+import { sanitizeForLog } from './storeAndGradingService';
 
 /** Video dài hơn giới hạn này không gửi cho Gemini, để giữ chi phí và thời gian xử lý. */
 export const MAX_TRANSCRIBE_DURATION_SEC = 10 * 60;
@@ -141,7 +142,7 @@ export async function transcribeYouTubeVideoWithGemini(params: {
     console.warn(
       '[video-transcribe] Gemini could not transcribe',
       videoId,
-      String((err as Error)?.message || err).slice(0, 160)
+      sanitizeForLog(err).slice(0, 160)
     );
     return null;
   }

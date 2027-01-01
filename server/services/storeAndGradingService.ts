@@ -154,7 +154,9 @@ function ensureFirebaseAdminApp() {
       // application default credentials, which do not exist on Vercel.
       console.error(
         '[server] FIREBASE_SERVICE_ACCOUNT_JSON could not be used:',
-        error instanceof Error ? error.message.replace(/-----BEGIN[\s\S]*$/, '') : 'unknown error'
+        error instanceof Error
+          ? sanitizeForLog(error.message.replace(/-----BEGIN[\s\S]*$/, ''))
+          : 'unknown error'
       );
     }
   }

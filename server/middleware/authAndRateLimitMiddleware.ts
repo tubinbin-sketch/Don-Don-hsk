@@ -6,6 +6,7 @@ import {
   firebaseAdminApp,
   getActiveServerStore,
   MAX_IN_MEMORY_RATE_LIMIT_DOCS,
+  sanitizeForLog,
 } from '../services/storeAndGradingService';
 import { getAiDailyLimit } from '../services/geminiAiService';
 import { resolveUserPlanAiDailyQuota } from '../services/aiGatewayService';
@@ -196,7 +197,7 @@ export async function checkJoinClassFailureLimit(params: {
       doc = await activeServerStore.getDoc(`rateLimits/${bucketId}`);
     } catch (err) {
       if (isStrictSharedRateLimitEnabled()) {
-        console.error('[server] Join failure-limit bucket read failed in strict mode:', err);
+        console.error('[server] Join failure-limit bucket read failed in strict mode:', sanitizeForLog(err));
         return {
           allowed: false,
           resetAt: nowMs + limit.windowMs,
@@ -685,7 +686,7 @@ export async function checkSharedRateLimit(params: {
       };
     } catch (err) {
       if (strictMode) {
-        console.error('[server] Shared rate limit transaction failed in strict mode:', err);
+        console.error('[server] Shared rate limit transaction failed in strict mode:', sanitizeForLog(err));
         return {
           allowed: false,
           count: maxRequests + 1,
@@ -881,7 +882,7 @@ export async function checkAndIncrementAiFirestoreQuota(
     }
   } catch (err) {
     if (strictQuota) {
-      console.error('[server] Strict Firestore AI minute rate limit unavailable:', err);
+      console.error('[server] Strict Firestore AI minute rate limit unavailable:', sanitizeForLog(err));
       return {
         allowed: false,
         reason: 'quota_store_unavailable',
@@ -930,7 +931,7 @@ export async function checkAndIncrementAiFirestoreQuota(
     };
   } catch (err) {
     if (strictQuota) {
-      console.error('[server] Strict Firestore AI quota store unavailable:', err);
+      console.error('[server] Strict Firestore AI quota store unavailable:', sanitizeForLog(err));
       return {
         allowed: false,
         reason: 'quota_store_unavailable',

@@ -67,7 +67,7 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
   return <div className="tutor-writing">
     <h2>Đặt câu với một từ trong bài</h2>
     <div className="tutor-actions" role="group" aria-label="Chọn từ để đặt câu">
-      {words.map(w => <button type="button" lang="zh-Hans" key={w.hanzi} disabled={busy}
+      {words.map(w => <button type="button" lang="zh-Hans" key={practiceKey(w.hanzi, w.pinyin)} disabled={busy}
         className="font-hanzi" aria-pressed={w === word}
         onClick={() => {
           if (w === word) return;
@@ -104,7 +104,7 @@ export function TutorWriting({ words, start, scope, focusFor, level, drafts }: {
         }}>Viết lại theo gợi ý</button>
       </div>}
     </div>
-    {word.exampleHanzi && <details key={word.hanzi}>
+    {word.exampleHanzi && <details key={practiceKey(word.hanzi, word.pinyin)}>
       <summary>Xem câu mẫu trong bài</summary>
       <Phrase text={word.exampleHanzi} meaning={word.exampleMeaning}/>
     </details>}

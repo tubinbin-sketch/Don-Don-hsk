@@ -35,9 +35,11 @@ function Arrange({ example, tiles, answer }: { example: WordExample; tiles: stri
     <div className="flex flex-wrap items-center gap-2">
       {!done && tiles.map((tile, i) => <button type="button" key={i} lang="zh-Hans"
         className="min-h-11 rounded-xl bg-primary/10 px-3 text-lg disabled:opacity-40"
-        disabled={picks.includes(i)} onClick={() => setPicks([...picks, i])}>{tile}</button>)}
+        disabled={picks.includes(i)} onClick={() => setPicks(prev => prev.includes(i) ? prev : [...prev, i])}>{tile}</button>)}
       {!done && picks.length > 0 && <button type="button" className="min-h-11 px-2"
-        onClick={() => setPicks(picks.slice(0,-1))}>Bỏ cụm cuối</button>}
+        onClick={() => setPicks(prev => prev.slice(0, -1))}>Bỏ cụm cuối</button>}
+      {!done && picks.length > 1 && <button type="button" className="min-h-11 px-2"
+        onClick={() => setPicks([])}>Chọn lại</button>}
       <button type="button" className="min-h-11 px-2 font-semibold"
         onClick={() => { setPicks([]); setRevealed(!done); }}>{done ? 'Ghép lại' : 'Xem đáp án'}</button>
     </div>

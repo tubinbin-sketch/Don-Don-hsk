@@ -126,7 +126,7 @@ function GuidedWord({ word, words, exit, next, rate, children, focused, focusBut
     </>}
     {step === 2 && <ProgressiveImage className="round-buddy" src={'/models/' + outfits[readPassport().outfit].model + '.webp'}
       width={64} height={60} loading="lazy" alt="" />}
-    {step === 2 && <ToneCoach hanzi={word.hanzi} pinyin={word.pinyin} />}
+    {step === 2 && <ToneCoach key={word.id} hanzi={word.hanzi} pinyin={word.pinyin} />}
     {step === 3 && <div className="lesson-workspace">{children}</div>}
     {step === 4 && !finished && (choices[1].length > 1 ?
       <div className="guided-choices">{choices[1].map(x =>

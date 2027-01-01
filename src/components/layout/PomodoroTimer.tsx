@@ -98,7 +98,9 @@ const NOTIFY_STORAGE_KEY = 'dondon_pomodoro_notify_v1';
 export const FocusSlot = React.createContext<React.RefCallback<HTMLDivElement> | null>(null);
 
 export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
-  const [{ settings, state }, setStore] = useState(() => loadPomodoro(Date.now()));
+  const [store, setStore] = useState(() => loadPomodoro(Date.now()));
+  const { settings, state } = store;
+  const storeRef = useRef(store);
   const [now, setNow] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
   const [finishedNotice, setFinishedNotice] = useState<string | null>(null);
@@ -113,15 +115,19 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
 
+  useEffect(() => {
+    storeRef.current = store;
+  }, [store]);
+
   const update = useCallback(
     (fn: (s: PomodoroState, cfg: PomodoroSettings, at: number) => PomodoroState, nextSettings?: PomodoroSettings) => {
       const at = Date.now();
-      setStore((prev) => {
-        const cfg = nextSettings ?? prev.settings;
-        const next = { settings: cfg, state: fn(prev.state, cfg, at) };
-        savePomodoro(next.settings, next.state);
-        return next;
-      });
+      const prev = storeRef.current;
+      const cfg = nextSettings ?? prev.settings;
+      const next = { settings: cfg, state: fn(prev.state, cfg, at) };
+      storeRef.current = next;
+      savePomodoro(next.settings, next.state);
+      setStore(next);
       setNow(at);
     },
     []
@@ -130,19 +136,20 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
   const syncTick = useCallback(() => {
     const t = Date.now();
     setNow(t);
-    setStore((prev) => {
-      const { state: next, finished } = tickPomodoro(prev.state, prev.settings, t);
-      if (!finished) return prev;
-      if (prev.settings.sound) playChime(finished);
-      if (browserNotifyEnabled) sendPhaseNotification(finished, next.phase);
-      setFinishedNotice(
-        finished === 'focus'
-          ? `Xong một phiên tập trung. Đến giờ ${PHASE_LABELS[next.phase].toLowerCase()}.`
-          : 'Hết giờ nghỉ. Sẵn sàng học tiếp.'
-      );
-      savePomodoro(prev.settings, next);
-      return { settings: prev.settings, state: next };
-    });
+    const prev = storeRef.current;
+    const { state: next, finished } = tickPomodoro(prev.state, prev.settings, t);
+    if (!finished) return;
+    const updated = { settings: prev.settings, state: next };
+    storeRef.current = updated;
+    savePomodoro(updated.settings, updated.state);
+    setStore(updated);
+    if (updated.settings.sound) playChime(finished);
+    if (browserNotifyEnabled) sendPhaseNotification(finished, next.phase);
+    setFinishedNotice(
+      finished === 'focus'
+        ? `Xong một phiên tập trung. Đến giờ ${PHASE_LABELS[next.phase].toLowerCase()}.`
+        : 'Hết giờ nghỉ. Sẵn sàng học tiếp.'
+    );
   }, [browserNotifyEnabled]);
 
   // Đồng hồ chỉ chạy khi đang đếm; bắt kịp ngay khi tab quay lại nền trước (visibilitychange / focus).

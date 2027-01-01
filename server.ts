@@ -215,7 +215,7 @@ async function startServer() {
 }
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[server] unhandled promise rejection', reason);
+  console.error('[server] unhandled promise rejection', sanitizeForLog(reason));
 });
 
 if (

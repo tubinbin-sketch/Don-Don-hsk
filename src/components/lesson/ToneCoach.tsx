@@ -22,7 +22,7 @@ export default function ToneCoach({ hanzi, pinyin, start = 0 }: { hanzi: string;
   const active = index < chars.length ? index : 0;
   const changed = readings[active] !== spoken[active];
   const rule = changed && sandhiRules.find(r => r.startHanziIndex <= active && active <= r.endHanziIndex);
-  const halfThird = !changed && connected[active] && getPinyinTone(readings[active]) === 3 &&
+  const halfThird = !changed && connected[active] && active + 1 < spoken.length && getPinyinTone(readings[active]) === 3 &&
     [1, 2, 4].includes(getPinyinTone(spoken[active + 1]));
   return <div className="tone-coach">
     {chars.length > 1 && <div className="tone-chips" aria-label="Chọn âm để luyện">
