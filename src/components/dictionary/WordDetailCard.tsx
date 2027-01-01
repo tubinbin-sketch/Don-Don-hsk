@@ -461,7 +461,7 @@ export function WordDetailCard({
             onPracticeWriting={onPracticeWriting ? () => onPracticeWriting() : undefined}
             onPracticeSpeaking={onPracticeSpeaking}
           />
-          <WordPractice key={entry.hanzi + entry.pinyin} word={entry.hanzi} reading={entry.pinyin}/>
+          <WordPractice examples={mergedExamples} key={entry.hanzi + entry.pinyin} word={entry.hanzi} reading={entry.pinyin}/>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <HanziiLookup word={entry.hanzi} />

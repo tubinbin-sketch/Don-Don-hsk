@@ -1,14 +1,17 @@
+import { ExamplePuzzle } from "./ExamplePuzzle";
+import type { WordExample } from "./WordDetailCard";
 import { useState } from 'react';
 import { appStore } from '../../context/AppStoreContext';
 import { speakChinese } from '../../utils/speech';
 import { sentenceHint } from './sentenceHint';
 
-export function WordPractice({ word, reading }: { word: string; reading: string }) {
+export function WordPractice({ word, reading, examples }: { word: string; reading: string; examples: WordExample[] }) {
   const [sentence, setSentence] = useState('');
   const hint = sentenceHint(word, sentence);
   return <details className="rounded-xl bg-surface-2 px-4 text-sm text-ink">
     <summary className="cursor-pointer py-3 font-semibold">Đặt câu với <span lang="zh-Hans">{word}</span> · {reading}</summary>
     <div className="grid gap-2 pb-4">
+      <ExamplePuzzle examples={examples} word={word}/>
       <label>Viết một câu tiếng Trung có từ vừa tra
         <input className="mt-2 w-full rounded-xl border border-primary/20 bg-surface p-3 text-lg"
           lang="zh-Hans" maxLength={180} value={sentence} onKeyDown={event => event.stopPropagation()}
