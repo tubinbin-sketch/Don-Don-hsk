@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
 import {
@@ -69,7 +70,7 @@ function playChime(phase: PomodoroPhase) {
   }
 }
 
-const FOCUS_OPTIONS = [15, 20, 25, 30, 45, 50];
+const FOCUS_OPTIONS = [5, 15, 20, 25, 30, 45, 50];
 const SHORT_OPTIONS = [3, 5, 10];
 const LONG_OPTIONS = [10, 15, 20, 30];
 
@@ -94,7 +95,9 @@ function sendPhaseNotification(finished: PomodoroPhase, nextPhase: PomodoroPhase
 
 const NOTIFY_STORAGE_KEY = 'dondon_pomodoro_notify_v1';
 
-export function PomodoroTimer() {
+export const FocusSlot = React.createContext<React.RefCallback<HTMLDivElement> | null>(null);
+
+export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
   const [{ settings, state }, setStore] = useState(() => loadPomodoro(Date.now()));
   const [now, setNow] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
@@ -221,6 +224,23 @@ export function PomodoroTimer() {
   };
 
   return (
+    <>
+    {host && createPortal(
+      <div className="daily-focus" data-focus-mode={active && !isBreak}>
+        {active ? <>
+          <strong role="timer">{PHASE_LABELS[state.phase]} · {clock}</strong>
+          <button type="button" onClick={() => update(s => s.status === 'running'
+            ? pausePomodoro(s, Date.now()) : startPomodoro(s, Date.now()))}>
+            {state.status === 'running' ? 'Tạm dừng' : 'Tiếp tục đếm'}
+          </button>
+          <button type="button" onClick={() => update(resetPomodoro)}>{isBreak ? 'Dừng nghỉ' : 'Thoát tập trung'}</button>
+        </> : <>
+          <strong>{isBreak ? 'Đến giờ nghỉ · Học tiếp?' : 'Tập trung'}</strong>
+          {[5, 15, 30].map(minutes => <button type="button" key={minutes}
+            onClick={() => update((s, cfg) => startPomodoro(selectPhase(s, 'focus', cfg), Date.now()),
+              { ...settings, focusMin: minutes })}>{minutes} phút</button>)}
+        </>}
+      </div>, host)}
     <div className="relative shrink-0" ref={wrapRef}>
       <button
         ref={buttonRef}
@@ -444,5 +464,6 @@ export function PomodoroTimer() {
         </div>
       )}
     </div>
+    </>
   );
 }

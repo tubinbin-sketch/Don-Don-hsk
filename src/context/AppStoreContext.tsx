@@ -4,6 +4,7 @@ import type { UploadedAssignmentPackage } from '../utils/assignmentParser';
 import type { ActiveClassroomSession, SyncStatus } from '../utils/storageService';
 
 export interface BinBinAskQuestionPayload {
+  draftOnly?: boolean;
   questionPrompt: string;
   userAnswer?: string;
   correctAnswer?: string;

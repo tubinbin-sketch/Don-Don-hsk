@@ -10,7 +10,7 @@ import { SelectionLookup } from './components/ui/SelectionLookup';
 import type { QuickSearchTarget } from './components/layout/HeaderQuickSearch';
 import type { DonDonAssistantProps } from './components/DonDonAssistant';
 import { LessonSectionTabs } from './components/layout/LessonSectionTabs';
-import { PomodoroTimer } from './components/layout/PomodoroTimer';
+import { PomodoroTimer, FocusSlot } from './components/layout/PomodoroTimer';
 import { useNavigation } from './components/layout/navigation';
 import { SettingsMenuPanel } from './components/layout/SettingsMenuPanel';
 import {
@@ -306,6 +306,7 @@ const publicPages = new Set(['/gioi-thieu', '/bang-gia', '/huong-dan', '/dieu-kh
 const isEntryPage = (pathname: string) => publicPages.has(pathname) || pathname === '/dang-nhap';
 
 export default function App() {
+  const [focusHost, setFocusHost] = React.useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const navigationType = useNavigationType();
   const desktop = React.useSyncExternalStore(subscribeWidth, isWide, () => false);
@@ -1576,7 +1577,7 @@ export default function App() {
             <div className="ml-auto" />
 
             <div className="hidden lg:contents">
-              <PomodoroTimer />
+              <PomodoroTimer host={focusHost} />
             </div>
 
             <button
@@ -1653,6 +1654,7 @@ export default function App() {
             isBinBinDockedOpen ? 'lg:pr-[384px]' : ''
           }`}
         >
+        <FocusSlot.Provider value={setFocusHost}>
         <div ref={pageEnterRef}>
         <StreakReminderScheduler key={firebaseUid || 'local'} slides={slides} />
         <StudyTimeTracker />
@@ -2256,6 +2258,7 @@ export default function App() {
           />
         </Routes>
         </div>
+        </FocusSlot.Provider>
         </main>
       </div>
 

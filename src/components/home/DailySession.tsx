@@ -1,3 +1,4 @@
+import { FocusSlot } from '../layout/PomodoroTimer';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock3, CloudCheck, CloudOff, Volume2 } from 'lucide-react';
 import { focusNext } from '../ui/focusNext';
@@ -105,6 +106,7 @@ function samePosition(a: DailyRun, b: DailyRun) {
 }
 
 export default function DailySession({ level, slides, records }: Props) {
+  const focusSlot = React.useContext(FocusSlot);
   const [key] = useState(dailyRunKey);
   const [scope] = useState(tutorKey);
   const guest = key === progressKeys.session;
@@ -219,6 +221,7 @@ export default function DailySession({ level, slides, records }: Props) {
       </h1>
       {task && !incoming && <span><Clock3 size={17}/> Khoảng 15 phút</span>}
     </header>
+    {task && !incoming && <div ref={focusSlot}/>}
     {task && !incoming && <ol className="daily-stages" aria-label="Năm phần của buổi học">
       {dailyStages.map((step, i) => <li key={step.title} aria-current={i === index ? 'step' : undefined} data-done={i < index}>
         <span>{i < index ? <Check size={16} aria-label="Đã qua"/> : i + 1}</span>

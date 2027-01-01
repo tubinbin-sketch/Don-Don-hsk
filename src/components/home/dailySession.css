@@ -203,3 +203,19 @@ html[data-theme="classic"] .recap-art img {
   .recap-art h2 { font-size: .85rem; }
   .recap-item { padding-block: .72rem; }
 }
+
+.daily-focus {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .4rem;
+  color: var(--token-primary-text); font-size: .9rem; font-variant-numeric: tabular-nums;
+}
+.daily-focus strong { margin-inline-end: auto; }
+.daily-focus button {
+  min-height: 44px; padding: .5rem .7rem; border-radius: .85rem;
+  background: var(--token-primary-soft); font-weight: 650;
+}
+.daily-focus button:hover { text-decoration: underline; }
+#top:has(.daily-focus[data-focus-mode=true]) { padding-left: 0; }
+#top:has(.daily-focus[data-focus-mode=true]) :is(
+  .study-sidebar, [data-testid="app-sidebar-hot-edge"], .study-mobile-header,
+  .study-toolbar, .ig-tabbar, [data-testid="floating-glass-dock"]
+) { display: none; }

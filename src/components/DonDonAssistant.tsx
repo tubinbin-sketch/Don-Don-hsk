@@ -305,6 +305,7 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
   const [isOpen, setIsOpen] = useState(() => appStore.getState().binbinIsOpen);
   const [mood, setMood] = useState<AssistantMood>('idle');
   const [userInput, setUserInput] = useState('');
+  const [otherDraft, setOtherDraft] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
@@ -685,7 +686,11 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
     if (!binbinAskPayload) return;
     const promptText = (binbinAskPayload.questionPrompt || '').trim();
     setIsOpen(true);
-    if (promptText) {
+    if (binbinAskPayload.draftOnly) {
+      if (userInput && userInput !== promptText) setOtherDraft(userInput);
+      setUserInput(promptText);
+      requestAnimationFrame(() => chatInputRef.current?.focus());
+    } else if (promptText) {
       triggerAction('chat', promptText, promptText);
     }
     appStore.clearBinBinQuestion();
@@ -1303,6 +1308,10 @@ export const DonDonAssistant: React.FC<DonDonAssistantProps> = ({
         </div>
 
         {/* Input Form */}
+        {otherDraft && <button type="button" className="mb-1 block w-full truncate p-2 text-left text-xs text-ink-muted"
+          onClick={() => { setUserInput(otherDraft); setOtherDraft(userInput); chatInputRef.current?.focus(); }}>
+          Đổi sang bản nháp trước · {otherDraft.slice(0, 40)}
+        </button>}
         <form onSubmit={handleFormSubmit} className="flex items-center gap-1.5">
           <input
             ref={chatInputRef}

@@ -1,3 +1,4 @@
+import { missions } from "../../data/cityMissions";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Headphones, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
@@ -299,9 +300,13 @@ function TutorRound({ quick, slides, records, level, focus, history, lock, locke
         <strong>Đúng {correct}/{total} câu</strong>
         <progress aria-label="Số câu trả lời đúng gần đây" max={total} value={correct}/>
       </div>}
-      <Link to="/?muc=hoi-thoai">Luyện hội thoại tình huống <ArrowRight size={16}/></Link>
-      <Link to={'/shadowing?city=' + city.model}><Headphones size={18}/> Hội thoại ở {city.name}</Link>
+      <h3>Lộ trình HSK {level}</h3>
+      <p>1 · {review.length ? 'Luyện lại ' + review.length + ' từ vừa nhầm' : 'Ôn ' + labels[skill]} ngay trong bài này.</p>
+      <Link to="/?muc=buoi-hoc">2 · Học theo 5 bước <ArrowRight size={16}/></Link>
+      <p>3 · {missions[level - 1].name} ở {city.name}. {missions[level - 1].turns[0].task}</p>
+      <Link to={'/shadowing?city=' + city.model}><Headphones size={18}/> Nhập vai 3D ở {city.name}</Link>
       <hr/>
+      <Link to="/?muc=hoi-thoai">Các tình huống khác <ArrowRight size={16}/></Link>
       <h3>Thi thử HSK {level}</h3>
       <p>{recent.length ? 'Đạt ' + passes + '/' + recent.length + ' đề gần nhất.' : 'Làm một đề có bấm giờ để tìm kỹ năng cần ôn.'}
         {recent.length === 1 && ' Hãy làm thêm một đề khác để đối chiếu.'}</p>
