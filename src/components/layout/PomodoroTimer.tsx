@@ -114,14 +114,15 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
   const panelId = useId();
 
   const update = useCallback(
-    (fn: (s: PomodoroState, cfg: PomodoroSettings) => PomodoroState, nextSettings?: PomodoroSettings) => {
+    (fn: (s: PomodoroState, cfg: PomodoroSettings, at: number) => PomodoroState, nextSettings?: PomodoroSettings) => {
+      const at = Date.now();
       setStore((prev) => {
         const cfg = nextSettings ?? prev.settings;
-        const next = { settings: cfg, state: fn(prev.state, cfg) };
+        const next = { settings: cfg, state: fn(prev.state, cfg, at) };
         savePomodoro(next.settings, next.state);
         return next;
       });
-      setNow(Date.now());
+      setNow(at);
     },
     []
   );
@@ -229,15 +230,15 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
       <div className="daily-focus" data-focus-mode={active && !isBreak}>
         {active ? <>
           <strong role="timer">{PHASE_LABELS[state.phase]} · {clock}</strong>
-          <button type="button" onClick={() => update(s => s.status === 'running'
-            ? pausePomodoro(s, Date.now()) : startPomodoro(s, Date.now()))}>
+          <button type="button" onClick={() => update((s, _cfg, at) => s.status === 'running'
+            ? pausePomodoro(s, at) : startPomodoro(s, at))}>
             {state.status === 'running' ? 'Tạm dừng' : 'Tiếp tục đếm'}
           </button>
           <button type="button" onClick={() => update(resetPomodoro)}>{isBreak ? 'Dừng nghỉ' : 'Thoát tập trung'}</button>
         </> : <>
           <strong>{isBreak ? 'Đến giờ nghỉ · Học tiếp?' : 'Tập trung'}</strong>
           {[5, 15, 30].map(minutes => <button type="button" key={minutes}
-            onClick={() => update((s, cfg) => startPomodoro(selectPhase(s, 'focus', cfg), Date.now()),
+            onClick={() => update((s, cfg, at) => startPomodoro(selectPhase(s, 'focus', cfg), at),
               { ...settings, focusMin: minutes })}>{minutes} phút</button>)}
         </>}
       </div>, host)}
@@ -373,7 +374,7 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
                 data-testid="pomodoro-start-btn"
                 onClick={() => {
                   setFinishedNotice(null);
-                  update((s) => (s.status === 'running' ? pausePomodoro(s, Date.now()) : startPomodoro(s, Date.now())));
+                  update((s, _cfg, at) => (s.status === 'running' ? pausePomodoro(s, at) : startPomodoro(s, at)));
                 }}
                 className="inline-flex h-11 min-w-[132px] items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover cursor-pointer"
               >
@@ -392,7 +393,7 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
                 type="button"
                 onClick={() => {
                   setFinishedNotice(null);
-                  update((s, cfg) => advancePomodoro(s, cfg, Date.now(), false));
+                  update((s, cfg, at) => advancePomodoro(s, cfg, at, false));
                 }}
                 aria-label="Bỏ qua, sang phiên tiếp theo"
                 title="Bỏ qua"
