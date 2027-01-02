@@ -42,14 +42,15 @@ export function ObjectPhoto({ select }: { select: (word: string) => void }) {
       <p>Đặt một vật ở giữa ảnh. Lần đầu cần mạng để tải mô hình nhận diện.</p>
       <div className="flex flex-wrap gap-2">
         {[true, false].map(camera =>
-          <label key={String(camera)} aria-busy={busy} className={'inline-flex min-h-11 cursor-pointer aria-busy:opacity-60 items-center gap-2 rounded-xl px-4 font-semibold focus-within:ring-2 ' +
+          <label key={String(camera)} aria-busy={busy} className={'inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-semibold focus-within:ring-2 ' +
+            (busy ? 'cursor-wait opacity-60 ' : 'cursor-pointer ') +
             (camera ? 'bg-primary text-on-primary' : 'border border-border')}>
             {camera ? 'Chụp đồ vật' : 'Chọn ảnh đồ vật'}
             <input className="sr-only" disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" capture={camera ? 'environment' : undefined}
               onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void scan(file); }}/>
           </label>)}
       </div>
-      <p role="status">{message}</p>
+      <p role="status" aria-busy={busy}>{message}</p>
       {words.map(word => <div key={word} className="flex items-center gap-3">
         <button type="button" className="rounded-xl bg-primary/10 px-4 py-2 text-xl" lang="zh-Hans" onClick={() => select(word)}>{word}</button>
         <button type="button" className="p-3" onClick={() => speakChinese(word)}>Nghe <span lang="zh-Hans">{word}</span></button>

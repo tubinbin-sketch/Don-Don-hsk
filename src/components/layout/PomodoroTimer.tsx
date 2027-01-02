@@ -243,8 +243,9 @@ export function PomodoroTimer({ host }: { host?: HTMLDivElement | null }) {
           </button>
           <button type="button" onClick={() => update(resetPomodoro)}>{isBreak ? 'Dừng nghỉ' : 'Thoát tập trung'}</button>
         </> : <>
-          <strong>{isBreak ? 'Đến giờ nghỉ · Học tiếp?' : 'Tập trung'}</strong>
+          <strong>{isBreak ? 'Đến giờ nghỉ · Học tiếp?' : 'Bắt đầu đếm'}</strong>
           {[5, 15, 30].map(minutes => <button type="button" key={minutes}
+            aria-label={'Bắt đầu đồng hồ tập trung ' + minutes + ' phút'}
             onClick={() => update((s, cfg, at) => startPomodoro(selectPhase(s, 'focus', cfg), at),
               { ...settings, focusMin: minutes })}>{minutes} phút</button>)}
         </>}

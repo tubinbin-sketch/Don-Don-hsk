@@ -2868,7 +2868,7 @@ html[data-theme-dark="true"] {
 @media (max-width: 1023px) {
   .single-viewport-session .flashcard-3d { container-type: size; }
   .flashcard-face-front .font-hanzi-calligraphy {
-    font-size: clamp(1.5rem, min(36cqh, var(--glyph-width)), 7.5rem);
+    font-size: clamp(1.5rem, min(36cqh, var(--glyph-width, 24cqw)), 7.5rem);
   }
   .flashcard-face-front { padding: .75rem; gap: .5rem; }
   .flashcard-face-back { padding: 1rem; gap: .75rem; }

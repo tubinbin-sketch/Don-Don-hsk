@@ -111,7 +111,7 @@ export default defineConfig(() => {
             '**/tesseract-core*.js', '**/worker.min-*.js', '**/chi_sim*.gz',
           ],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/voices\//, /^\/api\//, /^\/hanzi-data\//, /^\/dict\//, /^\/healthz(?:\/|$)/,
+          navigateFallbackDenylist: [/^\/voices\//, /^\/api\//, /^\/hanzi-data\//, /^\/dict\//, /^\/vision\//, /^\/healthz(?:\/|$)/,
             /^\/(?:sitemap\.xml|robots\.txt|manifest\.webmanifest)(?:\?|$)/,
           ],
           runtimeCaching: [
@@ -178,7 +178,7 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'hsk-dictionary-cache',
-                expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 180 },
+                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 180 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },

@@ -234,12 +234,15 @@ test('Phân hệ 5 & 6: Personal Notebooks, 8 Topic Decks, Mnemonics, Streak Fre
 
     // Security log sanitizer
     const dirty =
-      'Auth header Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig and key AIzaSyD1234567890abcdefghijklmno and sk-ant-api03-1234567890abcdef12345';
+      'Auth header Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig\nFORGED=1 and key AIzaSyD1234567890abcdefghijklmno and sk-ant-api03-1234567890abcdef12345 and gsk_1234567890abcdefghijklmnop';
     const clean = sanitizeForLog(dirty);
+    assert.ok(!clean.includes('\n') && !clean.includes('\r'));
     assert.ok(!clean.includes('eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9'));
     assert.ok(!clean.includes('AIzaSyD1234567890abcdefghijklmno'));
     assert.ok(!clean.includes('sk-ant-api03-1234567890abcdef12345'));
+    assert.ok(!clean.includes('gsk_1234567890abcdefghijklmnop'));
     assert.ok(clean.includes('Bearer [REDACTED]'));
+    assert.ok(clean.includes('[REDACTED_GROQ_KEY]'));
   } finally {
     g.window = prevWindow;
     g.localStorage = prevStorage;
